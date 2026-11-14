@@ -144,6 +144,7 @@ describe('events API list', () => {
         device_id: null,
         parent_event_id: null,
         timestamp: new Date(),
+        recorded_at: new Date(),
         data: {
           type: 'litterbox_use',
           elimination_weight: 'bad',

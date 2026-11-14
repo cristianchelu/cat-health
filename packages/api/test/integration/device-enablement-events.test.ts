@@ -255,6 +255,7 @@ describe('coverage of a switched-off device', () => {
         device_id: deviceId,
         parent_event_id: null,
         timestamp,
+        recorded_at: new Date(),
         data: data as never,
         raw_data: null,
         human_verified: true,

@@ -29,6 +29,7 @@ describe('pinning pets to the default plan', () => {
         device_id: null,
         parent_event_id: null,
         timestamp: new Date('2026-11-01T10:00:00.000Z'),
+        recorded_at: new Date(),
         data: {
           type: 'intake_target',
           kind: 'food',

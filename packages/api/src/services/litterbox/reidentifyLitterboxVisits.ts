@@ -169,6 +169,7 @@ async function reidentifyOneVisit(
           ...weightAttribution,
           device_id: row.device_id,
           timestamp: row.timestamp,
+          recorded_at: new Date(),
           data: weightData,
           raw_data: null,
           human_verified: false,

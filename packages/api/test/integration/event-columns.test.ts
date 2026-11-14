@@ -50,22 +50,10 @@ describe('event columns', () => {
     assert.equal((await readEvent()).type, 'pet_presence');
   });
 
-  it('leaves the written time and precision null unless a writer sets them', async () => {
+  it('stamps the time a row was written, with an exact timestamp', async () => {
     const event = await readEvent();
-    assert.deepEqual(
-      [event.recorded_at, event.timestamp_precision],
-      [null, null],
-    );
-  });
-
-  it('keeps the time a row was written', async () => {
-    const recordedAt = new Date('2026-11-10T09:00:00.000Z');
-    await ctx.db
-      .updateTable('event')
-      .set({ recorded_at: recordedAt })
-      .where('id', '=', eventId)
-      .execute();
-    assert.deepEqual((await readEvent()).recorded_at, recordedAt);
+    assert.ok(event.recorded_at instanceof Date);
+    assert.equal(event.timestamp_precision, null);
   });
 
   it('keeps how exact a timestamp is', async () => {

@@ -238,6 +238,7 @@ export class FountainController
               duration: 0,
             },
             timestamp: date,
+            recorded_at: new Date(),
             human_verified: false,
             pet_id: null,
             device_id: this.deviceId,

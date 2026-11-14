@@ -69,6 +69,8 @@ const GUESSED_VISIT: GetEventListItemDTO = {
   attributed_by: 'weight',
   device_id: 3,
   timestamp: '2026-08-20T10:30:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: {
     type: 'litterbox_use',
     duration: 45,
@@ -89,6 +91,8 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   attributed_by: 'microchip',
   device_id: 5,
   timestamp: '2026-08-20T05:12:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
   human_verified: false,
 };

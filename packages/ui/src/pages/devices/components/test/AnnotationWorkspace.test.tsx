@@ -89,6 +89,8 @@ const VISIT: GetEventListItemDTO = {
   attributed_by: 'weight',
   device_id: 7,
   timestamp: '2026-08-20T09:00:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: {
     type: 'litterbox_use',
     elimination_type: 'urination',

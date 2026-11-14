@@ -540,6 +540,7 @@ export class LitterboxVisitTracker {
           ...attributionColumns('pet', petId, 'weight'),
           device_id: this.deviceId,
           timestamp: visit.startTime,
+          recorded_at: new Date(),
           data: {
             type: 'weight_measurement',
             weight: Math.round(analysis.catWeight),

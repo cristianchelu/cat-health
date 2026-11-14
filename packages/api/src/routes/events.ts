@@ -25,6 +25,8 @@ import {
   LitterboxTrendParamsSchema,
   LitterboxTrendQuerySchema,
   LitterboxTrendsResponseSchema,
+  allowsTimestampPrecision,
+  isStatedTime,
 } from 'shared';
 
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
@@ -508,6 +510,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         data,
         parent_event_id,
         timestamp: bodyTimestamp,
+        timestamp_precision: bodyPrecision,
         human_verified: bodyHumanVerified,
         note,
       } = request.body;
@@ -529,6 +532,21 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const storedEventData: EventData = eventDataFromDto(data);
+
+      const timestampPrecision = bodyPrecision ?? null;
+      if (
+        timestampPrecision !== null &&
+        !(
+          isStatedTime(storedEventData.type, device_id ?? null) &&
+          allowsTimestampPrecision(storedEventData.type, timestampPrecision)
+        )
+      ) {
+        return reply.code(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: `A ${storedEventData.type} event cannot have a ${timestampPrecision}-precision time`,
+        });
+      }
 
       const eventTimestamp =
         bodyTimestamp != null ? new Date(bodyTimestamp) : new Date();
@@ -560,10 +578,12 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
             ...columns,
             device_id,
             timestamp: eventTimestamp,
+            recorded_at: new Date(),
+            timestamp_precision: timestampPrecision,
             data: storedEventData,
             raw_data: null,
             human_verified: humanVerified,
-            ...(note ? { note, note_updated_at: eventTimestamp } : {}),
+            ...(note ? { note, note_updated_at: new Date() } : {}),
           })
           .returningAll()
           .executeTakeFirstOrThrow();
@@ -801,7 +821,39 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         human_verified,
         attributed_by,
         note,
+        timestamp: patchTimestamp,
+        timestamp_precision: patchPrecision,
       } = body;
+
+      const timeUpdate = {
+        ...(patchTimestamp !== undefined
+          ? { timestamp: new Date(patchTimestamp) }
+          : {}),
+        ...(patchPrecision !== undefined
+          ? { timestamp_precision: patchPrecision }
+          : {}),
+      };
+      const touchesTime = Object.keys(timeUpdate).length > 0;
+      if (touchesTime) {
+        const type = (patchEventData ?? existing.data).type;
+        if (!isStatedTime(type, existing.device_id)) {
+          return reply.code(409).send({
+            statusCode: 409,
+            error: 'Conflict',
+            message: "A device's reading time cannot be changed",
+          });
+        }
+        if (
+          patchPrecision !== undefined &&
+          !allowsTimestampPrecision(type, patchPrecision)
+        ) {
+          return reply.code(400).send({
+            statusCode: 400,
+            error: 'Bad Request',
+            message: `A ${type} event cannot have a ${patchPrecision}-precision time`,
+          });
+        }
+      }
 
       // A note and its timestamp move together: an empty string is the same
       // intent as null (the owner cleared it), and a cleared note must not
@@ -832,10 +884,23 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
               ? { data: eventDataFromDto(patchEventData) }
               : {}),
             ...(noteUpdate ?? {}),
+            ...timeUpdate,
           })
           .where('id', '=', eventId)
           .returningAll()
           .executeTakeFirstOrThrow();
+
+        // Children were produced by the event, so they keep its time.
+        if (touchesTime) {
+          await trx
+            .updateTable('event')
+            .set({
+              timestamp: row.timestamp,
+              timestamp_precision: row.timestamp_precision,
+            })
+            .where('parent_event_id', '=', eventId)
+            .execute();
+        }
 
         // Reconcile off the row's *final* state — but only when the patch
         // touched the grams, the food link or the attribution. A note or a

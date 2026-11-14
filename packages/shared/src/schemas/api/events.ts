@@ -1,4 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox';
+import { TimestampPrecisionSchema } from '../../eventTime.ts';
 import { getPaginatedResponseSchema } from './common.ts';
 import {
   EventDataSchema,
@@ -85,6 +86,10 @@ const GetEventFieldsSchema = Type.Object({
   attributed_by: Type.Union([EventAttributionSourceSchema, Type.Null()]),
   device_id: Type.Union([Type.Null(), Type.Number()]),
   timestamp: Type.String({ format: 'date-time' }),
+  /** How exact `timestamp` is; null means exact. See `roughTimestamp` for where a rough one sits. */
+  timestamp_precision: Type.Union([TimestampPrecisionSchema, Type.Null()]),
+  /** When the row was written; null on rows older than the column. */
+  recorded_at: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   data: EventDataSchema,
   raw_data: Type.Union([Type.Null(), Type.Array(Type.Number())]),
   human_verified: Type.Boolean(),
@@ -133,6 +138,8 @@ export const PostEventRequestSchema = Type.Intersect([
   Type.Omit(GetEventSchema, [
     'id',
     'timestamp',
+    'timestamp_precision',
+    'recorded_at',
     'raw_data',
     'caused_by',
     'attributed_by',
@@ -141,6 +148,10 @@ export const PostEventRequestSchema = Type.Intersect([
   ]),
   Type.Object({
     timestamp: Type.Optional(Type.String({ format: 'date-time' })),
+    /** Only what `EVENT_TIMESTAMP_PRECISIONS` allows for the type. */
+    timestamp_precision: Type.Optional(
+      Type.Union([TimestampPrecisionSchema, Type.Null()]),
+    ),
     /** Omit to let `pet_id` speak: a pet if present, otherwise unresolved. */
     caused_by: Type.Optional(EventCauseSchema),
     attributed_by: Type.Optional(EventAttributionSourceSchema),
@@ -164,6 +175,11 @@ export const PatchEventRequestSchema = Type.Object({
   caused_by: Type.Optional(EventCauseSchema),
   attributed_by: Type.Optional(EventAttributionSourceSchema),
   data: Type.Optional(EventDataSchema),
+  /** Only on an event whose time `isStatedTime`; either may be sent alone. */
+  timestamp: Type.Optional(Type.String({ format: 'date-time' })),
+  timestamp_precision: Type.Optional(
+    Type.Union([TimestampPrecisionSchema, Type.Null()]),
+  ),
   human_verified: Type.Optional(Type.Boolean()),
   /**
    * Write or clear the note. An empty string clears it, same as `null` — the

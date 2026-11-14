@@ -274,6 +274,7 @@ export function buildMoistureChildEventValues(options: {
     ...options.attribution,
     device_id: null,
     timestamp: options.timestamp,
+    recorded_at: new Date(),
     data: {
       type: 'water_intake',
       amount: options.moistureMl,

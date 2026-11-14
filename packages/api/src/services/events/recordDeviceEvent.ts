@@ -53,6 +53,7 @@ export async function recordDeviceEvent(
     ),
     device_id: input.deviceId,
     timestamp,
+    recorded_at: new Date(),
     data: input.data,
     raw_data: input.raw_data ?? null,
     human_verified: input.human_verified ?? false,

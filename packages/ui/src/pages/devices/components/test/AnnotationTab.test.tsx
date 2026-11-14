@@ -93,6 +93,8 @@ function visit(
     attributed_by: petId == null ? null : 'weight',
     device_id: 7,
     timestamp: `2026-08-20T0${hour}:00:00.000Z`,
+    timestamp_precision: null,
+    recorded_at: null,
     data: {
       type: 'litterbox_use',
       elimination_type: eliminationType as 'urination',
@@ -116,6 +118,8 @@ const MAINTENANCE: GetEventListItemDTO = {
   attributed_by: 'manual',
   device_id: 7,
   timestamp: '2026-08-20T10:00:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' } as never,
   human_verified: true,
 };

@@ -107,6 +107,8 @@ const UNASSIGNED_WATER: GetEventListItemDTO = {
   attributed_by: null,
   device_id: 3,
   timestamp: '2026-08-20T09:15:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: {
     type: 'water_intake',
     amount: 42,
@@ -125,6 +127,8 @@ const GUESSED_VISIT: GetEventListItemDTO = {
   attributed_by: 'weight',
   device_id: 4,
   timestamp: '2026-08-20T10:30:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: {
     type: 'litterbox_use',
     elimination_type: 'urination',
@@ -145,6 +149,8 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   attributed_by: 'microchip',
   device_id: 5,
   timestamp: '2026-08-20T05:12:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
   human_verified: false,
 };
@@ -158,6 +164,8 @@ const MANUAL_MEAL: GetEventListItemDTO = {
   attributed_by: 'manual',
   device_id: null,
   timestamp: '2026-08-19T19:30:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: { type: 'food_intake', food_type: 'wet', amount: 85 },
   human_verified: true,
 };
@@ -178,6 +186,8 @@ const FILTERED_WATER: GetEventListItemDTO = {
   attributed_by: 'weight',
   device_id: 3,
   timestamp: '2026-08-20T11:45:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: {
     type: 'water_intake',
     amount: 30,
@@ -199,6 +209,8 @@ const SCOOP: GetEventListItemDTO = {
   attributed_by: null,
   device_id: 4,
   timestamp: '2026-08-20T08:00:00.000Z',
+  timestamp_precision: null,
+  recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
   human_verified: false,
 };

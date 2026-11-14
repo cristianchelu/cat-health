@@ -29,6 +29,7 @@ export async function recordPetPresenceEvent(
     device_id: null,
     parent_event_id: null,
     timestamp,
+    recorded_at: new Date(),
     data: input.data,
     raw_data: null,
     human_verified: input.human_verified ?? true,

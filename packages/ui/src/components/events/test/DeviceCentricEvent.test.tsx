@@ -32,6 +32,8 @@ function switchEvent(
     attributed_by: null,
     device_id: 2,
     timestamp: '2026-09-01T10:00:00.000Z',
+    timestamp_precision: null,
+    recorded_at: null,
     data,
     human_verified: true,
     note: null,

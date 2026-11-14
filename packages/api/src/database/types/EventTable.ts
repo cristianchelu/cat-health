@@ -1,15 +1,17 @@
 import type {
+  ColumnType,
   Generated,
   GeneratedAlways,
   Insertable,
   Selectable,
   Updateable,
 } from 'kysely';
-import type { EventAttributionSourceDTO, EventCauseDTO } from 'shared';
 import type {
-  EventData,
-  EventTimestampPrecision,
-} from '../../domain/events.ts';
+  EventAttributionSourceDTO,
+  EventCauseDTO,
+  TimestampPrecision,
+} from 'shared';
+import type { EventData } from '../../domain/events.ts';
 
 export type EventTable<TData = EventData> = {
   id: Generated<number>;
@@ -36,9 +38,13 @@ export type EventTable<TData = EventData> = {
   /** When the event took effect, which for a backdated entry is not when it was written. */
   timestamp: Date;
   /** How exact `timestamp` is; null means exact. */
-  timestamp_precision: Generated<EventTimestampPrecision | null>;
-  /** When the row was written; null when nothing recorded it. */
-  recorded_at: Generated<Date | null>;
+  timestamp_precision: Generated<TimestampPrecision | null>;
+  /**
+   * When the row was written; null only on rows older than the column. Every
+   * insert must state it and nothing may change it, so the type requires it on
+   * insert and forbids it on update.
+   */
+  recorded_at: ColumnType<Date | null, Date, never>;
   data: TData;
   raw_data: Buffer | null;
   human_verified: boolean;

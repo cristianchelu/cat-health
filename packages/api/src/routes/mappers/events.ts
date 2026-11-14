@@ -4,6 +4,7 @@ import type {
   EventDataDTO,
   GetEventDTO,
   GetEventListItemDTO,
+  TimestampPrecision,
 } from 'shared';
 
 import type { EventData } from '../../domain/events.ts';
@@ -35,6 +36,8 @@ interface EventRow {
   attributed_by: EventAttributionSourceDTO | null;
   device_id: number | null;
   timestamp: Date;
+  timestamp_precision: TimestampPrecision | null;
+  recorded_at: Date | null;
   data: unknown;
   raw_data: Buffer | null;
   human_verified: boolean;
@@ -62,6 +65,8 @@ export function serializeEventListRow(
     attributed_by: row.attributed_by,
     device_id: row.device_id,
     timestamp: row.timestamp.toISOString(),
+    timestamp_precision: row.timestamp_precision,
+    recorded_at: row.recorded_at?.toISOString() ?? null,
     data: eventDataToDto(data),
     human_verified: row.human_verified,
     note: row.note,

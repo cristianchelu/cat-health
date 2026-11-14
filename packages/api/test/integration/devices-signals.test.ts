@@ -35,6 +35,7 @@ async function insertMaintenanceEvent(
       parent_event_id: null,
       pet_id: null,
       timestamp,
+      recorded_at: new Date(),
       data: {
         type: 'litterbox_maintenance',
         maintenance_type: maintenanceType,

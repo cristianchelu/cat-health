@@ -44,6 +44,7 @@ export function mapFeedingDatapointToEvent(options: {
     pet_id: identifiesPet ? resolveLocalPetId(accountConfig, datapoint) : null,
     device_id: localDeviceId,
     timestamp: datapoint.from,
+    recorded_at: new Date(),
     data: {
       type: 'food_intake',
       food_type: inferFoodTypeFromDeviceControl(deviceControl),
@@ -104,6 +105,7 @@ export function mapServedDatapointToEvent(options: {
   return {
     device_id: localDeviceId,
     timestamp: datapoint.from,
+    recorded_at: new Date(),
     data: {
       type: 'food_served',
       food_type,
