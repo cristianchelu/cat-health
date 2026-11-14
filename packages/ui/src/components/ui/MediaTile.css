@@ -63,8 +63,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--color-black) 50%, transparent);
-    color: var(--color-white);
+    background: color-mix(in srgb, var(--color-media-shade) 50%, transparent);
+    color: var(--color-on-media);
   }
 
   .media-tile-footer {
@@ -76,8 +76,8 @@
     padding: var(--space-sm);
     font-size: var(--text-sm);
     font-weight: var(--font-semibold);
-    color: var(--color-white);
-    background: color-mix(in srgb, var(--color-black) 65%, transparent);
+    color: var(--color-on-media);
+    background: color-mix(in srgb, var(--color-media-shade) 65%, transparent);
     text-align: left;
 
     &.ok {
