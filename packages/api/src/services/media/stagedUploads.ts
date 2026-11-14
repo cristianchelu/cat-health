@@ -102,9 +102,12 @@ export async function readStagedUpload(
   return { ...sidecar, path: heldPath(id, sidecar.mimeType) };
 }
 
-/** Forgets a held file once it has been moved into the media tree. */
-export async function forgetStagedUpload(id: string): Promise<void> {
-  await fs.rm(sidecarPath(id), { force: true });
+/** Lets a held file go once a copy of it is in the media tree. */
+export async function forgetStagedUpload(upload: StagedUpload): Promise<void> {
+  await Promise.all([
+    fs.rm(upload.path, { force: true }),
+    fs.rm(sidecarPath(upload.id), { force: true }),
+  ]);
 }
 
 /** Removes every held file older than `maxAgeMs`; returns how many went. */

@@ -1,4 +1,4 @@
-import type { ExpressionBuilder } from 'kysely';
+import type { ExpressionBuilder, Kysely } from 'kysely';
 import { subDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 
@@ -25,11 +25,15 @@ import {
   LitterboxTrendParamsSchema,
   LitterboxTrendQuerySchema,
   LitterboxTrendsResponseSchema,
+  PutEventAttachmentsRequestSchema,
   allowsTimestampPrecision,
   isStatedTime,
 } from 'shared';
 
-import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import type {
+  FastifyPluginAsyncTypebox,
+  Static,
+} from '@fastify/type-provider-typebox';
 import { MediaManager } from '../services/media/MediaManager.ts';
 import { reconcileFoodIntakeDerived } from '../services/food/enrichFoodIntake.ts';
 import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
@@ -46,6 +50,12 @@ import { isBucketTracked } from '../services/analytics/analyticsCoverage.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
 import { eventAndDescendantIds } from '../services/events/eventTree.ts';
 import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
+import {
+  attachUploads,
+  heldUploadsFor,
+  setEventAttachments,
+  withAttachmentFiles,
+} from '../services/media/eventAttachments.ts';
 import { checkTargetWrite } from '../services/nutrition/targetWriteGuard.ts';
 
 import type { EventCauseDTO, GetEventListItemDTO } from 'shared';
@@ -72,8 +82,43 @@ import {
   Http409ConflictSchema,
 } from './httpErrorSchemas.ts';
 
+const EVENT_NOT_FOUND: Static<typeof Http404NotFoundSchema> = {
+  statusCode: 404,
+  error: 'Not Found',
+  message: 'Event not found',
+};
+
+/** Every medium linked to the event, oldest first, device stills and attachments alike. */
+async function eventMedia(db: Kysely<Database>, eventId: number) {
+  const media = await db
+    .selectFrom('media_link')
+    .innerJoin('media', 'media.id', 'media_link.media_id')
+    .where('media_link.entity_type', '=', 'event')
+    .where('media_link.entity_id', '=', String(eventId))
+    .select([
+      'media.id',
+      'media.created_at',
+      'media.file_path',
+      'media.mime_type',
+      'media.file_size',
+      'media.description',
+      'media.metadata',
+      'media_link.relation',
+    ])
+    .orderBy('media.created_at', 'asc')
+    .orderBy('media.id', 'asc')
+    .execute();
+
+  return media.map((m) => ({
+    ...m,
+    metadata:
+      typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
+  }));
+}
+
 const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   const { db } = fastify;
+  const mediaManager = new MediaManager(db);
   fastify.get(
     '/water-trends/:petId',
     {
@@ -279,30 +324,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const { eventId } = request.params;
 
-      const media = await db
-        .selectFrom('media_link')
-        .innerJoin('media', 'media.id', 'media_link.media_id')
-        .where('media_link.entity_type', '=', 'event')
-        .where('media_link.entity_id', '=', String(eventId))
-        .select([
-          'media.id',
-          'media.created_at',
-          'media.file_path',
-          'media.mime_type',
-          'media.file_size',
-          'media.description',
-          'media.metadata',
-          'media_link.relation',
-        ])
-        .orderBy('media.created_at', 'asc')
-        .orderBy('media.id', 'asc')
-        .execute();
-
-      return media.map((m) => ({
-        ...m,
-        metadata:
-          typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
-      }));
+      return eventMedia(db, eventId);
     },
   );
 
@@ -467,11 +489,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       ]);
 
       if (!event) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: 'Event not found',
-        });
+        return reply.code(404).send(EVENT_NOT_FOUND);
       }
 
       const serializedEvent = requireSerializedEventRow(event);
@@ -515,6 +533,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         timestamp_precision: bodyPrecision,
         human_verified: bodyHumanVerified,
         note,
+        attachments = [],
       } = request.body;
 
       // Anything posted through the API is someone entering it by hand unless
@@ -569,54 +588,103 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         existing: null,
       });
 
-      // One transaction: the meal, its nutrients and its moisture child land
-      // together or not at all — a failed enrichment must not leave a bare
-      // row behind for a retry to duplicate.
-      const result = await db.transaction().execute(async (trx) => {
-        let row = await trx
-          .insertInto('event')
-          .values({
-            parent_event_id: parent_event_id || null,
-            ...columns,
-            device_id,
-            timestamp: eventTimestamp,
-            recorded_at: new Date(),
-            timestamp_precision: timestampPrecision,
-            data: storedEventData,
-            raw_data: null,
-            human_verified: humanVerified,
-            ...(note ? { note, note_updated_at: new Date() } : {}),
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
+      const held = await heldUploadsFor(attachments);
 
-        if (row.data.type === 'food_intake') {
-          const reconciled = await reconcileFoodIntakeDerived({
-            db: trx,
-            eventId: row.id,
-            data: row.data,
-            attribution: {
-              pet_id: row.pet_id,
-              caused_by: row.caused_by,
-              attributed_by: row.attributed_by,
-            },
-            timestamp: row.timestamp,
-            recomputeNutrients: true,
-          });
-          if (JSON.stringify(reconciled) !== JSON.stringify(row.data)) {
-            row = await trx
-              .updateTable('event')
-              .set({ data: reconciled })
-              .where('id', '=', row.id)
-              .returningAll()
-              .executeTakeFirstOrThrow();
+      // One transaction: the meal, its nutrients, its moisture child and its
+      // attachments land together or not at all — a failed enrichment must not
+      // leave a bare row behind for a retry to duplicate.
+      const result = await withAttachmentFiles(
+        db,
+        mediaManager,
+        async (trx, files) => {
+          let row = await trx
+            .insertInto('event')
+            .values({
+              parent_event_id: parent_event_id || null,
+              ...columns,
+              device_id,
+              timestamp: eventTimestamp,
+              recorded_at: new Date(),
+              timestamp_precision: timestampPrecision,
+              data: storedEventData,
+              raw_data: null,
+              human_verified: humanVerified,
+              ...(note ? { note, note_updated_at: new Date() } : {}),
+            })
+            .returningAll()
+            .executeTakeFirstOrThrow();
+
+          if (row.data.type === 'food_intake') {
+            const reconciled = await reconcileFoodIntakeDerived({
+              db: trx,
+              eventId: row.id,
+              data: row.data,
+              attribution: {
+                pet_id: row.pet_id,
+                caused_by: row.caused_by,
+                attributed_by: row.attributed_by,
+              },
+              timestamp: row.timestamp,
+              recomputeNutrients: true,
+            });
+            if (JSON.stringify(reconciled) !== JSON.stringify(row.data)) {
+              row = await trx
+                .updateTable('event')
+                .set({ data: reconciled })
+                .where('id', '=', row.id)
+                .returningAll()
+                .executeTakeFirstOrThrow();
+            }
           }
-        }
 
-        return row;
-      });
+          await attachUploads(
+            trx,
+            files,
+            mediaManager,
+            row.id,
+            attachments,
+            held,
+          );
+          return row;
+        },
+      );
 
       return requireSerializedEventRow(result);
+    },
+  );
+
+  fastify.put(
+    '/:eventId/attachments',
+    {
+      schema: {
+        params: PatchEventParamsSchema,
+        body: PutEventAttachmentsRequestSchema,
+        response: {
+          '200': GetEventMediaResponseSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { eventId } = request.params;
+      const event = await db
+        .selectFrom('event')
+        .select('id')
+        .where('id', '=', eventId)
+        .executeTakeFirst();
+      if (!event) return reply.code(404).send(EVENT_NOT_FOUND);
+
+      await withAttachmentFiles(db, mediaManager, (trx, files) =>
+        setEventAttachments(
+          trx,
+          files,
+          mediaManager,
+          eventId,
+          request.body.attachments,
+        ),
+      );
+      return eventMedia(db, eventId);
     },
   );
 
@@ -643,11 +711,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .executeTakeFirst();
 
       if (!eventRow) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: 'Event not found',
-        });
+        return reply.code(404).send(EVENT_NOT_FOUND);
       }
 
       const existingData = parseStoredEventData(eventRow.data);
@@ -712,11 +776,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .executeTakeFirst();
 
       if (!existing) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: 'Event not found',
-        });
+        return reply.code(404).send(EVENT_NOT_FOUND);
       }
 
       // SQLite re-checks all FK columns on UPDATE. Orphaned references (e.g. device removed while
@@ -984,7 +1044,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         return files;
       });
 
-      const mediaManager = new MediaManager(db);
       await Promise.all(
         filesToUnlink.map((filePath) =>
           mediaManager.unlinkPersistedFile(filePath),

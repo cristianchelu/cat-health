@@ -62,3 +62,44 @@ export const PostUploadResponseSchema = Type.Object({
   height: Type.Union([Type.Number(), Type.Null()]),
 });
 export type PostUploadResponseDTO = Static<typeof PostUploadResponseSchema>;
+
+/** Longest title an attachment may carry. */
+export const ATTACHMENT_TITLE_MAX_LENGTH = 120;
+
+const AttachmentTitleSchema = Type.Optional(
+  Type.Union([
+    Type.String({ maxLength: ATTACHMENT_TITLE_MAX_LENGTH }),
+    Type.Null(),
+  ]),
+);
+
+/** A held upload becoming an attachment; an empty title is none. */
+export const NewAttachmentSchema = Type.Object({
+  upload_id: Type.String(),
+  title: AttachmentTitleSchema,
+});
+export type NewAttachmentDTO = Static<typeof NewAttachmentSchema>;
+
+/** An attachment the event already has, kept with this title. */
+export const KeptAttachmentSchema = Type.Object({
+  media_id: Type.Number(),
+  title: AttachmentTitleSchema,
+});
+export type KeptAttachmentDTO = Static<typeof KeptAttachmentSchema>;
+
+/**
+ * Everything an event should carry once saved: what is kept, retitled or
+ * added. An attachment left out is removed.
+ */
+export const PutEventAttachmentsRequestSchema = Type.Object({
+  attachments: Type.Array(
+    Type.Union([KeptAttachmentSchema, NewAttachmentSchema]),
+    { maxItems: ATTACHMENTS_PER_EVENT },
+  ),
+});
+export type PutEventAttachmentsRequestDTO = Static<
+  typeof PutEventAttachmentsRequestSchema
+>;
+
+/** The media relation an attachment a person added is linked with. */
+export const ATTACHMENT_RELATION = 'attachment';

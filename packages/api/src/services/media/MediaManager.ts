@@ -19,6 +19,8 @@ export interface PersistMediaOptions {
   description?: string | null;
   /** The transaction to record it in; the manager's own connection otherwise. */
   db?: Kysely<Database>;
+  /** Copy rather than move, so the pending file survives a rolled-back transaction. */
+  copy?: boolean;
 }
 
 export class MediaManager {
@@ -82,21 +84,27 @@ export class MediaManager {
     const relativePath = path.join(relativeDir, filename);
     const fullPath = path.join(fullDir, filename);
 
-    await fs.rename(pendingPath, fullPath);
+    if (options.copy) await fs.copyFile(pendingPath, fullPath);
+    else await fs.rename(pendingPath, fullPath);
     const stats = await fs.stat(fullPath);
 
-    return (options.db ?? this.db)
-      .insertInto('media')
-      .values({
-        file_path: relativePath,
-        mime_type: options.mimeType ?? 'application/octet-stream',
-        file_size: stats.size,
-        metadata: options.metadata ?? {},
-        created_at: Math.floor(now.getTime() / 1000),
-        description: options.description ?? null,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    try {
+      return await (options.db ?? this.db)
+        .insertInto('media')
+        .values({
+          file_path: relativePath,
+          mime_type: options.mimeType ?? 'application/octet-stream',
+          file_size: stats.size,
+          metadata: options.metadata ?? {},
+          created_at: Math.floor(now.getTime() / 1000),
+          description: options.description ?? null,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+    } catch (error) {
+      await this.unlinkPersistedFile(relativePath);
+      throw error;
+    }
   }
 
   async linkMediaToEvent(

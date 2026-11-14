@@ -1,6 +1,7 @@
 import { Type, type Static } from '@fastify/type-provider-typebox';
 import { TimestampPrecisionSchema } from '../../eventTime.ts';
 import { getPaginatedResponseSchema } from './common.ts';
+import { ATTACHMENTS_PER_EVENT, NewAttachmentSchema } from './media.ts';
 import {
   EventDataSchema,
   EventTypeSchema,
@@ -155,6 +156,10 @@ export const PostEventRequestSchema = Type.Intersect([
     /** Omit to let `pet_id` speak: a pet if present, otherwise unresolved. */
     caused_by: Type.Optional(EventCauseSchema),
     attributed_by: Type.Optional(EventAttributionSourceSchema),
+    /** Held uploads to attach, committed with the event. */
+    attachments: Type.Optional(
+      Type.Array(NewAttachmentSchema, { maxItems: ATTACHMENTS_PER_EVENT }),
+    ),
     /** `note_updated_at` is never accepted from a client — the server stamps it. */
     note: Type.Optional(
       Type.Union([
