@@ -1,0 +1,42 @@
+/*
+ * The files on an event: a strip of tiles to open, then, while editing, one
+ * row per file with its title and a remove, and the block's own commit row.
+ */
+.event-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+
+  .event-attachments-picker {
+    display: none;
+  }
+
+  .event-attachments-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+
+  .event-attachments-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .event-attachments-row {
+    display: grid;
+    grid-template-columns: var(--control-height-lg) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .event-attachments-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-xs);
+  }
+}

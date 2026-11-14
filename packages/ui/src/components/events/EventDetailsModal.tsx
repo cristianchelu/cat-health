@@ -13,7 +13,11 @@ import {
   Trash2,
   Waves,
 } from 'lucide-react';
-import { type EventDataDTO, type GetEventListItemDTO } from 'shared';
+import {
+  ATTACHMENT_RELATION,
+  type EventDataDTO,
+  type GetEventListItemDTO,
+} from 'shared';
 
 import { getEventById } from '@/api/pets';
 import { reidentifyLitterboxVisits } from '@/api/devices';
@@ -58,6 +62,7 @@ import EventFacts from './EventFacts';
 import { buildEventFacts } from './buildEventFacts';
 import EventCorrectionBand from './EventCorrectionBand';
 import EventNoteField from './EventNoteField';
+import { EventAttachments } from './EventAttachments';
 import EventEditForm from './EventEditForm';
 import {
   canEditEvent,
@@ -143,6 +148,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
   const editBackRef = React.useRef<(() => boolean) | null>(null);
   const [isNoteDirty, setIsNoteDirty] = React.useState(false);
   const [isEditDirty, setIsEditDirty] = React.useState(false);
+  const [isAttachmentsDirty, setIsAttachmentsDirty] = React.useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = React.useState(false);
 
   /** Prefer React Query payload so the modal stays in sync after mutations (e.g. reanalyze) while `event` from parent state may be stale. */
@@ -201,24 +207,38 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
       setShowAdvanced(false);
       setIsNoteDirty(false);
       setIsEditDirty(false);
+      setIsAttachmentsDirty(false);
       setShowDiscardConfirm(false);
     }
   }
 
-  const hasMedia = Boolean(media?.length);
+  /* The stage draws what a device captured; what a person attached has its
+     own block below the note. */
+  const { deviceMedia, attachments } = React.useMemo(
+    () => ({
+      deviceMedia: (media ?? []).filter(
+        (m) => m.relation !== ATTACHMENT_RELATION,
+      ),
+      attachments: (media ?? []).filter(
+        (m) => m.relation === ATTACHMENT_RELATION,
+      ),
+    }),
+    [media],
+  );
+  const hasMedia = deviceMedia.length > 0;
 
   const { imageFrames, videoItems, hasTimelapse } = React.useMemo(() => {
-    if (!media?.length) {
+    if (!deviceMedia.length) {
       return { imageFrames: [], videoItems: [], hasTimelapse: false };
     }
 
-    const images = media.filter((m) => m.mime_type.startsWith('image/'));
-    const videos = media.filter((m) => m.mime_type.startsWith('video/'));
+    const images = deviceMedia.filter((m) => m.mime_type.startsWith('image/'));
+    const videos = deviceMedia.filter((m) => m.mime_type.startsWith('video/'));
     const timelapse =
       images.length > 1 || images.some((m) => m.relation === 'timelapse');
 
     return { imageFrames: images, videoItems: videos, hasTimelapse: timelapse };
-  }, [media]);
+  }, [deviceMedia]);
 
   const timelapseTimeline = React.useMemo(() => {
     const eventDurationSec = displayEvent
@@ -231,7 +251,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
      downloaded nor justify the menu entry that offers to. Non-null from here
      on means "there is a file to hand over". */
   const downloadMediaPath =
-    imageFrames[0]?.file_path || media?.[0]?.file_path || undefined;
+    imageFrames[0]?.file_path || deviceMedia[0]?.file_path || undefined;
 
   if (!shownEvent || !displayEvent) {
     return null;
@@ -321,7 +341,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
 
   /* An unsaved note or an unsaved correction: either is work a stray scrim
      tap must not throw away without asking. */
-  const canDiscardCleanly = !isNoteDirty && !isEditDirty;
+  const canDiscardCleanly = !isNoteDirty && !isEditDirty && !isAttachmentsDirty;
   const handleClose = () => {
     if (canDiscardCleanly) onClose();
     else setShowDiscardConfirm(true);
@@ -639,6 +659,12 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                   onSave={handleSaveNote}
                   onDirtyChange={setIsNoteDirty}
                 />
+
+                <EventAttachments
+                  eventId={displayEvent.id}
+                  attachments={attachments}
+                  onDirtyChange={setIsAttachmentsDirty}
+                />
               </div>
             </>
           )}
@@ -651,6 +677,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
           setShowDiscardConfirm(false);
           setIsNoteDirty(false);
           setIsEditDirty(false);
+          setIsAttachmentsDirty(false);
           onClose();
         }}
         onCancel={() => setShowDiscardConfirm(false)}

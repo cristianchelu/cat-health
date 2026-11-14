@@ -9,9 +9,11 @@ import {
   type GetEventMediaResponseDTO,
   type GetEventWithChildrenDTO,
   type PatchEventRequestDTO,
+  type PutEventAttachmentsRequestDTO,
 } from 'shared';
 import {
   analyzeLitterboxEvent,
+  putEventAttachments,
   updateEvent,
   deleteEvent,
   getVerifiedEventMedia,
@@ -144,6 +146,18 @@ export function useUpdateEvent() {
     onSuccess: (data) => {
       applyServerEventToEventCaches(queryClient, data);
       invalidateQueriesAfterEventPatch(queryClient, data);
+    },
+  });
+}
+
+/** Saves an event's whole attachment list; the answer is its media as they now stand. */
+export function useSaveEventAttachments(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PutEventAttachmentsRequestDTO) =>
+      putEventAttachments(eventId, input),
+    onSuccess: (media) => {
+      queryClient.setQueryData(['events', eventId, 'media'], media);
     },
   });
 }

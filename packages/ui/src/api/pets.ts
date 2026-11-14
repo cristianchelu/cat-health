@@ -1,4 +1,6 @@
 import type {
+  PostUploadResponseDTO,
+  PutEventAttachmentsRequestDTO,
   GetEventsResponseDTO,
   GetEventDTO,
   GetEventWithChildrenDTO,
@@ -153,6 +155,28 @@ export async function updateEvent(
 ) {
   const { data } = await apiClient.patch<GetEventDTO>(
     `/events/${eventId}`,
+    input,
+  );
+  return data;
+}
+
+/** Holds a file until the event it is attached to is saved. */
+export async function uploadAttachment(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await apiClient.post<PostUploadResponseDTO>(
+    '/uploads',
+    form,
+  );
+  return data;
+}
+
+export async function putEventAttachments(
+  eventId: number,
+  input: PutEventAttachmentsRequestDTO,
+) {
+  const { data } = await apiClient.put<GetEventMediaResponseDTO>(
+    `/events/${eventId}/attachments`,
     input,
   );
   return data;
