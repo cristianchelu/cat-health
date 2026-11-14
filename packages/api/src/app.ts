@@ -16,6 +16,7 @@ import eventRoutes from './routes/events.ts';
 import deviceRoutes from './routes/devices.ts';
 import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
+import uploadRoutes from './routes/uploads.ts';
 import type { DeviceIntegrationContext } from './services/devices/types.ts';
 import type { RecognitionService } from './services/recognition/RecognitionService.ts';
 import type { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
@@ -130,6 +131,11 @@ export async function buildApp({
   await fastify.register(fastifyStatic, {
     root: getMediaPath(),
     prefix: '/api/media/',
+    // People's uploads are served from here, so a file is only ever what its
+    // stored type says.
+    setHeaders(reply) {
+      reply.setHeader('X-Content-Type-Options', 'nosniff');
+    },
   });
 
   fastify.get('/api/healthcheck', async (_request, reply) => {
@@ -142,6 +148,7 @@ export async function buildApp({
   await fastify.register(deviceRoutes, { prefix: '/api/devices' });
   await fastify.register(foodRoutes, { prefix: '/api/foods' });
   await fastify.register(settingsRoutes, { prefix: '/api/settings' });
+  await fastify.register(uploadRoutes, { prefix: '/api/uploads' });
 
   return fastify;
 }

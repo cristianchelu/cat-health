@@ -13,6 +13,7 @@ import { EventBus } from './services/devices/EventBus.ts';
 import { IntegrationManager } from './services/devices/IntegrationManager.ts';
 import { loadAccountOverrides } from './services/devices/accountOverrides.ts';
 import { EventMediaCoordinator } from './services/media/EventMediaCoordinator.ts';
+import { pruneStagedUploads } from './services/media/stagedUploads.ts';
 import { RecognitionService } from './services/recognition/RecognitionService.ts';
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
 import { ESPHomeProvider } from './services/devices/providers/esphome/ESPHomeProvider.ts';
@@ -71,6 +72,10 @@ const recognitionService = new RecognitionService(db, eventBus);
 await recognitionService.initialize();
 
 const deviceControl = new DeviceControl({ context: integrationManager });
+
+// Files picked for an event that was never saved.
+await pruneStagedUploads();
+setInterval(() => void pruneStagedUploads(), 60 * 60 * 1000).unref();
 
 const app = await buildApp({
   db,
