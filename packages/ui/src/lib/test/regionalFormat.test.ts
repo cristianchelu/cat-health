@@ -6,6 +6,8 @@ import {
   formatDate,
   formatDateNumeric,
   formatDateTime,
+  formatEventTime,
+  formatEventTimeOfDay,
   formatNumber,
   formatTime,
   getRegionalFormatCacheSizesForTests,
@@ -85,5 +87,54 @@ describe('regionalFormat', () => {
     assert.equal(formatTime(invalid, prefs), '');
     assert.equal(formatDate(invalid, prefs), '');
     assert.equal(formatDateTime(invalid, prefs), '');
+  });
+});
+
+describe('formatEventTime', () => {
+  const labels = { dateUnknown: 'Date unknown', timeUnknown: 'Time unknown' };
+  const noon = new Date('2026-11-04T12:00:00Z');
+  const prefs = resolveRegionalPreferences(baseSettings(), 'UTC');
+
+  it('shows the date and time of an exact event', () => {
+    assert.equal(
+      formatEventTime(noon, null, prefs, labels),
+      formatDateTime(noon, prefs),
+    );
+  });
+
+  it('shows only the date of a day', () => {
+    assert.equal(
+      formatEventTime(noon, 'day', prefs, labels),
+      formatDate(noon, prefs),
+    );
+  });
+
+  it('shows the month and year of a month', () => {
+    assert.match(formatEventTime(noon, 'month', prefs, labels), /Nov.*2026/);
+  });
+
+  it('shows only the year of a year', () => {
+    assert.equal(formatEventTime(noon, 'year', prefs, labels), '2026');
+  });
+
+  it('says when the date is unknown', () => {
+    assert.equal(
+      formatEventTime(noon, 'unknown', prefs, labels),
+      'Date unknown',
+    );
+  });
+
+  it('shows the time of day where the day is already shown', () => {
+    assert.equal(
+      formatEventTimeOfDay(noon, null, prefs, labels),
+      formatTime(noon, prefs),
+    );
+  });
+
+  it('says a day has no time of day', () => {
+    assert.equal(
+      formatEventTimeOfDay(noon, 'day', prefs, labels),
+      'Time unknown',
+    );
   });
 });

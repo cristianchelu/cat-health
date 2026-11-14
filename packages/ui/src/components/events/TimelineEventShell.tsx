@@ -72,7 +72,7 @@ const TimelineEventShell = React.forwardRef<
     },
     ref,
   ) => {
-    const { formatTime } = useFormatters();
+    const { formatEventTimeOfDay } = useFormatters();
     return (
       <Timeline.Item
         ref={ref}
@@ -88,7 +88,10 @@ const TimelineEventShell = React.forwardRef<
         <Timeline.Content>
           <Timeline.Header>
             <Timeline.Timestamp>
-              {formatTime(new Date(event.timestamp))}
+              {formatEventTimeOfDay(
+                new Date(event.timestamp),
+                event.timestamp_precision,
+              )}
             </Timeline.Timestamp>
             {(value != null || valueAdornment) && (
               <Timeline.ValueGroup>

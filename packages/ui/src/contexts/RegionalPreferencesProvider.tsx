@@ -10,6 +10,8 @@ import {
   formatDate,
   formatDateNumeric,
   formatDateTime,
+  formatEventTime,
+  formatEventTimeOfDay,
   formatNumber,
   formatTime,
   getDateFnsLocale,
@@ -23,11 +25,21 @@ import {
 } from './RegionalPreferencesContext';
 
 function buildFormatters(prefs: ResolvedRegionalPreferences): Formatters {
+  // Read when called, so the words follow a language switch that lands after
+  // these formatters were built.
+  const eventTimeLabels = () => ({
+    dateUnknown: i18n.t('events.date_unknown'),
+    timeUnknown: i18n.t('events.time_unknown'),
+  });
   return {
     formatTime: (date) => formatTime(date, prefs),
     formatDate: (date, style) => formatDate(date, prefs, style),
     formatDateNumeric: (date) => formatDateNumeric(date, prefs),
     formatDateTime: (date) => formatDateTime(date, prefs),
+    formatEventTime: (date, precision) =>
+      formatEventTime(date, precision, prefs, eventTimeLabels()),
+    formatEventTimeOfDay: (date, precision) =>
+      formatEventTimeOfDay(date, precision, prefs, eventTimeLabels()),
     formatNumber: (value, options) => formatNumber(value, prefs, options),
     dateFnsLocale: getDateFnsLocale(prefs),
     weekOptions: getWeekOptions(prefs),

@@ -47,6 +47,8 @@
     "no_devices_found": "Nu s-au găsit dispozitive"
   },
   "events": {
+    "date_unknown": "Dată necunoscută",
+    "time_unknown": "Oră necunoscută",
     "device_connectivity_online": "Dispozitiv online",
     "device_connectivity_offline": "Dispozitiv offline",
     "device_connectivity_error": "Eroare dispozitiv",

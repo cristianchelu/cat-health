@@ -48,7 +48,7 @@ const EventAdvancedDetails: React.FC<EventAdvancedDetailsProps> = ({
   onBack,
 }) => {
   const { t } = useTranslation();
-  const { formatTime } = useFormatters();
+  const { formatEventTimeOfDay } = useFormatters();
 
   /*
    * What the page is of, said once under its name. The kind is the reading the
@@ -59,7 +59,11 @@ const EventAdvancedDetails: React.FC<EventAdvancedDetailsProps> = ({
     event.data.type === 'litterbox_use'
       ? t(ELIMINATION_LABEL_KEYS[event.data.elimination_type ?? 'unknown'])
       : t(EVENT_TITLE_KEYS[event.data.type]);
-  const subtitle = [kind, formatTime(new Date(event.timestamp)), deviceName]
+  const subtitle = [
+    kind,
+    formatEventTimeOfDay(new Date(event.timestamp), event.timestamp_precision),
+    deviceName,
+  ]
     .filter(Boolean)
     .join(' · ');
 

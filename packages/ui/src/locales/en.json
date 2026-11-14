@@ -47,6 +47,8 @@
     "no_devices_found": "No devices found"
   },
   "events": {
+    "date_unknown": "Date unknown",
+    "time_unknown": "Time unknown",
     "device_connectivity_online": "Device online",
     "device_connectivity_offline": "Device offline",
     "device_connectivity_error": "Device error",

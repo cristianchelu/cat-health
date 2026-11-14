@@ -104,7 +104,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatters();
+  const { formatEventTime } = useFormatters();
   const queryClient = useQueryClient();
   const { data: pets } = usePets();
   const { data: devices } = useDevices();
@@ -527,7 +527,10 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                     </DialogTitle>
                     <div className="event-details-meta">
                       <span>
-                        {formatDateTime(new Date(displayEvent.timestamp))}
+                        {formatEventTime(
+                          new Date(displayEvent.timestamp),
+                          displayEvent.timestamp_precision,
+                        )}
                       </span>
                       {device && <span>{device.name}</span>}
                     </div>

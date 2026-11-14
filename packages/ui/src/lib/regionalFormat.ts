@@ -1,6 +1,10 @@
 import { enUS, ro } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
-import type { DateFormat, ResolvedRegionalPreferences } from 'shared';
+import type {
+  DateFormat,
+  ResolvedRegionalPreferences,
+  TimestampPrecision,
+} from 'shared';
 
 export type DateDisplayStyle = 'short' | 'medium' | 'long';
 
@@ -213,6 +217,64 @@ export function formatDateTime(
     },
   );
   return formatter.format(date);
+}
+
+/** What an event shows for a time nobody knows, in the page's language. */
+export interface EventTimeLabels {
+  /** No date at all (`unknown` precision). */
+  dateUnknown: string;
+  /** A known day without a time of day (`day` precision). */
+  timeUnknown: string;
+}
+
+/**
+ * An event's time as exactly as it is known: date and time when exact, the
+ * date for a day, month and year for a month, the year for a year.
+ */
+export function formatEventTime(
+  date: Date,
+  precision: TimestampPrecision | null,
+  prefs: ResolvedRegionalPreferences,
+  labels: EventTimeLabels,
+): string {
+  switch (precision) {
+    case null:
+      return formatDateTime(date, prefs);
+    case 'day':
+      return formatDate(date, prefs);
+    case 'month':
+      return getDateTimeFormatter(
+        'month-year',
+        resolveDateFormatLocale(prefs),
+        {
+          month: 'short',
+          year: 'numeric',
+          timeZone: prefs.timezone,
+        },
+      ).format(date);
+    case 'year':
+      return getDateTimeFormatter('year', resolveDateFormatLocale(prefs), {
+        year: 'numeric',
+        timeZone: prefs.timezone,
+      }).format(date);
+    case 'unknown':
+      return labels.dateUnknown;
+  }
+}
+
+/**
+ * The same time where the day is already shown, as on a day's timeline: the
+ * time of day when exact, and `formatEventTime` when the day is all there is.
+ */
+export function formatEventTimeOfDay(
+  date: Date,
+  precision: TimestampPrecision | null,
+  prefs: ResolvedRegionalPreferences,
+  labels: EventTimeLabels,
+): string {
+  if (precision === null) return formatTime(date, prefs);
+  if (precision === 'day') return labels.timeUnknown;
+  return formatEventTime(date, precision, prefs, labels);
 }
 
 export function formatNumber(

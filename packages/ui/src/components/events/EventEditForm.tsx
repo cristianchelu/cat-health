@@ -150,7 +150,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
   onDirtyChange,
 }) => {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatters();
+  const { formatEventTime } = useFormatters();
   const { data: pets } = usePets();
   const { mutateAsync: updateEvent, isPending: isPatching } = useUpdateEvent();
 
@@ -482,7 +482,10 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
                 {t('event_details.edit_event_title')}
               </DialogTitle>
               <DialogDescription className="event-edit-subtitle">
-                {formatDateTime(new Date(event.timestamp))}
+                {formatEventTime(
+                  new Date(event.timestamp),
+                  event.timestamp_precision,
+                )}
               </DialogDescription>
             </div>
 
