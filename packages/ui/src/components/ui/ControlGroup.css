@@ -18,7 +18,8 @@
     &:focus,
     &:focus-visible,
     &:focus-within,
-    &[aria-pressed='true'] {
+    &[aria-pressed='true'],
+    &[aria-checked='true'] {
       /* Above the next segment's overlapping border (see margin below). */
       z-index: 2;
     }

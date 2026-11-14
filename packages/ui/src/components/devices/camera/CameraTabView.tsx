@@ -7,10 +7,10 @@ import {
   CardListContent,
   CardListItem,
 } from '@/components/ui/CardList';
-import { ControlGroup } from '@/components/ui/ControlGroup';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import { EmptyState } from '@/components/ui/PageState';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { FormShell } from '@/components/ui/form';
 import {
   CAMERA_ROTATION_OPTIONS,
@@ -284,31 +284,23 @@ const CameraTabView: React.FC<CameraTabViewProps> = ({
                     >
                       {copy.rotateLabel}
                     </span>
-                    <ControlGroup
+                    <SegmentedControl
                       className="camera-rotation-options"
-                      role="group"
                       aria-labelledby={rotationLabelId}
-                    >
-                      {CAMERA_ROTATION_OPTIONS.map((degrees) => {
-                        const active =
-                          normalizeCameraRotation(rotate) === degrees;
-                        return (
-                          <Button
-                            key={degrees}
-                            type="button"
-                            variant={active ? 'outline' : 'neutral'}
-                            size="sm"
-                            className="camera-rotation-option"
-                            aria-pressed={active}
-                            onClick={() => onRotateChange(degrees)}
-                            disabled={disabled}
-                          >
-                            <CameraOrientationIcon degrees={degrees} />
-                            <span>{degrees}°</span>
-                          </Button>
+                      options={CAMERA_ROTATION_OPTIONS.map((degrees) => ({
+                        value: String(degrees),
+                        label: `${degrees}°`,
+                        icon: <CameraOrientationIcon degrees={degrees} />,
+                      }))}
+                      value={String(normalizeCameraRotation(rotate))}
+                      onValueChange={(next) => {
+                        const degrees = CAMERA_ROTATION_OPTIONS.find(
+                          (option) => String(option) === next,
                         );
-                      })}
-                    </ControlGroup>
+                        if (degrees !== undefined) onRotateChange(degrees);
+                      }}
+                      disabled={disabled}
+                    />
                   </div>
                 </>
               )}

@@ -659,6 +659,38 @@ describe('EventDetailsModal', () => {
     assert.ok(screen.getByRole('menuitem', { name: 'Edit' }));
   });
 
+  it('moves a meal you logged to the day it happened, time unknown', async () => {
+    const user = userEvent.setup();
+    await renderModal(MANUAL_MEAL);
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    const form = screen.getByRole('dialog', { name: /Edit this event/ });
+
+    await user.click(
+      within(form).getByRole('checkbox', { name: 'Time unknown' }),
+    );
+    const date = within(form).getByLabelText('Date');
+    await user.clear(date);
+    await user.type(date, '2026-08-17');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => assert.equal(writes().length, 1));
+    const body = writes()[0].body as Record<string, unknown>;
+    assert.equal(body.timestamp_precision, 'day');
+    assert.match(String(body.timestamp), /^2026-08-17T/);
+  });
+
+  it('offers no time to correct on a reading a device took', async () => {
+    const user = userEvent.setup();
+    await renderModal(MICROCHIP_MEAL);
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    const form = screen.getByRole('dialog', { name: /Edit this event/ });
+    assert.equal(within(form).queryByLabelText('Date'), null);
+  });
+
   it('asks who it was when the matcher gave up', async () => {
     await renderModal(UNASSIGNED_WATER);
 

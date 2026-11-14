@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
+  EVENT_TIMESTAMP_PRECISIONS,
   NON_PET_CAUSES,
+  isStatedTime,
   overrideWaterAmount,
   parseLitterboxUseEliminationType,
   type EventCauseDTO,
@@ -54,6 +56,12 @@ import {
 import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
 import type { TranslationKey } from '@/lib/translationKey';
 import { offerablePets } from '@/lib/pets';
+import { EventTimeField } from './EventTimeField';
+import {
+  eventTimeDraftOf,
+  sameEventTime,
+  statedTimeOf,
+} from './eventTimeModel';
 import {
   gramsToKgInput,
   MAX_WEIGHT_G,
@@ -150,7 +158,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
   onDirtyChange,
 }) => {
   const { t } = useTranslation();
-  const { formatEventTime } = useFormatters();
+  const { formatEventTime, timezone } = useFormatters();
   const { data: pets } = usePets();
   const { mutateAsync: updateEvent, isPending: isPatching } = useUpdateEvent();
 
@@ -185,7 +193,16 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
   const baselineFoodId =
     event.data.type === 'food_intake' ? (event.data.food_id ?? null) : null;
 
+  /* Only a time a person stated can be corrected; a device's is measured. */
+  const canSetTime = isStatedTime(event.data.type, event.device_id);
+  const baselineTime = eventTimeDraftOf(
+    event.timestamp,
+    event.timestamp_precision,
+    timezone,
+  );
+
   const [attribution, setAttribution] = React.useState(baselineAttribution);
+  const [when, setWhen] = React.useState(baselineTime);
   const [eliminationType, setEliminationType] = React.useState(baselineType);
   const [straining, setStraining] = React.useState(baselineStraining);
   const [weightKg, setWeightKg] = React.useState(baselineWeight);
@@ -242,7 +259,10 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
      with nothing changed is deliberately not dirt: leaving loses only a
      ladder position, and a dialog crying "unsaved changes" over that would
      teach the warning to be ignored. */
+  const timeChanged = canSetTime && !sameEventTime(when, baselineTime);
+
   const isDirty =
+    timeChanged ||
     attributionChanged ||
     (isLitterbox &&
       (eliminationType !== baselineType || straining !== baselineStraining)) ||
@@ -366,6 +386,13 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
   const handleSave = async () => {
     setError(null);
     const grams = isLitterbox ? parseKgInput(weightKg) : null;
+    const statedTime = timeChanged
+      ? statedTimeOf(when, timezone, event.timestamp)
+      : undefined;
+    if (timeChanged && !statedTime) {
+      setError(t('event_details.edit_time_incomplete_error'));
+      return;
+    }
 
     try {
       // The data patch is built first and the weight saved second: both can
@@ -383,6 +410,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
         data: {
           ...(attributionChanged && attributionToPatch(nextAttribution)),
           ...(dataPatch && { data: dataPatch }),
+          ...statedTime,
           human_verified: true,
         },
       });
@@ -490,6 +518,25 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
             </div>
 
             <div className="event-edit-body">
+              {canSetTime && (
+                <EventTimeField
+                  value={when}
+                  onChange={setWhen}
+                  allowed={EVENT_TIMESTAMP_PRECISIONS[event.data.type]}
+                  labels={{
+                    field: t('event_details.edit_when_label'),
+                    date: t('event_details.edit_date_label'),
+                    time: t('event_details.edit_time_label'),
+                    timeUnknown: t('event_details.edit_time_unknown_label'),
+                    knownTo: t('event_details.edit_known_to_label'),
+                    day: t('event_details.edit_known_to_option_day'),
+                    month: t('event_details.edit_known_to_option_month'),
+                    year: t('event_details.edit_known_to_option_year'),
+                    unknown: t('event_details.edit_known_to_option_unknown'),
+                  }}
+                  disabled={isBusy}
+                />
+              )}
               <FormField label={t('event_details.edit_cat_label')}>
                 <AdaptiveSelect
                   value={attribution}

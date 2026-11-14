@@ -226,13 +226,13 @@ describe('CameraTabView', () => {
       />,
     );
 
-    const group = screen.getByRole('group', { name: 'Rotation' });
+    const group = screen.getByRole('radiogroup', { name: 'Rotation' });
     assert.ok(group);
 
-    const active = screen.getByRole('button', { name: '180°' });
-    assert.equal(active.getAttribute('aria-pressed'), 'true');
-    const ninety = screen.getByRole('button', { name: /^90°$/ });
-    assert.equal(ninety.getAttribute('aria-pressed'), 'false');
+    const active = screen.getByRole('radio', { name: '180°' });
+    assert.equal(active.getAttribute('aria-checked'), 'true');
+    const ninety = screen.getByRole('radio', { name: /^90°$/ });
+    assert.equal(ninety.getAttribute('aria-checked'), 'false');
 
     await user.click(ninety);
     assert.deepEqual(seen, [90]);
@@ -249,16 +249,14 @@ describe('CameraTabView', () => {
       />,
     );
 
-    const minusNinety = screen.getByRole('button', { name: /^-90°$/ });
-    assert.equal(minusNinety.getAttribute('aria-pressed'), 'true');
+    const minusNinety = screen.getByRole('radio', { name: /^-90°$/ });
+    assert.equal(minusNinety.getAttribute('aria-checked'), 'true');
     assert.equal(
       minusNinety.querySelector('svg')?.style.transform,
       'rotate(90deg)',
     );
     assert.equal(
-      screen
-        .getByRole('button', { name: /^90°$/ })
-        .getAttribute('aria-pressed'),
+      screen.getByRole('radio', { name: /^90°$/ }).getAttribute('aria-checked'),
       'false',
     );
   });

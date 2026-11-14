@@ -1,0 +1,10 @@
+.segmented-control {
+  /* Hugs its options rather than stretching across a form row. */
+  width: fit-content;
+  max-width: 100%;
+
+  > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
