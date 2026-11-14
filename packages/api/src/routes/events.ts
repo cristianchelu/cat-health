@@ -44,6 +44,8 @@ import {
 } from '../services/analytics/trendCoverage.ts';
 import { isBucketTracked } from '../services/analytics/analyticsCoverage.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
+import { eventAndDescendantIds } from '../services/events/eventTree.ts';
+import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
 import { checkTargetWrite } from '../services/nutrition/targetWriteGuard.ts';
 
 import type { EventCauseDTO, GetEventListItemDTO } from 'shared';
@@ -958,7 +960,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { eventId } = request.params;
-      const eventIdStr = String(eventId);
 
       const target = await db
         .selectFrom('event')
@@ -972,42 +973,15 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      const filesToUnlink: string[] = [];
-
-      await db.transaction().execute(async (trx) => {
-        const eventMedia = await trx
-          .selectFrom('media_link')
-          .innerJoin('media', 'media.id', 'media_link.media_id')
-          .select([
-            'media_link.media_id as media_id',
-            'media.file_path as file_path',
-          ])
-          .where('media_link.entity_type', '=', 'event')
-          .where('media_link.entity_id', '=', eventIdStr)
-          .execute();
-
-        await trx
-          .deleteFrom('media_link')
-          .where('entity_type', '=', 'event')
-          .where('entity_id', '=', eventIdStr)
-          .execute();
-
+      // The children go by cascade, so their media are released first.
+      const filesToUnlink = await db.transaction().execute(async (trx) => {
+        const eventIds = await eventAndDescendantIds(trx, eventId);
+        const files = await releaseEventMedia(trx, { eventIds });
         await trx
           .deleteFrom('event')
           .where('id', '=', eventId)
           .executeTakeFirstOrThrow();
-
-        for (const { media_id, file_path } of eventMedia) {
-          const otherLinks = await trx
-            .selectFrom('media_link')
-            .select(trx.fn.countAll().as('count'))
-            .where('media_id', '=', media_id)
-            .executeTakeFirst();
-          if (otherLinks && Number(otherLinks.count) === 0) {
-            await trx.deleteFrom('media').where('id', '=', media_id).execute();
-            if (file_path) filesToUnlink.push(file_path);
-          }
-        }
+        return files;
       });
 
       const mediaManager = new MediaManager(db);

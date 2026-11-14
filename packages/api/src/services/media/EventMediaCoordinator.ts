@@ -369,11 +369,10 @@ export class EventMediaCoordinator {
             ...(i === 0 ? { intervalSec, firstFrameDelaySec } : {}),
           };
 
-          const media = await this.mediaManager.persistMedia(
-            frame.path,
+          const media = await this.mediaManager.persistMedia(frame.path, {
             metadata,
-            'image/jpeg',
-          );
+            mimeType: 'image/jpeg',
+          });
           await this.mediaManager.linkMediaToEvent(media.id, eventId, relation);
           linkedMediaIds.push(media.id);
         }
@@ -448,8 +447,10 @@ export class EventMediaCoordinator {
       if (result.type === 'local') {
         const media = await this.mediaManager.persistMedia(
           result.pendingMedia.path,
-          result.pendingMedia.metadata,
-          result.mimeType,
+          {
+            metadata: result.pendingMedia.metadata,
+            mimeType: result.mimeType,
+          },
         );
         await this.mediaManager.linkMediaToEvent(
           media.id,

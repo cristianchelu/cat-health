@@ -12,6 +12,15 @@ export interface PendingMedia {
   cleanup: () => Promise<void>;
 }
 
+export interface PersistMediaOptions {
+  metadata?: MediaMetadata;
+  mimeType?: string;
+  /** A title for the file, shown where it is listed. */
+  description?: string | null;
+  /** The transaction to record it in; the manager's own connection otherwise. */
+  db?: Kysely<Database>;
+}
+
 export class MediaManager {
   private db: Kysely<Database>;
   private tempDir: string;
@@ -52,52 +61,51 @@ export class MediaManager {
     };
   }
 
-  async persistMedia(
-    pendingPath: string,
-    metadata: MediaMetadata = {},
-    mimeType: string = 'application/octet-stream',
-  ) {
-    // 1. Generate permanent path (YYYY/MM/DD/uuid.ext)
+  /**
+   * Moves a staged file into the media tree and records it, through `db` so a
+   * caller can do it inside its own transaction. Should that transaction fail,
+   * the caller removes the moved file with `unlinkPersistedFile`.
+   */
+  async persistMedia(pendingPath: string, options: PersistMediaOptions = {}) {
     const now = new Date();
     const year = now.getFullYear().toString();
     const month = (now.getMonth() + 1).toString().padStart(2, '0');
     const day = now.getDate().toString().padStart(2, '0');
     const ext = path.extname(pendingPath);
-    const uuid = crypto.randomUUID();
 
     const relativeDir = path.join(year, month, day);
     const fullDir = path.join(this.mediaDir, relativeDir);
     await fs.mkdir(fullDir, { recursive: true });
 
-    const filename = `${uuid}${ext}`;
+    const filename = `${crypto.randomUUID()}${ext}`;
+    // Relative to the media root, so the rows survive MEDIA_PATH moving.
+    const relativePath = path.join(relativeDir, filename);
     const fullPath = path.join(fullDir, filename);
 
-    // Store path relative to the media root, so it's portable if MEDIA_PATH changes location
-    const relativePath = path.join(relativeDir, filename);
-
-    // 2. Move file
     await fs.rename(pendingPath, fullPath);
     const stats = await fs.stat(fullPath);
 
-    // 3. Insert into DB
-    const result = await this.db
+    return (options.db ?? this.db)
       .insertInto('media')
       .values({
         file_path: relativePath,
-        mime_type: mimeType,
+        mime_type: options.mimeType ?? 'application/octet-stream',
         file_size: stats.size,
-        metadata: JSON.stringify(metadata) as unknown as MediaMetadata,
+        metadata: options.metadata ?? {},
         created_at: Math.floor(now.getTime() / 1000),
-        description: null,
+        description: options.description ?? null,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
-
-    return result;
   }
 
-  async linkMediaToEvent(mediaId: number, eventId: number, relation?: string) {
-    await this.db
+  async linkMediaToEvent(
+    mediaId: number,
+    eventId: number,
+    relation?: string,
+    db: Kysely<Database> = this.db,
+  ) {
+    await db
       .insertInto('media_link')
       .values({
         media_id: mediaId,
