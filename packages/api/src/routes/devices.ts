@@ -37,15 +37,17 @@ import { DEVICE_SIGNAL_KEYS, isRecord } from 'shared';
 import type { Device } from '../database/types/DeviceTable.ts';
 import type { ProviderAccount } from '../database/types/ProviderAccountTable.ts';
 import type {
-  DeviceSignal,
   DeviceType,
   GetDeviceResponseDTO,
   ProviderAccountDTO,
 } from 'shared';
 import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitterboxVisits.ts';
 import { getDepositsSinceScoop } from '../services/litterbox/depositsSinceScoop.ts';
-import { presenceSignals } from '../services/devices/presenceSignals.ts';
-import type { LiveControllerFailure } from '../services/devices/types.ts';
+import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
+import type {
+  DeviceController,
+  LiveControllerFailure,
+} from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
 import { isCamera } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
@@ -268,56 +270,37 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       status: device.status,
     };
 
-    const snapshot = await integrationManager
-      .getPresence()
-      .getSnapshot(device.id);
-    mapped.status = snapshot.status;
-    mapped.last_seen =
-      snapshot.lastSeenMs != null
-        ? new Date(snapshot.lastSeenMs).toISOString()
-        : null;
-
-    // A device nobody is dialling has no connectivity story: `status` and
-    // `last_seen` keep their last honest reading, but leaving `signals` to
-    // `presenceSignals` would dress that stale reading up as an OFFLINE alarm
-    // the user raised on themselves.
-    if (!isDeviceReachable(device)) {
-      mapped.signals = [];
-      return mapped;
-    }
-
-    const providerSignals: DeviceSignal[] = [];
-
-    try {
-      const controller = integrationManager.instantiateDeviceController({
-        ...device,
-        config: asConfigRecord(mapped.config),
-      });
-      if (includeState && controller?.getState) {
+    const readStateAndControls = (controller: DeviceController) => {
+      if (!includeState) return;
+      if (controller.getState) {
         mapped.state = controller.getState();
       }
-      if (includeState && controller && fastify.hasDecorator('deviceControl')) {
+      if (fastify.hasDecorator('deviceControl')) {
         mapped.controls = fastify.deviceControl.view(controller);
       }
-      if (controller?.getSignals) {
-        providerSignals.push(...controller.getSignals());
-      }
-    } catch (error) {
-      mapped.status = 'error';
-      fastify.log.error(
-        { err: error, deviceId: device.id },
-        'Failed to load device controller state',
-      );
-    }
+    };
 
-    mapped.signals = [
-      ...presenceSignals(
-        mapped.status,
-        snapshot.lastSeenMs != null ? new Date(snapshot.lastSeenMs) : null,
-        Date.now(),
-      ),
-      ...providerSignals,
-    ];
+    const reading = await collectDeviceSignals(device, {
+      presence: integrationManager.getPresence(),
+      getController: () =>
+        integrationManager.instantiateDeviceController({
+          ...device,
+          config: asConfigRecord(mapped.config),
+        }),
+      now: Date.now(),
+      readController: readStateAndControls,
+      onControllerError: (error) =>
+        fastify.log.error(
+          { err: error, deviceId: device.id },
+          'Failed to load device controller state',
+        ),
+    });
+    mapped.status = reading.status;
+    mapped.last_seen =
+      reading.lastSeenMs != null
+        ? new Date(reading.lastSeenMs).toISOString()
+        : null;
+    mapped.signals = reading.signals;
 
     return mapped;
   };
@@ -400,8 +383,8 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
    * the summed elimination weight standing in for the reading.
    */
   async function enrichLitterboxDeposits(devices: GetDeviceResponseDTO[]) {
-    // Runs after `mapDevice`, so it has to ask `isDeviceReachable` again: the
-    // signal list it appends to was emptied there for a reason.
+    // Runs after `mapDevice`, so it has to ask `isDeviceReachable` again:
+    // `collectDeviceSignals` left the list it appends to empty for a reason.
     const litterboxes = devices.filter(
       (d) => d.type === 'litterbox' && isDeviceReachable(d),
     );

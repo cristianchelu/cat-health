@@ -1,6 +1,4 @@
 import type { ExpressionBuilder, Kysely } from 'kysely';
-import { subDays } from 'date-fns';
-import { formatInTimeZone } from 'date-fns-tz';
 
 import {
   DeleteEventParamsSchema,
@@ -37,16 +35,12 @@ import type {
 import { MediaManager } from '../services/media/MediaManager.ts';
 import { reconcileFoodIntakeDerived } from '../services/food/enrichFoodIntake.ts';
 import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
-import { buildLitterboxTrendResult } from '../services/litterbox/litterboxAnalytics.ts';
+import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
 import {
   buildFoodTrends,
   buildWaterTrends,
 } from '../services/analytics/dailyMetricTrends.ts';
-import {
-  bucketsToUntrackedIntervals,
-  computeUntrackedBuckets,
-} from '../services/analytics/trendCoverage.ts';
-import { isBucketTracked } from '../services/analytics/analyticsCoverage.ts';
+import { loadWeightTrends } from '../services/analytics/weightTrends.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
 import { eventAndDescendantIds } from '../services/events/eventTree.ts';
 import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
@@ -177,53 +171,17 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         detail = false,
       } = request.query;
 
-      const startDate = new Date(startTime);
-      const endDate = new Date(endTime);
-
-      const [litterboxEvents, untrackedDayBuckets] = await Promise.all([
-        db
-          .selectFrom('event')
-          .selectAll()
-          .where('pet_id', '=', petId)
-          .where('type', '=', 'litterbox_use')
-          .where('timestamp', '>=', startDate)
-          .where('timestamp', '<=', endDate)
-          .orderBy('timestamp', 'asc')
-          .execute(),
-        computeUntrackedBuckets(db, {
-          petId,
-          deviceClass: 'litterbox',
-          range: { start: startDate, end: endDate },
-          resolution: 'day',
-          timezone,
-        }),
-      ]);
-
-      return buildLitterboxTrendResult({
-        visits: litterboxEvents.flatMap((event) => {
-          const data = parseStoredEventData(event.data);
-          if (data?.type !== 'litterbox_use') {
-            fastify.log.warn(
-              { eventId: event.id },
-              'Skipping invalid litterbox event in trends',
-            );
-            return [];
-          }
-          return [
-            {
-              id: event.id,
-              timestamp: event.timestamp,
-              device_id: event.device_id,
-              human_verified: event.human_verified,
-              data,
-            },
-          ];
-        }),
-        startTime: startDate,
-        endTime: endDate,
+      return loadLitterboxTrends(db, {
+        petId,
+        startTime: new Date(startTime),
+        endTime: new Date(endTime),
         timezone,
         includeDetails: detail,
-        untrackedDayBuckets,
+        onInvalidRow: (eventId) =>
+          fastify.log.warn(
+            { eventId },
+            'Skipping invalid litterbox event in trends',
+          ),
       });
     },
   );
@@ -243,71 +201,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { petId } = request.params;
       const { days = 30, timezone = 'UTC' } = request.query;
 
-      const rangeStart = days < 9999 ? subDays(new Date(), days) : new Date(0);
-      const rangeEnd = new Date();
-
-      let query = db
-        .selectFrom('event')
-        .selectAll()
-        .where('pet_id', '=', petId)
-        .where('type', '=', 'weight_measurement')
-        .orderBy('timestamp', 'asc');
-
-      if (days < 9999) {
-        query = query.where('timestamp', '>=', rangeStart);
-      }
-
-      const [weightEvents, untrackedDayBuckets, untrackedHourBuckets] =
-        await Promise.all([
-          query.execute(),
-          computeUntrackedBuckets(db, {
-            petId,
-            deviceClass: 'litterbox',
-            range: { start: rangeStart, end: rangeEnd },
-            resolution: 'day',
-            timezone,
-          }),
-          computeUntrackedBuckets(db, {
-            petId,
-            deviceClass: 'litterbox',
-            range: { start: rangeStart, end: rangeEnd },
-            resolution: 'hour',
-            timezone,
-          }),
-        ]);
-
-      const todayKey = formatInTimeZone(rangeEnd, timezone, 'yyyy-MM-dd');
-
-      const points = weightEvents.flatMap((event) => {
-        const data = parseStoredEventData(event.data);
-        if (data?.type !== 'weight_measurement') return [];
-        const date = formatInTimeZone(event.timestamp, timezone, 'yyyy-MM-dd');
-        return [
-          {
-            date,
-            weight: data.weight,
-            timestamp: event.timestamp.toISOString(),
-            tracked: isBucketTracked(date, untrackedDayBuckets),
-          },
-        ];
-      });
-
-      return {
-        points,
-        untrackedIntervals: bucketsToUntrackedIntervals(
-          untrackedHourBuckets,
-          'hour',
-          timezone,
-        ),
-        untrackedDayIntervals: bucketsToUntrackedIntervals(
-          untrackedDayBuckets,
-          'day',
-          timezone,
-        ),
-        rangeStart: rangeStart.toISOString(),
-        rangeEnd: rangeEnd.toISOString(),
-        todayTracked: isBucketTracked(todayKey, untrackedDayBuckets),
-      };
+      return loadWeightTrends(db, petId, days, timezone);
     },
   );
 

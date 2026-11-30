@@ -1,5 +1,6 @@
 import { addDays, startOfDay } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
+import type { Kysely } from 'kysely';
 import {
   LITTERBOX_SAMPLE_HZ,
   type LitterboxAnalysisStatePeriod,
@@ -7,6 +8,9 @@ import {
 } from 'shared';
 
 import { isBucketTracked } from '../analytics/analyticsCoverage.ts';
+import { computeUntrackedBuckets } from '../analytics/trendCoverage.ts';
+import type { Database } from '../../database/index.ts';
+import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 import type { LitterboxUseEventData } from '../../domain/events.ts';
 
 export interface LitterboxVisitRow {
@@ -356,4 +360,67 @@ export function buildLitterboxTrendResult(input: {
     lastPoop: lastPoop?.toISOString() ?? null,
     ...(input.includeDetails ? { analytics: createAnalytics(days) } : {}),
   };
+}
+
+/**
+ * A pet's litterbox visits between two instants, as `buildLitterboxTrendResult`
+ * reads them. A stored row that is not a litterbox visit is left out and named
+ * to `onInvalidRow`, so one corrupt row cannot take the whole range down.
+ */
+export async function loadLitterboxTrends(
+  db: Kysely<Database>,
+  options: {
+    petId: number;
+    startTime: Date;
+    endTime: Date;
+    timezone: string;
+    includeDetails: boolean;
+    onInvalidRow: (eventId: number) => void;
+  },
+): Promise<LitterboxTrendResult> {
+  const { petId, startTime, endTime, timezone, includeDetails, onInvalidRow } =
+    options;
+
+  const [litterboxEvents, untrackedDayBuckets] = await Promise.all([
+    db
+      .selectFrom('event')
+      .selectAll()
+      .where('pet_id', '=', petId)
+      .where('type', '=', 'litterbox_use')
+      .where('timestamp', '>=', startTime)
+      .where('timestamp', '<=', endTime)
+      .orderBy('timestamp', 'asc')
+      .execute(),
+    computeUntrackedBuckets(db, {
+      petId,
+      deviceClass: 'litterbox',
+      range: { start: startTime, end: endTime },
+      resolution: 'day',
+      timezone,
+    }),
+  ]);
+
+  return buildLitterboxTrendResult({
+    visits: litterboxEvents.flatMap((event) => {
+      const data = parseStoredEventData(event.data);
+      if (data?.type !== 'litterbox_use') {
+        onInvalidRow(event.id);
+        return [];
+      }
+      return [
+        {
+          id: event.id,
+          timestamp: event.timestamp,
+          device_id: event.device_id,
+          human_verified: event.human_verified,
+          data,
+        },
+      ];
+    }),
+    startTime,
+    endTime,
+    timezone,
+    includeDetails,
+    untrackedDayBuckets,
+  });
 }
