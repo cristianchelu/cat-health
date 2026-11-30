@@ -9,9 +9,19 @@ export interface FakeBrokerOptions {
   answer: (packet: IConnectPacket) => number;
 }
 
+export interface ReceivedPublish {
+  topic: string;
+  payload: Buffer;
+  retain: boolean;
+  qos: number;
+}
+
 export interface FakeBroker {
   url: string;
+  /** Every CONNECT, will included. */
   connects: IConnectPacket[];
+  /** Every PUBLISH a client sent, in arrival order. */
+  received: ReceivedPublish[];
   /** Topic filters from every SUBSCRIBE, in arrival order. */
   subscriptions: string[];
   /** Deliver a message to every connected client, subscribed or not. */
@@ -21,14 +31,16 @@ export interface FakeBroker {
 
 /**
  * Just enough MQTT 3.1.1 to accept or refuse a CONNECT, acknowledge a
- * SUBSCRIBE and push a PUBLISH. It does no topic matching: the client under
- * test hears whatever `publish` sends.
+ * SUBSCRIBE, push a PUBLISH and record the ones clients send. It does no topic
+ * matching, routing or will delivery: the client under test hears only what
+ * `publish` sends.
  */
 export async function startFakeBroker(
   options: FakeBrokerOptions,
 ): Promise<FakeBroker> {
   const connects: IConnectPacket[] = [];
   const subscriptions: string[] = [];
+  const received: ReceivedPublish[] = [];
   const sockets = new Set<net.Socket>();
 
   const server = net.createServer((socket) => {
@@ -58,6 +70,21 @@ export async function startFakeBroker(
             granted: subscribe.subscriptions.map((sub) => sub.qos),
           }),
         );
+      } else if (packet.cmd === 'publish') {
+        received.push({
+          topic: packet.topic,
+          payload: Buffer.from(packet.payload),
+          retain: packet.retain,
+          qos: packet.qos,
+        });
+        if (packet.qos === 1 && packet.messageId !== undefined) {
+          socket.write(
+            mqttPacket.generate({
+              cmd: 'puback',
+              messageId: packet.messageId,
+            }),
+          );
+        }
       } else if (packet.cmd === 'pingreq') {
         socket.write(mqttPacket.generate({ cmd: 'pingresp' }));
       }
@@ -72,6 +99,7 @@ export async function startFakeBroker(
   return {
     url: `mqtt://127.0.0.1:${address.port}`,
     connects,
+    received,
     subscriptions,
     publish: (topic, payload, retain = false) => {
       const packet = mqttPacket.generate({

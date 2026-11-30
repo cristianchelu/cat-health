@@ -9,6 +9,7 @@ import {
   isSecureMqttUrl,
   isValidMqttTopicPrefix,
   MQTT_DEFAULT_TOPIC_PREFIX,
+  MQTT_HUB_NODE,
   MqttAccountConfigSchema,
   parseMqttUrl,
   parseWithSchema,
@@ -39,6 +40,22 @@ export function parseMqttAccountConfig(
 
 export function topicPrefixOf(config: MqttAccountConfig): string {
   return config.topic_prefix ?? MQTT_DEFAULT_TOPIC_PREFIX;
+}
+
+/** Root of everything the app itself publishes on an account. */
+export function hubTopicRoot(config: MqttAccountConfig): string {
+  return `${topicPrefixOf(config)}/${MQTT_HUB_NODE}`;
+}
+
+export const MQTT_AVAILABILITY_ONLINE = 'online';
+export const MQTT_AVAILABILITY_OFFLINE = 'offline';
+
+/**
+ * Retained topic saying whether the app is connected. `offline` is also the
+ * connection's last-will, so a dropped socket reads the same as a shutdown.
+ */
+export function hubAvailabilityTopic(config: MqttAccountConfig): string {
+  return `${hubTopicRoot(config)}/availability`;
 }
 
 /**

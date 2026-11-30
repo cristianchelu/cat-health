@@ -17,20 +17,32 @@ import {
   buildMqttClientOptions,
   describeMqttConnectError,
   endClient,
+  hubAvailabilityTopic,
+  hubTopicRoot,
   isMqttCredentialsRefusal,
   mintMqttClientId,
+  MQTT_AVAILABILITY_OFFLINE,
+  MQTT_AVAILABILITY_ONLINE,
   parseMqttAccountConfig,
   topicPrefixOf,
 } from './mqttConnection.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
+const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
+
+export interface MqttPublishOptions {
+  retain?: boolean;
+  qos?: 0 | 1;
+}
+
 /**
  * Owns the one connection to a broker. Ingest, Home Assistant publishing and
  * the diagnostic-blob path all multiplex over it
- * (summaries/mqtt-integration-plan.md §5.2). Today it subscribes to the
- * account's topic prefix and republishes every message on the EventBus as
- * `mqtt.message`; it registers no devices yet.
+ * (summaries/mqtt-integration-plan.md §5.2). It subscribes to the account's
+ * topic prefix and republishes what devices send on the EventBus as
+ * `mqtt.message`, and publishes for the app under the prefix's hub node. It
+ * registers no devices yet.
  */
 export class MqttAccountManager implements AccountManager {
   readonly accountId: number;
@@ -40,6 +52,7 @@ export class MqttAccountManager implements AccountManager {
   private client: MqttClient | null = null;
   /** What the broker or the socket last said, for the close that follows it. */
   private lastFailure: unknown = null;
+  private readonly connectedListeners = new Set<() => void>();
 
   constructor(account: ProviderAccount, deps: AccountDeps) {
     this.accountId = account.id;
@@ -61,10 +74,18 @@ export class MqttAccountManager implements AccountManager {
    * reported through `deps.health`, whose backoff is the only retry.
    */
   async initialize(): Promise<void> {
+    const availability = hubAvailabilityTopic(this.config);
+    const ownTopics = `${hubTopicRoot(this.config)}/`;
     const client = mqtt.connect(
       this.config.url,
       buildMqttClientOptions(this.config, await this.ensureClientId(), {
         reconnectPeriod: 0,
+        will: {
+          topic: availability,
+          payload: MQTT_AVAILABILITY_OFFLINE,
+          qos: 1,
+          retain: true,
+        },
       }),
     );
     client.on('connect', () => {
@@ -72,6 +93,11 @@ export class MqttAccountManager implements AccountManager {
       this.deps.logger.log(
         `MQTT account ${this.accountId} connected to ${this.config.url}`,
       );
+      client.publish(availability, MQTT_AVAILABILITY_ONLINE, {
+        qos: 1,
+        retain: true,
+      });
+      for (const listener of this.connectedListeners) listener();
     });
     client.on('error', (error) => {
       this.lastFailure = error;
@@ -89,6 +115,8 @@ export class MqttAccountManager implements AccountManager {
       );
     });
     client.on('message', (topic, payload, packet) => {
+      // The prefix subscription echoes the app's own publishes back.
+      if (topic.startsWith(ownTopics)) return;
       const event: MqttMessageEvent = {
         accountId: this.accountId,
         topic,
@@ -108,10 +136,69 @@ export class MqttAccountManager implements AccountManager {
     this.client = client;
   }
 
+  /**
+   * The will only speaks for a connection that drops, so a shutdown says
+   * `offline` itself before hanging up.
+   */
   async shutdown(): Promise<void> {
     const client = this.client;
     this.client = null;
-    if (client) await endClient(client);
+    this.connectedListeners.clear();
+    if (!client) return;
+    if (client.connected) await this.announceOffline(client);
+    await endClient(client);
+  }
+
+  /**
+   * Waits for the broker's acknowledgement, because the forced close that
+   * follows drops whatever is still in the socket. Bounded: a broker that has
+   * stopped answering sends the will instead.
+   */
+  private async announceOffline(client: MqttClient): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const gaveUp = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, OFFLINE_ANNOUNCE_TIMEOUT_MS);
+    });
+    const acknowledged = client
+      .publishAsync(
+        hubAvailabilityTopic(this.config),
+        MQTT_AVAILABILITY_OFFLINE,
+        { qos: 1, retain: true },
+      )
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+    await Promise.race([acknowledged, gaveUp]);
+    clearTimeout(timer);
+  }
+
+  /** Rejects while the broker is not connected; nothing is queued for later. */
+  async publish(
+    topic: string,
+    payload: string | Buffer,
+    options: MqttPublishOptions = {},
+  ): Promise<void> {
+    const client = this.client;
+    if (!client?.connected) {
+      throw new Error(`MQTT account ${this.accountId} is not connected`);
+    }
+    await client.publishAsync(topic, payload, {
+      qos: options.qos ?? 0,
+      retain: options.retain ?? false,
+    });
+  }
+
+  /**
+   * Runs `listener` once the broker has acknowledged the connection, at once
+   * when it already has. Returns the unsubscribe.
+   */
+  onConnected(listener: () => void): () => void {
+    this.connectedListeners.add(listener);
+    if (this.client?.connected) listener();
+    return () => {
+      this.connectedListeners.delete(listener);
+    };
   }
 
   /** The user's fixed id when they set one; otherwise the one minted for this account. */

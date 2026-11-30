@@ -41,6 +41,13 @@ export type MqttAccountConfig = Static<typeof MqttAccountConfigSchema>;
 export const MQTT_DEFAULT_TOPIC_PREFIX = 'cathealth';
 
 /**
+ * The topic level under an account's prefix that belongs to the app itself:
+ * its availability and everything else it publishes. No device takes it as a
+ * node name.
+ */
+export const MQTT_HUB_NODE = 'hub';
+
+/**
  * A prefix the account may subscribe to. Plain topic levels only, and never
  * Home Assistant's own discovery root: a real HA broker carries hundreds of
  * unrelated devices there, and once the app publishes discovery itself it
