@@ -3,11 +3,7 @@ import { isDeviceStatusEventType } from '../../domain/events.ts';
 import type { Database } from '../../database/index.ts';
 import type { DeviceCameraConfig } from '../../database/types/DeviceCameraTable.ts';
 import type { EventType } from 'shared';
-import type {
-  Camera,
-  DeviceDirectory,
-  RecordingSource,
-} from '../devices/types.ts';
+import type { DeviceDirectory, RecordingSource } from '../devices/types.ts';
 import type {
   EventBus,
   ActivityStartEvent,
@@ -16,19 +12,18 @@ import type {
   DeviceMediaReadyEvent,
 } from '../devices/EventBus.ts';
 import type { MediaManager } from './MediaManager.ts';
-import type { PendingMedia } from './MediaManager.ts';
+import { SnapshotCapture, type SnapshotSchedule } from './SnapshotCapture.ts';
 
-const PENDING_TTL_MS = 5 * 60 * 1000; // 5 minutes
+/** How long a finished capture's frames wait for the event that claims them. */
+export const PENDING_TTL_MS = 5 * 60 * 1000;
 
-interface PendingDeviceMedia {
-  frames: PendingMedia[];
-  intervalSec: number;
-  firstFrameDelaySec: number;
-  intervalId?: ReturnType<typeof setInterval>;
-  firstFrameTimeoutId?: ReturnType<typeof setTimeout>;
-  ttlTimer?: ReturnType<typeof setTimeout>;
-  captureInFlight?: Promise<void>;
-  active: boolean;
+/** An activity still being captured after this long is taken to have ended. */
+export const MAX_CAPTURE_MS = 10 * 60 * 1000;
+
+interface TrackedCapture {
+  capture: SnapshotCapture;
+  /** Fires `hold` while the capture runs, then discards it once it is held. */
+  deadline: ReturnType<typeof setTimeout>;
 }
 
 function getEventEndTime(event: DeviceEvent): Date {
@@ -51,8 +46,8 @@ export class EventMediaCoordinator {
   private eventBus: EventBus;
   private mediaManager: MediaManager;
   private directory: DeviceDirectory;
-  private pendingByDevice = new Map<number, PendingDeviceMedia>();
-  /** In-flight activity.start setup work; `handleDeviceEvent` awaits this so pending is populated. */
+  private captures = new Map<number, TrackedCapture>();
+  /** In-flight activity.start setup work; `handleDeviceEvent` awaits this so the capture is tracked. */
   private snapshotWorkByDevice = new Map<number, Promise<void>>();
   private recordingTimeouts = new Set<ReturnType<typeof setTimeout>>();
   private onActivityStartBound: (event: ActivityStartEvent) => void;
@@ -106,40 +101,52 @@ export class EventMediaCoordinator {
       clearTimeout(id);
     }
     this.recordingTimeouts.clear();
-    for (const pending of this.pendingByDevice.values()) {
-      this.stopCaptureLoop(pending);
-      if (pending.ttlTimer) clearTimeout(pending.ttlTimer);
-      this.cleanupPendingFrames(pending).catch(() => {});
-    }
-    this.pendingByDevice.clear();
+    await Promise.all(
+      [...this.captures.keys()].map((deviceId) =>
+        this.take(deviceId)?.discard(),
+      ),
+    );
     this.snapshotWorkByDevice.clear();
   }
 
-  private stopCaptureLoop(pending: PendingDeviceMedia): void {
-    if (pending.intervalId) {
-      clearInterval(pending.intervalId);
-      pending.intervalId = undefined;
-    }
-    if (pending.firstFrameTimeoutId) {
-      clearTimeout(pending.firstFrameTimeoutId);
-      pending.firstFrameTimeoutId = undefined;
-    }
-    pending.active = false;
+  /**
+   * Puts a running capture in the device's slot and discards the one it
+   * replaces. The swap is synchronous, so two activities starting together
+   * cannot both find the slot empty and leave one capture untracked.
+   */
+  private track(deviceId: number, capture: SnapshotCapture): void {
+    void this.take(deviceId)?.discard();
+    this.captures.set(deviceId, {
+      capture,
+      deadline: setTimeout(() => this.hold(deviceId), MAX_CAPTURE_MS),
+    });
   }
 
-  private async cleanupPendingFrames(
-    pending: PendingDeviceMedia,
-  ): Promise<void> {
-    await Promise.all(pending.frames.map((f) => f.cleanup().catch(() => {})));
-    pending.frames = [];
+  /**
+   * Removes the device's capture and stops it. Nothing else takes a capture
+   * out of the map, so none can leave it with its loop still running.
+   */
+  private take(deviceId: number): SnapshotCapture | undefined {
+    const tracked = this.captures.get(deviceId);
+    if (!tracked) return undefined;
+
+    this.captures.delete(deviceId);
+    clearTimeout(tracked.deadline);
+    tracked.capture.stop();
+    return tracked.capture;
   }
 
-  private async awaitPendingCaptures(deviceId: number): Promise<void> {
-    const setupWork = this.snapshotWorkByDevice.get(deviceId);
-    if (setupWork) await setupWork;
+  /** Stops the device's capture and keeps its frames for PENDING_TTL_MS. */
+  private hold(deviceId: number): void {
+    const tracked = this.captures.get(deviceId);
+    if (!tracked) return;
 
-    const pending = this.pendingByDevice.get(deviceId);
-    if (pending?.captureInFlight) await pending.captureInFlight;
+    tracked.capture.stop();
+    clearTimeout(tracked.deadline);
+    tracked.deadline = setTimeout(
+      () => void this.take(deviceId)?.discard(),
+      PENDING_TTL_MS,
+    );
   }
 
   private beginTrackedSnapshotWork(
@@ -172,20 +179,6 @@ export class EventMediaCoordinator {
     };
   }
 
-  private schedulePendingCleanup(deviceId: number): void {
-    const pending = this.pendingByDevice.get(deviceId);
-    if (!pending) return;
-
-    if (pending.ttlTimer) clearTimeout(pending.ttlTimer);
-
-    pending.ttlTimer = setTimeout(() => {
-      const current = this.pendingByDevice.get(deviceId);
-      if (!current) return;
-      this.pendingByDevice.delete(deviceId);
-      this.cleanupPendingFrames(current).catch(() => {});
-    }, PENDING_TTL_MS);
-  }
-
   private onActivityStart(event: ActivityStartEvent): void {
     this.beginTrackedSnapshotWork(
       event.deviceId,
@@ -194,16 +187,12 @@ export class EventMediaCoordinator {
   }
 
   private onActivityEnd(event: ActivityEndEvent): void {
-    const pending = this.pendingByDevice.get(event.deviceId);
-    if (!pending) return;
-
-    this.stopCaptureLoop(pending);
-    this.schedulePendingCleanup(event.deviceId);
+    this.hold(event.deviceId);
   }
 
   /**
    * Runs the activity.start snapshot pipeline. Returned promise is tracked so
-   * `handleDeviceEvent` can await it before reading `pendingByDevice`.
+   * `handleDeviceEvent` can await it before taking the capture.
    */
   private async startActivityCapture(
     deviceId: number,
@@ -218,87 +207,23 @@ export class EventMediaCoordinator {
     const camera = await this.directory.getLinkedCamera(deviceId);
     if (!camera) return;
 
-    const existing = this.pendingByDevice.get(deviceId);
-    if (existing) {
-      this.stopCaptureLoop(existing);
-      if (existing.ttlTimer) clearTimeout(existing.ttlTimer);
-      await this.cleanupPendingFrames(existing);
-    }
-
     const transforms = getSnapshotTransforms(link.config);
-    const intervalSec = link.config?.snapshot?.intervalSec ?? 0;
-    const firstFrameDelaySec = link.config?.snapshot?.firstFrameDelaySec ?? 0;
-
-    const pending: PendingDeviceMedia = {
-      frames: [],
-      active: true,
-      intervalSec,
-      firstFrameDelaySec,
+    const schedule: SnapshotSchedule = {
+      intervalSec: link.config?.snapshot?.intervalSec ?? 0,
+      firstFrameDelaySec: link.config?.snapshot?.firstFrameDelaySec ?? 0,
     };
-    this.pendingByDevice.set(deviceId, pending);
-
-    const firstFrameDelayMs = Math.max(0, firstFrameDelaySec) * 1000;
-
-    const captureTick = () => {
-      if (!pending.active) return;
-      void this.captureFrame(deviceId, camera, new Date(), transforms, pending);
-    };
-
-    if (intervalSec > 0) {
-      pending.firstFrameTimeoutId = setTimeout(() => {
-        pending.firstFrameTimeoutId = undefined;
-        if (!pending.active) return;
-        captureTick();
-        pending.intervalId = setInterval(captureTick, intervalSec * 1000);
-      }, firstFrameDelayMs);
-    } else {
-      pending.firstFrameTimeoutId = setTimeout(() => {
-        pending.firstFrameTimeoutId = undefined;
-        if (!pending.active) return;
-        void this.captureFrame(
-          deviceId,
-          camera,
-          timestamp,
-          transforms,
-          pending,
-        );
-      }, firstFrameDelayMs);
-    }
-  }
-
-  private async captureFrame(
-    deviceId: number,
-    camera: Camera,
-    timestamp: Date,
-    transforms: ReturnType<typeof getSnapshotTransforms>,
-    pending: PendingDeviceMedia,
-  ): Promise<void> {
-    if (pending.captureInFlight) return;
-
-    const work = (async () => {
-      const snapshot = await camera.captureSnapshot({
-        timestamp,
-        crop: transforms?.crop,
-        rotate: transforms?.rotate,
-      });
-      if (snapshot) {
-        pending.frames.push(snapshot);
-      }
-    })();
-
-    pending.captureInFlight = work;
-    await work
-      .finally(() => {
-        if (pending.captureInFlight === work) {
-          pending.captureInFlight = undefined;
-        }
-      })
-      .catch((err) => {
-        console.error(
-          `[EventMediaCoordinator] captureFrame error for device ${deviceId}:`,
-          err,
-        );
-      });
+    const capture = new SnapshotCapture(
+      () =>
+        camera.captureSnapshot({
+          // A lone frame carries the activity's start, a timelapse frame its
+          // own moment.
+          timestamp: schedule.intervalSec > 0 ? new Date() : timestamp,
+          ...transforms,
+        }),
+      schedule,
+    );
+    capture.start();
+    this.track(deviceId, capture);
   }
 
   private onDeviceEvent(event: DeviceEvent): void {
@@ -323,6 +248,49 @@ export class EventMediaCoordinator {
     this.eventBus.publish('device.event.media_ready', mediaReadyEvent);
   }
 
+  /** Moves a capture's frames into the media tree as the event's snapshots. */
+  private async linkFrames(
+    event: DeviceEvent,
+    capture: SnapshotCapture,
+  ): Promise<void> {
+    const { intervalSec, firstFrameDelaySec } = capture.schedule;
+    const linkedMediaIds: number[] = [];
+    try {
+      for (const [i, frame] of capture.frames.entries()) {
+        const relation = i === 0 ? 'snapshot' : 'timelapse';
+        const captureOffsetSec =
+          firstFrameDelaySec + i * (intervalSec > 0 ? intervalSec : 0);
+        const metadata = {
+          ...frame.metadata,
+          frameIndex: i,
+          captureOffsetSec,
+          ...(i === 0 ? { intervalSec, firstFrameDelaySec } : {}),
+        };
+
+        const media = await this.mediaManager.persistMedia(frame.path, {
+          metadata,
+          mimeType: 'image/jpeg',
+        });
+        await this.mediaManager.linkMediaToEvent(
+          media.id,
+          event.eventId,
+          relation,
+        );
+        linkedMediaIds.push(media.id);
+      }
+
+      if (linkedMediaIds.length > 0) {
+        this.publishMediaReady(event, linkedMediaIds);
+      }
+    } catch (err) {
+      console.error(
+        '[EventMediaCoordinator] Failed to persist snapshot frames:',
+        err,
+      );
+      await capture.discard();
+    }
+  }
+
   private async handleDeviceEvent(event: DeviceEvent): Promise<void> {
     if (isDeviceStatusEventType(event.type)) {
       return;
@@ -330,69 +298,26 @@ export class EventMediaCoordinator {
 
     const { deviceId, eventId, timestamp } = event;
 
-    const pending = this.pendingByDevice.get(deviceId);
-    if (pending) {
-      this.stopCaptureLoop(pending);
+    // A capture already in place is the event's own. With none there, an
+    // activity that began just before the event may still be setting one up.
+    let capture = this.take(deviceId);
+    if (!capture) {
+      await this.snapshotWorkByDevice.get(deviceId);
+      capture = this.take(deviceId);
     }
-
-    await this.awaitPendingCaptures(deviceId);
+    await capture?.settled();
 
     const link = await this.getLinkConfig(deviceId);
-    if (!link) return;
+    const acquisitionTypes = link?.config?.acquisitionTypes ?? ['snapshot'];
 
-    const acquisitionTypes = link.config?.acquisitionTypes ?? ['snapshot'];
-
-    const resolvedPending = this.pendingByDevice.get(deviceId);
-    if (resolvedPending?.ttlTimer) {
-      clearTimeout(resolvedPending.ttlTimer);
-      resolvedPending.ttlTimer = undefined;
-    }
-    this.pendingByDevice.delete(deviceId);
-
-    if (
-      resolvedPending &&
-      resolvedPending.frames.length > 0 &&
-      acquisitionTypes.includes('snapshot')
-    ) {
-      const linkedMediaIds: number[] = [];
-      try {
-        for (let i = 0; i < resolvedPending.frames.length; i++) {
-          const frame = resolvedPending.frames[i];
-          const relation = i === 0 ? 'snapshot' : 'timelapse';
-          const { intervalSec, firstFrameDelaySec } = resolvedPending;
-          const captureOffsetSec =
-            firstFrameDelaySec + i * (intervalSec > 0 ? intervalSec : 0);
-          const metadata = {
-            ...frame.metadata,
-            frameIndex: i,
-            captureOffsetSec,
-            ...(i === 0 ? { intervalSec, firstFrameDelaySec } : {}),
-          };
-
-          const media = await this.mediaManager.persistMedia(frame.path, {
-            metadata,
-            mimeType: 'image/jpeg',
-          });
-          await this.mediaManager.linkMediaToEvent(media.id, eventId, relation);
-          linkedMediaIds.push(media.id);
-        }
-
-        if (linkedMediaIds.length > 0) {
-          this.publishMediaReady(event, linkedMediaIds);
-        }
-      } catch (err) {
-        console.error(
-          '[EventMediaCoordinator] Failed to persist snapshot frames:',
-          err,
-        );
-        await this.cleanupPendingFrames(resolvedPending).catch(() => {});
-      }
-    } else if (resolvedPending) {
-      await this.cleanupPendingFrames(resolvedPending).catch(() => {});
+    if (capture && link && acquisitionTypes.includes('snapshot')) {
+      await this.linkFrames(event, capture);
+    } else {
+      await capture?.discard();
     }
 
     // Schedule recording fetch (with delay)
-    if (!acquisitionTypes.includes('recording')) return;
+    if (!link || !acquisitionTypes.includes('recording')) return;
 
     const cameraController = await this.directory.instantiateController(
       link.cameraId,
