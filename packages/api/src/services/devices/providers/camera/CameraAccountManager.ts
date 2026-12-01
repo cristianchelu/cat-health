@@ -88,6 +88,7 @@ export class CameraAccountManager implements AccountManager {
       if (!result) {
         throw new Error('Failed to capture snapshot from URL');
       }
+      await result.cleanup();
     } catch (error) {
       throw new Error(
         `Failed to validate snapshot URL: ${error instanceof Error ? error.message : String(error)}`,
