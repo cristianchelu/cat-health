@@ -13,6 +13,18 @@ export const ProviderCapabilitiesSchema = Type.Object({
    * can offer this without registering any device of its own.
    */
   supports_recognition: Type.Optional(Type.Boolean()),
+  /**
+   * The provider's accounts are broker connections other accounts may publish
+   * over. An account that needs a broker offers the ones whose provider says
+   * this, whatever that provider is called.
+   */
+  offers_mqtt_transport: Type.Optional(Type.Boolean()),
+  /**
+   * The provider's accounts send the household somewhere else. They carry a
+   * `PublishingSelection` in their config and answer the account's
+   * `publishing` action.
+   */
+  supports_publishing: Type.Optional(Type.Boolean()),
 });
 export type ProviderCapabilities = Static<typeof ProviderCapabilitiesSchema>;
 
