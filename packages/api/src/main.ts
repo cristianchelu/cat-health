@@ -85,6 +85,7 @@ const app = await buildApp({
   recognitionService,
   cameraPreview,
   deviceControl,
+  eventBus,
 });
 
 if (!isDev) {

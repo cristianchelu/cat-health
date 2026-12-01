@@ -17,6 +17,10 @@ import deviceRoutes from './routes/devices.ts';
 import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
 import uploadRoutes from './routes/uploads.ts';
+import type {
+  EventBus,
+  RecordChangedEvent,
+} from './services/devices/EventBus.ts';
 import type { DeviceIntegrationContext } from './services/devices/types.ts';
 import type { RecognitionService } from './services/recognition/RecognitionService.ts';
 import type { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
@@ -38,8 +42,12 @@ export interface BuildAppOptions {
   recognitionService?: RecognitionService;
   cameraPreview?: CameraPreviewService;
   deviceControl?: DeviceControl;
+  /** Told about every successful write, as `record.changed`. */
+  eventBus?: EventBus;
   logger?: boolean;
 }
+
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function getCorsAllowedOrigins(): Set<string> {
   const raw = process.env.CORS_ALLOWED_ORIGINS;
@@ -58,6 +66,7 @@ export async function buildApp({
   recognitionService,
   cameraPreview,
   deviceControl,
+  eventBus,
   logger = true,
 }: BuildAppOptions) {
   const fastify = Fastify({
@@ -77,6 +86,15 @@ export async function buildApp({
   }
   if (deviceControl) {
     fastify.decorate('deviceControl', deviceControl);
+  }
+  if (eventBus) {
+    // One hook and not an emit per handler: a route added later is covered
+    // without knowing that anything listens.
+    fastify.addHook('onResponse', async (request, reply) => {
+      if (READ_METHODS.has(request.method) || reply.statusCode >= 400) return;
+      const event: RecordChangedEvent = { timestamp: new Date() };
+      eventBus.publish('record.changed', event);
+    });
   }
 
   const corsAllowedOrigins = getCorsAllowedOrigins();

@@ -40,6 +40,15 @@ export interface MqttMessageEvent {
   retain: boolean;
 }
 
+/**
+ * A write made through the API has succeeded, published as `record.changed`.
+ * It says nothing about what changed: whoever mirrors the household elsewhere
+ * rebuilds what it sends and compares.
+ */
+export interface RecordChangedEvent {
+  timestamp: Date;
+}
+
 export class EventBus extends EventEmitter {
   publish(topic: string, event: unknown) {
     this.emit(topic, event);
