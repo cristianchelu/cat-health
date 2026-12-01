@@ -15,8 +15,8 @@ export const PET_FACT_GROUPS = [
 ] as const;
 export type PetFactGroup = (typeof PET_FACT_GROUPS)[number];
 
-export const PetFactGroupSchema = Type.Union(
-  PET_FACT_GROUPS.map((group) => Type.Literal(group)),
+export const PetFactGroupSchema = Type.Unsafe<PetFactGroup>(
+  Type.Union(PET_FACT_GROUPS.map((group) => Type.Literal(group))),
 );
 
 /**

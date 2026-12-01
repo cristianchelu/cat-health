@@ -8,6 +8,7 @@ import { InferenceAccountManager } from './InferenceAccountManager.ts';
 
 export class InferenceProvider implements DeviceProvider {
   readonly name = 'inference';
+  readonly category = 'service';
   readonly internal = false; // User-visible in provider list
   /*
    * No device types at all: an inference account is a credential the app bills

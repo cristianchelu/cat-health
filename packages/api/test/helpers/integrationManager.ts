@@ -40,6 +40,7 @@ function inertProvider(
 ): DeviceProvider {
   return {
     name,
+    category: 'devices',
     capabilities: {
       supports_discovery: false,
       allows_direct_registration: true,

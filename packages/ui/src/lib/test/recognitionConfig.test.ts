@@ -276,11 +276,13 @@ const PROVIDERS: ProviderInfoDTO[] = [
   {
     name: 'inference',
     internal: false,
+    category: 'service',
     capabilities: { supported_device_types: [], supports_recognition: true },
   },
   {
     name: 'esphome',
     internal: true,
+    category: 'devices',
     capabilities: { supported_device_types: ['litterbox'] },
   },
 ];

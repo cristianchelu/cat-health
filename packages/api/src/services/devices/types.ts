@@ -7,6 +7,7 @@ import type {
   GetProviderRemotePetsResponseDTO,
   ProviderAccountHealthDTO,
   ProviderCapabilities,
+  ProviderCategory,
 } from 'shared';
 import type { Database } from '../../database/index.ts';
 import type { Device } from '../../database/types/DeviceTable.ts';
@@ -197,6 +198,7 @@ export interface AccountManager {
 export interface DeviceProvider {
   readonly name: string;
   readonly internal?: boolean;
+  readonly category: ProviderCategory;
   readonly capabilities: ProviderCapabilities;
   /** Backoff for this provider's accounts; `DEFAULT_RETRY_POLICY` when absent. */
   readonly retryPolicy?: RetryPolicy;
@@ -250,6 +252,7 @@ export interface DeviceProvider {
 export type ProviderListing = {
   name: string;
   internal: boolean;
+  category: ProviderCategory;
   capabilities: ProviderCapabilities;
 };
 

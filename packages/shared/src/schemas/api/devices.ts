@@ -1,6 +1,9 @@
 import { Type, type Static } from '@fastify/type-provider-typebox';
 import { DeviceTypeSchema } from '../../constants/devices.ts';
-import { ProviderCapabilitiesSchema } from './integrations.ts';
+import {
+  ProviderCapabilitiesSchema,
+  ProviderCategorySchema,
+} from './integrations.ts';
 import {
   DeviceRecognitionConfigSchema,
   DeviceRecognitionLinkSchema,
@@ -61,6 +64,7 @@ export type EntityDTO = Static<typeof EntitySchema>;
 export const ProviderInfoSchema = Type.Object({
   name: Type.String(),
   internal: Type.Boolean(),
+  category: ProviderCategorySchema,
   capabilities: ProviderCapabilitiesSchema,
 });
 export type ProviderInfoDTO = Static<typeof ProviderInfoSchema>;

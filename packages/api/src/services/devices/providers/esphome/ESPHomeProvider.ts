@@ -9,6 +9,7 @@ import { ESPHomeAccountManager } from './ESPHomeAccountManager.ts';
 
 export class ESPHomeProvider implements DeviceProvider {
   readonly name = 'esphome';
+  readonly category = 'devices';
   readonly internal = true;
   readonly capabilities: ProviderCapabilities = {
     supports_discovery: true,

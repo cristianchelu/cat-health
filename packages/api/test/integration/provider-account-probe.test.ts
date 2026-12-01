@@ -23,6 +23,7 @@ import type {
  */
 class ProbingProvider implements DeviceProvider {
   readonly name = 'probing';
+  readonly category = 'devices';
   readonly internal = false;
   readonly capabilities: ProviderCapabilities = { supported_device_types: [] };
   probes = 0;
@@ -47,6 +48,7 @@ class ProbingProvider implements DeviceProvider {
 /** A provider with nothing to reach; its writes must go through untouched. */
 class UnprobedProvider implements DeviceProvider {
   readonly name = 'unprobed';
+  readonly category = 'devices';
   readonly internal = false;
   readonly capabilities: ProviderCapabilities = {};
   createAccountManager(account: ProviderAccount) {

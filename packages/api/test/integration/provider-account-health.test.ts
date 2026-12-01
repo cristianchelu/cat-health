@@ -33,6 +33,7 @@ type Step = 'ok' | Error;
  */
 class ScriptedProvider implements DeviceProvider {
   readonly name = 'scripted';
+  readonly category = 'devices';
   readonly internal = false;
   readonly capabilities: ProviderCapabilities = {
     supported_device_types: ['feeder'],

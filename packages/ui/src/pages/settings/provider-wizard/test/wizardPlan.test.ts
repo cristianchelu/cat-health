@@ -267,9 +267,24 @@ describe('getBackTargetLabelKey', () => {
 });
 
 const PROVIDERS: ProviderInfoDTO[] = [
-  { name: 'surepet', internal: false, capabilities: DISCOVERY_AND_LINKING },
-  { name: 'esphome', internal: true, capabilities: SKIP_DISCOVERY },
-  { name: 'inference', internal: false, capabilities: REGISTERS_NOTHING },
+  {
+    name: 'surepet',
+    internal: false,
+    category: 'devices',
+    capabilities: DISCOVERY_AND_LINKING,
+  },
+  {
+    name: 'esphome',
+    internal: true,
+    category: 'devices',
+    capabilities: SKIP_DISCOVERY,
+  },
+  {
+    name: 'inference',
+    internal: false,
+    category: 'service',
+    capabilities: REGISTERS_NOTHING,
+  },
 ];
 
 describe('providerRegistersDevices', () => {

@@ -11,6 +11,7 @@ import { SUREPET_RETRY_POLICY } from './constants.ts';
 
 export class SurePetProvider implements DeviceProvider {
   readonly name = 'surepet';
+  readonly category = 'devices';
   readonly internal = false;
   readonly capabilities: ProviderCapabilities = {
     supports_discovery: true,

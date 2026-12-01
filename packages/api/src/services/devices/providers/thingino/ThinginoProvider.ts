@@ -9,6 +9,7 @@ import { ThinginoAccountManager } from './ThinginoAccountManager.ts';
 
 export class ThinginoProvider implements DeviceProvider {
   readonly name = 'thingino';
+  readonly category = 'devices';
   readonly internal = true;
   readonly capabilities: ProviderCapabilities = {
     supports_discovery: true,

@@ -10,6 +10,7 @@ import { parseMqttAccountConfig, probeMqttBroker } from './mqttConnection.ts';
 
 export class MqttProvider implements DeviceProvider {
   readonly name = 'mqtt';
+  readonly category = 'service';
   readonly internal = false;
   /*
    * The account is a broker connection, not yet a source of hardware. Device

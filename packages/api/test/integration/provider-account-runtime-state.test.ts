@@ -33,6 +33,7 @@ import type {
  */
 class TestCloudProvider implements DeviceProvider {
   readonly name = 'test-cloud';
+  readonly category = 'devices';
   readonly internal = false;
   readonly capabilities = { supports_discovery: true } as const;
 

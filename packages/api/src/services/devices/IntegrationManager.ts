@@ -113,6 +113,7 @@ export class IntegrationManager
     return Array.from(this.providers.values()).map((p) => ({
       name: p.name,
       internal: p.internal ?? false,
+      category: p.category,
       capabilities: p.capabilities,
     }));
   }

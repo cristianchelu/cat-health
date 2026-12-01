@@ -1,6 +1,24 @@
 import { type Static, Type } from '@fastify/type-provider-typebox';
 import { DeviceTypeSchema } from '../../constants/devices.ts';
 
+/**
+ * Where a provider belongs in any list of providers, in the order those lists
+ * show it. Declared by the provider, never derived from its capabilities: a
+ * provider can gain a second capability and still belong in one place.
+ * `service` is what other integrations work through, such as a broker or a
+ * model endpoint.
+ */
+export const PROVIDER_CATEGORIES = [
+  'devices',
+  'smart_home',
+  'service',
+] as const;
+export type ProviderCategory = (typeof PROVIDER_CATEGORIES)[number];
+
+export const ProviderCategorySchema = Type.Unsafe<ProviderCategory>(
+  Type.Union(PROVIDER_CATEGORIES.map((category) => Type.Literal(category))),
+);
+
 export const ProviderCapabilitiesSchema = Type.Object({
   supports_discovery: Type.Optional(Type.Boolean()),
   supports_pet_linking: Type.Optional(Type.Boolean()),

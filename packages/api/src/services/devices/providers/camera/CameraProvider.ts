@@ -9,6 +9,7 @@ import { CameraAccountManager } from './CameraAccountManager.ts';
 
 export class CameraProvider implements DeviceProvider {
   readonly name = 'camera';
+  readonly category = 'devices';
   readonly internal = true;
   readonly capabilities: ProviderCapabilities = {
     skip_discovery: true,
