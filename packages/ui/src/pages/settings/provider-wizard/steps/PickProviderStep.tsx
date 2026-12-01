@@ -7,7 +7,14 @@ import {
   providerBrandLabel,
 } from '../flows/providerBrandRegistry.ts';
 import { hasAccountConfigModule } from '../flows/accountConfigRegistry.ts';
-import { ProviderPickerList } from '../components/ProviderPickerList';
+import {
+  ProviderPickerList,
+  type PickerGroup,
+} from '../components/ProviderPickerList';
+import {
+  groupProvidersByCategory,
+  PROVIDER_CATEGORY_LABEL_KEYS,
+} from '../providerCategories.ts';
 
 interface PickProviderStepProps {
   value: string | null;
@@ -33,13 +40,19 @@ export const PickProviderStep: React.FC<PickProviderStepProps> = ({
 
   // Internal providers are not user-addable, and a provider with no connect
   // form has nothing to ask for — there is no raw-JSON path any more.
-  const options = providers
-    .filter((p) => !p.internal && hasAccountConfigModule(p.name))
-    .map((p) => ({
-      value: p.name,
-      title: providerBrandLabel(getProviderBrand(p.name), t),
-      provider: p.name,
-    }));
+  const pickable = providers.filter(
+    (p) => !p.internal && hasAccountConfigModule(p.name),
+  );
+  const groups: PickerGroup[] = groupProvidersByCategory(pickable).map(
+    (group) => ({
+      label: t(PROVIDER_CATEGORY_LABEL_KEYS[group.category]),
+      options: group.providers.map((p) => ({
+        value: p.name,
+        title: providerBrandLabel(getProviderBrand(p.name), t),
+        provider: p.name,
+      })),
+    }),
+  );
 
   return (
     <div className="connect-provider-step">
@@ -51,7 +64,7 @@ export const PickProviderStep: React.FC<PickProviderStepProps> = ({
       {/* The heading is the prompt; a legend would repeat it to a screen reader. */}
       <ProviderPickerList
         labelledBy={headingId}
-        groups={[{ options }]}
+        groups={groups}
         value={value}
         onChange={onChange}
       />

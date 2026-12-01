@@ -18,6 +18,12 @@ import {
   mqttToConfig,
   mqttToFormValues,
 } from './mqtt/mqttAccountConfig.ts';
+import { HomeAssistantAccountFields } from './homeAssistant/HomeAssistantAccountFields.tsx';
+import {
+  homeAssistantDefaultConfigValues,
+  homeAssistantToConfig,
+  homeAssistantToFormValues,
+} from './homeAssistant/homeAssistantAccountConfig.ts';
 
 /**
  * Per-provider account settings, keyed by provider name — the same shape as
@@ -49,10 +55,19 @@ const mqttAccountConfig: ProviderAccountConfigModule = {
   connectSubtitleKey: 'settings.mqtt_connect_subtitle',
 };
 
+const homeAssistantAccountConfig: ProviderAccountConfigModule = {
+  defaultConfigValues: homeAssistantDefaultConfigValues,
+  toFormValues: homeAssistantToFormValues,
+  toConfig: homeAssistantToConfig,
+  Fields: HomeAssistantAccountFields,
+  connectSubtitleKey: 'settings.home_assistant_connect_subtitle',
+};
+
 const ACCOUNT_CONFIG_MODULES: Record<string, ProviderAccountConfigModule> = {
   surepet: surepetAccountConfig,
   inference: inferenceAccountConfig,
   mqtt: mqttAccountConfig,
+  home_assistant: homeAssistantAccountConfig,
 };
 
 /** Always returns a usable module; unknown providers get the generic fallback. */

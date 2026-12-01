@@ -12,6 +12,8 @@ import {
   reloadProviderAccount,
   discoverDevices,
   getRemotePets,
+  getAccountPublishing,
+  clearAccountPublishing,
   addDevice,
   updateDevice,
   linkDeviceCamera,
@@ -358,6 +360,22 @@ export function useRemotePets(accountId: number, enabled: boolean) {
     queryKey: ['remotePets', accountId],
     queryFn: () => getRemotePets(accountId),
     enabled: enabled && accountId > 0,
+  });
+}
+
+/** Everything the account could publish, before its selection is applied. */
+export function useAccountPublishing(accountId: number) {
+  return useQuery({
+    queryKey: ['accountPublishing', accountId],
+    queryFn: () => getAccountPublishing(accountId),
+    enabled: accountId > 0,
+  });
+}
+
+/** Withdraws everything the account announced at its destination. */
+export function useClearAccountPublishing(accountId: number) {
+  return useMutation({
+    mutationFn: () => clearAccountPublishing(accountId),
   });
 }
 

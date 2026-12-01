@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { Control, FieldValues } from 'react-hook-form';
+import type { Control, FieldValues, UseFormResetField } from 'react-hook-form';
 import type { CalloutTone } from '@/components/ui/Callout';
 import type { TranslationKey } from '@/lib/translationKey';
 
@@ -18,10 +18,22 @@ export interface ProviderAccountFormValues extends FieldValues {
 export interface ProviderAccountFieldsProps {
   control: Control<ProviderAccountFormValues>;
   /**
+   * Sets a default the provider only learns once its own data has loaded,
+   * leaving the form pristine.
+   */
+  resetField: UseFormResetField<ProviderAccountFormValues>;
+  /**
    * `connect` is a first-time setup; `edit` is an existing account. Providers
    * use this for things like autocomplete hints and help text.
    */
   mode: 'connect' | 'edit';
+  /** Leaves this form to connect an account of another provider first. */
+  onConnectProvider: (provider: string) => void;
+  /**
+   * Reports that the form cannot be completed until something outside it
+   * exists, so the host holds its commit back.
+   */
+  onBlockedChange: (blocked: boolean) => void;
 }
 
 /**

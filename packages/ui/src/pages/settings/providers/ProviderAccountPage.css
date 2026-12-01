@@ -8,4 +8,9 @@
   .provider-account-devices h2 {
     margin: 0 0 var(--space-sm);
   }
+
+  /* Card-local tools keep their own width at the leading edge of the card. */
+  .provider-account-tools {
+    display: flex;
+  }
 }

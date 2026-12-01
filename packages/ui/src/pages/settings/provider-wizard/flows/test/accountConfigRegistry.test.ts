@@ -8,7 +8,7 @@ import {
 
 describe('account config registry', () => {
   it('resolves providers that have a connect form', () => {
-    for (const provider of ['surepet', 'inference', 'mqtt']) {
+    for (const provider of ['surepet', 'inference', 'mqtt', 'home_assistant']) {
       assert.equal(hasAccountConfigModule(provider), true);
       assert.ok(getAccountConfigModule(provider).Fields);
     }
@@ -56,7 +56,13 @@ describe('account config registry', () => {
   });
 
   it('tolerates junk config for every module', () => {
-    for (const provider of ['surepet', 'inference', 'mqtt', 'esphome']) {
+    for (const provider of [
+      'surepet',
+      'inference',
+      'mqtt',
+      'home_assistant',
+      'esphome',
+    ]) {
       const module = getAccountConfigModule(provider);
       for (const junk of [null, undefined, 42, [], 'nope']) {
         assert.doesNotThrow(() => module.toFormValues(junk));

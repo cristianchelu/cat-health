@@ -13,6 +13,9 @@ const fakeT = (table: Record<string, string>) =>
   ((key: string, options?: { defaultValue?: string }) =>
     table[key] ?? options?.defaultValue ?? key) as unknown as TFunction;
 
+/** Nothing an identity that reads only its own config looks at. */
+const NO_CONTEXT = { accounts: [], t: fakeT({}) };
+
 describe('getProviderBrand', () => {
   it('resolves known providers to a human label', () => {
     assert.equal(getProviderBrand('surepet').label, 'Sure Petcare');
@@ -49,6 +52,7 @@ describe('getProviderBrand', () => {
       'surepet',
       'inference',
       'mqtt',
+      'home_assistant',
       'esphome',
       'camera',
       'thingino',
@@ -108,43 +112,52 @@ describe('getProviderBrand identities', () => {
 
   it('reads identities without throwing on junk config', () => {
     const surepet = getProviderBrand('surepet').accountIdentity!;
-    assert.equal(surepet({ email: 'you@example.com' }), 'you@example.com');
+    assert.equal(
+      surepet({ email: 'you@example.com' }, NO_CONTEXT),
+      'you@example.com',
+    );
     for (const junk of [null, undefined, 42, [], 'nope', {}]) {
-      assert.equal(surepet(junk), undefined);
+      assert.equal(surepet(junk, NO_CONTEXT), undefined);
     }
 
     const inference = getProviderBrand('inference').accountIdentity!;
     assert.equal(
-      inference({ base_url: 'https://openrouter.ai/api/v1' }),
+      inference({ base_url: 'https://openrouter.ai/api/v1' }, NO_CONTEXT),
       'openrouter.ai',
     );
-    assert.equal(inference({ base_url: 'not a url' }), 'not a url');
-    assert.equal(inference({}), undefined);
+    assert.equal(inference({ base_url: 'not a url' }, NO_CONTEXT), 'not a url');
+    assert.equal(inference({}, NO_CONTEXT), undefined);
 
     const mqtt = getProviderBrand('mqtt').accountIdentity!;
     assert.equal(
-      mqtt({ url: 'mqtts://broker.local:8883', username: 'hub' }),
+      mqtt({ url: 'mqtts://broker.local:8883', username: 'hub' }, NO_CONTEXT),
       'broker.local:8883',
     );
-    assert.equal(mqtt({ url: 'not a url' }), 'not a url');
-    assert.equal(mqtt({}), undefined);
+    assert.equal(mqtt({ url: 'not a url' }, NO_CONTEXT), 'not a url');
+    assert.equal(mqtt({}, NO_CONTEXT), undefined);
   });
 
   it('never surfaces a secret as the identity line', () => {
     const inference = getProviderBrand('inference').accountIdentity!;
-    const identity = inference({
-      api_key: 'sk-super-secret',
-      base_url: 'https://openrouter.ai/api/v1',
-    });
+    const identity = inference(
+      {
+        api_key: 'sk-super-secret',
+        base_url: 'https://openrouter.ai/api/v1',
+      },
+      NO_CONTEXT,
+    );
     assert.ok(!identity?.includes('sk-super-secret'));
 
     const mqtt = getProviderBrand('mqtt').accountIdentity!;
     assert.equal(
-      mqtt({
-        url: 'mqtt://broker.local',
-        username: 'hub',
-        password: 'hunter2',
-      }),
+      mqtt(
+        {
+          url: 'mqtt://broker.local',
+          username: 'hub',
+          password: 'hunter2',
+        },
+        NO_CONTEXT,
+      ),
       'broker.local',
     );
   });

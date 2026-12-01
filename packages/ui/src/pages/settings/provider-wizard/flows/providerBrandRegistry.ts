@@ -1,10 +1,22 @@
 import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
-import { Bot, Cpu, PawPrint, Radio, Server, Video } from 'lucide-react';
+import { Bot, Cpu, House, PawPrint, Radio, Server, Video } from 'lucide-react';
+import type { ProviderAccountDTO } from 'shared';
 import type { TranslationKey } from '@/lib/translationKey';
 import { surepetAccountIdentity } from './surepet/surepetAccountConfig.ts';
 import { inferenceAccountIdentity } from './inference/inferenceAccountConfig.ts';
 import { mqttAccountIdentity } from './mqtt/mqttAccountConfig.ts';
+import { homeAssistantAccountIdentity } from './homeAssistant/homeAssistantAccountConfig.ts';
+
+/**
+ * What an identity line may draw on besides the account's own config: an
+ * account that works through another one is identified by that account's name,
+ * and only the caller holds the list and `t`.
+ */
+export interface AccountIdentityContext {
+  accounts: ReadonlyArray<Pick<ProviderAccountDTO, 'id' | 'name'>>;
+  t: TFunction;
+}
 
 /**
  * Visual identity for a provider, plus the one piece of provider-specific
@@ -40,7 +52,10 @@ export interface ProviderBrand {
   /** 1–2 characters, used when there is no icon. Derived from `label` if unset. */
   monogram?: string;
   /** Short account identity for list rows, e.g. a login email or API host. */
-  accountIdentity?: (config: unknown) => string | undefined;
+  accountIdentity?: (
+    config: unknown,
+    context: AccountIdentityContext,
+  ) => string | undefined;
 }
 
 function deriveMonogram(label: string): string {
@@ -79,6 +94,14 @@ const PROVIDER_BRANDS: Record<string, ProviderBrand> = {
     tileColor: 'var(--color-primary-dark)',
     Icon: Radio,
     accountIdentity: mqttAccountIdentity,
+  },
+  home_assistant: {
+    label: 'Home Assistant',
+    // Home Assistant's own blue is a light cyan; the dark water tone is the
+    // nearest token that keeps a white mark legible in both themes.
+    tileColor: 'var(--color-water-dark)',
+    Icon: House,
+    accountIdentity: homeAssistantAccountIdentity,
   },
   esphome: {
     label: 'ESPHome',

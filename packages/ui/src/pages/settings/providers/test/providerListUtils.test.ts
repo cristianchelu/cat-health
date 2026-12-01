@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { GetDeviceResponseDTO } from 'shared';
+import type { GetDeviceResponseDTO, ProviderInfoDTO } from 'shared';
 
-import { countDevicesByAccount } from '../providerListUtils.ts';
+import {
+  accountDeviceCount,
+  countDevicesByAccount,
+} from '../providerListUtils.ts';
 
 /**
  * The helper only reads `provider_account_id`, so the fixture is a real
@@ -38,5 +41,41 @@ describe('countDevicesByAccount', () => {
 
   it('returns an empty map for no devices', () => {
     assert.equal(countDevicesByAccount([]).size, 0);
+  });
+});
+
+describe('accountDeviceCount', () => {
+  const providers: Pick<ProviderInfoDTO, 'name' | 'capabilities'>[] = [
+    { name: 'feeders', capabilities: { supported_device_types: ['feeder'] } },
+    { name: 'broker', capabilities: { supported_device_types: [] } },
+  ];
+  const counts = countDevicesByAccount([device(10), device(10)]);
+
+  it('counts the devices of an account whose provider registers them', () => {
+    assert.equal(
+      accountDeviceCount({ id: 10, provider: 'feeders' }, providers, counts),
+      2,
+    );
+  });
+
+  it('keeps a zero for a device provider with nothing registered yet', () => {
+    assert.equal(
+      accountDeviceCount({ id: 11, provider: 'feeders' }, providers, counts),
+      0,
+    );
+  });
+
+  it('has no count for an account whose provider registers no devices', () => {
+    assert.equal(
+      accountDeviceCount({ id: 12, provider: 'broker' }, providers, counts),
+      null,
+    );
+  });
+
+  it('keeps the count for an account whose provider is not registered', () => {
+    assert.equal(
+      accountDeviceCount({ id: 10, provider: 'gone' }, providers, counts),
+      2,
+    );
   });
 });

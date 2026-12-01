@@ -45,7 +45,7 @@ export const SelectAccountStep: React.FC<SelectAccountStepProps> = ({
 
   const toOption = (account: ProviderAccountDTO): PickerOption => {
     const brand = getProviderBrand(account.provider);
-    const identity = brand.accountIdentity?.(account.config);
+    const identity = brand.accountIdentity?.(account.config, { accounts, t });
     const count = deviceCounts.get(account.id) ?? 0;
     return {
       value: String(account.id),

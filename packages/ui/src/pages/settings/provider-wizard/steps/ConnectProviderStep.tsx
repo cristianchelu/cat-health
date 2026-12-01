@@ -28,6 +28,8 @@ interface ConnectProviderStepProps {
   }) => Promise<void> | void;
   /** Abandons the wizard. Step-back is the header control. */
   onCancel: () => void;
+  /** Switches the step to another provider's connect form. */
+  onConnectProvider: (provider: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
@@ -45,6 +47,7 @@ export const ConnectProviderStep: React.FC<ConnectProviderStepProps> = ({
   submitLabel,
   onSubmit,
   onCancel,
+  onConnectProvider,
   onDirtyChange,
 }) => {
   const { t } = useTranslation();
@@ -52,8 +55,11 @@ export const ConnectProviderStep: React.FC<ConnectProviderStepProps> = ({
   const configModule = getAccountConfigModule(provider);
   const Fields = configModule.Fields;
 
+  const [blocked, setBlocked] = React.useState(false);
+
   const {
     control,
+    resetField,
     handleSubmit,
     formState: { isDirty },
   } = useAppForm<ProviderAccountFormValues>({
@@ -85,6 +91,7 @@ export const ConnectProviderStep: React.FC<ConnectProviderStepProps> = ({
           cancelLabel: t('settings.cancel'),
           submitLabel,
           isSubmitting,
+          submitDisabled: blocked,
         }}
       >
         <FormCard>
@@ -99,7 +106,13 @@ export const ConnectProviderStep: React.FC<ConnectProviderStepProps> = ({
           />
 
           <FormCardBody>
-            <Fields control={control} mode="connect" />
+            <Fields
+              control={control}
+              resetField={resetField}
+              mode="connect"
+              onConnectProvider={onConnectProvider}
+              onBlockedChange={setBlocked}
+            />
 
             {configModule.note && (
               <Callout tone={configModule.note.tone}>

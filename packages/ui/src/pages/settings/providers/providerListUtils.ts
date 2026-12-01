@@ -1,4 +1,9 @@
-import type { GetDeviceResponseDTO } from 'shared';
+import type {
+  GetDeviceResponseDTO,
+  ProviderAccountDTO,
+  ProviderInfoDTO,
+} from 'shared';
+import { providerRegistersDevices } from '../provider-wizard/wizardPlan.ts';
 
 /**
  * Devices per provider account, keyed by `provider_account_id`.
@@ -22,4 +27,22 @@ export function countDevicesByAccount(
     counts.set(accountId, (counts.get(accountId) ?? 0) + 1);
   }
   return counts;
+}
+
+/**
+ * The device count an account's row shows, or `null` for an account whose
+ * provider registers no devices: "0 devices" on a broker or a model endpoint
+ * reads as something missing. `providerRegistersDevices` decides which those
+ * are.
+ */
+export function accountDeviceCount(
+  account: Pick<ProviderAccountDTO, 'id' | 'provider'>,
+  providers: ReadonlyArray<Pick<ProviderInfoDTO, 'name' | 'capabilities'>>,
+  counts: ReadonlyMap<number, number>,
+): number | null {
+  const capabilities = providers.find(
+    (provider) => provider.name === account.provider,
+  )?.capabilities;
+  if (!providerRegistersDevices(capabilities)) return null;
+  return counts.get(account.id) ?? 0;
 }

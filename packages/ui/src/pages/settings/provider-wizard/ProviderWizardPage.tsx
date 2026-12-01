@@ -248,6 +248,15 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
   /** Give up on the wizard from the commit row. */
   const abandon = () => requestLeave(leaveWizard);
 
+  /** Swaps the connect form for another provider's, on the form's own request. */
+  const connectProvider = (provider: string) =>
+    requestLeave(() => {
+      setServerError(null);
+      setStepDirty(false);
+      setPickedProvider(provider);
+      setState({ step: 'connect', provider });
+    });
+
   const title =
     entry === 'connect'
       ? t('settings.add_provider')
@@ -457,6 +466,7 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
             }
             onSubmit={handleConnectSubmit}
             onCancel={abandon}
+            onConnectProvider={connectProvider}
             onDirtyChange={setStepDirty}
           />
         </div>

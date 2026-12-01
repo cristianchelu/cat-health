@@ -1,0 +1,72 @@
+.publishing-selection-view {
+  .publishing-tile-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+
+  /*
+   * The glyph carries the hue, inked by --glyph-ink; the share and the
+   * reasoning live in theme.css.
+   *
+   * Measured against --color-surface (a glyph is non-text, so the bar is 3:1):
+   *   light — presence 6.53 · weight 5.63 · litterbox 8.16 · water 5.85 ·
+   *           food 4.21 · neutral 4.76
+   *   dark  — presence 5.65 · weight 5.74 · litterbox 4.40 · water 5.84 ·
+   *           food 8.11 · neutral 9.85
+   * Re-measure before touching these numbers.
+   */
+  .publishing-tile-glyph {
+    display: inline-flex;
+    flex: none;
+    font-size: var(--text-xl);
+    color: color-mix(
+      in srgb,
+      var(--publishing-tile-hue) var(--glyph-ink),
+      var(--color-text)
+    );
+
+    &.presence {
+      --publishing-tile-hue: var(--color-primary);
+    }
+
+    &.weight {
+      --publishing-tile-hue: var(--color-secondary-dark);
+    }
+
+    &.litterbox {
+      --publishing-tile-hue: var(--color-litterbox-defecation);
+    }
+
+    &.water {
+      --publishing-tile-hue: var(--color-water-dark);
+    }
+
+    &.food {
+      --publishing-tile-hue: var(--color-warning);
+    }
+
+    &.neutral {
+      color: var(--color-text-light);
+    }
+  }
+
+  .publishing-tile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .publishing-tile-note {
+    font-size: var(--text-xs);
+    font-weight: var(--font-normal);
+  }
+
+  .publishing-tile-label.is-unavailable {
+    .publishing-tile-glyph,
+    .publishing-tile-name {
+      color: var(--color-text-muted);
+    }
+  }
+}

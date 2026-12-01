@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Plus, Smartphone } from 'lucide-react';
 import type { ProviderPetLink } from 'shared';
 import {
   useProviders,
   useProviderAccount,
+  useProviderAccounts,
   useUpdateProviderAccount,
   useDevices,
 } from '@/hooks/queries/deviceQueries';
@@ -19,6 +20,7 @@ import {
   FormCardBody,
   FormCardHead,
   FormInput,
+  FormSections,
   FormShell,
   FormSwitch,
 } from '@/components/ui/form';
@@ -42,8 +44,11 @@ import {
   hasAccountConfigModule,
 } from '../provider-wizard/flows/accountConfigRegistry.ts';
 import type { ProviderAccountFormValues } from '../provider-wizard/flows/accountConfigTypes.ts';
+import { providerRegistersDevices } from '../provider-wizard/wizardPlan.ts';
 import { ProviderBrandTile } from './components/ProviderBrandTile';
 import ProviderAccountHealthCallout from './components/ProviderAccountHealthCallout';
+import { PublishingRemoveTool } from './components/PublishingRemoveTool';
+import { PublishingSection } from './components/PublishingSection';
 import { Callout } from '@/components/ui/Callout';
 import './ProviderAccountPage.css';
 
@@ -59,6 +64,7 @@ function isProviderPetLink(value: unknown): value is ProviderPetLink {
 
 const ProviderAccountPage: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const parsedId = Number.parseInt(id ?? '', 10);
   const accountId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : 0;
@@ -68,6 +74,7 @@ const ProviderAccountPage: React.FC = () => {
   });
 
   const { data: providers = [], isLoading: providersLoading } = useProviders();
+  const { data: accounts = [] } = useProviderAccounts();
   const { data: devices = [] } = useDevices();
   const {
     data: account,
@@ -84,13 +91,15 @@ const ProviderAccountPage: React.FC = () => {
   const isLoading = accountLoading || providersLoading;
 
   const [serverError, setServerError] = React.useState<string | undefined>();
+  const [blocked, setBlocked] = React.useState(false);
 
   const provider = account?.provider ?? '';
   const brand = getProviderBrand(provider);
   const configModule = getAccountConfigModule(provider);
-  const supportsPetLinking =
-    providers.find((p) => p.name === provider)?.capabilities
-      .supports_pet_linking ?? false;
+  const capabilities = providers.find((p) => p.name === provider)?.capabilities;
+  const registersDevices = providerRegistersDevices(capabilities);
+  const supportsPetLinking = capabilities?.supports_pet_linking ?? false;
+  const supportsPublishing = capabilities?.supports_publishing ?? false;
 
   /*
    * RHF treats `values` as reset-triggering, so this must be referentially
@@ -111,6 +120,7 @@ const ProviderAccountPage: React.FC = () => {
 
   const {
     control,
+    resetField,
     handleSubmit,
     formState: { isDirty },
   } = useAppForm<ProviderAccountFormValues>({
@@ -224,7 +234,8 @@ const ProviderAccountPage: React.FC = () => {
     );
   }
 
-  const identity = brand.accountIdentity?.(account.config);
+  const identity = brand.accountIdentity?.(account.config, { accounts, t });
+  const brandLabel = providerBrandLabel(brand, t);
   const Fields = configModule.Fields;
 
   return (
@@ -241,46 +252,74 @@ const ProviderAccountPage: React.FC = () => {
             ? t('settings.saving')
             : t('settings.save_changes'),
           isSubmitting: updateAccount.isPending,
-          submitDisabled: !dirty,
+          submitDisabled: !dirty || blocked,
         }}
       >
-        <FormCard>
-          <FormCardHead
-            tile={<ProviderBrandTile provider={provider} size="lg" />}
-            title={providerBrandLabel(brand, t)}
-            titleAs="h2"
-            subtitle={identity}
-          />
-
-          <FormCardBody>
-            <ProviderAccountHealthCallout
-              accountId={accountId}
-              health={account.health}
+        <FormSections>
+          <FormCard>
+            <FormCardHead
+              tile={<ProviderBrandTile provider={provider} size="lg" />}
+              title={brandLabel}
+              titleAs="h2"
+              subtitle={identity}
             />
 
-            <FormInput
-              name="name"
-              control={control}
-              label={t('settings.account_name_label')}
-              placeholder={t('settings.account_name_placeholder')}
-              rules={{ required: true }}
-            />
+            <FormCardBody>
+              <ProviderAccountHealthCallout
+                accountId={accountId}
+                health={account.health}
+              />
 
-            <Fields control={control} mode="edit" />
+              <FormInput
+                name="name"
+                control={control}
+                label={t('settings.account_name_label')}
+                placeholder={t('settings.account_name_placeholder')}
+                rules={{ required: true }}
+              />
 
-            {configModule.note && (
-              <Callout tone={configModule.note.tone}>
-                {t(configModule.note.i18nKey)}
-              </Callout>
-            )}
+              <Fields
+                control={control}
+                resetField={resetField}
+                mode="edit"
+                onConnectProvider={() =>
+                  void navigate('/settings/providers/new')
+                }
+                onBlockedChange={setBlocked}
+              />
 
-            <FormSwitch
-              name="enabled"
-              control={control}
-              label={t('settings.enabled')}
-            />
-          </FormCardBody>
-        </FormCard>
+              {configModule.note && (
+                <Callout tone={configModule.note.tone}>
+                  {t(configModule.note.i18nKey)}
+                </Callout>
+              )}
+
+              <FormSwitch
+                name="enabled"
+                control={control}
+                label={t('settings.enabled')}
+              />
+
+              {/*
+               * Offered on the saved state, not the draft: there is something
+               * to withdraw only once the account has really stopped.
+               */}
+              {supportsPublishing && !account.enabled && (
+                <div className="provider-account-tools">
+                  <PublishingRemoveTool
+                    accountId={accountId}
+                    destination={brandLabel}
+                    onError={setServerError}
+                  />
+                </div>
+              )}
+            </FormCardBody>
+          </FormCard>
+
+          {supportsPublishing && (
+            <PublishingSection accountId={accountId} control={control} />
+          )}
+        </FormSections>
       </FormShell>
 
       {supportsPetLinking && accountId > 0 && (
@@ -292,42 +331,51 @@ const ProviderAccountPage: React.FC = () => {
         />
       )}
 
-      <section className="provider-account-devices">
-        <h2 className="section-label">{t('settings.devices')}</h2>
-        <CardList>
-          {accountDevices.map((device) => (
+      {registersDevices && (
+        <section className="provider-account-devices">
+          <h2 className="section-label">{t('settings.devices')}</h2>
+          <CardList>
+            {accountDevices.map((device) => (
+              <CardListItem
+                key={device.id}
+                icon={<Smartphone size="1em" />}
+                to={`/settings/devices/${device.id}`}
+                state={backState(
+                  `/settings/providers/${accountId}`,
+                  account.name,
+                )}
+              >
+                <CardListContent
+                  title={device.name}
+                  description={device.type}
+                />
+              </CardListItem>
+            ))}
+            {/*
+             * Naming the account carries this page's answer to "which
+             * provider?" into the wizard, so it opens on discovery instead of
+             * asking again.
+             */}
             <CardListItem
-              key={device.id}
-              icon={<Smartphone size="1em" />}
-              to={`/settings/devices/${device.id}`}
+              icon={
+                <div className="add-item-icon">
+                  <Plus size="0.5em" />
+                </div>
+              }
+              to={`/settings/devices/new?account=${accountId}`}
               state={backState(
                 `/settings/providers/${accountId}`,
                 account.name,
               )}
             >
-              <CardListContent title={device.name} description={device.type} />
+              <CardListContent
+                title={t('settings.add_device')}
+                description={t('settings.add_device_desc')}
+              />
             </CardListItem>
-          ))}
-          {/*
-           * Naming the account carries this page's answer to "which provider?"
-           * into the wizard, so it opens on discovery instead of asking again.
-           */}
-          <CardListItem
-            icon={
-              <div className="add-item-icon">
-                <Plus size="0.5em" />
-              </div>
-            }
-            to={`/settings/devices/new?account=${accountId}`}
-            state={backState(`/settings/providers/${accountId}`, account.name)}
-          >
-            <CardListContent
-              title={t('settings.add_device')}
-              description={t('settings.add_device_desc')}
-            />
-          </CardListItem>
-        </CardList>
-      </section>
+          </CardList>
+        </section>
+      )}
 
       <DiscardUnsavedDialog
         open={blockerOpen}

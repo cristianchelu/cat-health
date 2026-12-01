@@ -14,6 +14,7 @@ import type {
   ProviderAccountDTO,
   GetDiscoveredDevicesResponseDTO,
   GetProviderRemotePetsResponseDTO,
+  GetAccountPublishingResponseDTO,
   GetProvidersResponseDTO,
   PutDeviceCameraRequestDTO,
   PatchDeviceCameraRequestDTO,
@@ -78,6 +79,17 @@ export async function getRemotePets(accountId: number) {
     `/devices/accounts/${accountId}/remote-pets`,
   );
   return data;
+}
+
+export async function getAccountPublishing(accountId: number) {
+  const { data } = await apiClient.get<GetAccountPublishingResponseDTO>(
+    `/devices/accounts/${accountId}/publishing`,
+  );
+  return data;
+}
+
+export async function clearAccountPublishing(accountId: number) {
+  await apiClient.delete(`/devices/accounts/${accountId}/publishing`);
 }
 
 export async function discoverDevices(accountId: number) {
