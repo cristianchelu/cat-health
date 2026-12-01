@@ -120,6 +120,26 @@ describe('MqttAccountManager publishing', () => {
     assert.equal(calls, 1);
   });
 
+  it('lends its connection with the topics a borrower needs', async () => {
+    const manager = await startAccount('lend');
+    const transport = manager.mqttTransport();
+    assert.equal(transport.topicPrefix, 'lend');
+    assert.equal(transport.topicRoot, 'lend/hub');
+    assert.deepEqual(transport.availability, {
+      topic: 'lend/hub/availability',
+      online: 'online',
+      offline: 'offline',
+    });
+    assert.equal(transport.connected, true);
+  });
+
+  it('reports the lent connection as down once it has shut down', async () => {
+    const manager = await startAccount('lent');
+    const transport = manager.mqttTransport();
+    await manager.shutdown();
+    assert.equal(transport.connected, false);
+  });
+
   it('keeps its own hub topics off the bus', async () => {
     const manager = await startAccount('echo');
     const heard: string[] = [];

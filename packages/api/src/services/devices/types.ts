@@ -66,11 +66,49 @@ export interface AccountHealthReporter {
   fail(error: unknown): void;
 }
 
+export interface MqttPublishOptions {
+  retain?: boolean;
+  qos?: 0 | 1;
+}
+
+/**
+ * A broker connection another account publishes over. The borrower keeps
+ * everything it sends under `topicRoot`, which the owner holds off the bus,
+ * and points whatever it announces at `availability` so that it goes
+ * unavailable with the connection.
+ */
+export interface MqttTransport {
+  /** Unique per installation on a shared broker. */
+  readonly topicPrefix: string;
+  readonly topicRoot: string;
+  /** Retained by the owner; `offline` is also the connection's will. */
+  readonly availability: { topic: string; online: string; offline: string };
+  readonly connected: boolean;
+  /** Rejects while the broker is not connected; nothing is queued for later. */
+  publish(
+    topic: string,
+    payload: string | Buffer,
+    options?: MqttPublishOptions,
+  ): Promise<void>;
+  /**
+   * Runs `listener` once the broker has acknowledged the connection, at once
+   * when it already has. Returns the unsubscribe.
+   */
+  onConnected(listener: () => void): () => void;
+}
+
+/** How an account reaches another one it was configured to work through. */
+export interface AccountDirectory {
+  /** The manager currently running for the account, if one is. */
+  getAccountManager(accountId: number): AccountManager | undefined;
+}
+
 export interface ProviderDeps {
   db: Kysely<Database>;
   eventBus: EventBus;
   mediaManager: MediaManager;
   directory: DeviceDirectory;
+  accounts: AccountDirectory;
   presence: DevicePresence;
   // scheduler: Scheduler; // Not implemented yet, skipping for now
   logger: Console; // Using console for now
@@ -149,6 +187,11 @@ export interface AccountManager {
   }): Promise<void>;
   listRemotePets?(): Promise<GetProviderRemotePetsResponseDTO>;
   onDeviceRegistered?(device: Device): Promise<void>;
+  /**
+   * The connection this account lends out. A new manager is built at every
+   * restart, so a borrower asks again instead of keeping what it was given.
+   */
+  mqttTransport?(): MqttTransport;
 }
 
 export interface DeviceProvider {

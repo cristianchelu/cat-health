@@ -10,6 +10,8 @@ import type {
   Device,
   DeviceController,
   DiscoveredDevice,
+  MqttPublishOptions,
+  MqttTransport,
   ProviderAccount,
   AccountDeps,
 } from '../../types.ts';
@@ -31,11 +33,6 @@ import { ProviderPermanentError } from '../../providerFailure.ts';
 
 const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
 
-export interface MqttPublishOptions {
-  retain?: boolean;
-  qos?: 0 | 1;
-}
-
 /**
  * Owns the one connection to a broker. Ingest, Home Assistant publishing and
  * the diagnostic-blob path all multiplex over it
@@ -44,7 +41,7 @@ export interface MqttPublishOptions {
  * `mqtt.message`, and publishes for the app under the prefix's hub node. It
  * registers no devices yet.
  */
-export class MqttAccountManager implements AccountManager {
+export class MqttAccountManager implements AccountManager, MqttTransport {
   readonly accountId: number;
   private readonly config: MqttAccountConfig;
   private readonly runtime: MqttRuntimeState;
@@ -173,7 +170,30 @@ export class MqttAccountManager implements AccountManager {
     clearTimeout(timer);
   }
 
-  /** Rejects while the broker is not connected; nothing is queued for later. */
+  mqttTransport(): MqttTransport {
+    return this;
+  }
+
+  get topicPrefix(): string {
+    return topicPrefixOf(this.config);
+  }
+
+  get topicRoot(): string {
+    return hubTopicRoot(this.config);
+  }
+
+  get availability(): MqttTransport['availability'] {
+    return {
+      topic: hubAvailabilityTopic(this.config),
+      online: MQTT_AVAILABILITY_ONLINE,
+      offline: MQTT_AVAILABILITY_OFFLINE,
+    };
+  }
+
+  get connected(): boolean {
+    return this.client?.connected ?? false;
+  }
+
   async publish(
     topic: string,
     payload: string | Buffer,
@@ -189,10 +209,6 @@ export class MqttAccountManager implements AccountManager {
     });
   }
 
-  /**
-   * Runs `listener` once the broker has acknowledged the connection, at once
-   * when it already has. Returns the unsubscribe.
-   */
   onConnected(listener: () => void): () => void {
     this.connectedListeners.add(listener);
     if (this.client?.connected) listener();

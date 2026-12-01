@@ -61,6 +61,7 @@ export class IntegrationManager
       logger: console,
       mediaManager: this.mediaManager,
       directory: this,
+      accounts: this,
       presence: this.presence,
       onSnapshotBuffer: (deviceId, buffer) => {
         this.onSnapshotBuffer?.(deviceId, buffer);

@@ -38,6 +38,7 @@ function buildDeps(ctx: TestDbContext): AccountDeps {
       instantiateController: async () => undefined,
       getLinkedCamera: async () => undefined,
     },
+    accounts: { getAccountManager: () => undefined },
     health: { fail: () => {} },
     presence: new DevicePresence({
       db,

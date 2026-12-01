@@ -19,6 +19,7 @@ export class MqttProvider implements DeviceProvider {
    */
   readonly capabilities: ProviderCapabilities = {
     supported_device_types: [],
+    offers_mqtt_transport: true,
   };
   /** A broker on the LAN: come back quickly, and nobody upstream to spare. */
   readonly retryPolicy = { baseMs: 5_000, maxMs: 60_000 };

@@ -89,6 +89,7 @@ describe('SurePet state poll as the account heartbeat', () => {
         instantiateController: async () => undefined,
         getLinkedCamera: async () => undefined,
       },
+      accounts: { getAccountManager: () => undefined },
       health: { fail: (error) => failures.push(error) },
       presence: new DevicePresence({
         db: ctx.db,
