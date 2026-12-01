@@ -7,7 +7,6 @@ import type { ProviderAccount } from '../../database/types/ProviderAccountTable.
 import type { EventBus } from './EventBus.ts';
 import type {
   AccountManager,
-  Camera,
   CameraFrameSource,
   DeviceController,
   DeviceDirectory,
@@ -17,7 +16,6 @@ import type {
   ProviderDeps,
   ProviderListing,
 } from './types.ts';
-import { isCamera } from './types.ts';
 import { isDeviceReachable } from './deviceEnablement.ts';
 import { DevicePresence } from './DevicePresence.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
@@ -474,54 +472,6 @@ export class IntegrationManager
     return controller
       ? { ok: true, controller }
       : { ok: false, reason: 'unavailable' };
-  }
-
-  async getLinkedCamera(deviceId: number): Promise<Camera | undefined> {
-    // Check for external linked camera first
-    const link = await this.deps.db
-      .selectFrom('device_camera')
-      .where('device_id', '=', deviceId)
-      .select(['camera_id', 'config'])
-      .executeTakeFirst();
-
-    if (link) {
-      // Use external linked camera
-      const controller = await this.instantiateController(link.camera_id);
-      if (controller && isCamera(controller)) {
-        const camera = controller;
-        const config = link.config || {};
-
-        // Return a proxy that injects the config
-        return {
-          ...camera,
-          deviceId: camera.deviceId,
-          connect: camera.connect.bind(camera),
-          disconnect: camera.disconnect.bind(camera),
-          getStatus: camera.getStatus.bind(camera),
-          captureSnapshot: async (options) => {
-            return camera.captureSnapshot({
-              ...options,
-              crop: config.crop,
-              rotate: config.rotate,
-            });
-          },
-        };
-      }
-      return undefined;
-    }
-
-    // Fall back to integrated camera if no external link
-    const requestingController = await this.instantiateController(deviceId);
-    if (requestingController && isCamera(requestingController)) {
-      const integratedCamera = requestingController;
-      // Check if integrated camera is available and enabled
-      const state = requestingController.getState?.();
-      if (state && 'hasCamera' in state && state.hasCamera) {
-        return integratedCamera;
-      }
-    }
-
-    return undefined;
   }
 
   async shutdown() {

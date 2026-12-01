@@ -1,14 +1,13 @@
 import sharp from 'sharp';
-import { normalizeCameraRotation } from 'shared';
+
+import { orientFrame, type CameraView } from './cameraView.ts';
 
 export const CAMERA_PREVIEW_CELL_PX = 80;
 
-export type AtlasCellInput = {
+export type AtlasCellInput = CameraView & {
   deviceId: number;
   jpeg: Buffer;
   capturedAt: number;
-  crop?: { left: number; top: number; width: number; height: number };
-  rotate?: number;
 };
 
 export type AtlasLayoutDevice = {
@@ -52,65 +51,12 @@ function layoutGeneration(cells: readonly AtlasCellInput[]): number {
   return hash >>> 0;
 }
 
-function pixelCrop(
-  crop: NonNullable<AtlasCellInput['crop']> | undefined,
-  width: number,
-  height: number,
-): { left: number; top: number; width: number; height: number } | undefined {
-  if (!crop) return undefined;
-  const normalized =
-    crop.left <= 1 && crop.top <= 1 && crop.width <= 1 && crop.height <= 1;
-  const abs = normalized
-    ? {
-        left: Math.round(crop.left * width),
-        top: Math.round(crop.top * height),
-        width: Math.round(crop.width * width),
-        height: Math.round(crop.height * height),
-      }
-    : {
-        left: Math.round(crop.left),
-        top: Math.round(crop.top),
-        width: Math.round(crop.width),
-        height: Math.round(crop.height),
-      };
-
-  const left = Math.min(Math.max(abs.left, 0), Math.max(width - 1, 0));
-  const top = Math.min(Math.max(abs.top, 0), Math.max(height - 1, 0));
-  const extractWidth = Math.min(Math.max(abs.width, 1), width - left);
-  const extractHeight = Math.min(Math.max(abs.height, 1), height - top);
-  if (extractWidth < 1 || extractHeight < 1) return undefined;
-  return { left, top, width: extractWidth, height: extractHeight };
-}
-
-/** The frame cropped to its ROI and turned upright, as one pipeline to finish. */
-async function orientedRoi(input: AtlasCellInput): Promise<sharp.Sharp> {
-  const metadata = await sharp(input.jpeg).metadata();
-  const sourceWidth = metadata.width ?? 0;
-  const sourceHeight = metadata.height ?? 0;
-  if (sourceWidth < 1 || sourceHeight < 1) {
-    throw new Error('Preview frame has no dimensions');
-  }
-
-  let pipeline = sharp(input.jpeg);
-  const crop = pixelCrop(input.crop, sourceWidth, sourceHeight);
-  if (crop) {
-    pipeline = pipeline.extract(crop);
-  }
-  // Sharp runs rotate+resize before extract in one pipeline, which swaps
-  // axes and then overflows a landscape ROI. Flatten crop before rotate.
-  const angle = normalizeCameraRotation(input.rotate);
-  if (angle) {
-    pipeline = sharp(await pipeline.toBuffer()).rotate(angle);
-  }
-  return pipeline;
-}
-
 /** One watching device's ROI, square `cover` into a cell. */
 export async function renderPreviewCell(
   input: AtlasCellInput,
   cellPx = CAMERA_PREVIEW_CELL_PX,
 ): Promise<Buffer> {
-  const pipeline = await orientedRoi(input);
+  const pipeline = await orientFrame(input.jpeg, input);
   return pipeline
     .resize(cellPx, cellPx, { fit: 'cover', position: 'centre' })
     .jpeg({ quality: 70 })
@@ -122,7 +68,7 @@ export async function renderPreviewFrame(
   input: AtlasCellInput,
   maxEdgePx: number,
 ): Promise<Buffer> {
-  const pipeline = await orientedRoi(input);
+  const pipeline = await orientFrame(input.jpeg, input);
   return pipeline
     .resize(maxEdgePx, maxEdgePx, { fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: 75 })

@@ -87,7 +87,6 @@ describe('SurePet state poll as the account heartbeat', () => {
       mediaManager: new MediaManager(ctx.db),
       directory: {
         instantiateController: async () => undefined,
-        getLinkedCamera: async () => undefined,
       },
       accounts: { getAccountManager: () => undefined },
       health: { fail: (error) => failures.push(error) },

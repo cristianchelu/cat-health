@@ -100,7 +100,6 @@ describe('device preview cache and atlas', () => {
             fetches += 1;
             return jpeg;
           },
-          captureSnapshot: async () => undefined,
         };
       },
     });
@@ -229,7 +228,6 @@ describe('integrated fountain preview', () => {
             fetches += 1;
             return jpeg;
           },
-          captureSnapshot: async () => undefined,
         };
       },
     });
@@ -310,7 +308,6 @@ describe('integrated fountain preview from live state', () => {
           ...createStubDeviceController(device),
           getState: () => ({ hasCamera: true }),
           getSnapshotBuffer: async () => jpeg,
-          captureSnapshot: async () => undefined,
         };
       },
     });

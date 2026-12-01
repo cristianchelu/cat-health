@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { requireWithSchema } from 'shared';
 import type {
   AccountManager,
@@ -80,15 +81,8 @@ export class CameraAccountManager implements AccountManager {
         this.deps,
       );
 
-      // Try to capture a snapshot to verify the URL
-      const result = await controller.captureSnapshot({
-        timestamp: new Date(),
-      });
-
-      if (!result) {
-        throw new Error('Failed to capture snapshot from URL');
-      }
-      await result.cleanup();
+      // Sharp rejects an answer that is not a picture, such as a login page.
+      await sharp(await controller.getSnapshotBuffer()).metadata();
     } catch (error) {
       throw new Error(
         `Failed to validate snapshot URL: ${error instanceof Error ? error.message : String(error)}`,

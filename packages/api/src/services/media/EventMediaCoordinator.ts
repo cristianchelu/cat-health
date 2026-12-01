@@ -3,7 +3,12 @@ import { isDeviceStatusEventType } from '../../domain/events.ts';
 import type { Database } from '../../database/index.ts';
 import type { DeviceCameraConfig } from '../../database/types/DeviceCameraTable.ts';
 import type { EventType } from 'shared';
-import type { DeviceDirectory, RecordingSource } from '../devices/types.ts';
+import type { CameraView } from '../devices/cameraPreview/cameraView.ts';
+import {
+  isCamera,
+  type DeviceDirectory,
+  type RecordingSource,
+} from '../devices/types.ts';
 import type {
   EventBus,
   ActivityStartEvent,
@@ -12,7 +17,11 @@ import type {
   DeviceMediaReadyEvent,
 } from '../devices/EventBus.ts';
 import type { MediaManager } from './MediaManager.ts';
-import { SnapshotCapture, type SnapshotSchedule } from './SnapshotCapture.ts';
+import {
+  SnapshotCapture,
+  takeCameraSnapshot,
+  type SnapshotSchedule,
+} from './SnapshotCapture.ts';
 
 /** How long a finished capture's frames wait for the event that claims them. */
 export const PENDING_TTL_MS = 5 * 60 * 1000;
@@ -33,12 +42,8 @@ function getEventEndTime(event: DeviceEvent): Date {
   return new Date(event.timestamp.getTime() + durationSeconds * 1000);
 }
 
-function getSnapshotTransforms(config: DeviceCameraConfig | null) {
-  if (!config) return undefined;
-  return {
-    crop: config.crop,
-    rotate: config.rotate,
-  };
+function cameraViewOf(config: DeviceCameraConfig | null): CameraView {
+  return { crop: config?.crop, rotate: config?.rotate };
 }
 
 export class EventMediaCoordinator {
@@ -46,6 +51,7 @@ export class EventMediaCoordinator {
   private eventBus: EventBus;
   private mediaManager: MediaManager;
   private directory: DeviceDirectory;
+  private takeSnapshot: typeof takeCameraSnapshot;
   private captures = new Map<number, TrackedCapture>();
   /** In-flight activity.start setup work; `handleDeviceEvent` awaits this so the capture is tracked. */
   private snapshotWorkByDevice = new Map<number, Promise<void>>();
@@ -59,11 +65,13 @@ export class EventMediaCoordinator {
     eventBus: EventBus,
     mediaManager: MediaManager,
     directory: DeviceDirectory,
+    takeSnapshot: typeof takeCameraSnapshot = takeCameraSnapshot,
   ) {
     this.db = db;
     this.eventBus = eventBus;
     this.mediaManager = mediaManager;
     this.directory = directory;
+    this.takeSnapshot = takeSnapshot;
     this.onActivityStartBound = this.onActivityStart.bind(this);
     this.onActivityEndBound = this.onActivityEnd.bind(this);
     this.onDeviceEventBound = this.onDeviceEvent.bind(this);
@@ -173,16 +181,13 @@ export class EventMediaCoordinator {
       .select(['camera_id', 'config'])
       .executeTakeFirst();
     if (!row) return null;
-    return {
-      cameraId: row.camera_id,
-      config: row.config as DeviceCameraConfig | null,
-    };
+    return { cameraId: row.camera_id, config: row.config };
   }
 
   private onActivityStart(event: ActivityStartEvent): void {
     this.beginTrackedSnapshotWork(
       event.deviceId,
-      this.startActivityCapture(event.deviceId, event.timestamp),
+      this.startActivityCapture(event.deviceId),
     );
   }
 
@@ -194,32 +199,23 @@ export class EventMediaCoordinator {
    * Runs the activity.start snapshot pipeline. Returned promise is tracked so
    * `handleDeviceEvent` can await it before taking the capture.
    */
-  private async startActivityCapture(
-    deviceId: number,
-    timestamp: Date,
-  ): Promise<void> {
+  private async startActivityCapture(deviceId: number): Promise<void> {
     const link = await this.getLinkConfig(deviceId);
     if (!link) return;
 
     const acquisitionTypes = link.config?.acquisitionTypes ?? ['snapshot'];
     if (!acquisitionTypes.includes('snapshot')) return;
 
-    const camera = await this.directory.getLinkedCamera(deviceId);
-    if (!camera) return;
+    const camera = await this.directory.instantiateController(link.cameraId);
+    if (!camera || !isCamera(camera)) return;
 
-    const transforms = getSnapshotTransforms(link.config);
+    const view = cameraViewOf(link.config);
     const schedule: SnapshotSchedule = {
       intervalSec: link.config?.snapshot?.intervalSec ?? 0,
       firstFrameDelaySec: link.config?.snapshot?.firstFrameDelaySec ?? 0,
     };
     const capture = new SnapshotCapture(
-      () =>
-        camera.captureSnapshot({
-          // A lone frame carries the activity's start, a timelapse frame its
-          // own moment.
-          timestamp: schedule.intervalSec > 0 ? new Date() : timestamp,
-          ...transforms,
-        }),
+      () => this.takeSnapshot(camera, view, this.mediaManager),
       schedule,
     );
     capture.start();
@@ -328,12 +324,7 @@ export class EventMediaCoordinator {
     const fetchDelay = (link.config?.fetchDelay ?? 0) * 1000;
     const startTime = timestamp;
     const endTime = getEventEndTime(event);
-    const transforms = link.config
-      ? {
-          crop: link.config.crop,
-          rotate: link.config.rotate,
-        }
-      : undefined;
+    const transforms = cameraViewOf(link.config);
 
     const timeoutId = setTimeout(() => {
       this.recordingTimeouts.delete(timeoutId);
@@ -357,9 +348,7 @@ export class EventMediaCoordinator {
     startTime: Date,
     endTime: Date,
     eventType: EventType,
-    transforms:
-      | { crop?: DeviceCameraConfig['crop']; rotate?: number }
-      | undefined,
+    transforms: CameraView,
   ): Promise<void> {
     try {
       const result = await camera.fetchRecording({

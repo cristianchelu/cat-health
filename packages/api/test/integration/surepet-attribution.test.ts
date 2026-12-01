@@ -36,7 +36,6 @@ function buildDeps(ctx: TestDbContext): AccountDeps {
     mediaManager: new MediaManager(db),
     directory: {
       instantiateController: async () => undefined,
-      getLinkedCamera: async () => undefined,
     },
     accounts: { getAccountManager: () => undefined },
     health: { fail: () => {} },

@@ -4,7 +4,6 @@ import {
   type EntityId,
 } from 'esphome-client';
 import { sql } from 'kysely';
-import sharp from 'sharp';
 import {
   analyzeDrinkingFromSamples,
   DEVICE_SIGNAL_KEYS,
@@ -22,7 +21,6 @@ import {
   statusSignal,
   unknownSignal,
 } from '../../signalBuilders.ts';
-import type { PendingMedia } from '../../../media/MediaManager.ts';
 import type { NewEvent } from '../../../../database/types/EventTable.ts';
 import type { WaterIntakeEventData } from '../../../../domain/events.ts';
 import { recordDeviceEvent } from '../../../events/recordDeviceEvent.ts';
@@ -129,7 +127,7 @@ export class FountainController
   constructor(device: Device, deps: ProviderDeps) {
     super(device, deps, TUNING);
     // Restore from a prior discovery so offline devices still advertise
-    // the integrated camera in state (picker + getLinkedCamera fallback).
+    // the integrated camera in state (the camera picker).
     if (this.config.hasCamera) {
       this.state.hasCamera = true;
     }
@@ -514,68 +512,6 @@ export class FountainController
       return image.length > 0 ? image : undefined;
     } catch (error) {
       console.error(`Camera snapshot failed for ${this.device.name}:`, error);
-      return undefined;
-    }
-  }
-
-  async captureSnapshot(options: {
-    timestamp: Date;
-    crop?: { left: number; top: number; width: number; height: number };
-    rotate?: number;
-  }): Promise<PendingMedia | undefined> {
-    if (!this.state.hasCamera) {
-      return undefined;
-    }
-
-    try {
-      const buffer = await this.getSnapshotBuffer();
-      if (!buffer) {
-        return undefined;
-      }
-
-      const image = sharp(buffer);
-      const metadata = await image.metadata();
-
-      const pendingMedia = await this.deps.mediaManager.createPendingMedia(
-        'jpg',
-        {
-          height: metadata.height,
-          width: metadata.width,
-        },
-      );
-
-      let pipeline = sharp(buffer);
-
-      if (options.crop) {
-        const { left, top, width, height } = options.crop;
-        let absCrop = { left, top, width, height };
-
-        // If all crop values are <= 1, assume they are normalized (0-1) and convert to absolute pixels
-        if (left <= 1 && top <= 1 && width <= 1 && height <= 1) {
-          absCrop = {
-            left: Math.round(left * metadata.width!),
-            top: Math.round(top * metadata.height!),
-            width: Math.round(width * metadata.width!),
-            height: Math.round(height * metadata.height!),
-          };
-        }
-
-        pipeline = pipeline.extract(absCrop);
-      }
-
-      if (options.rotate) {
-        pipeline = pipeline.rotate(options.rotate);
-      }
-
-      await pipeline.toFile(pendingMedia.path);
-
-      console.log(`Snapshot saved to ${pendingMedia.path}`);
-      return pendingMedia;
-    } catch (error) {
-      console.error(
-        `Error capturing snapshot for fountain ${this.device.name}:`,
-        error,
-      );
       return undefined;
     }
   }

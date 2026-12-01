@@ -13,6 +13,7 @@ import type { Database } from '../../database/index.ts';
 import type { Device } from '../../database/types/DeviceTable.ts';
 import type { ProviderAccount } from '../../database/types/ProviderAccountTable.ts';
 import type { MediaManager, PendingMedia } from '../media/MediaManager.ts';
+import type { CameraView } from './cameraPreview/cameraView.ts';
 import type { DevicePresence } from './DevicePresence.ts';
 import type { ControlSurface } from './control/types.ts';
 import type { EventBus } from './EventBus.ts';
@@ -20,12 +21,8 @@ import type { RetryPolicy } from './providerFailure.ts';
 
 export type { Device, ProviderAccount };
 
+/** Hands over its whole frame; how a device shows it is `orientFrame`'s. */
 export interface Camera extends DeviceController {
-  captureSnapshot(options: {
-    timestamp: Date;
-    crop?: { left: number; top: number; width: number; height: number };
-    rotate?: number;
-  }): Promise<PendingMedia | undefined>;
   getSnapshotBuffer(): Promise<Buffer | undefined>;
 }
 
@@ -44,10 +41,7 @@ export interface RecordingSource extends DeviceController {
     startTime: Date;
     endTime: Date;
     eventType: EventType;
-    transforms?: {
-      crop?: { left: number; top: number; width: number; height: number };
-      rotate?: number;
-    };
+    transforms?: CameraView;
   }): Promise<RecordingResult>;
 }
 
@@ -55,7 +49,6 @@ export interface DeviceDirectory {
   instantiateController(
     deviceId: number,
   ): Promise<DeviceController | undefined>;
-  getLinkedCamera(deviceId: number): Promise<Camera | undefined>;
 }
 
 /**
@@ -162,16 +155,9 @@ export interface DeviceController {
 }
 
 export function isCamera(controller: DeviceController): controller is Camera {
-  if (
-    !('captureSnapshot' in controller) ||
-    !('getSnapshotBuffer' in controller)
-  ) {
-    return false;
-  }
-  const candidate = controller as Camera;
   return (
-    typeof candidate.captureSnapshot === 'function' &&
-    typeof candidate.getSnapshotBuffer === 'function'
+    'getSnapshotBuffer' in controller &&
+    typeof controller.getSnapshotBuffer === 'function'
   );
 }
 

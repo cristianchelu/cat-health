@@ -1,8 +1,6 @@
-import sharp from 'sharp';
 import type { DeviceStatus } from 'shared';
 import { requireWithSchema } from 'shared';
 import type { Camera, ProviderDeps, Device } from '../../types.ts';
-import type { PendingMedia } from '../../../media/MediaManager.ts';
 import { type Static, Type } from '@fastify/type-provider-typebox';
 
 export const CameraConfigSchema = Type.Object({
@@ -63,68 +61,6 @@ export class CameraDeviceController implements Camera {
     return this.status;
   }
 
-  async captureSnapshot(options: {
-    timestamp: Date;
-    crop?: { left: number; top: number; width: number; height: number };
-    rotate?: number;
-  }): Promise<PendingMedia | undefined> {
-    if (!this.config.snapshotUrl) {
-      console.warn(`No snapshot URL configured for camera ${this.device.name}`);
-      return undefined;
-    }
-
-    try {
-      const buffer = await this.getSnapshotBuffer();
-      const image = sharp(buffer);
-      const metadata = await image.metadata();
-
-      const pendingMedia = await this.deps.mediaManager.createPendingMedia(
-        'jpg',
-        {
-          height: metadata.height,
-          width: metadata.width,
-        },
-      );
-
-      let pipeline = sharp(buffer);
-
-      if (options.crop) {
-        const { left, top, width, height } = options.crop;
-        let absCrop = { left, top, width, height };
-
-        // If all crop values are <= 1, assume they are normalized (0-1) and convert to absolute pixels
-        if (left <= 1 && top <= 1 && width <= 1 && height <= 1) {
-          absCrop = {
-            left: Math.round(left * metadata.width),
-            top: Math.round(top * metadata.height),
-            width: Math.round(width * metadata.width),
-            height: Math.round(height * metadata.height),
-          };
-        }
-
-        pipeline = pipeline.extract(absCrop);
-      }
-
-      if (options.rotate) {
-        pipeline = pipeline.rotate(options.rotate);
-      }
-
-      await pipeline.toFile(pendingMedia.path);
-
-      console.log(`Snapshot saved to ${pendingMedia.path}`);
-      if (this.deviceId !== 0) {
-        this.deps.presence.recordActivity(this.deviceId);
-      }
-      return pendingMedia;
-    } catch (error) {
-      console.error(
-        `Error capturing snapshot for camera ${this.device.name}:`,
-        error,
-      );
-      throw error;
-    }
-  }
-
   async getSnapshotBuffer(): Promise<Buffer> {
     if (!this.config.snapshotUrl) {
       throw new Error(
@@ -148,6 +84,9 @@ export class CameraDeviceController implements Camera {
       }
 
       const buffer = Buffer.from(await response.arrayBuffer());
+      if (this.deviceId !== 0) {
+        this.deps.presence.recordActivity(this.deviceId);
+      }
       this.deps.onSnapshotBuffer?.(this.deviceId, buffer);
       return buffer;
     } catch (error) {

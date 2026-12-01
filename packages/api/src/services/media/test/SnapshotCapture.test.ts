@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import sharp from 'sharp';
 
+import type { Camera } from '../../devices/types.ts';
 import type { PendingMedia } from '../MediaManager.ts';
-import { SnapshotCapture } from '../SnapshotCapture.ts';
+import { SnapshotCapture, takeCameraSnapshot } from '../SnapshotCapture.ts';
 
 /** Lets the promise chain of a frame that was just taken run to its end. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -167,5 +173,74 @@ describe('SnapshotCapture', () => {
     await settle();
 
     assert.equal(capture.frames.length, 1);
+  });
+});
+
+describe('takeCameraSnapshot', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'cat-health-snapshot-'));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const staging = {
+    createPendingMedia: async (
+      extension: string,
+      metadata: PendingMedia['metadata'],
+    ): Promise<PendingMedia> => {
+      const path = join(dir, `staged.${extension}`);
+      return { path, metadata, cleanup: () => rm(path, { force: true }) };
+    },
+  };
+
+  const cameraWith = (frame: Buffer | undefined): Camera => ({
+    deviceId: 7,
+    connect: async () => {},
+    disconnect: async () => {},
+    getStatus: () => 'online',
+    getSnapshotBuffer: async () => frame,
+  });
+
+  it('stages the frame cropped and turned, with the size it was saved at', async () => {
+    const frame = await sharp({
+      create: {
+        width: 200,
+        height: 100,
+        channels: 3,
+        background: { r: 0, g: 0, b: 255 },
+      },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const staged = await takeCameraSnapshot(
+      cameraWith(frame),
+      { crop: { left: 0, top: 0, width: 0.5, height: 0.6 }, rotate: 90 },
+      staging,
+    );
+
+    assert.ok(staged);
+    assert.deepEqual(staged.metadata, { width: 60, height: 100 });
+    const saved = await sharp(staged.path).metadata();
+    assert.deepEqual(
+      [saved.format, saved.width, saved.height],
+      ['jpeg', 60, 100],
+    );
+  });
+
+  it('stages nothing when the camera has no frame', async () => {
+    const staged = await takeCameraSnapshot(cameraWith(undefined), {}, staging);
+    assert.equal(staged, undefined);
+  });
+
+  it('leaves no file behind when the frame is not a picture', async () => {
+    await assert.rejects(() =>
+      takeCameraSnapshot(cameraWith(Buffer.from('<html>')), {}, staging),
+    );
+    assert.equal(existsSync(join(dir, 'staged.jpg')), false);
   });
 });

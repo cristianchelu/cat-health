@@ -1,4 +1,9 @@
-import type { PendingMedia } from './MediaManager.ts';
+import {
+  orientFrame,
+  type CameraView,
+} from '../devices/cameraPreview/cameraView.ts';
+import type { Camera } from '../devices/types.ts';
+import type { MediaManager, PendingMedia } from './MediaManager.ts';
 
 export interface SnapshotSchedule {
   /** Seconds between frames; 0 takes a single frame. */
@@ -74,5 +79,28 @@ export class SnapshotCapture {
       .finally(() => {
         this.frameInFlight = undefined;
       });
+  }
+}
+
+/**
+ * One frame from `camera` as the device shows it, staged as a JPEG for an
+ * event to claim. Undefined when the camera had no frame to give.
+ */
+export async function takeCameraSnapshot(
+  camera: Camera,
+  view: CameraView,
+  mediaManager: Pick<MediaManager, 'createPendingMedia'>,
+): Promise<PendingMedia | undefined> {
+  const frame = await camera.getSnapshotBuffer();
+  if (!frame) return undefined;
+
+  const pipeline = await orientFrame(frame, view);
+  const staged = await mediaManager.createPendingMedia('jpg', {});
+  try {
+    const { width, height } = await pipeline.jpeg().toFile(staged.path);
+    return { ...staged, metadata: { width, height } };
+  } catch (error) {
+    await staged.cleanup();
+    throw error;
   }
 }

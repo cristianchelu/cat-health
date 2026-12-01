@@ -17,7 +17,10 @@ import {
   MAX_CAPTURE_MS,
   PENDING_TTL_MS,
 } from '../../src/services/media/EventMediaCoordinator.ts';
-import { MediaManager } from '../../src/services/media/MediaManager.ts';
+import {
+  MediaManager,
+  type PendingMedia,
+} from '../../src/services/media/MediaManager.ts';
 import {
   insertDevice,
   insertPet,
@@ -40,11 +43,12 @@ const settle = async () => {
 };
 
 /**
- * A camera that drops one file into `dir` per frame. It writes synchronously so
- * the mocked timers stay the only clock a test has to drive; removing a frame
- * takes a turn, as unlinking a real file does.
+ * A camera, and a snapshot step that drops one file into `dir` per frame in
+ * place of shaping the camera's picture. It writes synchronously so the mocked
+ * timers stay the only clock a test has to drive; removing a frame takes a
+ * turn, as unlinking a real file does.
  */
-function fakeCamera(deviceId: number, dir: string) {
+function fakeSnapshots(deviceId: number, dir: string) {
   let taken = 0;
   const camera: Camera = {
     deviceId,
@@ -52,21 +56,21 @@ function fakeCamera(deviceId: number, dir: string) {
     disconnect: async () => {},
     getStatus: () => 'online',
     getSnapshotBuffer: async () => undefined,
-    captureSnapshot: async () => {
-      taken += 1;
-      const path = join(dir, `frame-${taken}.jpg`);
-      writeFileSync(path, 'jpeg');
-      return {
-        path,
-        metadata: {},
-        cleanup: async () => {
-          await turn();
-          rmSync(path, { force: true });
-        },
-      };
-    },
   };
-  return { camera, taken: () => taken };
+  const takeSnapshot = async (): Promise<PendingMedia> => {
+    taken += 1;
+    const path = join(dir, `frame-${taken}.jpg`);
+    writeFileSync(path, 'jpeg');
+    return {
+      path,
+      metadata: {},
+      cleanup: async () => {
+        await turn();
+        rmSync(path, { force: true });
+      },
+    };
+  };
+  return { camera, takeSnapshot, taken: () => taken };
 }
 
 describe('event media capture', () => {
@@ -74,7 +78,7 @@ describe('event media capture', () => {
   let bus: EventBus;
   let coordinator: EventMediaCoordinator;
   let fountain: Device;
-  let frames: ReturnType<typeof fakeCamera>;
+  let frames: ReturnType<typeof fakeSnapshots>;
   let tempRoot: string;
   let mediaRoot: string;
   const previous = {
@@ -146,10 +150,10 @@ describe('event media capture', () => {
       })
       .execute();
 
-    frames = fakeCamera(cameraDevice.id, tempRoot);
+    frames = fakeSnapshots(cameraDevice.id, tempRoot);
     const directory: DeviceDirectory = {
-      instantiateController: async () => undefined,
-      getLinkedCamera: async () => frames.camera,
+      instantiateController: async (deviceId) =>
+        deviceId === cameraDevice.id ? frames.camera : undefined,
     };
     bus = new EventBus();
     coordinator = new EventMediaCoordinator(
@@ -157,6 +161,7 @@ describe('event media capture', () => {
       bus,
       new MediaManager(ctx.db),
       directory,
+      frames.takeSnapshot,
     );
     await coordinator.initialize();
     mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });

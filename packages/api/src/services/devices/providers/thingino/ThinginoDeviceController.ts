@@ -2,7 +2,6 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execa } from 'execa';
-import sharp from 'sharp';
 import { type Static, Type } from '@fastify/type-provider-typebox';
 import {
   DEVICE_SIGNAL_KEYS,
@@ -306,45 +305,6 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
       }
     }
     throw lastError ?? new Error('Camera snapshot was empty');
-  }
-
-  async captureSnapshot(options: {
-    timestamp: Date;
-    crop?: { left: number; top: number; width: number; height: number };
-    rotate?: number;
-  }) {
-    void options.timestamp;
-    const buffer = await this.getSnapshotBuffer();
-    const image = sharp(buffer);
-    const metadata = await image.metadata();
-
-    const pendingMedia = await this.deps.mediaManager.createPendingMedia(
-      'jpg',
-      {
-        height: metadata.height,
-        width: metadata.width,
-      },
-    );
-
-    let pipeline = sharp(buffer);
-    if (options.crop) {
-      const { left, top, width, height } = options.crop;
-      let absCrop = { left, top, width, height };
-      if (left <= 1 && top <= 1 && width <= 1 && height <= 1) {
-        absCrop = {
-          left: Math.round(left * (metadata.width ?? 0)),
-          top: Math.round(top * (metadata.height ?? 0)),
-          width: Math.round(width * (metadata.width ?? 0)),
-          height: Math.round(height * (metadata.height ?? 0)),
-        };
-      }
-      pipeline = pipeline.extract(absCrop);
-    }
-    if (options.rotate) {
-      pipeline = pipeline.rotate(options.rotate);
-    }
-    await pipeline.toFile(pendingMedia.path);
-    return pendingMedia;
   }
 
   async fetchRecording(options: {
