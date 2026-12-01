@@ -138,6 +138,16 @@ export async function getTimezone(
   return raw;
 }
 
+/**
+ * The zone the household's day turns over in: the one it chose, or the
+ * server's own when it has not said.
+ */
+export async function householdTimezone(db: Kysely<Database>): Promise<string> {
+  return (
+    (await getTimezone(db)) ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
+}
+
 export async function setTimezone(
   db: Kysely<Database>,
   timezone: string | null,

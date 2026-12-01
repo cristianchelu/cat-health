@@ -23,7 +23,9 @@ import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
 import { recordEnablementTransition } from './deviceEnablementEvents.ts';
 import {
   DEFAULT_RETRY_POLICY,
+  describeProviderError,
   ProviderPermanentError,
+  PublishingWithdrawRefused,
 } from './providerFailure.ts';
 import { AccountEntry } from './AccountEntry.ts';
 import {
@@ -317,6 +319,36 @@ export class IntegrationManager
   }
 
   /** `null` for an account that is not running: switched off, or unknown. */
+  /**
+   * Clear what a publishing account left at its destination and forget it.
+   * False when the account's provider publishes nothing. Refused, as
+   * `PublishingWithdrawRefused`, while the account is switched on or its
+   * destination cannot be reached.
+   */
+  async withdrawPublished(account: ProviderAccount): Promise<boolean> {
+    const provider = this.providers.get(account.provider);
+    if (!provider?.withdrawPublished) return false;
+    // A running account would announce everything again on its next pass.
+    if (account.enabled) {
+      throw new PublishingWithdrawRefused(
+        'Switch the account off before removing what it published',
+      );
+    }
+    const runtimeState = await provider
+      .withdrawPublished(account, this.deps)
+      .catch((error: unknown) => {
+        throw new PublishingWithdrawRefused(describeProviderError(error), {
+          cause: error,
+        });
+      });
+    await this.deps.db
+      .updateTable('provider_account')
+      .set({ runtime_state: runtimeState })
+      .where('id', '=', account.id)
+      .execute();
+    return true;
+  }
+
   getAccountHealth(accountId: number): ProviderAccountHealthDTO | null {
     return this.accounts.get(accountId)?.getHealth() ?? null;
   }

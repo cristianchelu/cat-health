@@ -247,6 +247,15 @@ export interface DeviceProvider {
     nextConfig: unknown;
     registeredDeviceCount: number;
   }): string | null;
+  /**
+   * Take back everything the account left at its destination, and return the
+   * runtime state to persist once it is gone. Works from the stored row, with
+   * no manager running: it is asked of an account that is switched off.
+   */
+  withdrawPublished?(
+    account: ProviderAccount,
+    deps: ProviderDeps,
+  ): Promise<Record<string, unknown>>;
 }
 
 export type ProviderListing = {
@@ -283,6 +292,8 @@ export interface DeviceIntegrationContext {
     args: { previousConfig: unknown; nextConfig: unknown },
   ): Promise<string | null>;
   initializeAccount(accountId: number): Promise<void>;
+  /** See IntegrationManager.withdrawPublished. */
+  withdrawPublished(account: ProviderAccount): Promise<boolean>;
   /** `null` for an account that is not running. See IntegrationManager. */
   getAccountHealth(accountId: number): ProviderAccountHealthDTO | null;
   getAccountManager(accountId: number): AccountManager | undefined;

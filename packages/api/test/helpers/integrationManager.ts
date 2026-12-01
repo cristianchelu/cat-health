@@ -13,6 +13,7 @@ import { CameraProvider } from '../../src/services/devices/providers/camera/Came
 import { ESPHomeProvider } from '../../src/services/devices/providers/esphome/ESPHomeProvider.ts';
 import { InferenceProvider } from '../../src/services/devices/providers/inference/InferenceProvider.ts';
 import { MqttProvider } from '../../src/services/devices/providers/mqtt/MqttProvider.ts';
+import { HomeAssistantProvider } from '../../src/services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
 import { SurePetProvider } from '../../src/services/devices/providers/surepet/SurePetProvider.ts';
 import { ThinginoProvider } from '../../src/services/devices/providers/thingino/ThinginoProvider.ts';
 
@@ -68,6 +69,7 @@ export function createTestIntegrationManager(
   integrationManager.registerProvider(new InferenceProvider());
   integrationManager.registerProvider(new SurePetProvider());
   integrationManager.registerProvider(new MqttProvider());
+  integrationManager.registerProvider(new HomeAssistantProvider());
 
   for (const [name, factory] of options.inertProviders ?? []) {
     integrationManager.registerProvider(inertProvider(name, factory));

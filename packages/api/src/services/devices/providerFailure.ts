@@ -30,6 +30,20 @@ export class ProviderPermanentError extends Error {
   }
 }
 
+/**
+ * A request to take back what an account published that cannot be honoured
+ * as things stand. It carries an HTTP `statusCode`, so a route lets it
+ * propagate and Fastify answers `{ statusCode, error, message }`.
+ */
+export class PublishingWithdrawRefused extends Error {
+  readonly statusCode = 409;
+
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'PublishingWithdrawRefused';
+  }
+}
+
 /** A server-requested wait carried on the error, as `SurePetClientError` does. */
 export function retryAfterMs(error: unknown): number | undefined {
   if (!isRecord(error)) return undefined;

@@ -20,6 +20,7 @@ export * from './schemas/api/inference.ts';
 export * from './schemas/api/mqtt.ts';
 export * from './schemas/api/integrations.ts';
 export * from './schemas/api/publishing.ts';
+export * from './schemas/api/homeAssistant.ts';
 export * from './schemas/api/settings.ts';
 export * from './regional/preferences.ts';
 export * from './schemas/api/surepet.ts';

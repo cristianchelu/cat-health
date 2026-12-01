@@ -22,6 +22,7 @@ import { InferenceProvider } from './services/devices/providers/inference/Infere
 import { ThinginoProvider } from './services/devices/providers/thingino/ThinginoProvider.ts';
 import { SurePetProvider } from './services/devices/providers/surepet/SurePetProvider.ts';
 import { MqttProvider } from './services/devices/providers/mqtt/MqttProvider.ts';
+import { HomeAssistantProvider } from './services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -51,6 +52,7 @@ integrationManager.registerProvider(new ThinginoProvider());
 integrationManager.registerProvider(new InferenceProvider());
 integrationManager.registerProvider(new SurePetProvider());
 integrationManager.registerProvider(new MqttProvider());
+integrationManager.registerProvider(new HomeAssistantProvider());
 
 await integrationManager.initialize();
 

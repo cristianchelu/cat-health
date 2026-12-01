@@ -1,5 +1,6 @@
 import {
   type FastifyPluginAsyncTypebox,
+  type Static,
   Type,
 } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
@@ -16,6 +17,7 @@ import {
   GetDiscoveredDevicesResponseSchema,
   GetProviderRemotePetsResponseSchema,
   ProviderAccountSchema,
+  GetAccountPublishingResponseSchema,
   GetProvidersResponseSchema,
   GetDevicePreviewsResponseSchema,
   PutDeviceCameraRequestSchema,
@@ -51,12 +53,21 @@ import type {
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
 import { isCamera } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
+import { loadPublishingCatalog } from '../services/publishing/publishingCatalog.ts';
+import { householdTimezone } from '../services/settings/appSettings.ts';
 import { EMPTY_ATLAS_LAYOUT } from '../services/devices/cameraPreview/composeAtlas.ts';
 import {
   Http400BadRequestSchema,
   Http404NotFoundSchema,
+  Http409ConflictSchema,
   Http503ServiceUnavailableSchema,
 } from './httpErrorSchemas.ts';
+
+const NOT_A_PUBLISHING_ACCOUNT: Static<typeof Http404NotFoundSchema> = {
+  statusCode: 404,
+  error: 'Not Found',
+  message: 'No publishing account with that id',
+};
 
 type DeviceWithProvider = Device & {
   provider: string;
@@ -680,6 +691,68 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       return await manager.listRemotePets();
+    },
+  );
+
+  /** The provider row's own answer to "does this account publish the household". */
+  const publishes = (provider: string): boolean =>
+    integrationManager
+      .getProviders()
+      .some(
+        (listed) =>
+          listed.name === provider && listed.capabilities.supports_publishing,
+      );
+
+  fastify.get(
+    '/accounts/:id/publishing',
+    {
+      schema: {
+        params: GetProviderAccountParamsSchema,
+        response: {
+          '200': GetAccountPublishingResponseSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const account = await db
+        .selectFrom('provider_account')
+        .select('provider')
+        .where('id', '=', request.params.id)
+        .executeTakeFirst();
+      if (!account || !publishes(account.provider)) {
+        return reply.code(404).send(NOT_A_PUBLISHING_ACCOUNT);
+      }
+      return loadPublishingCatalog(db, {
+        now: new Date(),
+        timezone: await householdTimezone(db),
+      });
+    },
+  );
+
+  fastify.delete(
+    '/accounts/:id/publishing',
+    {
+      schema: {
+        params: GetProviderAccountParamsSchema,
+        response: {
+          '204': Type.Null(),
+          '404': Http404NotFoundSchema,
+          '409': Http409ConflictSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const account = await db
+        .selectFrom('provider_account')
+        .selectAll()
+        .where('id', '=', request.params.id)
+        .executeTakeFirst();
+      if (!account) return reply.code(404).send(NOT_A_PUBLISHING_ACCOUNT);
+
+      const withdrawn = await integrationManager.withdrawPublished(account);
+      if (!withdrawn) return reply.code(404).send(NOT_A_PUBLISHING_ACCOUNT);
+      return reply.code(204).send(null);
     },
   );
 
