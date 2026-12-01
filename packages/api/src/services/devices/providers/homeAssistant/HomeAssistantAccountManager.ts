@@ -74,6 +74,7 @@ export class HomeAssistantAccountManager implements AccountManager {
       selection: this.config.publishing,
       announced: await this.announcedOn(brokerId),
       loadDevices: () => this.loadDevices(),
+      cameraFrames: this.deps.cameraFrames,
       saveAnnounced: (announced) =>
         this.saveRuntime({ announced, announced_via: brokerId }),
       onFailure: (error) => this.deps.health.fail(error),

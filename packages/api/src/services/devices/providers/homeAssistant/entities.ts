@@ -1,4 +1,4 @@
-export type HaPlatform = 'sensor' | 'binary_sensor' | 'image';
+export type HaPlatform = 'sensor' | 'binary_sensor' | 'camera';
 
 /**
  * One Home Assistant entity before it is placed on a device: its platform,

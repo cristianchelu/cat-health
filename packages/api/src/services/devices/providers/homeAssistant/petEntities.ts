@@ -150,7 +150,6 @@ function intakeEntities(
 export function petEntities(
   status: PetStatus,
   heldBack: ReadonlySet<PetFactGroup>,
-  photoTopic: string,
 ): HaEntity[] {
   const wanted = (group: PetFactGroup) =>
     status.sources[group] !== null && !heldBack.has(group);
@@ -176,17 +175,6 @@ export function petEntities(
         band: status.food.band,
       }),
     );
-  }
-  if (wanted('photo') && status.avatar) {
-    entities.push({
-      key: 'photo',
-      platform: 'image',
-      name: 'Photo',
-      config: {
-        image_topic: photoTopic,
-        content_type: status.avatar.contentType,
-      },
-    });
   }
   return entities;
 }

@@ -52,7 +52,10 @@ const quietAccount = (accountId: number): AccountManager => ({
 
 interface DiscoveryConfig {
   device: { name: string; via_device?: string };
-  components: Record<string, { platform: string; name?: string }>;
+  components: Record<
+    string,
+    { platform: string; name?: string; topic?: string }
+  >;
 }
 
 describe('Home Assistant publishing', () => {
@@ -61,6 +64,8 @@ describe('Home Assistant publishing', () => {
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
   const eventBus = new EventBus();
   const started: number[] = [];
+  /** What the preview service would render, by device id. */
+  const cameraFrames = new Map<number, Buffer>();
   let prefixCounter = 0;
 
   const waitFor = async (condition: () => boolean, what: string) => {
@@ -140,6 +145,18 @@ describe('Home Assistant publishing', () => {
         ['esphome', (account) => quietAccount(account.id)],
       ]),
     });
+    integrationManager.bindPreviewCache({
+      remember: () => undefined,
+      forget: () => undefined,
+      getFrames: async (deviceIds) => {
+        const frames = new Map<number, Buffer>();
+        for (const deviceId of deviceIds) {
+          const frame = cameraFrames.get(deviceId);
+          if (frame) frames.set(deviceId, frame);
+        }
+        return frames;
+      },
+    });
   });
 
   // Each test owns its accounts: the ones before it are stopped and removed,
@@ -148,6 +165,7 @@ describe('Home Assistant publishing', () => {
     for (const id of started.splice(0).reverse()) {
       await integrationManager.getAccountManager(id)?.shutdown();
     }
+    cameraFrames.clear();
     await ctx.db.deleteFrom('event').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('pet').execute();
@@ -233,6 +251,32 @@ describe('Home Assistant publishing', () => {
     assert.equal(config.components.water_level.platform, 'sensor');
     const state = stateOn(`${prefix}/hub/devices/${device.id}/state`);
     assert.equal(state.water_level, 60);
+  });
+
+  it("publishes a device's camera picture as a camera entity", async () => {
+    const owner = await insertProviderAccount(ctx.db, { provider: 'esphome' });
+    await integrationManager.initializeAccount(owner.id);
+    started.push(owner.id);
+    const device = await insertDevice(ctx.db, {
+      provider_account_id: owner.id,
+      type: 'litterbox',
+      name: 'Litterbox',
+    });
+    const picture = Buffer.from('jpeg bytes');
+    cameraFrames.set(device.id, picture);
+    const { id, prefix } = await startBroker();
+    await startHomeAssistant(id);
+
+    const topic = `${prefix}/hub/devices/${device.id}/camera`;
+    const config = configOn(
+      `homeassistant/device/${prefix}_device_${device.id}/config`,
+    );
+    assert.equal(config.components.camera.platform, 'camera');
+    assert.equal(config.components.camera.topic, topic);
+    assert.deepEqual(
+      [last(topic).payload.equals(picture), last(topic).retain],
+      [true, true],
+    );
   });
 
   it('leaves out what the account holds back', async () => {

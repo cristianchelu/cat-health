@@ -26,10 +26,10 @@ export const configTopic = (space: HaTopicSpace, objectId: string) =>
 
 export const petStateTopic = (space: HaTopicSpace, petId: number) =>
   `${space.root}/pets/${petId}/state`;
-export const petPhotoTopic = (space: HaTopicSpace, petId: number) =>
-  `${space.root}/pets/${petId}/photo`;
 export const deviceStateTopic = (space: HaTopicSpace, deviceId: number) =>
   `${space.root}/devices/${deviceId}/state`;
+export const deviceCameraTopic = (space: HaTopicSpace, deviceId: number) =>
+  `${space.root}/devices/${deviceId}/camera`;
 
 /**
  * Says whether this account is publishing at all. The broker's own

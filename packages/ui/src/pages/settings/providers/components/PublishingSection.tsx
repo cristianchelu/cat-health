@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useController, type Control } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Droplet, ImageIcon, MapPin, Scale, Utensils } from 'lucide-react';
+import { Droplet, MapPin, Scale, Utensils } from 'lucide-react';
 import type { PetFactGroup } from 'shared';
 import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import { LitterboxIcon } from '@/components/icons/LitterboxIcon';
@@ -59,12 +59,6 @@ const GROUPS: Record<PetFactGroup, GroupPresentation> = {
     accent: 'food',
     nameKey: 'settings.publishing_group_label_food',
     missingKey: 'settings.publishing_group_missing_food',
-  },
-  photo: {
-    glyph: <ImageIcon size={GLYPH_SIZE} />,
-    accent: 'neutral',
-    nameKey: 'settings.publishing_group_label_photo',
-    missingKey: 'settings.publishing_group_missing_photo',
   },
 };
 

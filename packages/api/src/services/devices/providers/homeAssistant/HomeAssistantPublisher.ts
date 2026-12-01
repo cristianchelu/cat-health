@@ -1,12 +1,11 @@
-import { readFile, stat } from 'node:fs/promises';
 import type { Kysely } from 'kysely';
 import type { HomeAssistantRuntimeState, PublishingSelection } from 'shared';
 import type { Database } from '../../../../database/index.ts';
-import { loadPetStatuses, type PetStatus } from '../../../pets/petStatus.ts';
+import { loadPetStatuses } from '../../../pets/petStatus.ts';
 import { householdTimezone } from '../../../settings/appSettings.ts';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
 import type { EventBus } from '../../EventBus.ts';
-import type { MqttTransport } from '../../types.ts';
+import type { CameraFrameSource, MqttTransport } from '../../types.ts';
 import {
   buildAnnouncement,
   PUBLISHER_OFFLINE,
@@ -23,6 +22,12 @@ const CHANGE_DEBOUNCE_MS = 2_000;
  * midnight, when the day's totals start again.
  */
 const RECONCILE_INTERVAL_MS = 60_000;
+/**
+ * Longest edge of a camera picture sent to Home Assistant. Pictures go out
+ * again on each reconcile, not on every change, so a busy litterbox does not
+ * resend frames every few seconds.
+ */
+const FRAME_MAX_EDGE_PX = 640;
 
 /** Bus topics that mean a pet's or a device's published values may have moved. */
 const CHANGE_TOPICS = ['device.event', 'record.changed'] as const;
@@ -41,16 +46,11 @@ export interface HomeAssistantPublisherOptions {
   /** What an earlier run left retained on the broker. */
   announced: Announced;
   loadDevices: () => Promise<DeviceStatusReading[]>;
+  cameraFrames: CameraFrameSource | undefined;
   /** Persists what is retained now, so the next run can withdraw it. */
   saveAnnounced: (announced: Announced) => Promise<void>;
   onFailure: (error: unknown) => void;
   now?: () => Date;
-}
-
-interface CachedPhoto {
-  filePath: string;
-  mtimeMs: number;
-  bytes: Buffer;
 }
 
 const sameMessage = (a: string | Buffer | undefined, b: string | Buffer) => {
@@ -80,7 +80,9 @@ export class HomeAssistantPublisher {
   private readonly options: HomeAssistantPublisherOptions;
   private announced: Announced;
   private readonly sent = new Map<string, string | Buffer>();
-  private readonly photos = new Map<number, CachedPhoto>();
+  private frames: ReadonlyMap<number, Buffer> = new Map();
+  /** Set by the reconcile tick; the first pass reads frames too. */
+  private framesDue = true;
   private debounce: NodeJS.Timeout | undefined;
   private interval: NodeJS.Timeout | undefined;
   private running: Promise<void> | undefined;
@@ -105,7 +107,10 @@ export class HomeAssistantPublisher {
     if (this.stopped) return;
 
     for (const topic of CHANGE_TOPICS) eventBus.subscribe(topic, this.onChange);
-    this.interval = setInterval(() => this.request(), RECONCILE_INTERVAL_MS);
+    this.interval = setInterval(() => {
+      this.framesDue = true;
+      this.request();
+    }, RECONCILE_INTERVAL_MS);
     this.interval.unref();
   }
 
@@ -168,7 +173,7 @@ export class HomeAssistantPublisher {
       pets,
       devices,
       selection,
-      photos: await this.loadPhotos(pets),
+      frames: await this.loadFrames(devices),
     });
 
     const next: Announced = {};
@@ -230,30 +235,17 @@ export class HomeAssistantPublisher {
     this.sent.delete(topic);
   }
 
-  /** Reads an avatar again only when its file has changed. */
-  private async loadPhotos(
-    pets: readonly PetStatus[],
-  ): Promise<Map<number, Buffer>> {
-    const photos = new Map<number, Buffer>();
-    await Promise.all(
-      pets.map(async (pet) => {
-        if (!pet.avatar) {
-          this.photos.delete(pet.petId);
-          return;
-        }
-        const { filePath } = pet.avatar;
-        const info = await stat(filePath).catch(() => undefined);
-        if (!info) return;
-        const cached = this.photos.get(pet.petId);
-        if (cached?.filePath === filePath && cached.mtimeMs === info.mtimeMs) {
-          photos.set(pet.petId, cached.bytes);
-          return;
-        }
-        const bytes = await readFile(filePath);
-        this.photos.set(pet.petId, { filePath, mtimeMs: info.mtimeMs, bytes });
-        photos.set(pet.petId, bytes);
-      }),
+  /** The pictures read on the last reconcile, or new ones when one is due. */
+  private async loadFrames(
+    devices: readonly DeviceStatusReading[],
+  ): Promise<ReadonlyMap<number, Buffer>> {
+    const source = this.options.cameraFrames;
+    if (!source || !this.framesDue) return this.frames;
+    this.framesDue = false;
+    this.frames = await source.frames(
+      devices.map((device) => device.id),
+      FRAME_MAX_EDGE_PX,
     );
-    return photos;
+    return this.frames;
   }
 }

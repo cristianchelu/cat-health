@@ -2,17 +2,17 @@ import type { PetFactGroup, PublishingSelection } from 'shared';
 import type { PetStatus } from '../../../pets/petStatus.ts';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
 import type { MqttTransport } from '../../types.ts';
-import { deviceEntities } from './deviceEntities.ts';
+import { cameraEntity, deviceEntities } from './deviceEntities.ts';
 import type { HaEntity, HaPlatform } from './entities.ts';
 import { petEntities } from './petEntities.ts';
 import {
   configTopic,
+  deviceCameraTopic,
   deviceObjectId,
   deviceStateTopic,
   haSlug,
   hubObjectId,
   petObjectId,
-  petPhotoTopic,
   petStateTopic,
   publisherAvailabilityTopic,
   type HaTopicSpace,
@@ -38,7 +38,7 @@ export interface HaObject {
   config: HaDeviceConfig;
   /** Component id to platform, kept so a later removal can name it. */
   components: Record<string, HaPlatform>;
-  /** Retained messages beside the config: the state, and a photo's bytes. */
+  /** Retained messages beside the config: the state, and a camera's picture. */
   retained: Map<string, string | Buffer>;
 }
 
@@ -48,8 +48,8 @@ export interface AnnouncementInput {
   pets: readonly PetStatus[];
   devices: readonly DeviceStatusReading[];
   selection: PublishingSelection | undefined;
-  /** Avatar bytes by pet id, for the pets whose photo is published. */
-  photos: ReadonlyMap<number, Buffer>;
+  /** The last camera picture by device id, for the devices that have one. */
+  frames: ReadonlyMap<number, Buffer>;
 }
 
 interface AvailabilityEntry {
@@ -90,7 +90,7 @@ function describeObject(parts: ObjectParts): HaObject {
       name: entity.name,
       unique_id: `${objectId}_${entity.key}`,
       default_entity_id: `${entity.platform}.${parts.slug}_${entity.key}`,
-      ...(entity.platform === 'image'
+      ...(entity.platform === 'camera'
         ? {}
         : { value_template: `{{ value_json.${entity.key} }}` }),
       ...(entity.attributes
@@ -201,59 +201,59 @@ export function buildAnnouncement(input: AnnouncementInput): HaObject[] {
   const objects = [hubObject(input)];
 
   for (const pet of input.pets) {
-    const photoTopic = petPhotoTopic(space, pet.petId);
     const entities = petEntities(
       pet,
       heldBack.get(pet.petId) ?? NOTHING_HELD_BACK,
-      photoTopic,
     );
     // A pet with nothing to say is not announced as an empty device.
     if (entities.length === 0) continue;
 
-    const object = describeObject({
-      space,
-      objectId: petObjectId(space, pet.petId),
-      device: {
-        name: pet.name,
-        model: pet.breed === '' ? 'Cat' : pet.breed,
-        via_device: hubId,
-      },
-      slug: haSlug(pet.name),
-      stateTopic: petStateTopic(space, pet.petId),
-      entities,
-      availability,
-      state: { day_start: pet.dayStart.toISOString() },
-    });
-    const photo = input.photos.get(pet.petId);
-    if (photo && object.components.photo)
-      object.retained.set(photoTopic, photo);
-    objects.push(object);
+    objects.push(
+      describeObject({
+        space,
+        objectId: petObjectId(space, pet.petId),
+        device: {
+          name: pet.name,
+          model: pet.breed === '' ? 'Cat' : pet.breed,
+          via_device: hubId,
+        },
+        slug: haSlug(pet.name),
+        stateTopic: petStateTopic(space, pet.petId),
+        entities,
+        availability,
+        state: { day_start: pet.dayStart.toISOString() },
+      }),
+    );
   }
 
   for (const device of input.devices) {
     if (excludedDevices.has(device.id)) continue;
     const stateTopic = deviceStateTopic(space, device.id);
-    objects.push(
-      describeObject({
-        space,
-        objectId: deviceObjectId(space, device.id),
-        device: { name: device.name, model: device.type, via_device: hubId },
-        slug: haSlug(device.name),
-        stateTopic,
-        entities: deviceEntities(device),
-        availability,
-        deviceAvailability: {
-          topic: stateTopic,
-          value_template: '{{ value_json.availability }}',
-          payload_available: DEVICE_ONLINE,
-          payload_not_available: DEVICE_OFFLINE,
-        },
-        state: {
-          availability:
-            device.status === 'online' ? DEVICE_ONLINE : DEVICE_OFFLINE,
-        },
-      }),
-    );
+    const cameraTopic = deviceCameraTopic(space, device.id);
+    const frame = input.frames.get(device.id);
+    const object = describeObject({
+      space,
+      objectId: deviceObjectId(space, device.id),
+      device: { name: device.name, model: device.type, via_device: hubId },
+      slug: haSlug(device.name),
+      stateTopic,
+      entities: frame
+        ? [...deviceEntities(device), cameraEntity(cameraTopic)]
+        : deviceEntities(device),
+      availability,
+      deviceAvailability: {
+        topic: stateTopic,
+        value_template: '{{ value_json.availability }}',
+        payload_available: DEVICE_ONLINE,
+        payload_not_available: DEVICE_OFFLINE,
+      },
+      state: {
+        availability:
+          device.status === 'online' ? DEVICE_ONLINE : DEVICE_OFFLINE,
+      },
+    });
+    if (frame) object.retained.set(cameraTopic, frame);
+    objects.push(object);
   }
 
   return objects;

@@ -8,6 +8,7 @@ import type { EventBus } from './EventBus.ts';
 import type {
   AccountManager,
   Camera,
+  CameraFrameSource,
   DeviceController,
   DeviceDirectory,
   DeviceIntegrationContext,
@@ -43,6 +44,7 @@ export class IntegrationManager
   private mediaManager: MediaManager;
   private readonly presence: DevicePresence;
   private onSnapshotBuffer?: (deviceId: number, buffer: Buffer) => void;
+  private readFrames?: CameraFrameSource['frames'];
   private readonly retiredListeners = new Set<(deviceId: number) => void>();
   private readonly overrides: AccountOverrides;
   constructor(
@@ -68,19 +70,27 @@ export class IntegrationManager
       onSnapshotBuffer: (deviceId, buffer) => {
         this.onSnapshotBuffer?.(deviceId, buffer);
       },
+      cameraFrames: {
+        frames: async (deviceIds, maxEdgePx) =>
+          (await this.readFrames?.(deviceIds, maxEdgePx)) ?? new Map(),
+      },
     };
   }
 
   /**
-   * Preview cache write-through. Live `getSnapshotBuffer` always hits the
-   * camera; this is how a successful fetch also updates the last frame.
+   * Preview cache write-through, and the frames accounts read back from it.
+   * Live `getSnapshotBuffer` always hits the camera; this is how a successful
+   * fetch also updates the last frame.
    */
   bindPreviewCache(cache: {
     remember: (deviceId: number, jpeg: Buffer) => void;
     forget: (deviceId: number) => void;
+    getFrames: CameraFrameSource['frames'];
   }): void {
     this.onSnapshotBuffer = (deviceId, buffer) =>
       cache.remember(deviceId, buffer);
+    this.readFrames = (deviceIds, maxEdgePx) =>
+      cache.getFrames(deviceIds, maxEdgePx);
     this.onControllerRetired((deviceId) => cache.forget(deviceId));
   }
 

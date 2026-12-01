@@ -82,11 +82,8 @@ function pixelCrop(
   return { left, top, width: extractWidth, height: extractHeight };
 }
 
-/** One watching device's ROI, square `cover` into a cell. */
-export async function renderPreviewCell(
-  input: AtlasCellInput,
-  cellPx = CAMERA_PREVIEW_CELL_PX,
-): Promise<Buffer> {
+/** The frame cropped to its ROI and turned upright, as one pipeline to finish. */
+async function orientedRoi(input: AtlasCellInput): Promise<sharp.Sharp> {
   const metadata = await sharp(input.jpeg).metadata();
   const sourceWidth = metadata.width ?? 0;
   const sourceHeight = metadata.height ?? 0;
@@ -105,9 +102,30 @@ export async function renderPreviewCell(
   if (angle) {
     pipeline = sharp(await pipeline.toBuffer()).rotate(angle);
   }
+  return pipeline;
+}
+
+/** One watching device's ROI, square `cover` into a cell. */
+export async function renderPreviewCell(
+  input: AtlasCellInput,
+  cellPx = CAMERA_PREVIEW_CELL_PX,
+): Promise<Buffer> {
+  const pipeline = await orientedRoi(input);
   return pipeline
     .resize(cellPx, cellPx, { fit: 'cover', position: 'centre' })
     .jpeg({ quality: 70 })
+    .toBuffer();
+}
+
+/** One watching device's ROI whole, its longest edge at most `maxEdgePx`. */
+export async function renderPreviewFrame(
+  input: AtlasCellInput,
+  maxEdgePx: number,
+): Promise<Buffer> {
+  const pipeline = await orientedRoi(input);
+  return pipeline
+    .resize(maxEdgePx, maxEdgePx, { fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 75 })
     .toBuffer();
 }
 

@@ -29,7 +29,7 @@ import {
   type ResolveAt,
 } from '../nutrition/dietaryNeeds.ts';
 import { targetsAt } from '../nutrition/intakeTargets.ts';
-import { loadPetRows, petAvatarFile, type PetAvatarFile } from './loadPets.ts';
+import { loadPetRows } from './loadPets.ts';
 import {
   resolvePetFactSources,
   type PetFactSources,
@@ -71,7 +71,6 @@ export interface PetStatus {
   /** `mlToday` includes the moisture of her meals, as the band does; a meal is not a drink. */
   water: { mlToday: number; lastDrinkAt: Date | null; band: DayBounds | null };
   food: { kcalToday: number; lastMealAt: Date | null; band: DayBounds | null };
-  avatar: PetAvatarFile | null;
 }
 
 interface DayTotals {
@@ -256,7 +255,6 @@ export async function loadPetStatuses(
     reachableDevices,
     totalsByPet,
     lastTimesByPet,
-    avatars,
   ] = await Promise.all([
     presenceAt(db, petIds, at.now),
     loadTargetEvents(db, petIds, at.now),
@@ -264,10 +262,9 @@ export async function loadPetStatuses(
     loadReachableDevices(db),
     loadDayTotals(db, petIds, dayStart, at.now),
     loadLastTimes(db, petIds, at.now),
-    Promise.all(pets.map(petAvatarFile)),
   ]);
 
-  return pets.flatMap((pet, index) => {
+  return pets.flatMap((pet) => {
     const presence = presenceByPet.get(pet.id);
     if (isProfileClosed(presence?.data)) return [];
 
@@ -278,7 +275,6 @@ export async function loadPetStatuses(
     const latestWeighIn = weighIns.at(-1);
     const totals = totalsByPet.get(pet.id) ?? NO_TOTALS;
     const last = lastTimesByPet.get(pet.id) ?? NO_LAST_TIMES;
-    const avatar = avatars[index];
 
     const status: PetStatus = {
       petId: pet.id,
@@ -286,7 +282,6 @@ export async function loadPetStatuses(
       breed: pet.breed,
       dayStart,
       sources: resolvePetFactSources({
-        hasAvatar: avatar != null,
         latestWeighIn,
         targets,
         reachableDevices,
@@ -315,7 +310,6 @@ export async function loadPetStatuses(
         lastMealAt: last.meal,
         band: bands.food ? boundsOf(bands.food) : null,
       },
-      avatar,
     };
     return [status];
   });

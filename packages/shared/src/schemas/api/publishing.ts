@@ -11,7 +11,6 @@ export const PET_FACT_GROUPS = [
   'litterbox',
   'water',
   'food',
-  'photo',
 ] as const;
 export type PetFactGroup = (typeof PET_FACT_GROUPS)[number];
 

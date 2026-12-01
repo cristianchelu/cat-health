@@ -57,7 +57,6 @@ describe('publishing account routes', () => {
         ['litterbox', false],
         ['water', false],
         ['food', false],
-        ['photo', false],
       ],
     );
   });

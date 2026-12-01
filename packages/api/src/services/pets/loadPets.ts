@@ -74,7 +74,6 @@ export async function loadPetRows(
       'pet.sex as sex',
       'pet.altered as altered',
       'media.file_path as avatar_file_path',
-      'media.mime_type as avatar_mime_type',
     ]);
   if (ids) query = query.where('pet.id', 'in', [...ids]);
   return query.execute();
@@ -82,21 +81,6 @@ export async function loadPetRows(
 
 /** A row of `loadPetRows`. */
 export type PetRow = Awaited<ReturnType<typeof loadPetRows>>[number];
-
-export interface PetAvatarFile {
-  /** Absolute. */
-  filePath: string;
-  contentType: string;
-}
-
-/** A pet's avatar as a file to read, or null when she has none `existingMediaFile` accepts. */
-export async function petAvatarFile(
-  row: Pick<PetRow, 'avatar_file_path' | 'avatar_mime_type'>,
-): Promise<PetAvatarFile | null> {
-  const filePath = await existingMediaFile(row.avatar_file_path);
-  if (!filePath || !row.avatar_mime_type) return null;
-  return { filePath, contentType: row.avatar_mime_type };
-}
 
 /** Pets with their avatar and current presence; every pet route answers with this. */
 export async function loadPets(

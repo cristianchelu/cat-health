@@ -30,7 +30,6 @@ const EVERY_SOURCE: PetStatus['sources'] = {
   litterbox: { deviceIds: [3] },
   water: { deviceIds: [4] },
   food: { deviceIds: [5] },
-  photo: { deviceIds: [] },
 };
 
 const luna = (overrides: Partial<PetStatus> = {}): PetStatus => ({
@@ -56,7 +55,6 @@ const luna = (overrides: Partial<PetStatus> = {}): PetStatus => ({
   },
   water: { mlToday: 120, lastDrinkAt: null, band: { lower: 150, upper: 250 } },
   food: { kcalToday: 180, lastMealAt: null, band: null },
-  avatar: { filePath: '/media/luna.webp', contentType: 'image/webp' },
   ...overrides,
 });
 
@@ -93,7 +91,7 @@ const announce = (overrides: Partial<AnnouncementInput> = {}): HaObject[] =>
     pets: [luna()],
     devices: [fountain()],
     selection: undefined,
-    photos: new Map(),
+    frames: new Map(),
     ...overrides,
   });
 
@@ -185,12 +183,11 @@ describe('buildAnnouncement', () => {
   it('leaves out a group the account holds back for that pet', () => {
     const objects = announce({
       selection: {
-        excluded_pet_groups: [{ pet_id: 1, groups: ['litterbox', 'photo'] }],
+        excluded_pet_groups: [{ pet_id: 1, groups: ['litterbox'] }],
       },
     });
     const { components } = find(objects, 'cats_pet_1');
     assert.equal(components.litterbox_visits_today, undefined);
-    assert.equal(components.photo, undefined);
     assert.equal(components.weight, 'sensor');
   });
 
@@ -202,14 +199,22 @@ describe('buildAnnouncement', () => {
     );
   });
 
-  it('retains a photo beside the state when its bytes are at hand', () => {
-    const bytes = Buffer.from('webp');
-    const pet = find(announce({ photos: new Map([[1, bytes]]) }), 'cats_pet_1');
-    assert.equal(pet.retained.get('cats/hub/pets/1/photo'), bytes);
-    assert.equal(
-      pet.config.components.photo.image_topic,
-      'cats/hub/pets/1/photo',
+  it('retains a camera picture beside the state of a device that has one', () => {
+    const bytes = Buffer.from('jpeg');
+    const device = find(
+      announce({ frames: new Map([[4, bytes]]) }),
+      'cats_device_4',
     );
+    assert.equal(device.retained.get('cats/hub/devices/4/camera'), bytes);
+    assert.equal(
+      device.config.components.camera.topic,
+      'cats/hub/devices/4/camera',
+    );
+  });
+
+  it('gives a device without a picture no camera', () => {
+    const device = find(announce(), 'cats_device_4');
+    assert.equal(device.components.camera, undefined);
   });
 
   it('makes everything depend on the broker and on the account publishing', () => {

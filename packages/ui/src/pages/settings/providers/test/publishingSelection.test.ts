@@ -27,11 +27,11 @@ function groups(unavailable: PetFactGroup[] = []) {
   }));
 }
 
-/** Jazz has no photo and eats from no feeder that weighs meals. */
+/** Jazz drinks from no fountain and eats from no feeder that weighs meals. */
 const CATALOG: GetAccountPublishingResponseDTO = {
   pets: [
     { pet_id: LUNA, name: 'Luna', groups: groups() },
-    { pet_id: JAZZ, name: 'Jazz', groups: groups(['food', 'photo']) },
+    { pet_id: JAZZ, name: 'Jazz', groups: groups(['food', 'water']) },
   ],
   devices: [
     { device_id: LITTERBOX, name: 'Kitchen litterbox', type: 'litterbox' },
@@ -63,14 +63,14 @@ describe('readPublishingDraft', () => {
       readPublishingDraft({
         excluded_pet_groups: [
           { pet_id: JAZZ, groups: ['water', 'presence', 'water'] },
-          { pet_id: LUNA, groups: ['photo'] },
+          { pet_id: LUNA, groups: ['litterbox'] },
           { pet_id: JAZZ, groups: ['weight'] },
         ],
         excluded_device_ids: [FOUNTAIN, LITTERBOX, FOUNTAIN],
       }),
       {
         excluded_pet_groups: [
-          { pet_id: LUNA, groups: ['photo'] },
+          { pet_id: LUNA, groups: ['litterbox'] },
           { pet_id: JAZZ, groups: ['presence', 'weight', 'water'] },
         ],
         excluded_device_ids: [LITTERBOX, FOUNTAIN],
@@ -121,10 +121,10 @@ describe('publishingRows', () => {
 
   it('reads an unavailable group as not published', () => {
     const jazz = publishingRows(CATALOG, NOTHING_HELD).pets[1];
-    const photo = jazz.groups.find((row) => row.group === 'photo');
+    const water = jazz.groups.find((row) => row.group === 'water');
 
-    assert.deepEqual(photo, {
-      group: 'photo',
+    assert.deepEqual(water, {
+      group: 'water',
       available: false,
       published: false,
     });
@@ -144,7 +144,7 @@ describe('publishingRows', () => {
         .filter((row) => !row.published)
         .map((row) => row.group);
     assert.deepEqual(off(0), ['weight']);
-    assert.deepEqual(off(1), ['food', 'photo']);
+    assert.deepEqual(off(1), ['water', 'food']);
     assert.deepEqual(
       rows.devices.map((row) => row.published),
       [true, false],
@@ -172,12 +172,12 @@ describe('setPetGroupPublished', () => {
       CATALOG,
       NOTHING_HELD,
       LUNA,
-      'photo',
+      'litterbox',
       false,
     );
 
     assert.deepEqual(
-      setPetGroupPublished(CATALOG, held, LUNA, 'photo', true),
+      setPetGroupPublished(CATALOG, held, LUNA, 'litterbox', true),
       NOTHING_HELD,
     );
   });
@@ -202,7 +202,7 @@ describe('setPetGroupPublished', () => {
 
   it('writes nothing for a group that is not available', () => {
     assert.deepEqual(
-      setPetGroupPublished(CATALOG, NOTHING_HELD, JAZZ, 'photo', false),
+      setPetGroupPublished(CATALOG, NOTHING_HELD, JAZZ, 'water', false),
       NOTHING_HELD,
     );
   });

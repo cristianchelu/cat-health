@@ -118,6 +118,20 @@ export interface ProviderDeps {
    * getSnapshotBuffer itself always hits the camera.
    */
   onSnapshotBuffer?: (deviceId: number, buffer: Buffer) => void;
+  /** What a device's camera shows, for whoever passes it on. */
+  cameraFrames?: CameraFrameSource;
+}
+
+export interface CameraFrameSource {
+  /**
+   * Each listed device's current frame as a JPEG, cropped and turned the way
+   * the app shows it, longest edge at most `maxEdgePx`. Devices with no
+   * camera are left out.
+   */
+  frames(
+    deviceIds: readonly number[],
+    maxEdgePx: number,
+  ): Promise<Map<number, Buffer>>;
 }
 
 /** What one account manager is built with: the shared deps, plus its own line back. */

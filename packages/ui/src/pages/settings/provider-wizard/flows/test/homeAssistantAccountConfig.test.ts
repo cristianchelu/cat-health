@@ -20,7 +20,7 @@ describe('home assistant account config', () => {
       via: { kind: 'mqtt', account_id: BROKER },
       discovery_prefix: 'ha',
       publishing: {
-        excluded_pet_groups: [{ pet_id: 1, groups: ['weight', 'photo'] }],
+        excluded_pet_groups: [{ pet_id: 1, groups: ['weight', 'food'] }],
         excluded_device_ids: [10],
       },
     };

@@ -10,7 +10,6 @@ export type PetFactSources = Record<
 
 /** What `resolvePetFactSources` reads about one pet. */
 export interface PetFactInputs {
-  hasAvatar: boolean;
   latestWeighIn: Pick<DeviceWeighIn, 'deviceId'> | undefined;
   targets: Pick<TargetsInEffect, 'food' | 'water'>;
   /** The household's devices that `isDeviceReachable` accepts. */
@@ -55,8 +54,7 @@ function weightSources(
  * pet in the household, so any reachable one counts for all of them.
  */
 export function resolvePetFactSources(inputs: PetFactInputs): PetFactSources {
-  const { hasAvatar, latestWeighIn, targets, reachableDevices, onRecord } =
-    inputs;
+  const { latestWeighIn, targets, reachableDevices, onRecord } = inputs;
   const litterboxIds = idsOfType(reachableDevices, 'litterbox');
 
   return {
@@ -73,6 +71,5 @@ export function resolvePetFactSources(inputs: PetFactInputs): PetFactSources {
       onRecord.food,
       idsOfType(reachableDevices, 'feeder'),
     ),
-    photo: hasAvatar ? { deviceIds: [] } : null,
   };
 }

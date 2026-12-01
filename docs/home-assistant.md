@@ -24,12 +24,12 @@ Two installations on one broker need different MQTT _topic prefixes_; the prefix
 | `D/device/N_pet_<id>/config`                 | discovery JSON       | One per open profile                                                                                                                                   |
 | `D/device/N_device_<id>/config`              | discovery JSON       | One per enabled device                                                                                                                                 |
 | `P/hub/pets/<id>/state`                      | JSON                 | Every value of the pet's entities, plus `day_start`                                                                                                    |
-| `P/hub/pets/<id>/photo`                      | image bytes          | The pet's photo                                                                                                                                        |
 | `P/hub/devices/<id>/state`                   | JSON                 | Every value of the device's entities, plus `availability`                                                                                              |
+| `P/hub/devices/<id>/camera`                  | JPEG bytes           | What the device's camera shows, cropped and turned as in the app                                                                                       |
 
 Everything is retained, so a Home Assistant restart needs nothing from the app. `hub` is reserved under the prefix: no device publishes there, and the app does not read what it sends there back.
 
-A message is sent only when it differs from the last one sent. The app looks again within two seconds of anything changing through it, and once a minute for what no event announces: device signals, and midnight.
+A message is sent only when it differs from the last one sent. The app looks again within two seconds of anything changing through it, and once a minute for what no event announces: device signals, camera pictures, and midnight.
 
 ### Pets
 
@@ -42,7 +42,6 @@ An entity exists only when something can feed it. A household with no fountain g
 | Litterbox | Litterbox visits today, Urinations today, Defecations today, Last litterbox visit, Last urination, Last defecation | An enabled litterbox exists                                     |
 | Water     | Water today, Last drink, Water target minimum and maximum                                                          | Water is tracked and a fountain exists, or a drink is on record |
 | Food      | Food today (kcal), Last meal, Food target minimum and maximum                                                      | Food is tracked and a feeder exists, or a meal is on record     |
-| Photo     | Photo (an `image` entity)                                                                                          | The pet has a photo                                             |
 
 The "today" entities are totals that restart at local midnight and report when they last did (`last_reset`), so Home Assistant's statistics treat the drop to zero as a new day. Times are real timestamps; an unknown one is unknown, never text.
 
@@ -53,6 +52,8 @@ Pets are devices in Home Assistant, not persons. A person counts toward "is anyb
 ### Devices
 
 Each device gets **Needs attention** (a problem sensor, with the reasons as an attribute) and **Attention level** (`ok`, `soon`, `now`), then one entity per signal it reports, the same ones its card shows in the app: levels and fill as percentages, countdowns in days, faults as problem sensors, battery, signal strength and last seen as diagnostics.
+
+A device with a camera, its own or one watching it, also gets **Camera**: the picture the app shows for it, cropped and turned the same way, at most 640 px on its longest side and refreshed once a minute. A live stream is not published.
 
 A device that is offline takes its entities unavailable, except the two attention entities and Last seen, which are what say so.
 

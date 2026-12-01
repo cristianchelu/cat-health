@@ -137,6 +137,16 @@ function attentionEntities(signals: readonly DeviceSignal[]): HaEntity[] {
   ];
 }
 
+/** The picture the device's camera last showed, published as raw JPEG bytes. */
+export function cameraEntity(topic: string): HaEntity {
+  return {
+    key: 'camera',
+    platform: 'camera',
+    name: 'Camera',
+    config: { topic },
+  };
+}
+
 /**
  * The entities a device is announced with: whether it needs attention, then
  * one per signal its controller reports. Two signals sharing a metric (a

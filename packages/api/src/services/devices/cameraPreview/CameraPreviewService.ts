@@ -8,11 +8,15 @@ import {
   composeAtlas,
   EMPTY_ATLAS_LAYOUT,
   renderPreviewCell,
+  renderPreviewFrame,
   type AtlasLayout,
   type AtlasResult,
   type AtlasCellInput,
 } from './composeAtlas.ts';
-import { loadPreviewWatchers } from './loadPreviewWatchers.ts';
+import {
+  loadPreviewWatchers,
+  type PreviewWatcher,
+} from './loadPreviewWatchers.ts';
 
 export type CameraPreviewDirectory = DeviceDirectory;
 
@@ -83,24 +87,66 @@ export class CameraPreviewService {
 
   async getThumbnail(deviceId: number): Promise<Buffer | undefined> {
     const watchers = await loadPreviewWatchers(this.db, this.directory);
+    const preview = await this.previewInput(deviceId, watchers);
+    if (!preview) return undefined;
+    if (!preview.watched) return preview.input.jpeg;
+    return renderPreviewCell(preview.input);
+  }
+
+  /**
+   * What each listed device shows, as `getThumbnail` frames it but whole and
+   * up to `maxEdgePx`. Devices without a camera, or whose frame fails, are
+   * left out.
+   */
+  async getFrames(
+    deviceIds: readonly number[],
+    maxEdgePx: number,
+  ): Promise<Map<number, Buffer>> {
+    const watchers = await loadPreviewWatchers(this.db, this.directory);
+    const frames = new Map<number, Buffer>();
+    for (const deviceId of deviceIds) {
+      try {
+        const preview = await this.previewInput(deviceId, watchers);
+        if (!preview) continue;
+        frames.set(
+          deviceId,
+          await renderPreviewFrame(preview.input, maxEdgePx),
+        );
+      } catch (error) {
+        console.error(
+          `[CameraPreviewService] no frame for device ${deviceId}:`,
+          error,
+        );
+      }
+    }
+    return frames;
+  }
+
+  /**
+   * A watching device's camera frame with its ROI, or a camera's own frame
+   * whole. `watched` says which, since a bare camera has no ROI to apply.
+   */
+  private async previewInput(
+    deviceId: number,
+    watchers: readonly PreviewWatcher[],
+  ): Promise<{ input: AtlasCellInput; watched: boolean } | undefined> {
     const watcher = watchers.find((entry) => entry.deviceId === deviceId);
-    if (watcher) {
-      const frame = await this.peekOrFetch(watcher.cameraId);
-      if (!frame) return undefined;
-      return renderPreviewCell({
-        deviceId: watcher.deviceId,
+    if (!watcher) {
+      const controller = await this.directory.instantiateController(deviceId);
+      if (!controller || !isCamera(controller)) return undefined;
+    }
+    const frame = await this.peekOrFetch(watcher?.cameraId ?? deviceId);
+    if (!frame) return undefined;
+    return {
+      input: {
+        deviceId,
         jpeg: frame.jpeg,
         capturedAt: frame.capturedAt,
-        crop: watcher.crop,
-        rotate: watcher.rotate,
-      });
-    }
-
-    const controller = await this.directory.instantiateController(deviceId);
-    if (!controller || !isCamera(controller)) return undefined;
-
-    const frame = await this.peekOrFetch(deviceId);
-    return frame?.jpeg;
+        crop: watcher?.crop,
+        rotate: watcher?.rotate,
+      },
+      watched: watcher !== undefined,
+    };
   }
 
   private async peekOrFetch(cameraId: number) {

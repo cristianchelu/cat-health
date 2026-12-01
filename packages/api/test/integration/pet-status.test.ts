@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { CompiledQuery } from 'kysely';
 
@@ -43,8 +41,6 @@ describe('pet status readers', () => {
 
   before(async () => {
     ctx = await createTestDb();
-    // Read on every call, so the avatars these tests write stay in the temp dir.
-    process.env.MEDIA_PATH = ctx.tmpDir;
   });
 
   after(async () => {
@@ -53,8 +49,6 @@ describe('pet status readers', () => {
 
   beforeEach(async () => {
     await ctx.db.deleteFrom('event').execute();
-    await ctx.db.deleteFrom('media_link').execute();
-    await ctx.db.deleteFrom('media').execute();
     await ctx.db.deleteFrom('pet').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('provider_account').execute();
@@ -87,39 +81,6 @@ describe('pet status readers', () => {
       enabled,
     });
     return device.id;
-  }
-
-  /** An avatar row for the pet; the file itself only when `onDisk`. */
-  async function linkAvatar(petId: number, onDisk: boolean): Promise<string> {
-    const relPath = `pets/${petId}/avatar_256.webp`;
-    const absolutePath = join(ctx.tmpDir, relPath);
-    if (onDisk) {
-      await mkdir(dirname(absolutePath), { recursive: true });
-      await writeFile(absolutePath, 'not really a picture');
-    }
-    const media = await ctx.db
-      .insertInto('media')
-      .values({
-        file_path: relPath,
-        mime_type: 'image/webp',
-        file_size: 20,
-        description: 'Pet avatar',
-        metadata: null,
-        created_at: 0,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    await ctx.db
-      .insertInto('media_link')
-      .values({
-        media_id: media.id,
-        entity_type: 'pet',
-        entity_id: String(petId),
-        relation: 'avatar',
-        created_at: 0,
-      })
-      .execute();
-    return absolutePath;
   }
 
   describe('loadPetStatuses', () => {
@@ -334,17 +295,6 @@ describe('pet status readers', () => {
       );
     });
 
-    it('points at the avatar file with its content type', async () => {
-      const filePath = await linkAvatar(mochi, true);
-
-      const status = await statusOf(mochi);
-
-      assert.deepEqual(status?.avatar, {
-        filePath,
-        contentType: 'image/webp',
-      });
-    });
-
     it('keeps the pets apart', async () => {
       const yuzu = (await insertPet(ctx.db, { name: 'Yuzu' })).id;
       await insertLitterboxEvent(ctx.db, {
@@ -471,22 +421,6 @@ describe('pet status readers', () => {
       const sources = await sourcesOf(mochi);
 
       assert.equal(sources?.litterbox, null);
-    });
-
-    it('has a photo source when the avatar file is there', async () => {
-      await linkAvatar(mochi, true);
-
-      const sources = await sourcesOf(mochi);
-
-      assert.deepEqual(sources?.photo, { deviceIds: [] });
-    });
-
-    it('has no photo source when the avatar file is gone', async () => {
-      await linkAvatar(mochi, false);
-
-      const sources = await sourcesOf(mochi);
-
-      assert.equal(sources?.photo, null);
     });
   });
 
