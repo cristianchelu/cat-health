@@ -7,11 +7,11 @@ import type { FastifyInstance } from 'fastify';
 import sharp from 'sharp';
 import { ATTACHMENT_MAX_BYTES, type PostUploadResponseDTO } from 'shared';
 
+import { readStagedUpload } from '../../src/services/media/stagedUploads.ts';
 import {
-  pruneStagedUploads,
-  readStagedUpload,
+  pruneTempFiles,
   STAGED_UPLOAD_MAX_AGE_MS,
-} from '../../src/services/media/stagedUploads.ts';
+} from '../../src/services/media/tempFiles.ts';
 import {
   createTestApp,
   createTestDb,
@@ -129,7 +129,7 @@ describe('staged uploads', () => {
     await utimes(staged.path, old, old);
     await utimes(join(tempRoot, 'uploads', `${upload_id}.json`), old, old);
 
-    await pruneStagedUploads();
+    await pruneTempFiles();
     assert.equal(await readStagedUpload(upload_id), undefined);
   });
 });

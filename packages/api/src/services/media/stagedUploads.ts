@@ -16,9 +16,6 @@ import { getMediaTempPath } from '../../mediaPaths.ts';
 /** Long edge a stored photo is scaled down to; enough to read a lab slip. */
 const MAX_IMAGE_EDGE = 3000;
 
-/** How long a file waits for the event it was picked for. */
-export const STAGED_UPLOAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
 const EXTENSION: Record<AttachmentMimeType, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -52,7 +49,7 @@ export class UploadRefused extends Error {
   }
 }
 
-function stagedDir(): string {
+export function stagedUploadsDir(): string {
   return path.join(getMediaTempPath(), 'uploads');
 }
 
@@ -74,7 +71,7 @@ export async function stageUpload(
   const normalized = await normalize(bytes, declaredType);
 
   const id = crypto.randomUUID();
-  await fs.mkdir(stagedDir(), { recursive: true });
+  await fs.mkdir(stagedUploadsDir(), { recursive: true });
   await fs.writeFile(heldPath(id, declaredType), normalized.bytes);
 
   const sidecar: Static<typeof StagedUploadSidecarSchema> = {
@@ -110,35 +107,12 @@ export async function forgetStagedUpload(upload: StagedUpload): Promise<void> {
   ]);
 }
 
-/** Removes every held file older than `maxAgeMs`; returns how many went. */
-export async function pruneStagedUploads(
-  maxAgeMs: number = STAGED_UPLOAD_MAX_AGE_MS,
-  now: number = Date.now(),
-): Promise<number> {
-  const dir = stagedDir();
-  let names: string[];
-  try {
-    names = await fs.readdir(dir);
-  } catch {
-    return 0;
-  }
-  let removed = 0;
-  for (const name of names) {
-    const filePath = path.join(dir, name);
-    const stats = await fs.stat(filePath).catch(() => undefined);
-    if (!stats || now - stats.mtimeMs < maxAgeMs) continue;
-    await fs.rm(filePath, { force: true });
-    removed += 1;
-  }
-  return removed;
-}
-
 function sidecarPath(id: string): string {
-  return path.join(stagedDir(), `${id}.json`);
+  return path.join(stagedUploadsDir(), `${id}.json`);
 }
 
 function heldPath(id: string, type: AttachmentMimeType): string {
-  return path.join(stagedDir(), `${id}.${EXTENSION[type]}`);
+  return path.join(stagedUploadsDir(), `${id}.${EXTENSION[type]}`);
 }
 
 interface Normalized {

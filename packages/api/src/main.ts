@@ -13,7 +13,7 @@ import { EventBus } from './services/devices/EventBus.ts';
 import { IntegrationManager } from './services/devices/IntegrationManager.ts';
 import { loadAccountOverrides } from './services/devices/accountOverrides.ts';
 import { EventMediaCoordinator } from './services/media/EventMediaCoordinator.ts';
-import { pruneStagedUploads } from './services/media/stagedUploads.ts';
+import { pruneTempFiles } from './services/media/tempFiles.ts';
 import { RecognitionService } from './services/recognition/RecognitionService.ts';
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
 import { ESPHomeProvider } from './services/devices/providers/esphome/ESPHomeProvider.ts';
@@ -73,9 +73,9 @@ await recognitionService.initialize();
 
 const deviceControl = new DeviceControl({ context: integrationManager });
 
-// Files picked for an event that was never saved.
-await pruneStagedUploads();
-setInterval(() => void pruneStagedUploads(), 60 * 60 * 1000).unref();
+// Not awaited: a neglected temp folder can take minutes to clear.
+void pruneTempFiles();
+setInterval(() => void pruneTempFiles(), 60 * 60 * 1000).unref();
 
 const app = await buildApp({
   db,
