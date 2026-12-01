@@ -24,6 +24,10 @@ import type {
 } from '../../domain/events.ts';
 import { formatBirthDate } from '../../helpers/birthDate.ts';
 import {
+  latestWeighIns,
+  type DeviceWeighIn,
+} from '../events/latestWeighIns.ts';
+import {
   BAND_WEIGHT_WINDOW_DAYS,
   DEFAULT_TARGETS,
   bandWeightG,
@@ -82,11 +86,15 @@ export async function loadNeedsInputs(
       .select(['birth_date', 'altered'])
       .where('id', '=', petId)
       .executeTakeFirst(),
-    loadTargetEvents(db, petId, until),
-    loadWeighIns(db, petId, from, until),
+    loadTargetEvents(db, [petId], until),
+    loadWeighIns(db, [petId], from, until),
   ]);
   if (!pet) return undefined;
-  return { pet, targetEvents, weighIns };
+  return {
+    pet,
+    targetEvents: targetEvents.get(petId) ?? [],
+    weighIns: weighIns.get(petId) ?? [],
+  };
 }
 
 /** A pet's dietary needs as of `at`, or undefined when there is no such pet. */
@@ -193,11 +201,11 @@ export async function saveDietaryNeeds(
         .select('id')
         .where('id', '=', petId)
         .executeTakeFirst(),
-      loadTargetEvents(trx, petId, at.now),
+      loadTargetEvents(trx, [petId], at.now),
     ]);
     if (!pet) return undefined;
 
-    const current = targetsAt(targetEvents, at.now);
+    const current = targetsAt(targetEvents.get(petId) ?? [], at.now);
     const events = changedTargets(current, change).map((data) =>
       targetEvent(petId, data, at.now, 'owner'),
     );
@@ -276,17 +284,25 @@ function targetEvent(
   };
 }
 
-/** Every target event of a pet up to `until`, oldest first. Each type reads its own partial index. */
-async function loadTargetEvents(
+/**
+ * Each pet's target events up to `until`, oldest first; every id asked for gets
+ * a list. Each type reads its own partial index.
+ */
+export async function loadTargetEvents(
   db: Kysely<Database>,
-  petId: number,
+  petIds: readonly number[],
   until: Date,
-): Promise<TargetEvent[]> {
+): Promise<Map<number, TargetEvent[]>> {
+  const byPet = new Map<number, (TargetEvent & { id: number })[]>(
+    petIds.map((petId) => [petId, []]),
+  );
+  if (petIds.length === 0) return byPet;
+
   const eventsOf = (type: 'intake_target' | 'weight_target') =>
     db
       .selectFrom('event')
-      .select(['id', 'timestamp', 'data'])
-      .where('pet_id', '=', petId)
+      .select(['id', 'pet_id', 'timestamp', 'data'])
+      .where('pet_id', 'in', [...petIds])
       .where('type', '=', type)
       .where('timestamp', '<=', until)
       .execute();
@@ -295,55 +311,64 @@ async function loadTargetEvents(
     eventsOf('weight_target'),
   ]);
 
-  const events: (TargetEvent & { id: number })[] = [];
   for (const row of [...intake, ...weight]) {
+    if (row.pet_id == null) continue;
     const data = parseStoredEventData(row.data);
     if (data?.type !== 'intake_target' && data?.type !== 'weight_target') {
       continue;
     }
-    events.push({ id: row.id, at: row.timestamp, data });
+    byPet.get(row.pet_id)?.push({ id: row.id, at: row.timestamp, data });
   }
-  return events.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
+  for (const events of byPet.values()) {
+    events.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
+  }
+  return byPet;
 }
 
 /**
  * The weigh-ins `bandWeightG` needs for any moment between `from` and `until`,
- * oldest first: from one window before `from`, plus the last one before that
- * in case the window is empty.
+ * per pet and oldest first: from one window before `from`, plus the last one
+ * before that in case the window is empty. Every id asked for gets a list.
  */
-async function loadWeighIns(
+export async function loadWeighIns(
   db: Kysely<Database>,
-  petId: number,
+  petIds: readonly number[],
   from: Date,
   until: Date,
-): Promise<WeighIn[]> {
+): Promise<Map<number, DeviceWeighIn[]>> {
+  const byPet = new Map<number, DeviceWeighIn[]>(
+    petIds.map((petId) => [petId, []]),
+  );
+  if (petIds.length === 0) return byPet;
+
   const windowStart = subDays(from, BAND_WEIGHT_WINDOW_DAYS);
-  const weighIns = () =>
+  const [lastBefore, inWindow] = await Promise.all([
+    latestWeighIns(db, petIds, windowStart),
     db
       .selectFrom('event')
-      .select(['timestamp', 'data'])
-      .where('pet_id', '=', petId)
-      .where('type', '=', 'weight_measurement');
-  const [inWindow, lastBefore] = await Promise.all([
-    weighIns()
+      .select(['pet_id', 'device_id', 'timestamp', 'data'])
+      .where('pet_id', 'in', [...petIds])
+      .where('type', '=', 'weight_measurement')
       .where('timestamp', '>', windowStart)
       .where('timestamp', '<=', until)
       .orderBy('timestamp', 'asc')
       .execute(),
-    weighIns()
-      .where('timestamp', '<=', windowStart)
-      .orderBy('timestamp', 'desc')
-      .limit(1)
-      .execute(),
   ]);
 
-  const result: WeighIn[] = [];
-  for (const row of [...lastBefore, ...inWindow]) {
+  for (const [petId, weighIn] of lastBefore) {
+    byPet.get(petId)?.push(weighIn);
+  }
+  for (const row of inWindow) {
+    if (row.pet_id == null) continue;
     const data = parseStoredEventData(row.data);
     if (data?.type !== 'weight_measurement') continue;
-    result.push({ at: row.timestamp, grams: data.weight });
+    byPet.get(row.pet_id)?.push({
+      at: row.timestamp,
+      grams: data.weight,
+      deviceId: row.device_id,
+    });
   }
-  return result;
+  return byPet;
 }
 
 /** `targets` resolved for a pet weighing `weightG` on the calendar day `on`. */

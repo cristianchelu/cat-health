@@ -4,6 +4,7 @@ import type { Kysely } from 'kysely';
 import { boundsOf, type IntakeKind } from 'shared';
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
+import type { FoodIntakeEventData } from '../../domain/events.ts';
 import { loadNeedsInputs, trackedBandsAt } from '../nutrition/dietaryNeeds.ts';
 import { isBucketTracked } from './analyticsCoverage.ts';
 import { computeUntrackedBuckets } from './trendCoverage.ts';
@@ -38,6 +39,11 @@ function createDayRange(
   );
 
   return { rangeStart, rangeEnd, dayKeys };
+}
+
+/** A meal's energy in whole kilocalories, the unit a day's food is totalled in. */
+export function mealKcal(data: FoodIntakeEventData): number {
+  return Math.round(data.nutrients?.calories ?? 0);
 }
 
 async function buildDailyMetricTrends(
@@ -182,9 +188,7 @@ export function buildFoodTrends(
     eventType: 'food_intake',
     getAmount: (data) => {
       const parsed = parseStoredEventData(data);
-      return parsed?.type === 'food_intake'
-        ? Math.round(parsed.nutrients?.calories ?? 0)
-        : 0;
+      return parsed?.type === 'food_intake' ? mealKcal(parsed) : 0;
     },
     kind: 'food',
   });

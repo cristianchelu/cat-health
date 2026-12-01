@@ -33,7 +33,7 @@ import {
   WriteFailureSchema,
   type WriteFailureReason,
 } from 'shared';
-import { DEVICE_SIGNAL_KEYS, isRecord } from 'shared';
+import { isRecord } from 'shared';
 import type { Device } from '../database/types/DeviceTable.ts';
 import type { ProviderAccount } from '../database/types/ProviderAccountTable.ts';
 import type {
@@ -42,7 +42,7 @@ import type {
   ProviderAccountDTO,
 } from 'shared';
 import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitterboxVisits.ts';
-import { getDepositsSinceScoop } from '../services/litterbox/depositsSinceScoop.ts';
+import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
   DeviceController,
@@ -57,9 +57,6 @@ import {
   Http404NotFoundSchema,
   Http503ServiceUnavailableSchema,
 } from './httpErrorSchemas.ts';
-
-/** Deposit track length on a device card. */
-const DEPOSIT_PIP_SLOTS = 8;
 
 type DeviceWithProvider = Device & {
   provider: string;
@@ -375,58 +372,11 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
   }
 
-  /**
-   * Attach the deposit breakdown to litterbox waste signals.
-   *
-   * The box weighs its waste but cannot say what produced it, so the pips come
-   * from the event log. Devices with no waste sensor still get the signal, with
-   * the summed elimination weight standing in for the reading.
-   */
-  async function enrichLitterboxDeposits(devices: GetDeviceResponseDTO[]) {
+  /** `attachLitterboxDeposits`, for the devices the list still shows signals on. */
+  function enrichLitterboxDeposits(devices: GetDeviceResponseDTO[]) {
     // Runs after `mapDevice`, so it has to ask `isDeviceReachable` again:
     // `collectDeviceSignals` left the list it appends to empty for a reason.
-    const litterboxes = devices.filter(
-      (d) => d.type === 'litterbox' && isDeviceReachable(d),
-    );
-    if (litterboxes.length === 0) return;
-
-    const deposits = await getDepositsSinceScoop(
-      db,
-      litterboxes.map((d) => d.id),
-    );
-
-    for (const device of litterboxes) {
-      const entry = deposits.get(device.id);
-      if (!entry) continue;
-
-      /* Overflow past the track is shown as the most recent deposits. What a
-       * 10-plus visit box should look like is still an open design question. */
-      const pips = entry.pips.slice(-DEPOSIT_PIP_SLOTS);
-      const display = {
-        kind: 'pips' as const,
-        of: DEPOSIT_PIP_SLOTS,
-        pips,
-      };
-
-      const signals = device.signals ?? [];
-      const waste = signals.find(
-        (signal) => signal.key === DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
-      );
-
-      if (waste) {
-        waste.display = display;
-      } else {
-        signals.push({
-          key: DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
-          label_key: `devices.signals.${DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP}`,
-          value: { kind: 'number', value: Math.round(entry.weight), unit: 'g' },
-          display,
-          icon: 'waste',
-          category: 'primary',
-        });
-        device.signals = signals;
-      }
-    }
+    return attachLitterboxDeposits(db, devices.filter(isDeviceReachable));
   }
 
   const mapAccount = (account: ProviderAccount): ProviderAccountDTO => ({

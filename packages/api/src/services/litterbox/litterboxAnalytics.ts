@@ -115,11 +115,12 @@ function median(values: number[]): number | null {
   return (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function hasUrination(type: LitterboxUseEliminationType): boolean {
+/** A visit that did both counts as each. */
+export function hasUrination(type: LitterboxUseEliminationType): boolean {
   return type === 'urination' || type === 'both';
 }
 
-function hasDefecation(type: LitterboxUseEliminationType): boolean {
+export function hasDefecation(type: LitterboxUseEliminationType): boolean {
   return type === 'defecation' || type === 'both';
 }
 
