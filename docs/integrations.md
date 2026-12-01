@@ -18,6 +18,14 @@ Standard ESPHome device discovery and state via `esphome-client`. Device-specifi
 
 Optional pet recognition via any OpenAI-compatible HTTP API. API keys are stored in the local database.
 
+## MQTT
+
+One account per broker. Devices that speak MQTT report under the account's topic prefix, and other integrations can publish through the same connection. Authentication is whatever the broker accepts; credentials are stored in the local database.
+
+## Home Assistant
+
+Publishes each pet and each device to Home Assistant through an MQTT account, using MQTT discovery. One-way. See [home-assistant.md](home-assistant.md) for the topics and entities.
+
 ## Cameras (Thingino and others)
 
 Generic cameras use an HTTP snapshot URL. Thingino cameras talk to the WebUI over HTTP (`origin` + API key as `?token=`). The hub keeps the API key; the browser never sends `?token=` to the camera.
