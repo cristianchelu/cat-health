@@ -19,5 +19,13 @@ export interface HaEntity {
 
 export const TIMESTAMP = { device_class: 'timestamp' };
 
+/**
+ * A measurement as it is worth reading: a sum of sips or a span of days
+ * carries a dozen digits of floating-point residue that would otherwise reach
+ * every dashboard.
+ */
+export const rounded = (value: number, decimals: number): number =>
+  Number(value.toFixed(decimals));
+
 export const isoOrNull = (date: Date | null): string | null =>
   date ? date.toISOString() : null;

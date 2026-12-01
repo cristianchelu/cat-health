@@ -99,12 +99,12 @@ describe('Home Assistant publishing', () => {
     const account = await insertProviderAccount(ctx.db, {
       provider: 'mqtt',
       name: 'Home broker',
-      config: { url: broker.url, topic_prefix: prefix },
+      config: { url: broker.url, topic_prefix: prefix, client_id: prefix },
     });
     await integrationManager.initializeAccount(account.id);
     started.push(account.id);
     await waitFor(
-      () => on(`${prefix}/hub/availability`).length > 0,
+      () => on(`${prefix}/hub/connections/${prefix}/availability`).length > 0,
       'the broker connection',
     );
     return { id: account.id, prefix };

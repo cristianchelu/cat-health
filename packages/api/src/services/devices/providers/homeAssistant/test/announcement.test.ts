@@ -258,6 +258,19 @@ describe('buildAnnouncement', () => {
     assert.deepEqual(state.attention_attributes, { reasons: ['water_level'] });
   });
 
+  it('rounds a span of days to what is worth reading', () => {
+    const freshness = signal('water_freshness', {
+      kind: 'days',
+      value: 3.4857074652777778,
+    });
+    const device = find(
+      announce({ devices: [fountain({ signals: [freshness] })] }),
+      'cats_device_4',
+    );
+    const state = stateOf(device, 'cats/hub/devices/4/state');
+    assert.equal(state.water_freshness, 3.5);
+  });
+
   it('numbers two signals that share a metric', () => {
     const fill = signal('feeder_fill', { kind: 'percent', value: 50 });
     const device = find(

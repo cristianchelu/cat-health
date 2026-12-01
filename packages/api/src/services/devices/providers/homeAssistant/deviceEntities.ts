@@ -6,7 +6,7 @@ import {
   type DeviceSignalKey,
 } from 'shared';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
-import { TIMESTAMP, type HaEntity } from './entities.ts';
+import { rounded, TIMESTAMP, type HaEntity } from './entities.ts';
 
 /**
  * What each signal is called in Home Assistant. `null` leaves a signal out:
@@ -46,6 +46,9 @@ const FAULT_WORDS: Record<string, string> = {
   [DEVICE_SIGNAL_KEYS.BOWL_MISSING]: 'bowl_removed',
 };
 
+/** For a number whose signal does not say how precisely it is worth showing. */
+const DEFAULT_DECIMALS = 2;
+
 const ON = 'ON';
 const OFF = 'OFF';
 
@@ -67,7 +70,7 @@ function signalReading(
     return {
       platform: 'sensor',
       config: { device_class: 'duration', unit_of_measurement: 'd' },
-      value: value.value,
+      value: rounded(value.value, 1),
     };
   }
   if (value.kind === 'percent') {
@@ -79,7 +82,7 @@ function signalReading(
         state_class: 'measurement',
         ...(battery ? { device_class: 'battery' } : {}),
       },
-      value: value.value,
+      value: rounded(value.value, 1),
     };
   }
   if (value.kind === 'number') {
@@ -93,7 +96,7 @@ function signalReading(
           ? { device_class: 'signal_strength' }
           : {}),
       },
-      value: value.value,
+      value: rounded(value.value, value.decimals ?? DEFAULT_DECIMALS),
     };
   }
   const word = wordOf(value.key);

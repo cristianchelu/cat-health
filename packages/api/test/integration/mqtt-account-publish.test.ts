@@ -41,13 +41,17 @@ describe('MqttAccountManager publishing', () => {
   const startAccount = async (prefix: string): Promise<MqttAccountManager> => {
     const account = await insertProviderAccount(ctx.db, {
       provider: 'mqtt',
-      config: { url: broker.url, topic_prefix: prefix },
+      config: { url: broker.url, topic_prefix: prefix, client_id: prefix },
     });
     await integrationManager.initializeAccount(account.id);
     const manager = integrationManager.getAccountManager(account.id);
     assert.ok(manager instanceof MqttAccountManager);
     managers.push(manager);
-    await waitFor(() => receivedOn(`${prefix}/hub/availability`).length > 0);
+    await waitFor(
+      () =>
+        receivedOn(`${prefix}/hub/connections/${prefix}/availability`).length >
+        0,
+    );
     return manager;
   };
 
@@ -66,7 +70,8 @@ describe('MqttAccountManager publishing', () => {
   it('declares a retained offline will on its availability topic', async () => {
     await startAccount('will');
     const connect = broker.connects.find(
-      (packet) => packet.will?.topic === 'will/hub/availability',
+      (packet) =>
+        packet.will?.topic === 'will/hub/connections/will/availability',
     );
     assert.ok(connect?.will);
     assert.equal(connect.will.payload?.toString(), 'offline');
@@ -76,7 +81,7 @@ describe('MqttAccountManager publishing', () => {
 
   it('announces online, retained, once connected', async () => {
     await startAccount('birth');
-    const [birth] = receivedOn('birth/hub/availability');
+    const [birth] = receivedOn('birth/hub/connections/birth/availability');
     assert.equal(birth.payload.toString(), 'online');
     assert.equal(birth.retain, true);
   });
@@ -84,8 +89,10 @@ describe('MqttAccountManager publishing', () => {
   it('announces offline when it shuts down', async () => {
     const manager = await startAccount('bye');
     await manager.shutdown();
-    await waitFor(() => receivedOn('bye/hub/availability').length === 2);
-    const [, goodbye] = receivedOn('bye/hub/availability');
+    await waitFor(
+      () => receivedOn('bye/hub/connections/bye/availability').length === 2,
+    );
+    const [, goodbye] = receivedOn('bye/hub/connections/bye/availability');
     assert.equal(goodbye.payload.toString(), 'offline');
     assert.equal(goodbye.retain, true);
   });
@@ -123,10 +130,11 @@ describe('MqttAccountManager publishing', () => {
   it('lends its connection with the topics a borrower needs', async () => {
     const manager = await startAccount('lend');
     const transport = manager.mqttTransport();
+    assert.ok(transport);
     assert.equal(transport.topicPrefix, 'lend');
     assert.equal(transport.topicRoot, 'lend/hub');
     assert.deepEqual(transport.availability, {
-      topic: 'lend/hub/availability',
+      topic: 'lend/hub/connections/lend/availability',
       online: 'online',
       offline: 'offline',
     });
@@ -136,6 +144,7 @@ describe('MqttAccountManager publishing', () => {
   it('reports the lent connection as down once it has shut down', async () => {
     const manager = await startAccount('lent');
     const transport = manager.mqttTransport();
+    assert.ok(transport);
     await manager.shutdown();
     assert.equal(transport.connected, false);
   });

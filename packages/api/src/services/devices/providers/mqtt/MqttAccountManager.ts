@@ -41,7 +41,7 @@ const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
  * `mqtt.message`, and publishes for the app under the prefix's hub node. It
  * registers no devices yet.
  */
-export class MqttAccountManager implements AccountManager, MqttTransport {
+export class MqttAccountManager implements AccountManager {
   readonly accountId: number;
   private readonly config: MqttAccountConfig;
   private readonly runtime: MqttRuntimeState;
@@ -50,6 +50,7 @@ export class MqttAccountManager implements AccountManager, MqttTransport {
   /** What the broker or the socket last said, for the close that follows it. */
   private lastFailure: unknown = null;
   private readonly connectedListeners = new Set<() => void>();
+  private transport: MqttTransport | undefined;
 
   constructor(account: ProviderAccount, deps: AccountDeps) {
     this.accountId = account.id;
@@ -71,11 +72,12 @@ export class MqttAccountManager implements AccountManager, MqttTransport {
    * reported through `deps.health`, whose backoff is the only retry.
    */
   async initialize(): Promise<void> {
-    const availability = hubAvailabilityTopic(this.config);
+    const clientId = await this.ensureClientId();
+    const availability = hubAvailabilityTopic(this.config, clientId);
     const ownTopics = `${hubTopicRoot(this.config)}/`;
     const client = mqtt.connect(
       this.config.url,
-      buildMqttClientOptions(this.config, await this.ensureClientId(), {
+      buildMqttClientOptions(this.config, clientId, {
         reconnectPeriod: 0,
         will: {
           topic: availability,
@@ -131,6 +133,27 @@ export class MqttAccountManager implements AccountManager, MqttTransport {
       }
     });
     this.client = client;
+    this.transport = this.lend(client, availability);
+  }
+
+  /** The connection as a borrower sees it; it reads as down once replaced. */
+  private lend(client: MqttClient, availability: string): MqttTransport {
+    const isCurrent = () => this.client === client && client.connected;
+    return {
+      topicPrefix: topicPrefixOf(this.config),
+      topicRoot: hubTopicRoot(this.config),
+      availability: {
+        topic: availability,
+        online: MQTT_AVAILABILITY_ONLINE,
+        offline: MQTT_AVAILABILITY_OFFLINE,
+      },
+      get connected() {
+        return isCurrent();
+      },
+      publish: (topic, payload, options) =>
+        this.publish(topic, payload, options),
+      onConnected: (listener) => this.onConnected(listener),
+    };
   }
 
   /**
@@ -142,7 +165,10 @@ export class MqttAccountManager implements AccountManager, MqttTransport {
     this.client = null;
     this.connectedListeners.clear();
     if (!client) return;
-    if (client.connected) await this.announceOffline(client);
+    const availability = this.transport?.availability.topic;
+    if (client.connected && availability) {
+      await this.announceOffline(client, availability);
+    }
     await endClient(client);
   }
 
@@ -151,17 +177,19 @@ export class MqttAccountManager implements AccountManager, MqttTransport {
    * follows drops whatever is still in the socket. Bounded: a broker that has
    * stopped answering sends the will instead.
    */
-  private async announceOffline(client: MqttClient): Promise<void> {
+  private async announceOffline(
+    client: MqttClient,
+    availability: string,
+  ): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const gaveUp = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, OFFLINE_ANNOUNCE_TIMEOUT_MS);
     });
     const acknowledged = client
-      .publishAsync(
-        hubAvailabilityTopic(this.config),
-        MQTT_AVAILABILITY_OFFLINE,
-        { qos: 1, retain: true },
-      )
+      .publishAsync(availability, MQTT_AVAILABILITY_OFFLINE, {
+        qos: 1,
+        retain: true,
+      })
       .then(
         () => undefined,
         () => undefined,
@@ -170,30 +198,11 @@ export class MqttAccountManager implements AccountManager, MqttTransport {
     clearTimeout(timer);
   }
 
-  mqttTransport(): MqttTransport {
-    return this;
+  mqttTransport(): MqttTransport | undefined {
+    return this.transport;
   }
 
-  get topicPrefix(): string {
-    return topicPrefixOf(this.config);
-  }
-
-  get topicRoot(): string {
-    return hubTopicRoot(this.config);
-  }
-
-  get availability(): MqttTransport['availability'] {
-    return {
-      topic: hubAvailabilityTopic(this.config),
-      online: MQTT_AVAILABILITY_ONLINE,
-      offline: MQTT_AVAILABILITY_OFFLINE,
-    };
-  }
-
-  get connected(): boolean {
-    return this.client?.connected ?? false;
-  }
-
+  /** Rejects while the broker is not connected; nothing is queued for later. */
   async publish(
     topic: string,
     payload: string | Buffer,

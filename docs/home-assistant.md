@@ -16,16 +16,16 @@ Two installations on one broker need different MQTT _topic prefixes_; the prefix
 
 `P` is the MQTT account's topic prefix (default `cathealth`), `D` the discovery prefix, `N` the prefix with anything but letters, digits, `_` and `-` replaced by `_`.
 
-| Topic                                        | Payload              | Notes                                                      |
-| -------------------------------------------- | -------------------- | ---------------------------------------------------------- |
-| `P/hub/availability`                         | `online` / `offline` | Owned by the MQTT account; `offline` is also its last will |
-| `P/hub/publishers/<account id>/availability` | `online` / `offline` | Whether the Home Assistant account is publishing           |
-| `D/device/N_hub/config`                      | discovery JSON       | The hub device every other device is reached `via`         |
-| `D/device/N_pet_<id>/config`                 | discovery JSON       | One per open profile                                       |
-| `D/device/N_device_<id>/config`              | discovery JSON       | One per enabled device                                     |
-| `P/hub/pets/<id>/state`                      | JSON                 | Every value of the pet's entities, plus `day_start`        |
-| `P/hub/pets/<id>/photo`                      | image bytes          | The pet's photo                                            |
-| `P/hub/devices/<id>/state`                   | JSON                 | Every value of the device's entities, plus `availability`  |
+| Topic                                        | Payload              | Notes                                                                                                                                                  |
+| -------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `P/hub/connections/<client id>/availability` | `online` / `offline` | Owned by the MQTT account; `offline` is also its last will. Named for the client id, so a second installation listening on the same prefix has its own |
+| `P/hub/publishers/<account id>/availability` | `online` / `offline` | Whether the Home Assistant account is publishing                                                                                                       |
+| `D/device/N_hub/config`                      | discovery JSON       | The hub device every other device is reached `via`                                                                                                     |
+| `D/device/N_pet_<id>/config`                 | discovery JSON       | One per open profile                                                                                                                                   |
+| `D/device/N_device_<id>/config`              | discovery JSON       | One per enabled device                                                                                                                                 |
+| `P/hub/pets/<id>/state`                      | JSON                 | Every value of the pet's entities, plus `day_start`                                                                                                    |
+| `P/hub/pets/<id>/photo`                      | image bytes          | The pet's photo                                                                                                                                        |
+| `P/hub/devices/<id>/state`                   | JSON                 | Every value of the device's entities, plus `availability`                                                                                              |
 
 Everything is retained, so a Home Assistant restart needs nothing from the app. `hub` is reserved under the prefix: no device publishes there, and the app does not read what it sends there back.
 

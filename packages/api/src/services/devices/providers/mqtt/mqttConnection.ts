@@ -51,11 +51,18 @@ export const MQTT_AVAILABILITY_ONLINE = 'online';
 export const MQTT_AVAILABILITY_OFFLINE = 'offline';
 
 /**
- * Retained topic saying whether the app is connected. `offline` is also the
- * connection's last-will, so a dropped socket reads the same as a shutdown.
+ * Retained topic saying whether this connection is up. `offline` is also its
+ * last-will, so a dropped socket reads the same as a shutdown. It is named
+ * for the client id, which a broker keeps unique: a second installation
+ * listening on the same prefix then has a will of its own, and cannot take
+ * the first one's entities offline by disconnecting.
  */
-export function hubAvailabilityTopic(config: MqttAccountConfig): string {
-  return `${hubTopicRoot(config)}/availability`;
+export function hubAvailabilityTopic(
+  config: MqttAccountConfig,
+  clientId: string,
+): string {
+  const connection = clientId.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  return `${hubTopicRoot(config)}/connections/${connection}/availability`;
 }
 
 /**

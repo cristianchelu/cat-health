@@ -189,10 +189,11 @@ export interface AccountManager {
   listRemotePets?(): Promise<GetProviderRemotePetsResponseDTO>;
   onDeviceRegistered?(device: Device): Promise<void>;
   /**
-   * The connection this account lends out. A new manager is built at every
-   * restart, so a borrower asks again instead of keeping what it was given.
+   * The connection this account lends out, once it has one. A new manager is
+   * built at every restart, so a borrower asks again instead of keeping what
+   * it was given.
    */
-  mqttTransport?(): MqttTransport;
+  mqttTransport?(): MqttTransport | undefined;
 }
 
 export interface DeviceProvider {

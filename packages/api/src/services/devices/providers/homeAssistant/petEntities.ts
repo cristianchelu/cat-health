@@ -1,6 +1,6 @@
 import type { PetFactGroup } from 'shared';
 import type { PetStatus } from '../../../pets/petStatus.ts';
-import { isoOrNull, TIMESTAMP, type HaEntity } from './entities.ts';
+import { isoOrNull, rounded, TIMESTAMP, type HaEntity } from './entities.ts';
 
 /**
  * A count or amount for the day so far. It is a total that starts again at
@@ -162,7 +162,7 @@ export function petEntities(
   if (wanted('water')) {
     entities.push(
       ...intakeEntities('water', 'Water', 'last_drink', 'Last drink', WATER, {
-        today: status.water.mlToday,
+        today: rounded(status.water.mlToday, 1),
         lastAt: status.water.lastDrinkAt,
         band: status.water.band,
       }),
