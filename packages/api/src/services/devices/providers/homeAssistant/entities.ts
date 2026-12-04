@@ -1,4 +1,17 @@
-export type HaPlatform = 'sensor' | 'binary_sensor' | 'camera';
+export type HaPlatform =
+  | 'sensor'
+  | 'binary_sensor'
+  | 'camera'
+  | 'switch'
+  | 'number'
+  | 'select'
+  | 'button';
+
+/** Platforms that read no value out of the device's state message. */
+export const STATELESS_PLATFORMS: ReadonlySet<HaPlatform> = new Set([
+  'camera',
+  'button',
+]);
 
 /**
  * One Home Assistant entity before it is placed on a device: its platform,

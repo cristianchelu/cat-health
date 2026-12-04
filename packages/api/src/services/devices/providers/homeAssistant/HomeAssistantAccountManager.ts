@@ -73,7 +73,7 @@ export class HomeAssistantAccountManager implements AccountManager {
       space: topicSpaceFor(transport, this.config, this.accountId),
       selection: this.config.publishing,
       announced: await this.announcedOn(brokerId),
-      loadDevices: () => this.loadDevices(),
+      loadDevices: () => this.loadDevices(transport),
       cameraFrames: this.deps.cameraFrames,
       saveAnnounced: (announced) =>
         this.saveRuntime({ announced, announced_via: brokerId }),
@@ -115,10 +115,15 @@ export class HomeAssistantAccountManager implements AccountManager {
     return {};
   }
 
-  private async loadDevices() {
-    const { db, accounts, presence, logger } = this.deps;
+  /** Controls are read only while the broker carries commands, since nothing else uses them. */
+  private async loadDevices(transport: MqttTransport) {
+    const { db, accounts, presence, logger, controls } = this.deps;
     return loadDeviceStatuses(db, {
       presence,
+      viewControls:
+        transport.commands && controls
+          ? (controller) => controls.view(controller)
+          : undefined,
       getController: (device) =>
         accounts
           .getAccountManager(device.provider_account_id)

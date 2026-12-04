@@ -54,6 +54,9 @@ integrationManager.registerProvider(new SurePetProvider());
 integrationManager.registerProvider(new MqttProvider());
 integrationManager.registerProvider(new HomeAssistantProvider());
 
+const deviceControl = new DeviceControl({ context: integrationManager });
+integrationManager.bindDeviceControl(deviceControl);
+
 await integrationManager.initialize();
 
 const eventMediaCoordinator = new EventMediaCoordinator(
@@ -72,8 +75,6 @@ cameraPreview.start();
 // coordinator publishes, so it has nothing to hear until that is running.
 const recognitionService = new RecognitionService(db, eventBus);
 await recognitionService.initialize();
-
-const deviceControl = new DeviceControl({ context: integrationManager });
 
 // Not awaited: a neglected temp folder can take minutes to clear.
 void pruneTempFiles();

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { DeviceSignal } from 'shared';
+import type { DeviceControlsDTO, DeviceSignal } from 'shared';
+import { commandTopicsUnder } from '../../mqtt/mqttCommands.ts';
 import type { PetStatus } from '../../../../pets/petStatus.ts';
 import type { DeviceStatusReading } from '../../../deviceStatus.ts';
 import {
@@ -62,12 +63,13 @@ const signal = (
   key: string,
   value: DeviceSignal['value'],
   severity?: DeviceSignal['severity'],
+  icon: DeviceSignal['icon'] = 'water',
 ): DeviceSignal => ({
   key,
   label_key: 'devices.signals.water_level',
   value,
   display: { kind: 'none' },
-  icon: 'water',
+  icon,
   category: 'primary',
   ...(severity ? { severity } : {}),
 });
@@ -88,6 +90,7 @@ const announce = (overrides: Partial<AnnouncementInput> = {}): HaObject[] =>
   buildAnnouncement({
     space,
     availability,
+    commands: undefined,
     pets: [luna()],
     devices: [fountain()],
     selection: undefined,
@@ -165,6 +168,15 @@ describe('buildAnnouncement', () => {
       'cats/hub/pets/1/state',
     );
     assert.equal(state.last_defecation, null);
+  });
+
+  it('draws a count without a unit with an icon of its own', () => {
+    const pet = find(announce(), 'cats_pet_1');
+    assert.equal(
+      pet.config.components.defecations_today.icon,
+      'mdi:emoticon-poop',
+    );
+    assert.equal(pet.config.components.presence.icon, 'mdi:cat');
   });
 
   it('announces a band as entities only when the pet has one', () => {
@@ -260,7 +272,67 @@ describe('buildAnnouncement', () => {
     );
     const state = stateOf(device, 'cats/hub/devices/4/state');
     assert.equal(state.attention, 'ON');
-    assert.deepEqual(state.attention_attributes, { reasons: ['water_level'] });
+    assert.deepEqual(state.attention_attributes, {
+      level: 'now',
+      reasons: ['water_level'],
+    });
+    assert.deepEqual(state.water_level_attributes, { tone: 'now' });
+  });
+
+  it('says how urgent a device is on its one problem sensor', () => {
+    const device = find(announce(), 'cats_device_4');
+    assert.equal(device.components.attention, 'binary_sensor');
+    assert.equal(device.components.attention_level, undefined);
+    const state = stateOf(device, 'cats/hub/devices/4/state');
+    assert.deepEqual(state.attention_attributes, { level: null, reasons: [] });
+  });
+
+  it('draws a signal with the icon the app draws it with', () => {
+    const device = find(announce(), 'cats_device_4');
+    assert.equal(device.config.components.water_level.icon, 'mdi:water');
+  });
+
+  it('leaves the icon of a battery to Home Assistant, which fills it as it drains', () => {
+    const battery = signal(
+      'battery',
+      { kind: 'percent', value: 80 },
+      undefined,
+      'battery',
+    );
+    const { components } = find(
+      announce({ devices: [fountain({ signals: [battery] })] }),
+      'cats_device_4',
+    ).config;
+    assert.equal(components.battery.device_class, 'battery');
+    assert.equal(components.battery.icon, undefined);
+    assert.equal(components.battery.entity_category, 'diagnostic');
+  });
+
+  it('announces a fault as a problem that is on while the fault is there', () => {
+    const pump = signal('pump_flow', {
+      kind: 'text',
+      key: 'devices.signals.values.pump_error',
+    });
+    const device = find(
+      announce({ devices: [fountain({ signals: [pump] })] }),
+      'cats_device_4',
+    );
+    assert.equal(device.config.components.pump_flow.device_class, 'problem');
+    assert.equal(stateOf(device, 'cats/hub/devices/4/state').pump_flow, 'ON');
+  });
+
+  it('counts what accumulates until the device is reset as an increasing total', () => {
+    const waste = signal('waste_since_scoop', {
+      kind: 'number',
+      value: 42,
+      unit: 'g',
+    });
+    const { components } = find(
+      announce({ devices: [fountain({ signals: [waste] })] }),
+      'cats_device_4',
+    ).config;
+    assert.equal(components.waste_since_scoop.state_class, 'total_increasing');
+    assert.equal(components.waste_since_scoop.device_class, 'weight');
   });
 
   it('rounds a span of days to what is worth reading', () => {
@@ -284,6 +356,160 @@ describe('buildAnnouncement', () => {
     );
     assert.equal(device.components.feeder_fill, 'sensor');
     assert.equal(device.components.feeder_fill_2, 'sensor');
+  });
+});
+
+describe('device controls', () => {
+  const commands = commandTopicsUnder('cats/hub');
+  const controls: DeviceControlsDTO = {
+    settings: [
+      {
+        key: 'dev:switch.pump',
+        label: { text: 'Pump' },
+        type: { kind: 'boolean' },
+        placement: 'control',
+        group: 'primary',
+        value: true,
+      },
+      {
+        key: 'dev:number.flow',
+        label: { text: 'Flow' },
+        type: { kind: 'number', min: 1, max: 5, step: 1, unit: 'L/h' },
+        placement: 'setting',
+        group: 'config',
+        value: 3,
+      },
+      {
+        key: 'lid_close_delay',
+        label: { i18n: 'devices.controls.settings.lid_close_delay' },
+        type: {
+          kind: 'enum',
+          options: [
+            { value: 'fast', label: { text: 'fast' } },
+            { value: 'slow', label: { text: 'slow' } },
+          ],
+        },
+        placement: 'setting',
+        group: 'config',
+        value: 'fast',
+      },
+    ],
+    actions: [
+      {
+        key: 'dev:button.reset_filter',
+        label: { text: 'Reset filter' },
+        args: {},
+        confirm: false,
+        available: true,
+        group: 'primary',
+      },
+      {
+        key: 'tare',
+        label: { i18n: 'devices.controls.actions.tare' },
+        args: {
+          side: {
+            kind: 'enum',
+            options: [
+              { value: 'left', label: { text: 'left' } },
+              { value: 'right', label: { text: 'right' } },
+            ],
+          },
+        },
+        confirm: false,
+        available: true,
+        group: 'primary',
+      },
+      {
+        key: 'dev:button.restart',
+        label: { text: 'Restart' },
+        args: {},
+        confirm: true,
+        available: true,
+        group: 'diagnostic',
+      },
+      {
+        key: 'dev:button.a/b',
+        label: { text: 'Unaddressable' },
+        args: {},
+        confirm: false,
+        available: true,
+        group: 'primary',
+      },
+    ],
+    procedures: [],
+  };
+  const announced = (withCommands = true) =>
+    find(
+      announce({
+        commands: withCommands ? commands : undefined,
+        devices: [fountain({ controls })],
+      }),
+      'cats_device_4',
+    );
+
+  it('announces no control while the broker does not carry commands', () => {
+    assert.equal(
+      Object.keys(announced(false).components).some((id) =>
+        id.startsWith('control_'),
+      ),
+      false,
+    );
+  });
+
+  it('announces a switch that writes true or false to the setting', () => {
+    const device = announced();
+    const pump = device.config.components.control_dev_switch_pump;
+    assert.equal(pump.platform, 'switch');
+    assert.equal(
+      pump.command_topic,
+      'cats/hub/devices/4/settings/dev:switch.pump/set',
+    );
+    assert.equal(pump.payload_on, 'true');
+    const state = stateOf(device, 'cats/hub/devices/4/state');
+    assert.equal(state.control_dev_switch_pump, true);
+  });
+
+  it('announces a number with the bounds the device declares', () => {
+    const flow = announced().config.components.control_dev_number_flow;
+    assert.equal(flow.platform, 'number');
+    assert.equal(flow.min, 1);
+    assert.equal(flow.max, 5);
+    assert.equal(flow.unit_of_measurement, 'L/h');
+    assert.equal(flow.entity_category, 'config');
+  });
+
+  it('names a control the app knows in its own words', () => {
+    const delay = announced().config.components.control_lid_close_delay;
+    assert.equal(delay.platform, 'select');
+    assert.equal(delay.name, 'Lid close delay');
+    assert.deepEqual(delay.options, ['fast', 'slow']);
+  });
+
+  it('announces a button for an action that takes nothing', () => {
+    const reset = announced().config.components.control_dev_button_reset_filter;
+    assert.equal(reset.platform, 'button');
+    assert.equal(
+      reset.command_topic,
+      'cats/hub/devices/4/actions/dev:button.reset_filter/run',
+    );
+    assert.equal(reset.payload_press, '{}');
+  });
+
+  it('announces a button per option of an action that takes one choice', () => {
+    const { components } = announced().config;
+    assert.equal(components.control_tare_left.name, 'Tare left');
+    assert.equal(
+      components.control_tare_right.payload_press,
+      '{"side":"right"}',
+    );
+  });
+
+  it('leaves an action that asks for confirmation to the app', () => {
+    assert.equal(announced().components.control_dev_button_restart, undefined);
+  });
+
+  it('leaves out a control whose key cannot be a topic level', () => {
+    assert.equal(announced().components.control_dev_button_a_b, undefined);
   });
 });
 

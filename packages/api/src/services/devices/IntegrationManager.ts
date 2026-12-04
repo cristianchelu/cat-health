@@ -8,6 +8,7 @@ import type { EventBus } from './EventBus.ts';
 import type {
   AccountManager,
   CameraFrameSource,
+  DeviceCommands,
   DeviceController,
   DeviceDirectory,
   DeviceIntegrationContext,
@@ -90,6 +91,14 @@ export class IntegrationManager
     this.readFrames = (deviceIds, maxEdgePx) =>
       cache.getFrames(deviceIds, maxEdgePx);
     this.onControllerRetired((deviceId) => cache.forget(deviceId));
+  }
+
+  /**
+   * The device writes accounts relay, such as commands taken over MQTT.
+   * Bound before `initialize`, since each account keeps the deps it starts with.
+   */
+  bindDeviceControl(controls: DeviceCommands): void {
+    this.deps = { ...this.deps, controls };
   }
 
   /**

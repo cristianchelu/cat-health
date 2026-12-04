@@ -1,9 +1,14 @@
 import type { PetFactGroup, PublishingSelection } from 'shared';
 import type { PetStatus } from '../../../pets/petStatus.ts';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
-import type { MqttTransport } from '../../types.ts';
+import type { MqttCommandTopics, MqttTransport } from '../../types.ts';
+import { controlEntities } from './controlEntities.ts';
 import { cameraEntity, deviceEntities } from './deviceEntities.ts';
-import type { HaEntity, HaPlatform } from './entities.ts';
+import {
+  STATELESS_PLATFORMS,
+  type HaEntity,
+  type HaPlatform,
+} from './entities.ts';
 import { petEntities } from './petEntities.ts';
 import {
   configTopic,
@@ -45,6 +50,8 @@ export interface HaObject {
 export interface AnnouncementInput {
   space: HaTopicSpace;
   availability: MqttTransport['availability'];
+  /** Where devices take commands, when the broker carries them out. */
+  commands: MqttCommandTopics | undefined;
   pets: readonly PetStatus[];
   devices: readonly DeviceStatusReading[];
   selection: PublishingSelection | undefined;
@@ -90,7 +97,7 @@ function describeObject(parts: ObjectParts): HaObject {
       name: entity.name,
       unique_id: `${objectId}_${entity.key}`,
       default_entity_id: `${entity.platform}.${parts.slug}_${entity.key}`,
-      ...(entity.platform === 'camera'
+      ...(STATELESS_PLATFORMS.has(entity.platform)
         ? {}
         : { value_template: `{{ value_json.${entity.key} }}` }),
       ...(entity.attributes
@@ -231,15 +238,20 @@ export function buildAnnouncement(input: AnnouncementInput): HaObject[] {
     const stateTopic = deviceStateTopic(space, device.id);
     const cameraTopic = deviceCameraTopic(space, device.id);
     const frame = input.frames.get(device.id);
+    const entities = deviceEntities(device);
+    if (input.commands && device.controls) {
+      entities.push(
+        ...controlEntities(device.id, device.controls, input.commands),
+      );
+    }
+    if (frame) entities.push(cameraEntity(cameraTopic));
     const object = describeObject({
       space,
       objectId: deviceObjectId(space, device.id),
       device: { name: device.name, model: device.type, via_device: hubId },
       slug: haSlug(device.name),
       stateTopic,
-      entities: frame
-        ? [...deviceEntities(device), cameraEntity(cameraTopic)]
-        : deviceEntities(device),
+      entities,
       availability,
       deviceAvailability: {
         topic: stateTopic,

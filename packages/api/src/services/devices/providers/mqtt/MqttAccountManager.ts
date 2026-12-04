@@ -8,6 +8,7 @@ import {
 import type {
   AccountManager,
   Device,
+  DeviceCommands,
   DeviceController,
   DiscoveredDevice,
   MqttPublishOptions,
@@ -28,7 +29,12 @@ import {
   parseMqttAccountConfig,
   topicPrefixOf,
 } from './mqttConnection.ts';
-import type { MqttMessageEvent } from '../../EventBus.ts';
+import type { MqttMessageEvent, RecordChangedEvent } from '../../EventBus.ts';
+import {
+  commandTopicsUnder,
+  parseMqttCommand,
+  type MqttCommand,
+} from './mqttCommands.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
 const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
@@ -38,7 +44,8 @@ const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
  * the diagnostic-blob path all multiplex over it
  * (summaries/mqtt-integration-plan.md §5.2). It subscribes to the account's
  * topic prefix and republishes what devices send on the EventBus as
- * `mqtt.message`, and publishes for the app under the prefix's hub node. It
+ * `mqtt.message`, publishes for the app under the prefix's hub node, and
+ * carries out the device commands sent there when it accepts them. It
  * registers no devices yet.
  */
 export class MqttAccountManager implements AccountManager {
@@ -114,8 +121,15 @@ export class MqttAccountManager implements AccountManager {
       );
     });
     client.on('message', (topic, payload, packet) => {
-      // The prefix subscription echoes the app's own publishes back.
-      if (topic.startsWith(ownTopics)) return;
+      // The prefix subscription echoes the app's own publishes back, and
+      // commands are the only thing anyone else sends there.
+      if (topic.startsWith(ownTopics)) {
+        // A retained command would run again on every reconnect.
+        if (this.config.accept_commands && !packet.retain) {
+          void this.runCommand(topic, payload);
+        }
+        return;
+      }
       const event: MqttMessageEvent = {
         accountId: this.accountId,
         topic,
@@ -153,7 +167,62 @@ export class MqttAccountManager implements AccountManager {
       publish: (topic, payload, options) =>
         this.publish(topic, payload, options),
       onConnected: (listener) => this.onConnected(listener),
+      ...(this.config.accept_commands && this.deps.controls
+        ? { commands: commandTopicsUnder(hubTopicRoot(this.config)) }
+        : {}),
     };
+  }
+
+  /**
+   * Carries out one command through `DeviceControl`, which validates it
+   * against the device's controls. Nothing answers on the broker: the
+   * device's published state is the answer.
+   */
+  private async runCommand(topic: string, payload: Buffer): Promise<void> {
+    const { controls, logger, eventBus } = this.deps;
+    const command = parseMqttCommand(hubTopicRoot(this.config), topic, payload);
+    if (command === null || !controls) return;
+    if (typeof command === 'string') {
+      logger.warn(`MQTT account ${this.accountId}: ${command}`);
+      return;
+    }
+
+    const failure = await this.carryOut(controls, command).catch(
+      (error: unknown) =>
+        error instanceof Error ? error.message : String(error),
+    );
+    if (failure) {
+      logger.warn(
+        `MQTT account ${this.accountId}: ${command.key} on device ${command.deviceId} failed: ${failure}`,
+      );
+      return;
+    }
+    const changed: RecordChangedEvent = { timestamp: new Date() };
+    eventBus.publish('record.changed', changed);
+  }
+
+  /** Why the command did not land, or null once the device has it. */
+  private async carryOut(
+    controls: DeviceCommands,
+    command: MqttCommand,
+  ): Promise<string | null> {
+    const result =
+      command.kind === 'setting'
+        ? await controls.applySettings(command.deviceId, {
+            [command.key]: command.value,
+          })
+        : await controls.runAction(command.deviceId, command.key, command.args);
+    if (!result.ok) {
+      return 'message' in result ? result.message : result.reason;
+    }
+    const settlements =
+      command.kind === 'setting' ? Object.values(result.value) : [result.value];
+    for (const settlement of settlements) {
+      if (settlement.status === 'failed') {
+        return settlement.message ?? settlement.reason;
+      }
+    }
+    return null;
   }
 
   /**

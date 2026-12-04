@@ -170,6 +170,7 @@ export class HomeAssistantPublisher {
     const objects = buildAnnouncement({
       space,
       availability: transport.availability,
+      commands: transport.commands,
       pets,
       devices,
       selection,

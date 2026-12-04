@@ -16,6 +16,7 @@ import type { MediaManager, PendingMedia } from '../media/MediaManager.ts';
 import type { CameraView } from './cameraPreview/cameraView.ts';
 import type { DevicePresence } from './DevicePresence.ts';
 import type { ControlSurface } from './control/types.ts';
+import type { DeviceControl } from './control/DeviceControl.ts';
 import type { EventBus } from './EventBus.ts';
 import type { RetryPolicy } from './providerFailure.ts';
 
@@ -89,7 +90,24 @@ export interface MqttTransport {
    * when it already has. Returns the unsubscribe.
    */
   onConnected(listener: () => void): () => void;
+  /** Present only while the connection's account carries out commands. */
+  readonly commands?: MqttCommandTopics;
 }
+
+/**
+ * Where a device's setting or action takes commands. Null for a key that
+ * cannot be written into a topic.
+ */
+export interface MqttCommandTopics {
+  setting(deviceId: number, key: string): string | null;
+  action(deviceId: number, key: string): string | null;
+}
+
+/** The write side of devices as an account sees it; `DeviceControl` is the one implementation. */
+export type DeviceCommands = Pick<
+  DeviceControl,
+  'view' | 'applySettings' | 'runAction'
+>;
 
 /** How an account reaches another one it was configured to work through. */
 export interface AccountDirectory {
@@ -113,6 +131,8 @@ export interface ProviderDeps {
   onSnapshotBuffer?: (deviceId: number, buffer: Buffer) => void;
   /** What a device's camera shows, for whoever passes it on. */
   cameraFrames?: CameraFrameSource;
+  /** Reads and writes device controls for accounts that relay them. */
+  controls?: DeviceCommands;
 }
 
 export interface CameraFrameSource {

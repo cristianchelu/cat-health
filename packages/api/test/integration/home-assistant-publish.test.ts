@@ -14,6 +14,7 @@ import {
   destroyTestDb,
   type TestDbContext,
 } from '../helpers/testDb.ts';
+import { DeviceControl } from '../../src/services/devices/control/DeviceControl.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { PublishingWithdrawRefused } from '../../src/services/devices/providerFailure.ts';
 import {
@@ -47,6 +48,25 @@ const quietAccount = (accountId: number): AccountManager => ({
     disconnect: async () => {},
     getStatus: () => 'online',
     getSignals: () => [WATER_LEVEL],
+    controls: () => ({
+      manifest: () => ({
+        settings: [],
+        actions: [
+          {
+            key: 'dev:button.reset_filter',
+            label: { text: 'Reset filter' },
+            args: {},
+            confirm: false,
+            available: true,
+            group: 'primary',
+          },
+        ],
+        procedures: [],
+      }),
+      readSettings: () => new Map(),
+      validate: () => null,
+      submit: async () => ({ status: 'applied' }),
+    }),
   }),
 });
 
@@ -98,13 +118,20 @@ describe('Home Assistant publishing', () => {
   };
 
   /** A connected broker account under a prefix no other test uses. */
-  const startBroker = async (): Promise<{ id: number; prefix: string }> => {
+  const startBroker = async (
+    acceptCommands = false,
+  ): Promise<{ id: number; prefix: string }> => {
     prefixCounter += 1;
     const prefix = `ha${prefixCounter}`;
     const account = await insertProviderAccount(ctx.db, {
       provider: 'mqtt',
       name: 'Home broker',
-      config: { url: broker.url, topic_prefix: prefix, client_id: prefix },
+      config: {
+        url: broker.url,
+        topic_prefix: prefix,
+        client_id: prefix,
+        accept_commands: acceptCommands,
+      },
     });
     await integrationManager.initializeAccount(account.id);
     started.push(account.id);
@@ -145,6 +172,9 @@ describe('Home Assistant publishing', () => {
         ['esphome', (account) => quietAccount(account.id)],
       ]),
     });
+    integrationManager.bindDeviceControl(
+      new DeviceControl({ context: integrationManager }),
+    );
     integrationManager.bindPreviewCache({
       remember: () => undefined,
       forget: () => undefined,
@@ -251,6 +281,24 @@ describe('Home Assistant publishing', () => {
     assert.equal(config.components.water_level.platform, 'sensor');
     const state = stateOn(`${prefix}/hub/devices/${device.id}/state`);
     assert.equal(state.water_level, 60);
+  });
+
+  it('announces a button for each device action while the broker takes commands', async () => {
+    const owner = await insertProviderAccount(ctx.db, { provider: 'esphome' });
+    await integrationManager.initializeAccount(owner.id);
+    started.push(owner.id);
+    const device = await insertDevice(ctx.db, {
+      provider_account_id: owner.id,
+      type: 'water_fountain',
+      name: 'Hallway fountain',
+    });
+    const { id, prefix } = await startBroker(true);
+    await startHomeAssistant(id);
+
+    const { components } = configOn(
+      `homeassistant/device/${prefix}_device_${device.id}/config`,
+    );
+    assert.equal(components.control_dev_button_reset_filter.platform, 'button');
   });
 
   it("publishes a device's camera picture as a camera entity", async () => {
