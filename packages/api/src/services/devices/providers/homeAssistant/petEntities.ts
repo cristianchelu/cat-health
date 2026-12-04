@@ -26,7 +26,6 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
   },
   presence_since: { name: 'Presence since' },
   weight: { name: 'Weight' },
-  target_weight: { name: 'Target weight', icon: 'mdi:target' },
   litterbox_visits_today: { name: 'Litterbox visits today', icon: 'mdi:paw' },
   urinations_today: { name: 'Urinations today', icon: 'mdi:water-outline' },
   defecations_today: { name: 'Defecations today', icon: 'mdi:emoticon-poop' },
@@ -35,18 +34,8 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
   last_defecation: { name: 'Last defecation' },
   water_today: { name: 'Water today', icon: 'mdi:cup-water' },
   last_drink: { name: 'Last drink' },
-  water_target_minimum: { name: 'Water target minimum', icon: 'mdi:cup-water' },
-  water_target_maximum: { name: 'Water target maximum', icon: 'mdi:cup-water' },
   food_today: { name: 'Food today', icon: 'mdi:food-drumstick' },
   last_meal: { name: 'Last meal' },
-  food_target_minimum: {
-    name: 'Food target minimum',
-    icon: 'mdi:food-drumstick',
-  },
-  food_target_maximum: {
-    name: 'Food target maximum',
-    icon: 'mdi:food-drumstick',
-  },
 };
 
 /** The unit and device class each quantity is published with. */

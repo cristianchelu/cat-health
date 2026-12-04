@@ -41,14 +41,14 @@ An entity exists only when something can feed it. A household with no fountain g
 | Group     | Entities                                                                                                           | Exists when                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | Presence  | Presence (`home`, `outside`, `away`), Presence since                                                               | Always                                                          |
-| Weight    | Weight, Target weight (when one is set)                                                                            | The pet has been weighed                                        |
+| Weight    | Weight                                                                                                             | The pet has been weighed                                        |
 | Litterbox | Litterbox visits today, Urinations today, Defecations today, Last litterbox visit, Last urination, Last defecation | An enabled litterbox exists                                     |
-| Water     | Water today, Last drink, Water target minimum and maximum                                                          | Water is tracked and a fountain exists, or a drink is on record |
-| Food      | Food today (kcal), Last meal, Food target minimum and maximum                                                      | Food is tracked and a feeder exists, or a meal is on record     |
+| Water     | Water today, Last drink                                                                                            | Water is tracked and a fountain exists, or a drink is on record |
+| Food      | Food today (kcal), Last meal                                                                                       | Food is tracked and a feeder exists, or a meal is on record     |
 
 The "today" entities are totals that restart at local midnight and report when they last did (`last_reset`), so Home Assistant's statistics treat the drop to zero as a new day. Times are real timestamps; an unknown one is unknown, never text.
 
-Values an automation would read are entities. Attributes carry metadata only: why a pet is away (`context`), when a weight was taken (`measured_at`). Counts and amounts carry an icon of their own.
+Readings are entities. Attributes carry what sits beside a reading: why a pet is away (`context`), when a weight was taken (`measured_at`), and the targets it is judged against, which are settings rather than readings: `target` on Weight, `target_minimum` and `target_maximum` on Water today and Food today (null while none is set). Counts and amounts carry an icon of their own.
 
 Pets are devices in Home Assistant, not persons. A person counts toward "is anybody home"; a cat should not.
 

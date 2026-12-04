@@ -5,7 +5,6 @@ export type PetFactKey =
   | 'presence'
   | 'presence_since'
   | 'weight'
-  | 'target_weight'
   | 'litterbox_visits_today'
   | 'urinations_today'
   | 'defecations_today'
@@ -14,12 +13,8 @@ export type PetFactKey =
   | 'last_defecation'
   | 'water_today'
   | 'last_drink'
-  | 'water_target_minimum'
-  | 'water_target_maximum'
   | 'food_today'
-  | 'last_meal'
-  | 'food_target_minimum'
-  | 'food_target_maximum';
+  | 'last_meal';
 
 /**
  * What a fact holds. Each quantity has one unit: `weight` is kilograms,
@@ -36,7 +31,7 @@ export type PetFactQuantity =
 /**
  * How successive values relate: a `level` is a reading as it stands, a
  * `daily_total` starts again at the household's midnight (`PetStatus.dayStart`).
- * Left out for values that are not readings, such as a target.
+ * Left out for values that are not readings, such as a timestamp.
  */
 export type PetFactAccumulation = 'level' | 'daily_total';
 
@@ -74,25 +69,22 @@ function presenceFacts(status: PetStatus): PetFact[] {
 }
 
 function weightFacts(status: PetStatus): PetFact[] {
-  const facts: PetFact[] = [
+  return [
     {
       key: 'weight',
       group: 'weight',
       quantity: 'weight',
       accumulation: 'level',
       value: status.weight ? kilograms(status.weight.grams) : null,
-      attributes: { measured_at: status.weight?.measuredAt ?? null },
+      attributes: {
+        measured_at: status.weight?.measuredAt ?? null,
+        target:
+          status.targetWeightG === null
+            ? null
+            : kilograms(status.targetWeightG),
+      },
     },
   ];
-  if (status.targetWeightG != null) {
-    facts.push({
-      key: 'target_weight',
-      group: 'weight',
-      quantity: 'weight',
-      value: kilograms(status.targetWeightG),
-    });
-  }
-  return facts;
 }
 
 function litterboxFacts(status: PetStatus): PetFact[] {
@@ -120,39 +112,34 @@ function litterboxFacts(status: PetStatus): PetFact[] {
   ];
 }
 
-/** A day's intake, when it last happened, and the band it is judged against. */
+/**
+ * A day's intake and when it last happened. The band it is judged against
+ * rides along as attributes: it is a setting, flat for weeks, not a reading.
+ */
 function intakeFacts(
   group: 'water' | 'food',
   quantity: 'volume' | 'energy',
-  keys: {
-    today: PetFactKey;
-    last: PetFactKey;
-    minimum: PetFactKey;
-    maximum: PetFactKey;
-  },
+  keys: { today: PetFactKey; last: PetFactKey },
   intake: {
     today: number;
     lastAt: Date | null;
     band: { lower: number; upper: number } | null;
   },
 ): PetFact[] {
-  const facts: PetFact[] = [
+  return [
     {
       key: keys.today,
       group,
       quantity,
       accumulation: 'daily_total',
       value: intake.today,
+      attributes: {
+        target_minimum: intake.band?.lower ?? null,
+        target_maximum: intake.band?.upper ?? null,
+      },
     },
     { key: keys.last, group, quantity: 'timestamp', value: intake.lastAt },
   ];
-  if (intake.band) {
-    facts.push(
-      { key: keys.minimum, group, quantity, value: intake.band.lower },
-      { key: keys.maximum, group, quantity, value: intake.band.upper },
-    );
-  }
-  return facts;
 }
 
 /**
@@ -176,12 +163,7 @@ export function petFacts(
       ...intakeFacts(
         'water',
         'volume',
-        {
-          today: 'water_today',
-          last: 'last_drink',
-          minimum: 'water_target_minimum',
-          maximum: 'water_target_maximum',
-        },
+        { today: 'water_today', last: 'last_drink' },
         {
           today: status.water.mlToday,
           lastAt: status.water.lastDrinkAt,
@@ -195,12 +177,7 @@ export function petFacts(
       ...intakeFacts(
         'food',
         'energy',
-        {
-          today: 'food_today',
-          last: 'last_meal',
-          minimum: 'food_target_minimum',
-          maximum: 'food_target_maximum',
-        },
+        { today: 'food_today', last: 'last_meal' },
         {
           today: status.food.kcalToday,
           lastAt: status.food.lastMealAt,

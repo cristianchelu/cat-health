@@ -179,10 +179,31 @@ describe('buildAnnouncement', () => {
     assert.equal(pet.config.components.presence.icon, 'mdi:cat');
   });
 
-  it('announces a band as entities only when the pet has one', () => {
-    const { components } = find(announce(), 'cats_pet_1');
-    assert.equal(components.water_target_minimum, 'sensor');
-    assert.equal(components.food_target_minimum, undefined);
+  it('carries an intake band as attributes of the day total', () => {
+    const state = stateOf(
+      find(announce(), 'cats_pet_1'),
+      'cats/hub/pets/1/state',
+    );
+    assert.deepEqual(state.water_today_attributes, {
+      target_minimum: 150,
+      target_maximum: 250,
+    });
+    assert.deepEqual(state.food_today_attributes, {
+      target_minimum: null,
+      target_maximum: null,
+    });
+  });
+
+  it('carries the target weight as an attribute of the weight', () => {
+    const pet = luna({ targetWeightG: 3900 });
+    const state = stateOf(
+      find(announce({ pets: [pet] }), 'cats_pet_1'),
+      'cats/hub/pets/1/state',
+    );
+    assert.deepEqual(state.weight_attributes, {
+      measured_at: '2026-12-01T06:00:00.000Z',
+      target: 3.9,
+    });
   });
 
   it('leaves out a group nothing feeds', () => {
