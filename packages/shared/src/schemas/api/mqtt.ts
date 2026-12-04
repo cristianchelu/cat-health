@@ -35,6 +35,12 @@ export const MqttAccountConfigSchema = Type.Object({
    * installations share one broker.
    */
   topic_prefix: Type.Optional(Type.String()),
+  /**
+   * Whether device commands published under the account's hub node are
+   * carried out. Off unless switched on: anyone who can publish to the broker
+   * could otherwise operate the devices.
+   */
+  accept_commands: Type.Optional(Type.Boolean()),
 });
 export type MqttAccountConfig = Static<typeof MqttAccountConfigSchema>;
 

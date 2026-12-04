@@ -9,6 +9,7 @@ export * from './schemas/api/devices.ts';
 export * from './schemas/api/deviceSignals.ts';
 export * from './schemas/api/deviceControls.ts';
 export * from './deviceSignals/scoring.ts';
+export * from './deviceSignals/meanings.ts';
 export * from './schemas/api/feederFoodCompartments.ts';
 export * from './schemas/api/events.ts';
 export * from './schemas/api/foods.ts';
