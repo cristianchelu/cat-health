@@ -37,9 +37,14 @@ function labelText(key: string, label: ControlLabel): string {
 const componentKey = (...parts: string[]) =>
   ['control', ...parts].join('_').replace(/[^a-zA-Z0-9_-]+/g, '_');
 
-function category(group: ControlGroup): Record<string, string> {
+/**
+ * A control filed under config or diagnostic is setup (calibration, a bowl's
+ * empty weight, an interval set once), so Home Assistant adds it switched off
+ * for whoever wants to reach it.
+ */
+function category(group: ControlGroup): Record<string, unknown> {
   if (group === 'primary') return {};
-  return { entity_category: group };
+  return { entity_category: group, enabled_by_default: false };
 }
 
 function settingEntity(

@@ -40,7 +40,7 @@ An entity exists only when something can feed it. A household with no fountain g
 
 | Group     | Entities                                                                                                           | Exists when                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Presence  | Presence (`home`, `outside`, `away`), Presence since                                                               | Always                                                          |
+| Presence  | Presence (`home`, `outside`, `away`)                                                                               | Always                                                          |
 | Weight    | Weight                                                                                                             | The pet has been weighed                                        |
 | Litterbox | Litterbox visits today, Urinations today, Defecations today, Last litterbox visit, Last urination, Last defecation | An enabled litterbox exists                                     |
 | Water     | Water today, Last drink                                                                                            | Water is tracked and a fountain exists, or a drink is on record |
@@ -48,19 +48,19 @@ An entity exists only when something can feed it. A household with no fountain g
 
 The "today" entities are totals that restart at local midnight and report when they last did (`last_reset`), so Home Assistant's statistics treat the drop to zero as a new day. Times are real timestamps; an unknown one is unknown, never text.
 
-Readings are entities. Attributes carry what sits beside a reading: why a pet is away (`context`), when a weight was taken (`measured_at`), and the targets it is judged against, which are settings rather than readings: `target` on Weight, `target_minimum` and `target_maximum` on Water today and Food today (null while none is set). Counts and amounts carry an icon of their own.
+Readings are entities. Attributes carry what sits beside a reading: why a pet is away (`context`) and since when (`since`), when a weight was taken (`measured_at`), and the targets it is judged against, which are settings rather than readings: `target` on Weight, `target_minimum` and `target_maximum` on Water today and Food today (null while none is set). Counts and amounts carry an icon of their own.
 
 Pets are devices in Home Assistant, not persons. A person counts toward "is anybody home"; a cat should not.
 
 ### Devices
 
-Each device gets **Needs attention**, a problem sensor whose attributes say how urgent it is (`level`: `soon`, `now`, or null) and which signals say so (`reasons`). Then one entity per signal it reports, the same ones its card shows in the app, with the app's icon for it: levels and fill as percentages, countdowns in days, faults as problem sensors, counts since the last scoop or clean as increasing totals, and battery, signal strength, storage and last seen as diagnostics. Every signal entity has a `tone` attribute (`calm`, `soon`, `now`).
+Each device gets **Needs attention**, a problem sensor whose attributes say how urgent it is (`level`: `soon`, `now`, or null) and which signals say so (`reasons`). Then one entity per signal it reports, the same ones its card shows in the app, with the app's icon for it: levels and fill as percentages, countdowns in days, faults as problem sensors, counts since the last scoop or clean as increasing totals, and battery, signal strength, storage and last seen as diagnostics. Signal strength and last refreshed are added switched off: they change often and are rarely wanted. Every signal entity has a `tone` attribute (`calm`, `soon`, `now`).
 
 How each signal is classified (a reading, a fault, or the hardware's own state, and whether it is a level or a count since a reset) is `SIGNAL_MEANINGS` in `shared`, not something the Home Assistant code decides.
 
 A device with a camera, its own or one watching it, also gets **Camera**: the picture the app shows for it, cropped and turned the same way, at most 640 px on its longest side and refreshed once a minute. A live stream is not published.
 
-While the MQTT account accepts commands, a device also gets its controls: a switch, number or select per setting, and a button per action that takes nothing (one per option for an action with a single choice, such as tare left, right or both). An action that asks for confirmation in the app, such as a restart, and settings that need the app's own pickers (bowls, pets) are left to the app.
+While the MQTT account accepts commands, a device also gets its controls: a switch, number or select per setting, and a button per action that takes nothing (one per option for an action with a single choice, such as tare left, right or both). An action that asks for confirmation in the app, such as a restart, and settings that need the app's own pickers (bowls, pets) are left to the app. A control the device files under `config` or `diagnostic` (calibration, a bowl's empty weight, an interval set once) is added switched off; the firmware's category is what decides it.
 
 A device that is offline takes its entities unavailable, except Needs attention and Last seen, which are what say so.
 
@@ -75,7 +75,7 @@ The MQTT account carries out commands only when _Accept device commands_ is on: 
 
 ## What is held back
 
-The Home Assistant account's page lists every pet with its groups, and every device, each with a switch. Switching one off removes those entities from Home Assistant. A pet or device added later is published without revisiting the page. Single entities are Home Assistant's to disable.
+The Home Assistant account's page lists every pet with its groups, and every device, each with a switch. Switching one off removes those entities from Home Assistant. A pet or device added later is published without revisiting the page. Single entities are Home Assistant's to disable. Entity ids come from the device and entity names (`sensor.luna_water_today`) on first sight; renaming either later does not change them.
 
 ## Status
 

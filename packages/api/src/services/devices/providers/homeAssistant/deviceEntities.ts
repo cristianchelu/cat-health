@@ -63,6 +63,12 @@ const LIVE_ICON_CLASSES: ReadonlySet<unknown> = new Set([
   'problem',
 ]);
 
+/** Signals that change often and are rarely wanted, added switched off. */
+const OFF_BY_DEFAULT: ReadonlySet<DeviceSignalKey> = new Set([
+  'signal_strength',
+  'last_refreshed',
+]);
+
 const MASS_UNITS: ReadonlySet<string> = new Set(['g', 'kg']);
 const VOLUME_UNITS: ReadonlySet<string> = new Set(['mL', 'ml', 'L']);
 
@@ -77,6 +83,13 @@ const isSignalKey = (key: string): key is DeviceSignalKey =>
 
 const wordOf = (textKey: string): string =>
   textKey.slice(textKey.lastIndexOf('.') + 1);
+
+/** A state word without the signal's name in front of it: `idle`, not `recording_idle`. */
+function stateWord(signalKey: string, textKey: string): string {
+  const word = wordOf(textKey);
+  const prefix = `${signalKey}_`;
+  return word.startsWith(prefix) ? word.slice(prefix.length) : word;
+}
 
 /** How Home Assistant's statistics should treat successive readings. */
 function stateClass(meaning: SignalMeaning): Record<string, string> {
@@ -153,7 +166,11 @@ function signalReading(
       value: rounded(value.value, value.decimals ?? DEFAULT_DECIMALS),
     };
   }
-  return { platform: 'sensor', config: {}, value: wordOf(value.key) };
+  return {
+    platform: 'sensor',
+    config: {},
+    value: stateWord(signal.key, value.key),
+  };
 }
 
 /**
@@ -216,6 +233,9 @@ export function deviceEntities(reading: DeviceStatusReading): HaEntity[] {
         ...(liveIcon ? {} : { icon: SIGNAL_ICONS[signal.icon] }),
         ...(meaning.role === 'hardware'
           ? { entity_category: 'diagnostic' }
+          : {}),
+        ...(OFF_BY_DEFAULT.has(signal.key)
+          ? { enabled_by_default: false }
           : {}),
       },
       value: read.value,

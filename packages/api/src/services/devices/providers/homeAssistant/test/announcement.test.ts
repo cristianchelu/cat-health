@@ -141,6 +141,28 @@ describe('buildAnnouncement', () => {
     );
   });
 
+  it('derives an entity id from the entity name, not its key', () => {
+    const device = find(announce(), 'cats_device_4');
+    assert.equal(
+      device.config.components.attention.unique_id,
+      'cats_device_4_attention',
+    );
+    assert.equal(
+      device.config.components.attention.default_entity_id,
+      'binary_sensor.hallway_fountain_needs_attention',
+    );
+  });
+
+  it('carries when the presence began as an attribute of the presence', () => {
+    const pet = find(announce(), 'cats_pet_1');
+    assert.equal(pet.components.presence_since, undefined);
+    const state = stateOf(pet, 'cats/hub/pets/1/state');
+    assert.deepEqual(state.presence_attributes, {
+      context: null,
+      since: '2026-11-30T08:00:00.000Z',
+    });
+  });
+
   it('pairs a daily total with the midnight it restarted at', () => {
     const pet = find(announce(), 'cats_pet_1');
     const visits = pet.config.components.litterbox_visits_today;
@@ -329,6 +351,38 @@ describe('buildAnnouncement', () => {
     assert.equal(components.battery.entity_category, 'diagnostic');
   });
 
+  it('adds signal strength switched off', () => {
+    const strength = signal(
+      'signal_strength',
+      { kind: 'number', value: -60, unit: 'dBm' },
+      undefined,
+      'signal',
+    );
+    const { components } = find(
+      announce({ devices: [fountain({ signals: [strength] })] }),
+      'cats_device_4',
+    ).config;
+    assert.equal(components.signal_strength.enabled_by_default, false);
+    assert.equal(components.water_level, undefined);
+  });
+
+  it('leaves a reading switched on', () => {
+    const { components } = find(announce(), 'cats_device_4').config;
+    assert.equal(components.water_level.enabled_by_default, undefined);
+  });
+
+  it('states a word without the signal name in front of it', () => {
+    const recording = signal('recording', {
+      kind: 'text',
+      key: 'devices.signals.values.recording_idle',
+    });
+    const device = find(
+      announce({ devices: [fountain({ signals: [recording] })] }),
+      'cats_device_4',
+    );
+    assert.equal(stateOf(device, 'cats/hub/devices/4/state').recording, 'idle');
+  });
+
   it('announces a fault as a problem that is on while the fault is there', () => {
     const pump = signal('pump_flow', {
       kind: 'text',
@@ -497,6 +551,17 @@ describe('device controls', () => {
     assert.equal(flow.max, 5);
     assert.equal(flow.unit_of_measurement, 'L/h');
     assert.equal(flow.entity_category, 'config');
+  });
+
+  it('adds a setup control switched off', () => {
+    const flow = announced().config.components.control_dev_number_flow;
+    assert.equal(flow.enabled_by_default, false);
+  });
+
+  it('leaves a primary control switched on', () => {
+    const pump = announced().config.components.control_dev_switch_pump;
+    assert.equal(pump.enabled_by_default, undefined);
+    assert.equal(pump.default_entity_id, 'switch.hallway_fountain_pump');
   });
 
   it('names a control the app knows in its own words', () => {

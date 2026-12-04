@@ -96,7 +96,7 @@ function describeObject(parts: ObjectParts): HaObject {
       platform: entity.platform,
       name: entity.name,
       unique_id: `${objectId}_${entity.key}`,
-      default_entity_id: `${entity.platform}.${parts.slug}_${entity.key}`,
+      default_entity_id: `${entity.platform}.${parts.slug}_${haSlug(entity.name)}`,
       ...(STATELESS_PLATFORMS.has(entity.platform)
         ? {}
         : { value_template: `{{ value_json.${entity.key} }}` }),

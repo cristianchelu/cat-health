@@ -3,7 +3,6 @@ import type { PetStatus } from './petStatus.ts';
 
 export type PetFactKey =
   | 'presence'
-  | 'presence_since'
   | 'weight'
   | 'litterbox_visits_today'
   | 'urinations_today'
@@ -57,13 +56,10 @@ function presenceFacts(status: PetStatus): PetFact[] {
       group: 'presence',
       quantity: 'state',
       value: presence?.state ?? null,
-      attributes: { context: presence?.context ?? null },
-    },
-    {
-      key: 'presence_since',
-      group: 'presence',
-      quantity: 'timestamp',
-      value: presence?.since ?? null,
+      attributes: {
+        context: presence?.context ?? null,
+        since: presence?.since ?? null,
+      },
     },
   ];
 }

@@ -24,7 +24,6 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
     icon: 'mdi:cat',
     options: ['home', 'outside', 'away'],
   },
-  presence_since: { name: 'Presence since' },
   weight: { name: 'Weight' },
   litterbox_visits_today: { name: 'Litterbox visits today', icon: 'mdi:paw' },
   urinations_today: { name: 'Urinations today', icon: 'mdi:water-outline' },
