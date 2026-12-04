@@ -2,13 +2,14 @@
 
 The app publishes its own view of the household to Home Assistant through an MQTT broker, using Home Assistant's MQTT discovery. Home Assistant needs only its stock MQTT integration: every pet and every device shows up as a device there, whichever vendor's hardware feeds it.
 
-It is one-way. Nothing in Home Assistant can change anything in the app.
+Device settings and buttons are published too when the MQTT account has _Accept device commands_ switched on. Nothing in Home Assistant can change the app's own records.
 
 ## Setting it up
 
 1. Add an **MQTT** account (Settings › Providers › Add Provider › Services) for the broker Home Assistant uses.
 2. Add a **Home Assistant** account (Smart home) and pick that broker.
 3. Leave _Discovery prefix_ empty unless Home Assistant was set up with one other than `homeassistant`.
+4. To operate devices from Home Assistant, switch on _Accept device commands_ on the MQTT account.
 
 Two installations on one broker need different MQTT _topic prefixes_; the prefix is also what keeps their Home Assistant identifiers apart.
 
@@ -26,8 +27,10 @@ Two installations on one broker need different MQTT _topic prefixes_; the prefix
 | `P/hub/pets/<id>/state`                      | JSON                 | Every value of the pet's entities, plus `day_start`                                                                                                    |
 | `P/hub/devices/<id>/state`                   | JSON                 | Every value of the device's entities, plus `availability`                                                                                              |
 | `P/hub/devices/<id>/camera`                  | JPEG bytes           | What the device's camera shows, cropped and turned as in the app                                                                                       |
+| `P/hub/devices/<id>/settings/<key>/set`      | JSON value           | Written by Home Assistant or anyone else; see [Commands](#commands)                                                                                    |
+| `P/hub/devices/<id>/actions/<key>/run`       | JSON object          | Written by Home Assistant or anyone else; see [Commands](#commands)                                                                                    |
 
-Everything is retained, so a Home Assistant restart needs nothing from the app. `hub` is reserved under the prefix: no device publishes there, and the app does not read what it sends there back.
+Everything the app sends is retained, so a Home Assistant restart needs nothing from the app. `hub` is reserved under the prefix: no device publishes there, and the app does not read what it sends there back.
 
 A message is sent only when it differs from the last one sent. The app looks again within two seconds of anything changing through it, and once a minute for what no event announces: device signals, camera pictures, and midnight.
 
@@ -45,17 +48,30 @@ An entity exists only when something can feed it. A household with no fountain g
 
 The "today" entities are totals that restart at local midnight and report when they last did (`last_reset`), so Home Assistant's statistics treat the drop to zero as a new day. Times are real timestamps; an unknown one is unknown, never text.
 
-Values an automation would read are entities. Attributes carry metadata only: why a pet is away (`context`), when a weight was taken (`measured_at`).
+Values an automation would read are entities. Attributes carry metadata only: why a pet is away (`context`), when a weight was taken (`measured_at`). Counts and amounts carry an icon of their own.
 
 Pets are devices in Home Assistant, not persons. A person counts toward "is anybody home"; a cat should not.
 
 ### Devices
 
-Each device gets **Needs attention** (a problem sensor, with the reasons as an attribute) and **Attention level** (`ok`, `soon`, `now`), then one entity per signal it reports, the same ones its card shows in the app: levels and fill as percentages, countdowns in days, faults as problem sensors, battery, signal strength and last seen as diagnostics.
+Each device gets **Needs attention**, a problem sensor whose attributes say how urgent it is (`level`: `soon`, `now`, or null) and which signals say so (`reasons`). Then one entity per signal it reports, the same ones its card shows in the app, with the app's icon for it: levels and fill as percentages, countdowns in days, faults as problem sensors, counts since the last scoop or clean as increasing totals, and battery, signal strength, storage and last seen as diagnostics. Every signal entity has a `tone` attribute (`calm`, `soon`, `now`).
+
+How each signal is classified (a reading, a fault, or the hardware's own state, and whether it is a level or a count since a reset) is `SIGNAL_MEANINGS` in `shared`, not something the Home Assistant code decides.
 
 A device with a camera, its own or one watching it, also gets **Camera**: the picture the app shows for it, cropped and turned the same way, at most 640 px on its longest side and refreshed once a minute. A live stream is not published.
 
-A device that is offline takes its entities unavailable, except the two attention entities and Last seen, which are what say so.
+While the MQTT account accepts commands, a device also gets its controls: a switch, number or select per setting, and a button per action that takes nothing (one per option for an action with a single choice, such as tare left, right or both). An action that asks for confirmation in the app, such as a restart, and settings that need the app's own pickers (bowls, pets) are left to the app.
+
+A device that is offline takes its entities unavailable, except Needs attention and Last seen, which are what say so.
+
+### Commands
+
+The MQTT account carries out commands only when _Accept device commands_ is on: anyone who can publish to the broker can then operate the devices. Retained messages are ignored, so a command never runs again on reconnect. Every command goes through the same checks as one from the app, against what the device says it accepts.
+
+- `P/hub/devices/<id>/settings/<key>/set`: the new value as JSON (`true`, `3`, `"slow"`). A bare word that is not JSON is read as that word.
+- `P/hub/devices/<id>/actions/<key>/run`: the arguments as a JSON object, or nothing for none (`{"side": "left"}` for tare).
+
+`<key>` is the control's key as the app's device controls name it, e.g. `lid_close_delay`, `tare`, or a key the device declared such as `dev:button.reset_filter`. Nothing is sent back: the device's state topic shows the result. A command that fails is logged by the app.
 
 ## What is held back
 

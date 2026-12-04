@@ -22,9 +22,11 @@ Optional pet recognition via any OpenAI-compatible HTTP API. API keys are stored
 
 One account per broker. Devices that speak MQTT report under the account's topic prefix, and other integrations can publish through the same connection. Authentication is whatever the broker accepts; credentials are stored in the local database.
 
+With _Accept device commands_ switched on, the account also operates devices on what is published to their command topics, from Home Assistant or anything else on the broker. It is off by default. See [home-assistant.md](home-assistant.md#commands) for the topics.
+
 ## Home Assistant
 
-Publishes each pet and each device to Home Assistant through an MQTT account, using MQTT discovery. One-way. See [home-assistant.md](home-assistant.md) for the topics and entities.
+Publishes each pet and each device to Home Assistant through an MQTT account, using MQTT discovery. Devices can be operated from Home Assistant when the MQTT account accepts commands. See [home-assistant.md](home-assistant.md) for the topics and entities.
 
 ## Cameras (Thingino and others)
 
