@@ -320,6 +320,8 @@
     "mqtt_topic_prefix_label": "Topic prefix",
     "mqtt_topic_prefix_hint": "Root of the topics this account listens on. Leave empty for \"{{prefix}}\"; change it only when several installations share one broker.",
     "mqtt_topic_prefix_invalid": "Plain topic levels only, no wildcards or leading/trailing slash, and not \"homeassistant\"",
+    "mqtt_accept_commands_label": "Accept device commands",
+    "mqtt_accept_commands_hint": "Lets anything that can publish to this broker operate your devices, Home Assistant included.",
     "mqtt_ca_cert_label": "CA certificate",
     "mqtt_ca_cert_hint": "PEM. Needed when the broker's certificate is signed by your own authority.",
     "mqtt_client_cert_label": "Client certificate",

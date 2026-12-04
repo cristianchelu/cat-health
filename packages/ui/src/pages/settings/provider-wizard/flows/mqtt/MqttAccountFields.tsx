@@ -81,6 +81,12 @@ export const MqttAccountFields: React.FC<ProviderAccountFieldsProps> = ({
           },
         }}
       />
+      <FormSwitch
+        name="config.accept_commands"
+        control={control}
+        label={t('settings.mqtt_accept_commands_label')}
+        description={t('settings.mqtt_accept_commands_hint')}
+      />
 
       {secure && (
         <>
