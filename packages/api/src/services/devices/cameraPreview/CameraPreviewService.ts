@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../../database/index.ts';
 import { isCamera } from '../types.ts';
 import type { DeviceDirectory } from '../types.ts';
-import { CameraPreviewCache } from './CameraPreviewCache.ts';
+import { CameraPreviewCache, type CachedFrame } from './CameraPreviewCache.ts';
 import { CameraIdlePoller } from './CameraIdlePoller.ts';
 import {
   composeAtlas,
@@ -29,6 +29,10 @@ export class CameraPreviewService {
   private readonly db: Kysely<Database>;
   private readonly directory: CameraPreviewDirectory;
   private readonly poller: CameraIdlePoller;
+  private readonly fetching = new Map<
+    number,
+    Promise<CachedFrame | undefined>
+  >();
   private composed:
     | { key: number; result: AtlasResult }
     | { key: number; result: undefined }
@@ -103,23 +107,23 @@ export class CameraPreviewService {
     maxEdgePx: number,
   ): Promise<Map<number, Buffer>> {
     const watchers = await loadPreviewWatchers(this.db, this.directory);
-    const frames = new Map<number, Buffer>();
-    for (const deviceId of deviceIds) {
-      try {
-        const preview = await this.previewInput(deviceId, watchers);
-        if (!preview) continue;
-        frames.set(
-          deviceId,
-          await renderPreviewFrame(preview.input, maxEdgePx),
-        );
-      } catch (error) {
-        console.error(
-          `[CameraPreviewService] no frame for device ${deviceId}:`,
-          error,
-        );
-      }
-    }
-    return frames;
+    const rendered = await Promise.all(
+      deviceIds.map(async (deviceId): Promise<[number, Buffer] | undefined> => {
+        try {
+          const preview = await this.previewInput(deviceId, watchers);
+          if (!preview) return undefined;
+          const frame = await renderPreviewFrame(preview.input, maxEdgePx);
+          return [deviceId, frame];
+        } catch (error) {
+          console.error(
+            `[CameraPreviewService] no frame for device ${deviceId}:`,
+            error,
+          );
+          return undefined;
+        }
+      }),
+    );
+    return new Map(rendered.filter((entry) => entry !== undefined));
   }
 
   /**
@@ -149,13 +153,21 @@ export class CameraPreviewService {
     };
   }
 
-  private async peekOrFetch(cameraId: number) {
+  /** One fetch per camera at a time: devices watching the same camera share it. */
+  private peekOrFetch(cameraId: number) {
     const peeked = this.cache.peek(cameraId);
-    if (peeked) return peeked;
-    const jpeg = await this.fetchSnapshot(cameraId);
-    if (!jpeg) return undefined;
-    this.remember(cameraId, jpeg);
-    return this.cache.peek(cameraId);
+    if (peeked) return Promise.resolve(peeked);
+    const pending = this.fetching.get(cameraId);
+    if (pending) return pending;
+    const fetched = this.fetchSnapshot(cameraId)
+      .then((jpeg) => {
+        if (!jpeg) return undefined;
+        this.remember(cameraId, jpeg);
+        return this.cache.peek(cameraId);
+      })
+      .finally(() => this.fetching.delete(cameraId));
+    this.fetching.set(cameraId, fetched);
+    return fetched;
   }
 
   private async atlasInputs(): Promise<AtlasCellInput[]> {
