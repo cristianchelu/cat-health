@@ -9,7 +9,7 @@ Requirements: Node.js (see `.nvmrc` if present), npm workspaces.
 ```bash
 npm install
 npm run migrate        # create / update SQLite schema
-npm run seed:demo      # demo household (empty DB); pet avatars from CATAAS when reachable
+npm run seed:demo      # demo household (empty DB): Jazz and Luna, with their portraits
 npm run seed:demo -- --force   # replace existing data with demo household
 npm run dev            # API on :3000, UI via Vite
 ```

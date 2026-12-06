@@ -11,9 +11,10 @@ import {
   buildSeedScenario,
   catWeightForVisit,
   eventTimestamp,
+  type SeedPetDef,
   type SeedScenario,
 } from './scenario.ts';
-import { HEALTHY_WEIGHT_GRAMS } from './metrics.ts';
+import { HEALTHY_WEIGHT_GRAMS, UTI_ACUTE_WEIGHT_GRAMS } from './metrics.ts';
 import { seedPetAvatars } from './avatars.ts';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
 
@@ -72,8 +73,8 @@ async function insertFoods(
 async function insertPets(
   db: Kysely<Database>,
   scenario: SeedScenario,
-): Promise<Map<string, number>> {
-  const byKey = new Map<string, number>();
+): Promise<Map<SeedPetDef['key'], number>> {
+  const byKey = new Map<SeedPetDef['key'], number>();
   for (const pet of scenario.pets) {
     const inserted = await db
       .insertInto('pet')
@@ -141,10 +142,7 @@ export async function runSeedDemo(
   const scenario = buildSeedScenario(options);
   const foodsByKey = await insertFoods(db, scenario);
   const petIds = await insertPets(db, scenario);
-  const avatarCount = await seedPetAvatars(
-    db,
-    petIds as Map<'uti' | 'healthy', number>,
-  );
+  const avatarCount = await seedPetAvatars(db, scenario.pets, petIds);
   const deviceIds = await insertDevices(db, scenario, foodsByKey);
 
   const litterboxId = deviceIds.get('litterbox')!;
@@ -159,7 +157,7 @@ export async function runSeedDemo(
     water_intake: 0,
   };
 
-  const knownCatWeights = [4000, HEALTHY_WEIGHT_GRAMS];
+  const knownCatWeights = [UTI_ACUTE_WEIGHT_GRAMS, HEALTHY_WEIGHT_GRAMS];
   const { seedNow } = scenario;
   let eventSeq = 0;
   const ts = (dayStart: Date, hour: number, minute: number) =>
@@ -174,7 +172,7 @@ export async function runSeedDemo(
     await db
       .insertInto('event')
       .values({
-        pet_id: petId,
+        ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
         timestamp: ts(baselineDay, checkIn.hour, 0),
         recorded_at: new Date(),
@@ -208,7 +206,7 @@ export async function runSeedDemo(
     const inserted = await db
       .insertInto('event')
       .values({
-        pet_id: petId,
+        ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
         timestamp,
         recorded_at: new Date(),
@@ -225,7 +223,7 @@ export async function runSeedDemo(
       .insertInto('event')
       .values({
         parent_event_id: inserted.id,
-        pet_id: petId,
+        ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
         timestamp,
         recorded_at: new Date(),
@@ -247,7 +245,7 @@ export async function runSeedDemo(
     await db
       .insertInto('event')
       .values({
-        pet_id: petId,
+        ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
         timestamp: ts(dayStart, checkIn.hour, 0),
         recorded_at: new Date(),
@@ -343,7 +341,7 @@ export async function runSeedDemo(
     await db
       .insertInto('event')
       .values({
-        pet_id: petId,
+        ...attributionColumns('pet', petId, 'recognizer'),
         device_id: fountainId,
         timestamp: ts(dayStart, sip.hour, sip.minute),
         recorded_at: new Date(),

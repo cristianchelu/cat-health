@@ -36,6 +36,8 @@ export interface SeedPetDef {
   name: string;
   breed: string;
   birth_date: string;
+  /** Portrait file in `seed-demo/avatars/`. */
+  avatar: string;
 }
 
 export interface SeedDeviceDef {
@@ -145,15 +147,17 @@ const FOODS: SeedFoodDef[] = [
 const PETS: SeedPetDef[] = [
   {
     key: 'uti',
-    name: 'Mittens',
-    breed: 'Domestic Shorthair',
-    birth_date: '2020-03-14',
+    name: 'Jazz',
+    breed: 'Turkish Angora',
+    birth_date: '2021-03-25',
+    avatar: 'jazz.webp',
   },
   {
     key: 'healthy',
-    name: 'Reggie',
-    breed: 'Maine Coon mix',
-    birth_date: '2019-07-04',
+    name: 'Luna',
+    breed: 'European Shorthair',
+    birth_date: '2023-03-30',
+    avatar: 'luna.webp',
   },
 ];
 

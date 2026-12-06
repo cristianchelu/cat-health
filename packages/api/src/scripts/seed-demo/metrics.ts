@@ -4,9 +4,9 @@ export const OVERVIEW_WEIGHT_TREND_DAYS = 15;
 /** Default seed window — covers the weight chart with headroom. */
 export const DEFAULT_SEED_DAYS = 30;
 
-export const HEALTHY_WEIGHT_GRAMS = 4800;
-const UTI_BASELINE_WEIGHT_GRAMS = 4200;
-const UTI_ACUTE_WEIGHT_GRAMS = 4000;
+export const HEALTHY_WEIGHT_GRAMS = 4550;
+const UTI_BASELINE_WEIGHT_GRAMS = 6300;
+export const UTI_ACUTE_WEIGHT_GRAMS = 6000;
 
 export function pseudoRand(seed: number): number {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
