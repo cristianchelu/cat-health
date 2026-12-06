@@ -6,6 +6,7 @@ import {
   type PetFactKey,
   type PetFactQuantity,
 } from '../../../pets/petFacts.ts';
+import { StoredPetPresenceStateSchema } from '../../../../database/types/storedEventData.ts';
 import type { PetStatus } from '../../../pets/petStatus.ts';
 import { rounded, TIMESTAMP, type HaEntity } from './entities.ts';
 
@@ -22,7 +23,7 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
   presence: {
     name: 'Presence',
     icon: 'mdi:cat',
-    options: ['home', 'outside', 'away'],
+    options: StoredPetPresenceStateSchema.anyOf.map((state) => state.const),
   },
   weight: { name: 'Weight' },
   litterbox_visits_today: { name: 'Litterbox visits today', icon: 'mdi:paw' },
