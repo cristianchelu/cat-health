@@ -195,6 +195,14 @@ describe('event attachments', () => {
     assert.equal(res.statusCode, 400);
   });
 
+  it('refuses an upload whose record was cut short', async () => {
+    const uploadId = await hold();
+    await writeFile(join(tempRoot, 'uploads', `${uploadId}.json`), '{"id":');
+    const event = await meal();
+    const res = await put(event.id, [{ upload_id: uploadId }]);
+    assert.equal(res.statusCode, 400);
+  });
+
   it('answers 404 for an event that does not exist', async () => {
     const res = await put(999_999, []);
     assert.equal(res.statusCode, 404);

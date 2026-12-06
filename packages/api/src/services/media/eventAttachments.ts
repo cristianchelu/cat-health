@@ -59,14 +59,15 @@ export async function withAttachmentFiles<T>(
   write: (trx: Kysely<Database>, files: AttachmentFiles) => Promise<T>,
 ): Promise<T> {
   const files = new AttachmentFiles(mediaManager);
+  let result: T;
   try {
-    const result = await db.transaction().execute((trx) => write(trx, files));
-    await files.afterCommit();
-    return result;
+    result = await db.transaction().execute((trx) => write(trx, files));
   } catch (error) {
     await files.afterRollback();
     throw error;
   }
+  await files.afterCommit();
+  return result;
 }
 
 /** Every held upload `items` names, or a refusal naming the first one that is gone. */

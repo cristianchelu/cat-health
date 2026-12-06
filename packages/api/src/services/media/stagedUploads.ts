@@ -94,9 +94,18 @@ export async function readStagedUpload(
     .readFile(sidecarPath(id), 'utf8')
     .catch(() => undefined);
   if (text === undefined) return undefined;
-  const sidecar = parseWithSchema(StagedUploadSidecarSchema, JSON.parse(text));
+  const sidecar = parseWithSchema(StagedUploadSidecarSchema, parseJson(text));
   if (!sidecar || sidecar.id !== id) return undefined;
   return { ...sidecar, path: heldPath(id, sidecar.mimeType) };
+}
+
+/** A sidecar cut short by a full disk or a crash reads as no upload. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Lets a held file go once a copy of it is in the media tree. */
