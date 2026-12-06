@@ -42,6 +42,13 @@ export function isValidHaDiscoveryPrefix(prefix: string): boolean {
 const AnnouncedObjectSchema = Type.Object({
   /** Component id to its platform, which a later removal has to name. */
   components: Type.Record(Type.String(), Type.String()),
+  /**
+   * Component id to the settings it was announced with, so an entity whose
+   * value is not read yet keeps them rather than leaving Home Assistant.
+   */
+  configs: Type.Optional(
+    Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown())),
+  ),
   /** Every retained topic published for the object, its config included. */
   topics: Type.Array(Type.String()),
 });

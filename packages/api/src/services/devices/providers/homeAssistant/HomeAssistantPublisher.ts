@@ -175,6 +175,7 @@ export class HomeAssistantPublisher {
       devices,
       selection,
       frames: await this.loadFrames(devices),
+      announced: this.announced,
     });
 
     const next: Announced = {};
@@ -182,6 +183,7 @@ export class HomeAssistantPublisher {
       await this.publishObject(object);
       next[object.objectId] = {
         components: object.components,
+        configs: object.configs,
         topics: [object.configTopic, ...object.retained.keys()],
       };
     }

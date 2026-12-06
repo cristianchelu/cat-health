@@ -95,8 +95,22 @@ const announce = (overrides: Partial<AnnouncementInput> = {}): HaObject[] =>
     devices: [fountain()],
     selection: undefined,
     frames: new Map(),
+    announced: {},
     ...overrides,
   });
+
+/** What a publisher would have saved after announcing `objects`. */
+const ledgerOf = (objects: HaObject[]): AnnouncementInput['announced'] =>
+  Object.fromEntries(
+    objects.map((object) => [
+      object.objectId,
+      { components: object.components, configs: object.configs, topics: [] },
+    ]),
+  );
+
+const unread = fountain({
+  signals: [signal('water_level', { kind: 'none' })],
+});
 
 const find = (objects: HaObject[], objectId: string): HaObject => {
   const object = objects.find((candidate) => candidate.objectId === objectId);
@@ -431,6 +445,47 @@ describe('buildAnnouncement', () => {
     );
     assert.equal(device.components.feeder_fill, 'sensor');
     assert.equal(device.components.feeder_fill_2, 'sensor');
+  });
+});
+
+describe('a signal the device has not read yet', () => {
+  it('keeps the settings it was announced with', () => {
+    const before = find(announce(), 'cats_device_4');
+    const after = find(
+      announce({ devices: [unread], announced: ledgerOf(announce()) }),
+      'cats_device_4',
+    );
+    assert.deepEqual(
+      after.config.components.water_level,
+      before.config.components.water_level,
+    );
+  });
+
+  it('reads unknown', () => {
+    const after = find(
+      announce({ devices: [unread], announced: ledgerOf(announce()) }),
+      'cats_device_4',
+    );
+    assert.equal(stateOf(after, 'cats/hub/devices/4/state').water_level, null);
+  });
+
+  it('waits for a value when it was never announced', () => {
+    const device = find(announce({ devices: [unread] }), 'cats_device_4');
+    assert.equal(device.config.components.water_level, undefined);
+  });
+
+  it('waits for a value when the ledger kept only its platform', () => {
+    const platformsOnly = Object.fromEntries(
+      Object.entries(ledgerOf(announce())).map(([id, entry]) => [
+        id,
+        { components: entry.components, topics: entry.topics },
+      ]),
+    );
+    const device = find(
+      announce({ devices: [unread], announced: platformsOnly }),
+      'cats_device_4',
+    );
+    assert.equal(device.config.components.water_level, undefined);
   });
 });
 

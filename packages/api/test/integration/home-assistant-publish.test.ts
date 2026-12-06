@@ -36,6 +36,9 @@ const WATER_LEVEL: DeviceSignal = {
   category: 'primary',
 };
 
+/** What every device of the quiet account reports; a test may change it. */
+let reported: DeviceSignal[] = [WATER_LEVEL];
+
 /** An account whose devices report one signal and dial nothing. */
 const quietAccount = (accountId: number): AccountManager => ({
   accountId,
@@ -47,7 +50,7 @@ const quietAccount = (accountId: number): AccountManager => ({
     connect: async () => {},
     disconnect: async () => {},
     getStatus: () => 'online',
-    getSignals: () => [WATER_LEVEL],
+    getSignals: () => reported,
     controls: () => ({
       manifest: () => ({
         settings: [],
@@ -196,6 +199,7 @@ describe('Home Assistant publishing', () => {
       await integrationManager.getAccountManager(id)?.shutdown();
     }
     cameraFrames.clear();
+    reported = [WATER_LEVEL];
     await ctx.db.deleteFrom('event').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('pet').execute();
@@ -341,6 +345,67 @@ describe('Home Assistant publishing', () => {
     );
     assert.equal(components.presence.platform, 'sensor');
     assert.equal(components.litterbox_visits_today, undefined);
+  });
+
+  /** A fountain announced with its water level, and the account to restart. */
+  const announcedFountain = async () => {
+    const owner = await insertProviderAccount(ctx.db, { provider: 'esphome' });
+    await integrationManager.initializeAccount(owner.id);
+    started.push(owner.id);
+    const device = await insertDevice(ctx.db, {
+      provider_account_id: owner.id,
+      type: 'water_fountain',
+      name: 'Hallway fountain',
+    });
+    const { id, prefix } = await startBroker();
+    const account = await startHomeAssistant(id);
+    return {
+      account,
+      configTopic: `homeassistant/device/${prefix}_device_${device.id}/config`,
+      stateTopic: `${prefix}/hub/devices/${device.id}/state`,
+    };
+  };
+
+  it('keeps a device entity across a restart while its value is unread', async () => {
+    const { account, configTopic } = await announcedFountain();
+    const sent = on(configTopic).length;
+
+    reported = [{ ...WATER_LEVEL, value: { kind: 'none' } }];
+    await integrationManager.initializeAccount(account);
+
+    const configs = on(configTopic)
+      .slice(sent)
+      .map(
+        (message): DiscoveryConfig => JSON.parse(message.payload.toString()),
+      );
+    assert.ok(configs.length > 0, 'the restart announced nothing');
+    for (const config of configs) {
+      assert.equal(config.components.water_level.platform, 'sensor');
+      assert.notEqual(config.components.water_level.name, undefined);
+    }
+  });
+
+  it('reads an unread device value as unknown after a restart', async () => {
+    const { account, stateTopic } = await announcedFountain();
+
+    reported = [{ ...WATER_LEVEL, value: { kind: 'none' } }];
+    await integrationManager.initializeAccount(account);
+
+    assert.equal(stateOn(stateTopic).water_level, null);
+  });
+
+  it('takes away a device entity whose signal is no longer reported', async () => {
+    const { account, configTopic } = await announcedFountain();
+
+    reported = [];
+    await integrationManager.initializeAccount(account);
+
+    const configs = on(configTopic).map(
+      (message): DiscoveryConfig => JSON.parse(message.payload.toString()),
+    );
+    const [removal, settled] = configs.slice(-2);
+    assert.deepEqual(removal.components.water_level, { platform: 'sensor' });
+    assert.equal(settled.components.water_level, undefined);
   });
 
   it('takes a group away from Home Assistant once it is held back', async () => {

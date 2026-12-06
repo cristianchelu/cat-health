@@ -1,13 +1,19 @@
-import type { PetFactGroup, PublishingSelection } from 'shared';
+import type {
+  HomeAssistantRuntimeState,
+  PetFactGroup,
+  PublishingSelection,
+} from 'shared';
 import type { PetStatus } from '../../../pets/petStatus.ts';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
 import type { MqttCommandTopics, MqttTransport } from '../../types.ts';
 import { controlEntities } from './controlEntities.ts';
 import { cameraEntity, deviceEntities } from './deviceEntities.ts';
 import {
+  isHaPlatform,
   STATELESS_PLATFORMS,
   type HaEntity,
   type HaPlatform,
+  type HaUnreadEntity,
 } from './entities.ts';
 import { petEntities } from './petEntities.ts';
 import {
@@ -31,6 +37,8 @@ const ORIGIN = { name: 'Cat Health' };
 const DEVICE_ONLINE = 'online';
 const DEVICE_OFFLINE = 'offline';
 
+type Announced = NonNullable<HomeAssistantRuntimeState['announced']>;
+
 export interface HaDeviceConfig {
   components: Record<string, Record<string, unknown>>;
   [option: string]: unknown;
@@ -43,6 +51,8 @@ export interface HaObject {
   config: HaDeviceConfig;
   /** Component id to platform, kept so a later removal can name it. */
   components: Record<string, HaPlatform>;
+  /** Component id to its settings, kept for when its value goes unread. */
+  configs: Record<string, Record<string, unknown>>;
   /** Retained messages beside the config: the state, and a camera's picture. */
   retained: Map<string, string | Buffer>;
 }
@@ -57,6 +67,8 @@ export interface AnnouncementInput {
   selection: PublishingSelection | undefined;
   /** The last camera picture by device id, for the devices that have one. */
   frames: ReadonlyMap<number, Buffer>;
+  /** What is already announced, whose settings an unread entity keeps. */
+  announced: Announced;
 }
 
 interface AvailabilityEntry {
@@ -88,10 +100,12 @@ function describeObject(parts: ObjectParts): HaObject {
     parts;
   const components: Record<string, Record<string, unknown>> = {};
   const platforms: Record<string, HaPlatform> = {};
+  const configs: Record<string, Record<string, unknown>> = {};
   const state: Record<string, unknown> = { ...parts.state };
 
   for (const entity of entities) {
     platforms[entity.key] = entity.platform;
+    configs[entity.key] = entity.config;
     components[entity.key] = {
       platform: entity.platform,
       name: entity.name,
@@ -130,6 +144,7 @@ function describeObject(parts: ObjectParts): HaObject {
       qos: 1,
     },
     components: platforms,
+    configs,
     retained: new Map([[stateTopic, JSON.stringify(state)]]),
   };
 }
@@ -166,8 +181,33 @@ function hubObject(input: AnnouncementInput): HaObject {
       },
     },
     components: { connection: 'binary_sensor' },
+    configs: {},
     retained: new Map(),
   };
+}
+
+/** Resolves each unread entity as `HaUnreadEntity` says, from the ledger. */
+function withRememberedSettings(
+  entities: readonly (HaEntity | HaUnreadEntity)[],
+  announced: Announced[string] | undefined,
+): HaEntity[] {
+  return entities.flatMap((entity): HaEntity[] => {
+    if (!('unread' in entity)) return [entity];
+    const platform = announced?.components[entity.key];
+    const config = announced?.configs?.[entity.key];
+    if (!platform || !isHaPlatform(platform) || !config) return [];
+    return [
+      {
+        key: entity.key,
+        name: entity.name,
+        platform,
+        config,
+        value: null,
+        attributes: entity.attributes,
+        alwaysAvailable: entity.alwaysAvailable,
+      },
+    ];
+  });
 }
 
 function heldBackByPet(
@@ -238,7 +278,11 @@ export function buildAnnouncement(input: AnnouncementInput): HaObject[] {
     const stateTopic = deviceStateTopic(space, device.id);
     const cameraTopic = deviceCameraTopic(space, device.id);
     const frame = input.frames.get(device.id);
-    const entities = deviceEntities(device);
+    const objectId = deviceObjectId(space, device.id);
+    const entities = withRememberedSettings(
+      deviceEntities(device),
+      input.announced[objectId],
+    );
     if (input.commands && device.controls) {
       entities.push(
         ...controlEntities(device.id, device.controls, input.commands),
@@ -247,7 +291,7 @@ export function buildAnnouncement(input: AnnouncementInput): HaObject[] {
     if (frame) entities.push(cameraEntity(cameraTopic));
     const object = describeObject({
       space,
-      objectId: deviceObjectId(space, device.id),
+      objectId,
       device: { name: device.name, model: device.type, via_device: hubId },
       slug: haSlug(device.name),
       stateTopic,

@@ -1,11 +1,17 @@
-export type HaPlatform =
-  | 'sensor'
-  | 'binary_sensor'
-  | 'camera'
-  | 'switch'
-  | 'number'
-  | 'select'
-  | 'button';
+const HA_PLATFORMS = [
+  'sensor',
+  'binary_sensor',
+  'camera',
+  'switch',
+  'number',
+  'select',
+  'button',
+] as const;
+
+export type HaPlatform = (typeof HA_PLATFORMS)[number];
+
+export const isHaPlatform = (value: string): value is HaPlatform =>
+  HA_PLATFORMS.some((platform) => platform === value);
 
 /** Platforms that read no value out of the device's state message. */
 export const STATELESS_PLATFORMS: ReadonlySet<HaPlatform> = new Set([
@@ -27,6 +33,19 @@ export interface HaEntity {
   /** Metadata published beside the value, never a datapoint of its own. */
   attributes?: Record<string, unknown>;
   /** Stays readable while the device itself is offline. */
+  alwaysAvailable?: boolean;
+}
+
+/**
+ * An entity the device reports but whose value it has not read yet, so its
+ * platform and settings cannot be worked out from the value. It keeps the ones
+ * it was last announced with and reads unknown; never announced, it waits.
+ */
+export interface HaUnreadEntity {
+  key: string;
+  name: string;
+  unread: true;
+  attributes?: Record<string, unknown>;
   alwaysAvailable?: boolean;
 }
 

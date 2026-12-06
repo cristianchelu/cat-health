@@ -8,7 +8,12 @@ import {
   type SignalMeaning,
 } from 'shared';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
-import { rounded, TIMESTAMP, type HaEntity } from './entities.ts';
+import {
+  rounded,
+  TIMESTAMP,
+  type HaEntity,
+  type HaUnreadEntity,
+} from './entities.ts';
 
 /**
  * What each signal is called in Home Assistant. `null` leaves a signal out:
@@ -209,24 +214,43 @@ export function cameraEntity(topic: string): HaEntity {
  * (`tone`). Two signals sharing a metric (a feeder with two bowls) are
  * numbered in the order they arrive.
  */
-export function deviceEntities(reading: DeviceStatusReading): HaEntity[] {
-  const entities = [attentionEntity(reading.signals)];
+export function deviceEntities(
+  reading: DeviceStatusReading,
+): (HaEntity | HaUnreadEntity)[] {
+  const entities: (HaEntity | HaUnreadEntity)[] = [
+    attentionEntity(reading.signals),
+  ];
   const seen = new Map<string, number>();
 
   for (const signal of reading.signals) {
     if (!isSignalKey(signal.key)) continue;
     const name = SIGNAL_NAMES[signal.key];
-    const meaning = SIGNAL_MEANINGS[signal.key];
-    const read = signalReading(signal, meaning);
-    if (name === null || read === null) continue;
+    if (name === null) continue;
 
     const nth = (seen.get(signal.key) ?? 0) + 1;
     seen.set(signal.key, nth);
+    const key = nth === 1 ? signal.key : `${signal.key}_${nth}`;
+    const entityName = nth === 1 ? name : `${name} ${nth}`;
+    const attributes = { tone: scoreDeviceSignal(signal).tone };
+    const alwaysAvailable = signal.key === 'last_seen';
+
+    const meaning = SIGNAL_MEANINGS[signal.key];
+    const read = signalReading(signal, meaning);
+    if (read === null) {
+      entities.push({
+        key,
+        name: entityName,
+        unread: true,
+        attributes,
+        alwaysAvailable,
+      });
+      continue;
+    }
     const liveIcon = LIVE_ICON_CLASSES.has(read.config.device_class);
 
     entities.push({
-      key: nth === 1 ? signal.key : `${signal.key}_${nth}`,
-      name: nth === 1 ? name : `${name} ${nth}`,
+      key,
+      name: entityName,
       platform: read.platform,
       config: {
         ...read.config,
@@ -239,8 +263,8 @@ export function deviceEntities(reading: DeviceStatusReading): HaEntity[] {
           : {}),
       },
       value: read.value,
-      attributes: { tone: scoreDeviceSignal(signal).tone },
-      alwaysAvailable: signal.key === 'last_seen',
+      attributes,
+      alwaysAvailable,
     });
   }
   return entities;
