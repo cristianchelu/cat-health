@@ -91,6 +91,11 @@ interface ScoreRule {
   presenceScore?: number;
 }
 
+/**
+ * A signal with no rule is a reading that never asks for attention. Storage is
+ * one: a camera overwrites its oldest recordings, so a full card is its normal
+ * state.
+ */
 const SCORE_TABLE: Record<string, ScoreRule> = {
   /* Outranks everything else: an unreachable device may have further faults
    * that are no longer being reported. */
@@ -149,14 +154,6 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     nowScore: 82,
     soonScore: 52,
     calm: { base: 30, slope: -0.25 },
-  },
-  [DEVICE_SIGNAL_KEYS.STORAGE]: {
-    direction: 'higher',
-    now: 95,
-    soon: 85,
-    nowScore: 72,
-    soonScore: 42,
-    calm: { base: 8, slope: 0.3 },
   },
   /*
    * Severity is a ratio against the user's configured threshold.

@@ -42,16 +42,12 @@ describe('storage scoring', () => {
       severity: { kind: 'percent', value },
     });
 
-  it('is calm below the soon threshold', () => {
-    assert.equal(storage(50).tone, 'calm');
+  it('stays calm on a full card', () => {
+    assert.equal(storage(100).tone, 'calm');
   });
 
-  it('turns soon at 85 percent full', () => {
-    assert.equal(storage(85).tone, 'soon');
-  });
-
-  it('turns now at 95 percent full', () => {
-    assert.equal(storage(95).tone, 'now');
+  it('never asks for attention', () => {
+    assert.equal(storage(100).urgency, BACKFILL_URGENCY);
   });
 });
 
