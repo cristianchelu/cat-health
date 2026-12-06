@@ -123,7 +123,7 @@ describe('presence-gated attribution', () => {
     assert.deepEqual([...afterClose], [jazz]);
   });
 
-  it('seeks the partial indexes for the presence and weight lookups', async () => {
+  it('seeks the pet and type index for the presence and weight lookups', async () => {
     const plan = async (query: Compilable) => {
       const { sql: text, parameters } = query.compile();
       const { rows } = await ctx.db.executeQuery<{ detail: string }>(
@@ -135,11 +135,11 @@ describe('presence-gated attribution', () => {
 
     assert.match(
       await plan(latestPresenceQuery(ctx.db, luna, now)),
-      /idx_event_pet_presence/,
+      /idx_event_pet_type_timestamp/,
     );
     assert.match(
       await plan(latestWeightQuery(ctx.db, luna, now)),
-      /idx_event_pet_weight/,
+      /idx_event_pet_type_timestamp/,
     );
   });
 });

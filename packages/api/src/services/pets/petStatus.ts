@@ -106,9 +106,8 @@ const NO_LAST_TIMES: LastTimes = {
 };
 
 /**
- * What each pet did between `from` and `until`. One statement for the three
- * kinds: no index covers them by pet and time, so each statement is a pass
- * over `event`.
+ * What each pet did between `from` and `until`, in one statement that seeks
+ * `idx_event_pet_type_timestamp` for each pet and kind.
  */
 async function loadDayTotals(
   db: Kysely<Database>,
@@ -179,8 +178,8 @@ function eliminationTimes(
 
 /**
  * When each pet last did each thing, at or before `until` and however long
- * ago. Grouped in SQL so that the one pass over `event` it costs returns a
- * handful of rows instead of her history.
+ * ago. Grouped in SQL so that reading her history returns a handful of rows
+ * instead of the history itself.
  */
 async function loadLastTimes(
   db: Kysely<Database>,

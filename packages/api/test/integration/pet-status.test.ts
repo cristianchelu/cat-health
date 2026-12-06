@@ -424,7 +424,7 @@ describe('pet status readers', () => {
     });
   });
 
-  it("seeks the partial index for each pet's latest weigh-in", async () => {
+  it("seeks the pet and type index for each pet's latest weigh-in", async () => {
     const { sql: text, parameters } = latestWeighInsQuery(
       ctx.db,
       [mochi],
@@ -436,7 +436,7 @@ describe('pet status readers', () => {
 
     assert.match(
       rows.map((row) => row.detail).join('\n'),
-      /idx_event_pet_weight/,
+      /idx_event_pet_type_timestamp/,
     );
   });
 });

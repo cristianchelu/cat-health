@@ -49,11 +49,11 @@ export function mergeAnalyzerIntoLitterboxData(
 
 /**
  * Each pet's latest weight strictly before `beforeTimestamp`. One seek per pet
- * on `idx_event_pet_weight`, which the `type` term must match.
+ * on `idx_event_pet_type_timestamp`.
  */
 /**
  * One pet's latest weight event before `before`: a single seek on
- * `idx_event_pet_weight`, which the `type` term must match to be used.
+ * `idx_event_pet_type_timestamp`.
  */
 export function latestWeightQuery(
   db: Kysely<Database>,

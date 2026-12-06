@@ -45,7 +45,7 @@ export function toPreviousState(
 
 /**
  * One pet's latest presence event as of `at`: a single seek on
- * `idx_event_pet_presence`, which the `type` term must match to be used.
+ * `idx_event_pet_type_timestamp`.
  */
 export function latestPresenceQuery(
   db: Kysely<Database>,
