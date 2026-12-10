@@ -14,11 +14,16 @@ export const DRINKING_RATE_MIN_ML_PER_MIN = 10;
 export const DRINKING_RATE_MAX_ML_PER_MIN = 90;
 
 const EMA_SPAN = 10;
-const RATE_HALF = 5;
+export const RATE_HALF = 5;
 const HZ = 10;
-const MIN_DRINKING_DURATION_SAMPLES = 10;
+export const MIN_DRINKING_DURATION_SAMPLES = 10;
 
-function emaSmooth(weights: number[]): number[] {
+/**
+ * The smoothing every drinking verdict is taken over. Exported so the trace a
+ * chart draws turns where the analyzer saw it turn.
+ */
+export function emaSmooth(weights: number[]): number[] {
+  if (weights.length === 0) return [];
   const alpha = 2 / (EMA_SPAN + 1);
   const out = new Array<number>(weights.length);
   out[0] = weights[0];

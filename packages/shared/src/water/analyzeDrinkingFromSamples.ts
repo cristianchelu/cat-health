@@ -1,10 +1,11 @@
+import {
+  DRINKING_RATE_MAX_ML_PER_MIN,
+  DRINKING_RATE_MIN_ML_PER_MIN,
+  emaSmooth,
+  MIN_DRINKING_DURATION_SAMPLES,
+  RATE_HALF,
+} from './analyzeWaterSegments.ts';
 import type { DrinkingAnalysis, WeightSample } from './types.ts';
-
-const DRINKING_RATE_MIN_ML_PER_MIN = 10;
-const DRINKING_RATE_MAX_ML_PER_MIN = 90;
-const EMA_SPAN = 10;
-const RATE_HALF_WINDOW = 5;
-const MIN_DRINKING_DURATION_SAMPLES = 10;
 
 /** Aggregate valid drinking amount/duration from timestamped weight samples. */
 export function analyzeDrinkingFromSamples(
@@ -21,16 +22,11 @@ export function analyzeDrinkingFromSamples(
   }
 
   const n = samples.length;
-  const alpha = 2 / (EMA_SPAN + 1);
-  const smoothed = new Array<number>(n);
-  smoothed[0] = samples[0].weight;
-  for (let i = 1; i < n; i++) {
-    smoothed[i] = alpha * samples[i].weight + (1 - alpha) * smoothed[i - 1];
-  }
+  const smoothed = emaSmooth(samples.map((sample) => sample.weight));
 
   const rates = samples.map((_, i) => {
-    const lo = Math.max(0, i - RATE_HALF_WINDOW);
-    const hi = Math.min(n - 1, i + RATE_HALF_WINDOW);
+    const lo = Math.max(0, i - RATE_HALF);
+    const hi = Math.min(n - 1, i + RATE_HALF);
     const dtMs = samples[hi].timestampMs - samples[lo].timestampMs;
     if (dtMs <= 0) return 0;
     return ((smoothed[lo] - smoothed[hi]) / dtMs) * 60_000;

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
+import { emaSmooth, type WaterPeriod } from 'shared';
 import { cn } from '@/lib/utils';
 import { ChartLegend } from '@/components/charts/ChartLegend';
 import { Trace } from '@/components/charts/Trace';
@@ -8,7 +9,6 @@ import {
   TraceLine,
   type TraceBand,
 } from '@/components/charts/TraceLayers';
-import type { WaterPeriod } from './analyzeWaterSegments';
 
 import './WaterSignalChart.css';
 
@@ -27,23 +27,6 @@ const STATE_COLORS: Record<string, string> = {
   spill: 'var(--color-signal-spill)',
   noise: 'var(--color-signal-noise)',
 };
-
-const EMA_SPAN = 10; // must match analyzeWaterSegments and FountainController
-
-/**
- * The same smoothing the analyzer classified against, so the bands land where
- * the line actually turns rather than a few samples off it.
- */
-function emaSmooth(weights: number[]): number[] {
-  if (weights.length === 0) return [];
-  const alpha = 2 / (EMA_SPAN + 1);
-  const out: number[] = new Array(weights.length);
-  out[0] = weights[0];
-  for (let i = 1; i < weights.length; i++) {
-    out[i] = alpha * weights[i] + (1 - alpha) * out[i - 1];
-  }
-  return out;
-}
 
 /**
  * A drink, as the fountain's scale saw it: the bowl emptying, and which

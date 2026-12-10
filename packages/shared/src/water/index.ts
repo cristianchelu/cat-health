@@ -1,6 +1,7 @@
 export {
   analyzeWaterSegments,
   analyzeWaterRates,
+  emaSmooth,
   DRINKING_RATE_MIN_ML_PER_MIN,
   DRINKING_RATE_MAX_ML_PER_MIN,
   type WaterRateSeries,
