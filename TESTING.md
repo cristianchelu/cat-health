@@ -62,7 +62,7 @@ tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test src/ho
 
 ## API integration harness
 
-Phase 0 DI enables injecting a temp database. Use helpers in `packages/api/test/helpers/`:
+`buildApp` takes an injected database, so tests run against a temp one. Use helpers in `packages/api/test/helpers/`:
 
 ```ts
 import { after, before } from 'node:test';
@@ -181,7 +181,7 @@ tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test src/ho
 | -------------------------------------------- | ----------- | -------------------------------------------------------------------------------- |
 | Known cat plateau → eliminating period       | Unit        | `packages/api/src/services/devices/providers/esphome/test/analyzerSmoke.test.ts` |
 | Pets CRUD via inject                         | Integration | `packages/api/test/integration/pets.test.ts`                                     |
-| Litterbox encode → API serialize → UI decode | Contract    | `packages/api/test/contracts/` (Phase 2)                                         |
+| Litterbox encode → API serialize → UI decode | Contract    | `packages/api/test/contracts/litterboxRoundTrip.test.ts`                         |
 | Draft dirty + discard confirm                | Unit (UI)   | `packages/ui/src/hooks/form/test/useDraftForm.test.tsx`                          |
 | Confirm while busy blocks Escape             | Unit (UI)   | `packages/ui/src/components/ui/test/ConfirmDialog.test.tsx`                      |
-| Food calorie bounds from weight              | Unit (API)  | `packages/api/src/services/analytics/test/dailyMetricTrends.test.ts`             |
+| Device outage → untracked interval           | Unit (API)  | `packages/api/src/services/analytics/test/analyticsCoverage.test.ts`             |
