@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { subDays } from 'date-fns';
+import { addMinutes, subDays } from 'date-fns';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { FastifyInstance } from 'fastify';
 
 import {
@@ -51,6 +52,33 @@ describe('events API trends', () => {
 
     assert.ok(bucket);
     assert.equal(bucket.amount, 42);
+  });
+
+  it("puts each drink on the household's local day", async () => {
+    const tz = 'Pacific/Chatham';
+    const pet = await insertPet(ctx.db, { name: 'Night Owl Cat' });
+    const today = formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
+    const midnight = fromZonedTime(`${today}T00:00:00`, tz);
+    const drinks = [
+      { amount: 1, timestamp: addMinutes(midnight, -1) },
+      { amount: 10, timestamp: midnight },
+      { amount: 100, timestamp: addMinutes(midnight, 1) },
+    ];
+    for (const drink of drinks) {
+      await insertWaterIntakeEvent(ctx.db, { pet_id: pet.id, ...drink });
+    }
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/events/water-trends/${pet.id}?days=2&timezone=${tz}`,
+    });
+
+    const days = res.json<Array<{ date: string; amount: number }>>();
+    assert.deepEqual(
+      days.map((day) => day.amount),
+      [1, 110],
+    );
+    assert.equal(days.at(-1)?.date, today);
   });
 
   it('returns an empty water series when the pet has never had water events', async () => {

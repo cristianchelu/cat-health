@@ -46,6 +46,32 @@ export function mealKcal(data: FoodIntakeEventData): number {
   return Math.round(data.nutrients?.calories ?? 0);
 }
 
+interface DayWindow {
+  start: Date;
+  end: Date;
+}
+
+/**
+ * The day whose local bounds hold `at`, by binary search over consecutive
+ * days. Comparing instants against bounds worked out once per day stands in
+ * for formatting every event's date in the timezone, which is the costly part.
+ */
+function dayContaining<T extends DayWindow>(
+  days: readonly T[],
+  at: Date,
+): T | undefined {
+  let low = 0;
+  let high = days.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const day = days[mid];
+    if (at < day.start) high = mid - 1;
+    else if (at > day.end) low = mid + 1;
+    else return day;
+  }
+  return undefined;
+}
+
 async function buildDailyMetricTrends(
   db: Kysely<Database>,
   options: {
@@ -67,7 +93,7 @@ async function buildDailyMetricTrends(
     await Promise.all([
       db
         .selectFrom('event')
-        .selectAll()
+        .select(['timestamp', 'data'])
         .where('pet_id', '=', petId)
         .where('type', '=', eventType)
         .where('timestamp', '>=', rangeStart)
@@ -104,28 +130,26 @@ async function buildDailyMetricTrends(
   const weighInsInRange = weighIns.filter((w) => w.at >= rangeStart);
   let currentWeight = lastBefore?.grams ?? weighInsInRange[0]?.grams ?? 0;
 
-  const dailyAmounts = new Map<string, number>();
-  for (const date of dayKeys) {
-    dailyAmounts.set(date, 0);
-  }
-
+  const dayTotals = dayKeys.map((date) => ({
+    date,
+    start: fromZonedTime(`${date}T00:00:00`, timezone),
+    end: fromZonedTime(`${date}T23:59:59.999`, timezone),
+    amount: 0,
+  }));
   for (const event of metricEvents) {
-    const dateStr = formatInTimeZone(event.timestamp, timezone, 'yyyy-MM-dd');
-    if (dailyAmounts.has(dateStr)) {
-      dailyAmounts.set(
-        dateStr,
-        (dailyAmounts.get(dateStr) ?? 0) + getAmount(event.data),
-      );
-    }
+    const day = dayContaining(dayTotals, event.timestamp);
+    if (day) day.amount += getAmount(event.data);
   }
 
   const result: DailyMetricTrendDay[] = [];
   let weightEventIndex = 0;
 
-  for (const dateStr of dayKeys) {
-    const dayStart = fromZonedTime(`${dateStr}T00:00:00`, timezone);
-    const dayEnd = fromZonedTime(`${dateStr}T23:59:59.999`, timezone);
-
+  for (const {
+    date: dateStr,
+    end: dayEnd,
+    start: dayStart,
+    amount,
+  } of dayTotals) {
     const dayWeights: number[] = [];
     while (weightEventIndex < weighInsInRange.length) {
       const weighIn = weighInsInRange[weightEventIndex];
@@ -143,7 +167,7 @@ async function buildDailyMetricTrends(
     const bounds = band ? boundsOf(band) : null;
     result.push({
       date: dateStr,
-      amount: dailyAmounts.get(dateStr) ?? 0,
+      amount,
       tracked: isBucketTracked(dateStr, untrackedBuckets),
       lowerBound: bounds?.lower ?? null,
       upperBound: bounds?.upper ?? null,
