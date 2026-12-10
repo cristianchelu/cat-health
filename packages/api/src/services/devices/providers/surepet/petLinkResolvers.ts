@@ -1,16 +1,12 @@
 import { isRecord } from 'shared';
 import type { ProviderPetLink } from 'shared';
 
-function getTagIdFromMetadata(metadata: unknown): number | undefined {
-  if (!isRecord(metadata)) return undefined;
-  const tagId = metadata.tag_id;
+export function getLinkTagId(link: ProviderPetLink): number | undefined {
+  if (!isRecord(link.metadata)) return undefined;
+  const tagId = link.metadata.tag_id;
   return typeof tagId === 'number' && Number.isFinite(tagId)
     ? tagId
     : undefined;
-}
-
-export function getLinkTagId(link: ProviderPetLink): number | undefined {
-  return getTagIdFromMetadata(link.metadata);
 }
 
 export function getLinkRemotePetId(link: ProviderPetLink): number | undefined {

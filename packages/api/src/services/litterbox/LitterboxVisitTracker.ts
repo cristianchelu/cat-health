@@ -554,10 +554,9 @@ export class LitterboxVisitTracker {
   }
 
   /**
-   * The box reports total waste but not how it accumulated. The pip display
-   * and the deposit count are attached later from the event log, by
-   * `getDepositsSinceScoop`. Captured at visit start so the counters
-   * describe the box at entry and stay immune to later event edits.
+   * The box's counters and deposits as `LitterboxController.getSignals` reads
+   * them, captured at visit start so they describe the box at entry and stay
+   * immune to later event edits.
    */
   private async getContextData(
     sessionStart: Date,
@@ -588,8 +587,8 @@ export class LitterboxVisitTracker {
         )
       : undefined;
 
-    // Mirrors the device-card pip counter (14-day lookback); an absent
-    // entry is that counter's "no deposits", so it is recorded as 0.
+    // Mirrors the device-card pip counter; an absent entry is that counter's
+    // "no deposits", so it is recorded as 0.
     const deposits = (
       await getDepositsSinceScoop(this.deps.db, [this.deviceId])
     ).get(this.deviceId);
