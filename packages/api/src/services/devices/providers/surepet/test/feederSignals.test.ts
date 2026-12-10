@@ -16,7 +16,7 @@ import {
   insertDevice,
   insertProviderAccount,
 } from '../../../../../../test/helpers/fixtures.ts';
-import { surePetAccountDeps } from '../../../../../../test/helpers/surePetCloud.ts';
+import { testAccountDeps } from '../../../../../../test/helpers/accountDeps.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -69,7 +69,7 @@ describe('SurePet feeder signals', () => {
       external_id: '50002',
       config: { product_id: ProductId.FEEDER_CONNECT, household_id: 1 },
     });
-    deps = surePetAccountDeps(ctx);
+    deps = testAccountDeps(ctx);
   });
 
   after(async () => {

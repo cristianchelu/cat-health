@@ -1,17 +1,11 @@
 import { mock } from 'node:test';
 
-import { EventBus } from '../../src/services/devices/EventBus.ts';
-import { DevicePresence } from '../../src/services/devices/DevicePresence.ts';
-import { MediaManager } from '../../src/services/media/MediaManager.ts';
-import { recordDeviceEvent } from '../../src/services/events/recordDeviceEvent.ts';
 import {
   SUREPET_API_BASE,
   SUREPET_LOGIN_URL,
   SUREPET_ME_START_URL,
 } from '../../src/services/devices/providers/surepet/constants.ts';
 import type { SurePetTimelineEntry } from '../../src/services/devices/providers/surepet/types.ts';
-import type { AccountDeps } from '../../src/services/devices/types.ts';
-import type { TestDbContext } from './testDb.ts';
 
 /** Long enough and printable, so `tokenSeemsValid()` accepts it. */
 export const SUREPET_STORED_TOKEN = `stored.${'x'.repeat(340)}`;
@@ -112,29 +106,4 @@ export function mockSurePetCloud(
   });
 
   return cloud;
-}
-
-/** The deps a `SurePetAccountManager` gets from the integration manager, on a test DB. */
-export function surePetAccountDeps(
-  ctx: TestDbContext,
-  overrides: Partial<Pick<AccountDeps, 'health' | 'logger'>> = {},
-): AccountDeps {
-  const eventBus = new EventBus();
-  const db = ctx.db;
-  return {
-    db,
-    eventBus,
-    mediaManager: new MediaManager(db),
-    directory: {
-      instantiateController: async () => undefined,
-    },
-    accounts: { getAccountManager: () => undefined },
-    health: overrides.health ?? { fail: () => {} },
-    presence: new DevicePresence({
-      db,
-      eventBus,
-      recordDeviceEvent: (input) => recordDeviceEvent({ db, eventBus }, input),
-    }),
-    logger: overrides.logger ?? console,
-  };
 }

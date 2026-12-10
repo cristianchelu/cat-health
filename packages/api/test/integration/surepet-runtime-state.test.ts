@@ -1,17 +1,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
-import { EventBus } from '../../src/services/devices/EventBus.ts';
-import { DevicePresence } from '../../src/services/devices/DevicePresence.ts';
-import { MediaManager } from '../../src/services/media/MediaManager.ts';
-import { recordDeviceEvent } from '../../src/services/events/recordDeviceEvent.ts';
 import { SurePetAccountManager } from '../../src/services/devices/providers/surepet/SurePetAccountManager.ts';
 import {
   SUREPET_API_BASE,
   SUREPET_LOGIN_URL,
   SUREPET_ME_START_URL,
 } from '../../src/services/devices/providers/surepet/constants.ts';
-import type { AccountDeps } from '../../src/services/devices/types.ts';
+import { testAccountDeps } from '../helpers/accountDeps.ts';
 import { insertProviderAccount } from '../helpers/fixtures.ts';
 import {
   createTestDb,
@@ -58,27 +54,6 @@ function mockSurePetCloud(): FetchLog {
   return log;
 }
 
-function buildDeps(ctx: TestDbContext): AccountDeps {
-  const eventBus = new EventBus();
-  const db = ctx.db;
-  return {
-    db,
-    eventBus,
-    mediaManager: new MediaManager(db),
-    directory: {
-      instantiateController: async () => undefined,
-    },
-    accounts: { getAccountManager: () => undefined },
-    health: { fail: () => {} },
-    presence: new DevicePresence({
-      db,
-      eventBus,
-      recordDeviceEvent: (input) => recordDeviceEvent({ db, eventBus }, input),
-    }),
-    logger: console,
-  };
-}
-
 /**
  * The point of splitting `config` from `runtime_state` is that provider
  * background work and user edits can no longer clobber each other. These tests
@@ -98,7 +73,7 @@ describe('SurePetAccountManager runtime state persistence', () => {
       runtime_state: runtimeState,
     });
     const log = mockSurePetCloud();
-    const manager = new SurePetAccountManager(account, buildDeps(ctx));
+    const manager = new SurePetAccountManager(account, testAccountDeps(ctx));
     return { ctx, account, manager, log };
   };
 

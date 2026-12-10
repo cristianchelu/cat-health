@@ -21,8 +21,8 @@ import {
   mockSurePetCloud,
   SUREPET_HOUSEHOLD_ID,
   SUREPET_STORED_TOKEN,
-  surePetAccountDeps,
 } from '../helpers/surePetCloud.ts';
+import { testAccountDeps } from '../helpers/accountDeps.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -144,7 +144,7 @@ describe('SurePet attribution', () => {
         .executeTakeFirstOrThrow();
       const manager = new SurePetAccountManager(
         stored,
-        surePetAccountDeps(ctx, { logger: quietLogger }),
+        testAccountDeps(ctx, { logger: quietLogger }),
       );
       await manager.initialize();
       const deadline = Date.now() + 5_000;

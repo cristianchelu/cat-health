@@ -16,9 +16,9 @@ import {
   mockSurePetCloud,
   SUREPET_HOUSEHOLD_ID,
   SUREPET_STORED_TOKEN,
-  surePetAccountDeps,
   type SurePetCloudMode,
 } from '../helpers/surePetCloud.ts';
+import { testAccountDeps } from '../helpers/accountDeps.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -89,7 +89,7 @@ describe('SurePet account health', () => {
 
     const manager = new SurePetAccountManager(
       account,
-      surePetAccountDeps(ctx, {
+      testAccountDeps(ctx, {
         health: {
           fail: (error) => {
             failures.push(error);
