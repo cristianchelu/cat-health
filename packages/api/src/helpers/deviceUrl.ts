@@ -56,29 +56,45 @@ export function checkDeviceUrl(raw: string): URL {
 async function assertResolvesOutsideLinkLocal(url: URL): Promise<void> {
   const host = bareHost(url);
   if (isIP(host) !== 0) return;
-  // A name that does not resolve fails in fetch with its own error.
+  // A name that does not resolve fails in fetch with its own error. Only IPv4
+  // answers count: a .local name commonly also resolves to the device's own
+  // fe80:: address, which fetch cannot reach without a zone anyway.
   const addresses = await lookup(host, { all: true }).catch(() => []);
-  if (addresses.some(({ address }) => isLinkLocal(address))) {
+  if (
+    addresses.some(
+      ({ address, family }) => family === 4 && isLinkLocal(address),
+    )
+  ) {
     throw new DeviceUrlRefused(
       `${url.hostname} resolves to a link-local address, which no device answers on`,
     );
   }
 }
 
+export interface DeviceFetchOptions {
+  /** Query parameters that carry a credential, removed once a hop leaves the first host. */
+  credentialParams?: readonly string[];
+}
+
 /**
  * `fetch` for a user-configured device URL. Redirects are followed by hand so
- * every hop passes `checkDeviceUrl` and resolves outside link-local, and
- * headers (credentials) are dropped once a hop leaves the first host.
+ * every hop passes `checkDeviceUrl` and resolves outside link-local. Once a
+ * hop leaves the first host it carries no headers and none of the
+ * `credentialParams`, even when the device wrote them into its redirect.
  */
 export async function fetchDeviceUrl(
-  raw: string,
+  raw: string | URL,
   init: RequestInit = {},
+  { credentialParams = [] }: DeviceFetchOptions = {},
 ): Promise<Response> {
-  const first = checkDeviceUrl(raw);
+  const first = checkDeviceUrl(raw.toString());
   let url = first;
   for (let hop = 0; ; hop++) {
     await assertResolvesOutsideLinkLocal(url);
     const sameHost = url.host === first.host;
+    if (!sameHost) {
+      for (const param of credentialParams) url.searchParams.delete(param);
+    }
     const response = await fetch(url, {
       ...init,
       headers: sameHost ? init.headers : undefined,

@@ -7,7 +7,10 @@ import {
   readBodyWithin,
   ResponseTooLarge,
 } from '../../../../helpers/boundedFetch.ts';
+import { fetchDeviceUrl } from '../../../../helpers/deviceUrl.ts';
 
+/** The query parameter the WebUI token travels in. */
+const TOKEN_PARAM = 'token';
 const REQUEST_TIMEOUT_MS = 12_000;
 const DOWNLOAD_TIMEOUT_MS = 90_000;
 /** The agent's JSON answers are a few kilobytes. */
@@ -25,6 +28,16 @@ type RequestOptions = {
   timeoutMs?: number;
 };
 
+/** How the client reaches a camera; tests pass a double. */
+export type CameraFetch = (
+  url: string | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+/** Every hop checked by `fetchDeviceUrl`, the token left behind off the camera's host. */
+const fetchCamera: CameraFetch = (url, init) =>
+  fetchDeviceUrl(url, init, { credentialParams: [TOKEN_PARAM] });
+
 export class ThinginoHttpError extends Error {
   readonly status: number;
 
@@ -38,10 +51,14 @@ export class ThinginoHttpError extends Error {
 export class ThinginoHttpClient {
   private readonly origin: string;
   private readonly token: string;
-  private readonly fetchFn: typeof fetch;
+  private readonly fetchFn: CameraFetch;
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(origin: string, token: string, fetchFn: typeof fetch = fetch) {
+  constructor(
+    origin: string,
+    token: string,
+    fetchFn: CameraFetch = fetchCamera,
+  ) {
     this.origin = origin;
     this.token = token;
     this.fetchFn = fetchFn;
@@ -169,7 +186,7 @@ export class ThinginoHttpClient {
 
   private buildUrl(path: string, extraQuery?: Record<string, string>): string {
     const url = new URL(path, this.origin);
-    url.searchParams.set('token', this.token);
+    url.searchParams.set(TOKEN_PARAM, this.token);
     if (extraQuery) {
       for (const [key, value] of Object.entries(extraQuery)) {
         url.searchParams.set(key, value);
@@ -331,7 +348,7 @@ function redactToken(message: string, token: string): string {
 /** Unauthenticated probe used by mDNS confirmation — never sends a token. */
 export async function probeThinginoOrigin(
   origin: string,
-  fetchFn: typeof fetch = fetch,
+  fetchFn: CameraFetch = fetchDeviceUrl,
 ): Promise<boolean> {
   const url = new URL('/x/agent.cgi/api/v1/device', origin);
   const controller = new AbortController();
@@ -393,7 +410,7 @@ function bracketIpv6(addr: string): string {
 
 export async function confirmThinginoCandidates<
   T extends { config: Record<string, unknown> },
->(candidates: T[], fetchFn: typeof fetch = fetch): Promise<T[]> {
+>(candidates: T[], fetchFn: CameraFetch = fetchDeviceUrl): Promise<T[]> {
   /* Booleans through the await, not the candidates themselves: `Promise.all`
      resolves `T` to `Awaited<T>`, which for an unconstrained `T` it cannot
      prove is `T` again — so the filtered rows stopped matching the return
