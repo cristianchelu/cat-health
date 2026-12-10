@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { sql, type Kysely } from 'kysely';
+import { sql, type Kysely, type SqlBool } from 'kysely';
 import type { GetPetResponseDTO } from 'shared';
 import type { Database } from '../../database/index.ts';
 import { formatBirthDate } from '../../helpers/birthDate.ts';
@@ -62,7 +62,7 @@ export async function loadPetRows(
       join
         .on('media_link.entity_type', '=', sql.lit('pet'))
         .on('media_link.relation', '=', sql.lit('avatar'))
-        .on(sql`CAST(pet.id AS TEXT) = media_link.entity_id`),
+        .on(sql<SqlBool>`CAST(pet.id AS TEXT) = media_link.entity_id`),
     )
     .leftJoin('media', 'media.id', 'media_link.media_id')
     .select([

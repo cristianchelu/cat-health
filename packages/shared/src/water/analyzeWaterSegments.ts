@@ -102,11 +102,12 @@ export function analyzeWaterSegments(weights: number[]): WaterPeriod[] {
   }
   raw.push({ state: currentState, start: periodStart, end: weights.length });
 
-  const demoted = raw.map((period) =>
-    period.state === 'drinking' &&
-    period.end - period.start < MIN_DRINKING_DURATION_SAMPLES
-      ? { ...period, state: 'noise' as WaterSegmentState }
-      : period,
+  const demoted = raw.map(
+    (period): WaterPeriod =>
+      period.state === 'drinking' &&
+      period.end - period.start < MIN_DRINKING_DURATION_SAMPLES
+        ? { ...period, state: 'noise' }
+        : period,
   );
 
   const merged: WaterPeriod[] = [];
