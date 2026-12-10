@@ -111,6 +111,106 @@ async function eventMedia(db: Kysely<Database>, eventId: number) {
   }));
 }
 
+type EventListFilters = Static<typeof GetEventsQuerySchema>;
+
+/**
+ * One page of `GET /events` and the count of every row its filters match,
+ * both built on the same filtered `event` source so they cannot disagree.
+ */
+function eventListQueries(
+  db: Kysely<Database>,
+  filters: EventListFilters,
+  closedPetIds: readonly number[],
+) {
+  const {
+    pet_id,
+    caused_by,
+    attributed_by,
+    device_id,
+    startTime,
+    endTime,
+    limit = 100,
+    offset = 0,
+    includeChildren = false,
+    human_verified,
+    eventType,
+  } = filters;
+
+  let matching = db.selectFrom('event');
+
+  if (!includeChildren) {
+    matching = matching.where('parent_event_id', 'is', null);
+  }
+
+  if (pet_id !== undefined) {
+    matching = matching.where('pet_id', '=', pet_id);
+  } else if (closedPetIds.length > 0) {
+    // A closed profile's history stays out of shared timelines; asking for
+    // the pet by id still returns it. See `isProfileClosed`.
+    matching = matching.where((eb: ExpressionBuilder<Database, 'event'>) =>
+      eb.or([
+        eb('pet_id', 'is', null),
+        eb('pet_id', 'not in', [...closedPetIds]),
+      ]),
+    );
+  }
+
+  // `caused_by=unknown` is the review queue: everything nothing has decided.
+  if (caused_by !== undefined) {
+    matching = matching.where('caused_by', '=', caused_by);
+  }
+
+  if (attributed_by !== undefined) {
+    matching = matching.where('attributed_by', '=', attributed_by);
+  }
+
+  if (device_id !== undefined) {
+    matching = matching.where('device_id', '=', device_id);
+  }
+
+  if (human_verified !== undefined) {
+    matching = matching.where('human_verified', '=', human_verified);
+  }
+
+  // Asking for a type gets that type; a plain list is of what happened.
+  if (eventType !== undefined) {
+    matching = matching.where('type', '=', eventType);
+  } else {
+    matching = matching.where(withoutDeclarations);
+  }
+
+  if (startTime !== undefined) {
+    matching = matching.where('timestamp', '>=', new Date(startTime));
+  }
+
+  if (endTime !== undefined) {
+    matching = matching.where('timestamp', '<=', new Date(endTime));
+  }
+
+  return {
+    page: matching
+      .select(EVENT_LIST_COLUMNS)
+      .orderBy('timestamp', 'desc')
+      .limit(limit)
+      .offset(offset),
+    count: matching.select(db.fn.count<number>('id').as('count')),
+  };
+}
+
+/**
+ * The total a page already proves: a page that is short and not past the end
+ * holds the last matching row. Null when only a count can tell.
+ */
+function totalShownByPage(
+  offset: number,
+  limit: number,
+  rows: number,
+): number | null {
+  if (rows >= limit) return null;
+  if (rows === 0 && offset > 0) return null;
+  return offset + rows;
+}
+
 const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   const { db } = fastify;
   const mediaManager = new MediaManager(db);
@@ -234,102 +334,17 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const {
-        pet_id,
-        caused_by,
-        attributed_by,
-        device_id,
-        startTime,
-        endTime,
-        limit = 100,
-        offset = 0,
-        includeChildren = false,
-        human_verified,
-        eventType,
-      } = request.query;
+      const { pet_id, limit = 100, offset = 0 } = request.query;
+      const closedPetIds =
+        pet_id === undefined ? await fetchClosedPetIds(db) : [];
+      const { page, count } = eventListQueries(db, request.query, closedPetIds);
 
-      let query = db.selectFrom('event').select(EVENT_LIST_COLUMNS);
-      let countQuery = db
-        .selectFrom('event')
-        .select(db.fn.count<number>('id').as('count'));
-
-      if (!includeChildren) {
-        query = query.where('parent_event_id', 'is', null);
-        countQuery = countQuery.where('parent_event_id', 'is', null);
+      const events = await page.execute();
+      let total = totalShownByPage(offset, limit, events.length);
+      if (total === null) {
+        const counted = await count.executeTakeFirst();
+        total = counted?.count ?? 0;
       }
-
-      if (pet_id !== undefined) {
-        query = query.where('pet_id', '=', pet_id);
-        countQuery = countQuery.where('pet_id', '=', pet_id);
-      } else {
-        // A closed profile's history stays out of shared timelines; asking for
-        // the pet by id still returns it. See `isProfileClosed`.
-        const closedPetIds = await fetchClosedPetIds(db);
-        if (closedPetIds.length > 0) {
-          const openPetsOnly = (eb: ExpressionBuilder<Database, 'event'>) =>
-            eb.or([
-              eb('pet_id', 'is', null),
-              eb('pet_id', 'not in', closedPetIds),
-            ]);
-          query = query.where(openPetsOnly);
-          countQuery = countQuery.where(openPetsOnly);
-        }
-      }
-
-      // `caused_by=unknown` is the review queue: everything nothing has decided.
-      if (caused_by !== undefined) {
-        query = query.where('caused_by', '=', caused_by);
-        countQuery = countQuery.where('caused_by', '=', caused_by);
-      }
-
-      if (attributed_by !== undefined) {
-        query = query.where('attributed_by', '=', attributed_by);
-        countQuery = countQuery.where('attributed_by', '=', attributed_by);
-      }
-
-      if (device_id !== undefined) {
-        query = query.where('device_id', '=', device_id);
-        countQuery = countQuery.where('device_id', '=', device_id);
-      }
-
-      if (human_verified !== undefined) {
-        query = query.where('human_verified', '=', human_verified);
-        countQuery = countQuery.where('human_verified', '=', human_verified);
-      }
-
-      // Asking for a type gets that type; a plain list is of what happened.
-      if (eventType !== undefined) {
-        query = query.where('type', '=', eventType);
-        countQuery = countQuery.where('type', '=', eventType);
-      } else {
-        query = query.where(withoutDeclarations);
-        countQuery = countQuery.where(withoutDeclarations);
-      }
-
-      if (startTime !== undefined) {
-        const start = new Date(startTime);
-        query = query.where('timestamp', '>=', start);
-        countQuery = countQuery.where('timestamp', '>=', start);
-      }
-
-      if (endTime !== undefined) {
-        const end = new Date(endTime);
-        query = query.where('timestamp', '<=', end);
-        countQuery = countQuery.where('timestamp', '<=', end);
-      }
-
-      // Order by timestamp descending (newest first)
-      query = query.orderBy('timestamp', 'desc');
-
-      // Apply pagination
-      query = query.limit(limit).offset(offset);
-
-      const [events, countResult] = await Promise.all([
-        query.execute(),
-        countQuery.executeTakeFirst(),
-      ]);
-
-      const total = countResult?.count || 0;
       const hasMore = offset + events.length < total;
       const serializedEvents: GetEventListItemDTO[] = [];
       for (const event of events) {

@@ -177,4 +177,54 @@ describe('events API list', () => {
     });
     assert.equal(corruptDetail.statusCode, 500);
   });
+
+  describe('total', () => {
+    let petId: number;
+
+    before(async () => {
+      petId = (await insertPet(ctx.db, { name: 'Totals' })).id;
+      const base = Date.UTC(2026, 0, 12, 12, 0, 0);
+      for (let i = 0; i < 5; i++) {
+        await insertLitterboxEvent(ctx.db, {
+          pet_id: petId,
+          timestamp: new Date(base + i * 60_000),
+        });
+      }
+    });
+
+    async function pageOf(limit: number, offset: number) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events?pet_id=${petId}&limit=${limit}&offset=${offset}`,
+      });
+      return res.json<{ total: number; hasMore: boolean; data: unknown[] }>();
+    }
+
+    it('counts every match on a full page', async () => {
+      const body = await pageOf(5, 0);
+
+      assert.deepEqual(
+        [body.total, body.hasMore, body.data.length],
+        [5, false, 5],
+      );
+    });
+
+    it('counts every match on the short last page', async () => {
+      const body = await pageOf(2, 4);
+
+      assert.deepEqual(
+        [body.total, body.hasMore, body.data.length],
+        [5, false, 1],
+      );
+    });
+
+    it('counts every match on a page past the end', async () => {
+      const body = await pageOf(2, 10);
+
+      assert.deepEqual(
+        [body.total, body.hasMore, body.data.length],
+        [5, false, 0],
+      );
+    });
+  });
 });
