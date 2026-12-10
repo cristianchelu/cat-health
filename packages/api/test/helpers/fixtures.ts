@@ -62,6 +62,7 @@ type WaterIntakeEventSeed = {
   attributed_by?: EventAttributionSourceDTO;
   device_id?: number | null;
   timestamp?: Date;
+  raw_data?: Buffer | null;
 } & Pick<WaterIntakeEventData, 'amount'>;
 
 type FoodIntakeEventSeed = {
@@ -192,7 +193,7 @@ export async function insertWaterIntakeEvent(
       timestamp: seed.timestamp ?? new Date(),
       recorded_at: new Date(),
       data: data satisfies EventData,
-      raw_data: null,
+      raw_data: seed.raw_data ?? null,
       human_verified: false,
     })
     .returningAll()

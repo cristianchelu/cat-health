@@ -1,60 +1,69 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
+import type { FastifyInstance } from 'fastify';
 import {
   encodeLitterboxRawData,
   LITTERBOX_RAW_DATA_VERSION_1,
   LITTERBOX_RAW_DATA_VERSION_2,
+  type GetEventWithChildrenDTO,
 } from 'shared';
 
-import { serializeEventRow } from '../../src/routes/mappers/events.ts';
 import { decodeLitterboxRawData } from '../../../ui/src/components/events/decodeLitterboxRawData.ts';
-
-/** The `raw_data` a detail response carries for a stored visit holding `blob`. */
-function wireRawData(blob: Uint8Array): number[] | null {
-  const serialized = serializeEventRow({
-    id: 1,
-    parent_event_id: null,
-    pet_id: null,
-    caused_by: 'unknown',
-    attributed_by: null,
-    device_id: 1,
-    timestamp: new Date('2026-08-19T09:15:00.000Z'),
-    timestamp_precision: null,
-    recorded_at: null,
-    data: {
-      type: 'litterbox_use',
-      elimination_type: 'urination',
-      elimination_weight: 90,
-      duration: 90,
-    },
-    raw_data: Buffer.from(blob),
-    human_verified: false,
-    note: null,
-    note_updated_at: null,
-  });
-  assert.ok(serialized);
-  return serialized.raw_data;
-}
+import { insertLitterboxEvent, insertPet } from '../helpers/fixtures.ts';
+import {
+  createTestApp,
+  createTestDb,
+  destroyTestDb,
+  type TestDbContext,
+} from '../helpers/testDb.ts';
 
 describe('litterbox raw_data wire round-trip', () => {
-  it('shared encode → API number[] serialize → UI decode preserves visit data', () => {
-    const startTimeMs = Date.UTC(2026, 2, 15, 8, 30, 0);
-    const encoded = encodeLitterboxRawData({
-      version: LITTERBOX_RAW_DATA_VERSION_1,
-      startTimeMs,
-      context: {
-        wasteWeight: 90,
-        litterRemaining: 500,
-        deepCleanTimer: 1,
-        totalVisits: 4,
-        daysSinceLitterReplaced: 2,
-        hoursSinceLastScoop: 6,
-      },
-      weights: [5000, 4975, 4940, 4905],
-    });
+  let ctx: TestDbContext;
+  let app: FastifyInstance;
+  let petId: number;
 
-    const wire = wireRawData(encoded);
-    const decoded = decodeLitterboxRawData(wire);
+  before(async () => {
+    ctx = await createTestDb();
+    app = await createTestApp(ctx);
+    petId = (await insertPet(ctx.db)).id;
+  });
+
+  after(async () => {
+    await app.close();
+    await destroyTestDb(ctx);
+  });
+
+  /** Stores the blob as the API does, then reads it back as the UI does. */
+  const overTheWire = async (rawData: Uint8Array) => {
+    const event = await insertLitterboxEvent(ctx.db, {
+      pet_id: petId,
+      raw_data: Buffer.from(rawData),
+    });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/events/${event.id}`,
+    });
+    assert.equal(res.statusCode, 200);
+    return decodeLitterboxRawData(res.json<GetEventWithChildrenDTO>().raw_data);
+  };
+
+  it('v1: shared encode → stored → GET /api/events/:id → UI decode preserves visit data', async () => {
+    const startTimeMs = Date.UTC(2026, 2, 15, 8, 30, 0);
+    const decoded = await overTheWire(
+      encodeLitterboxRawData({
+        version: LITTERBOX_RAW_DATA_VERSION_1,
+        startTimeMs,
+        context: {
+          wasteWeight: 90,
+          litterRemaining: 500,
+          deepCleanTimer: 1,
+          totalVisits: 4,
+          daysSinceLitterReplaced: 2,
+          hoursSinceLastScoop: 6,
+        },
+        weights: [5000, 4975, 4940, 4905],
+      }),
+    );
 
     assert.ok(decoded);
     assert.equal(decoded.startTime?.getTime(), startTimeMs);
@@ -64,25 +73,24 @@ describe('litterbox raw_data wire round-trip', () => {
     assert.equal(decoded.context.totalVisits, 4);
   });
 
-  it('v2: shared encode → API number[] serialize → UI decode preserves 0.01g weights and offsets', () => {
+  it('v2: shared encode → stored → GET /api/events/:id → UI decode preserves 0.01g weights and offsets', async () => {
     const startTimeMs = Date.UTC(2026, 7, 19, 9, 15, 0);
-    const encoded = encodeLitterboxRawData({
-      version: LITTERBOX_RAW_DATA_VERSION_2,
-      startTimeMs,
-      context: {
-        wasteWeight: 90.75,
-        litterRemaining: 512.5,
-        daysSinceDeepClean: 2,
-        visitsSinceScoop: 4,
-        urinationsSinceScoop: 2,
-        defecationsSinceScoop: 2,
-      },
-      weights: [5000.25, 4975.5, 4940.07, 4905.99],
-      sampleOffsetsMs: [0, 137, 274, 90_411],
-    });
-
-    const wire = wireRawData(encoded);
-    const decoded = decodeLitterboxRawData(wire);
+    const decoded = await overTheWire(
+      encodeLitterboxRawData({
+        version: LITTERBOX_RAW_DATA_VERSION_2,
+        startTimeMs,
+        context: {
+          wasteWeight: 90.75,
+          litterRemaining: 512.5,
+          daysSinceDeepClean: 2,
+          visitsSinceScoop: 4,
+          urinationsSinceScoop: 2,
+          defecationsSinceScoop: 2,
+        },
+        weights: [5000.25, 4975.5, 4940.07, 4905.99],
+        sampleOffsetsMs: [0, 137, 274, 90_411],
+      }),
+    );
 
     assert.ok(decoded);
     assert.equal(decoded.version, 2);
