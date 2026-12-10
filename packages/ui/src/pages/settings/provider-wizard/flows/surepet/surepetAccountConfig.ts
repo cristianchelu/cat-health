@@ -1,12 +1,9 @@
 import { getStringValue, isRecord } from '@/lib/utils';
 
 /**
- * Pure helpers for the SurePet account config. Provider-scoped by design:
- * per AGENTS.md only provider modules may read account-config internals.
- *
- * Since `config` and `runtime_state` were split, this file deals exclusively
- * with user-supplied values — credentials and pet links. Tokens, household ids
- * and sync cursors live server-side and never reach the client.
+ * Pure helpers for the SurePet account config: credentials and pet links.
+ * Tokens, household ids and sync cursors live server-side and never reach the
+ * client.
  */
 
 export type SurePetConfigFormValues = {
@@ -19,10 +16,7 @@ export const surepetDefaultConfigValues: SurePetConfigFormValues = {
   password: '',
 };
 
-/**
- * Never throws. Accounts predating validation can be missing a password, and
- * they still have to open in the form rather than blowing up the page.
- */
+/** An account predating validation can lack a password; see `toFormValues`. */
 export function surepetToFormValues(config: unknown): SurePetConfigFormValues {
   if (!isRecord(config)) return { ...surepetDefaultConfigValues };
   return {

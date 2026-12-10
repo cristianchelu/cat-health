@@ -47,9 +47,8 @@ export interface ProviderAccountFieldsProps {
  * shared is shared by composition: `name`/`enabled` come from the shell, and
  * genuinely common fields become small components under `flows/shared/`.
  *
- * Since `config` and `runtime_state` were split server-side, `config` is
- * entirely user-owned — so `toConfig` builds it outright with no merge against
- * prior values and no preserve-unknown-keys rule.
+ * `config` is entirely user-owned, so `toConfig` builds it outright with no
+ * merge against prior values and no preserve-unknown-keys rule.
  */
 export interface ProviderAccountConfigModule {
   /** Values for a fresh connect. */

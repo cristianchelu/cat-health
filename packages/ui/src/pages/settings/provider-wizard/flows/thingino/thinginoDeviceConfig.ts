@@ -10,7 +10,6 @@ export const thinginoDefaultConfigValues: ThinginoDeviceConfigFormValues = {
   token: '',
 };
 
-/** Never throws — a malformed config still has to open in the form. */
 export function thinginoToFormValues(
   config: unknown,
 ): ThinginoDeviceConfigFormValues {

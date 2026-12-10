@@ -8,10 +8,7 @@ import {
 } from '../../../providers/publishingSelection.ts';
 import type { AccountIdentityContext } from '../providerBrandRegistry.ts';
 
-/**
- * Pure helpers for the Home Assistant account config. Provider-scoped: only
- * provider modules may read account-config internals.
- */
+/** Pure helpers for the Home Assistant account config. */
 
 export type HomeAssistantConfigFormValues = {
   /** The broker account's id as the select holds it; empty while unpicked. */
@@ -35,7 +32,6 @@ function brokerAccountId(config: unknown): number | undefined {
     : undefined;
 }
 
-/** Never throws — a malformed config still has to open in the form. */
 export function homeAssistantToFormValues(
   config: unknown,
 ): HomeAssistantConfigFormValues {

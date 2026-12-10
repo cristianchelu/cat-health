@@ -16,9 +16,6 @@ import {
 /**
  * Per-provider device settings, keyed by provider name — the same shape as
  * `accountConfigRegistry.ts` for account connect/edit.
- *
- * Generic surfaces call `getDeviceConfigModule()` and never name a provider,
- * which is what AGENTS.md requires of anything outside `flows/<provider>/`.
  */
 const cameraDeviceConfig: DeviceConfigModule = {
   defaultConfigValues: cameraDefaultConfigValues,

@@ -8,7 +8,6 @@ export const cameraDefaultConfigValues: CameraDeviceConfigFormValues = {
   snapshotUrl: '',
 };
 
-/** Never throws — a malformed config still has to open in the form. */
 export function cameraToFormValues(
   config: unknown,
 ): CameraDeviceConfigFormValues {

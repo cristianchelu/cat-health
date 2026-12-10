@@ -1,9 +1,6 @@
 import { getStringValue, isRecord } from '@/lib/utils';
 
-/**
- * Pure helpers for the inference (OpenAI-compatible) account config.
- * Provider-scoped: only provider modules may read account-config internals.
- */
+/** Pure helpers for the inference (OpenAI-compatible) account config. */
 
 export type InferenceConfigFormValues = {
   api_key: string;
@@ -15,7 +12,6 @@ export const inferenceDefaultConfigValues: InferenceConfigFormValues = {
   base_url: 'https://openrouter.ai/api/v1',
 };
 
-/** Never throws — a malformed config still has to open in the form. */
 export function inferenceToFormValues(
   config: unknown,
 ): InferenceConfigFormValues {

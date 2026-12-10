@@ -1,10 +1,7 @@
 import { isSecureMqttUrl, parseMqttUrl } from 'shared';
 import { getStringValue, isRecord } from '@/lib/utils';
 
-/**
- * Pure helpers for the MQTT broker account config. Provider-scoped: only
- * provider modules may read account-config internals.
- */
+/** Pure helpers for the MQTT broker account config. */
 
 export type MqttConfigFormValues = {
   url: string;
@@ -32,7 +29,6 @@ export const mqttDefaultConfigValues: MqttConfigFormValues = {
   accept_commands: false,
 };
 
-/** Never throws — a malformed config still has to open in the form. */
 export function mqttToFormValues(config: unknown): MqttConfigFormValues {
   if (!isRecord(config)) return { ...mqttDefaultConfigValues };
   return {
