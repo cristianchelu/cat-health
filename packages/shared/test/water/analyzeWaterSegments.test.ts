@@ -9,7 +9,30 @@ import {
   DRINKING_RATE_MAX_ML_PER_MIN,
 } from '../../src/water/index.ts';
 
+const SPILL_TAIL_TODO =
+  "a spill's tail is read as drinking: the smoothed rate lags the drop past the drinking minimum";
+
+/** A bowl knocked once: 20 ml leaves in one sample between two still stretches. */
+function spillTrace(): number[] {
+  return [
+    ...Array.from({ length: 40 }, () => 1000),
+    ...Array.from({ length: 80 }, () => 980),
+  ];
+}
+
 describe('analyzeWaterSegments', () => {
+  it(
+    'labels nothing after a spill as drinking',
+    { todo: SPILL_TAIL_TODO },
+    () => {
+      const periods = analyzeWaterSegments(spillTrace());
+      assert.deepEqual(
+        periods.filter((period) => period.state === 'drinking'),
+        [],
+      );
+    },
+  );
+
   it('labels a sustained in-band drop as drinking', () => {
     const weights: number[] = [];
     let level = 1000;
@@ -90,6 +113,17 @@ describe('analyzeDrinkingFromSamples', () => {
       filtered: false,
     });
   });
+
+  it(
+    'excludes the whole of a spill from the amount',
+    { todo: SPILL_TAIL_TODO },
+    () => {
+      const analysis = analyzeDrinkingFromSamples(
+        weightSamplesAtFixedHz(spillTrace()),
+      );
+      assert.equal(analysis.amount, 0);
+    },
+  );
 });
 
 describe('water analysis parity at 10 Hz', () => {
