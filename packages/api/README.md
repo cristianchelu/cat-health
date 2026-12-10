@@ -10,7 +10,7 @@ Copy the example file and configure as needed:
 cp .env.example .env
 ```
 
-See `.env.example` for available variables (`SQLITE_PATH`, `MEDIA_PATH`, `MEDIA_TEMP_PATH`, `CORS_ALLOWED_ORIGINS`).
+See `.env.example` for available variables (`SQLITE_PATH`, `MEDIA_PATH`, `MEDIA_TEMP_PATH`, `CORS_ALLOWED_ORIGINS`, `ALLOWED_HOSTS`).
 
 ## Database
 

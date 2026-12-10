@@ -32,5 +32,6 @@ Treat the host running this application like any other secrets-bearing service o
 
 - Run behind your home network or VPN only
 - Set `CORS_ALLOWED_ORIGINS` to explicit browser origins you control
+- The API answers only for IP addresses, `localhost`, single-label names and `.local` / `.localhost` / `.lan` / `.home.arpa` / `.internal` names, which keeps a web page from reaching it through DNS rebinding. List any other name you use to reach it (a public hostname, a remote Home Assistant URL used through ingress) in `ALLOWED_HOSTS`
 - Keep the SQLite database and `data/media/` directory off shared backups you do not trust
 - Rotate provider credentials if a host or backup is compromised

@@ -21,6 +21,14 @@ import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
 import uploadRoutes from './routes/uploads.ts';
 import { Http403ForbiddenSchema } from './routes/httpErrorSchemas.ts';
+import {
+  allowedHostsFromEnv,
+  corsAllowedOrigins,
+  hostName,
+  isAllowedHost,
+  isAllowedOrigin,
+  isCrossSiteBrowserRequest,
+} from './requestGuards.ts';
 import type {
   EventBus,
   RecordChangedEvent,
@@ -53,51 +61,11 @@ export interface BuildAppOptions {
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-function getCorsAllowedOrigins(): Set<string> {
-  const raw = process.env.CORS_ALLOWED_ORIGINS;
-  if (!raw?.trim()) return new Set();
-  const set = new Set<string>();
-  for (const part of raw.split(',')) {
-    const origin = part.trim();
-    if (origin) set.add(origin);
-  }
-  return set;
-}
-
-const DEV_UI_ORIGINS = [
-  /^http:\/\/localhost:5173$/,
-  /^http:\/\/127\.0\.0\.1:5173$/,
-  /^http:\/\/\d+\.\d+\.\d+\.\d+:5173$/,
-  /^http:\/\/\[[\da-f:]+\]:5173$/i,
-];
-
-/** Whether a page on `origin` may call the API; CORS and the cross-site write guard both ask this. */
-function isAllowedOrigin(origin: string, allowed: Set<string>): boolean {
-  if (allowed.has(origin)) return true;
-  if (process.env.NODE_ENV === 'production') return false;
-  return DEV_UI_ORIGINS.some((pattern) => pattern.test(origin));
-}
-
 const CROSS_SITE_WRITE_REFUSED: Static<typeof Http403ForbiddenSchema> = {
   statusCode: 403,
   error: 'Forbidden',
   message: 'Writes from a page on another site are refused',
 };
-
-/**
- * A request the browser says another site's page started, from an origin CORS
- * does not allow. CORS alone does not stop a write: a form post or a no-cors
- * fetch goes out without a preflight. Clients that are not browsers send no
- * `Sec-Fetch-Site` and pass.
- */
-function isCrossSiteBrowserRequest(
-  headers: FastifyRequest['headers'],
-  allowed: Set<string>,
-): boolean {
-  if (headers['sec-fetch-site'] !== 'cross-site') return false;
-  const origin = headers.origin;
-  return !origin || !isAllowedOrigin(origin, allowed);
-}
 
 export async function buildApp({
   db,
@@ -136,7 +104,28 @@ export async function buildApp({
     });
   }
 
-  const corsAllowedOrigins = getCorsAllowedOrigins();
+  const allowedOrigins = corsAllowedOrigins();
+  const allowedHosts = allowedHostsFromEnv();
+  const warnedHosts = new Set<string>();
+
+  fastify.addHook('onRequest', (req, reply, done) => {
+    const header = req.headers.host;
+    if (!header) return done();
+    const host = hostName(header);
+    if (isAllowedHost(host, allowedHosts)) return done();
+    if (!warnedHosts.has(host)) {
+      warnedHosts.add(host);
+      req.log.warn(
+        `Refused a request for host "${host}"; add it to ALLOWED_HOSTS if this is how you reach the app`,
+      );
+    }
+    const refusal: Static<typeof Http403ForbiddenSchema> = {
+      statusCode: 403,
+      error: 'Forbidden',
+      message: `Host "${host}" is not allowed; add it to ALLOWED_HOSTS`,
+    };
+    reply.code(403).send(refusal);
+  });
 
   fastify.addHook('onRequest', (req, _reply, done) => {
     const ingressPath = req.headers['x-ingress-path'];
@@ -153,7 +142,7 @@ export async function buildApp({
   fastify.addHook('onRequest', (req, reply, done) => {
     if (
       READ_METHODS.has(req.method) ||
-      !isCrossSiteBrowserRequest(req.headers, corsAllowedOrigins)
+      !isCrossSiteBrowserRequest(req.headers, allowedOrigins)
     ) {
       return done();
     }
@@ -162,7 +151,7 @@ export async function buildApp({
 
   await fastify.register(cors, {
     origin: (origin, callback) => {
-      callback(null, !origin || isAllowedOrigin(origin, corsAllowedOrigins));
+      callback(null, !origin || isAllowedOrigin(origin, allowedOrigins));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
