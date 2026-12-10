@@ -125,7 +125,7 @@
   .toggle {
     position: absolute;
     bottom: var(--space-md);
-    right: calc(var(--space-md) * -1);
+    right: -1rem;
     width: 2rem;
     height: 2rem;
     border: var(--border-thin);

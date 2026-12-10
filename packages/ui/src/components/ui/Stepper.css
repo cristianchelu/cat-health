@@ -41,15 +41,15 @@
       transition: color 0.3s ease;
       white-space: nowrap;
       position: absolute;
-      top: var(--space-3xl);
+      top: 40px;
       left: 50%;
       transform: translateX(-50%);
     }
 
     .step-connector {
       position: absolute;
-      top: var(--space-md);
-      left: calc(50% + var(--space-lg));
+      top: 16px;
+      left: calc(50% + 20px);
       width: calc(100% - 40px);
       height: 2px;
       background-color: var(--color-border);
