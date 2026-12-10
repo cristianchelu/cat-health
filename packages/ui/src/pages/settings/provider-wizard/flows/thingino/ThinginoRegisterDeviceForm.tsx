@@ -89,6 +89,7 @@ export const ThinginoRegisterDeviceForm: React.FC<RegisterDeviceFormProps> = ({
           <configModule.Fields
             control={control}
             mode="register"
+            storedSecrets={[]}
             existingDevices={existingDevices}
           />
         </RegisterDeviceCard>

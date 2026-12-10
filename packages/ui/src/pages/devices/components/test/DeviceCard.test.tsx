@@ -67,6 +67,7 @@ function device(overrides: Partial<DeviceListItemDTO> = {}): DeviceListItemDTO {
     name: 'Kitchen fountain',
     type: 'water_fountain',
     config: null,
+    stored_secrets: [],
     enabled: true,
     account_enabled: true,
     account_health_state: null,

@@ -135,6 +135,7 @@ describe('broker choices', () => {
     provider,
     name: `Account ${id}`,
     config: {},
+    stored_secrets: [],
     enabled: true,
     internal: false,
     created_at: '2026-01-01T00:00:00.000Z',

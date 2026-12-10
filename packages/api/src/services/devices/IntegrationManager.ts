@@ -1,5 +1,9 @@
 import type { Kysely } from 'kysely';
-import { isRecord, type ProviderAccountHealthDTO } from 'shared';
+import {
+  isRecord,
+  type DeviceType,
+  type ProviderAccountHealthDTO,
+} from 'shared';
 import { MediaManager } from '../media/MediaManager.ts';
 import type { Database } from '../../database/index.ts';
 import type { Device } from '../../database/types/DeviceTable.ts';
@@ -141,6 +145,22 @@ export class IntegrationManager
     const provider = this.providers.get(providerName);
     if (!provider) return false;
     return provider.validateAccountConfig(config);
+  }
+
+  normalizeAccountConfig(
+    providerName: string,
+    config: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const provider = this.providers.get(providerName);
+    return provider?.normalizeAccountConfig?.(config) ?? config;
+  }
+
+  normalizeDeviceConfig(
+    providerName: string,
+    device: { type: DeviceType; config: Record<string, unknown> },
+  ): Record<string, unknown> {
+    const provider = this.providers.get(providerName);
+    return provider?.normalizeDeviceConfig?.(device) ?? device.config;
   }
 
   async probeAccountConfig(providerName: string, config: unknown) {

@@ -5,6 +5,7 @@ import type {
   ProviderAccount,
   AccountDeps,
 } from '../../types.ts';
+import { splitUrlCredentials } from '../../secretConfig.ts';
 import { MqttAccountManager } from './MqttAccountManager.ts';
 import { parseMqttAccountConfig, probeMqttBroker } from './mqttConnection.ts';
 
@@ -34,6 +35,25 @@ export class MqttProvider implements DeviceProvider {
 
   validateAccountConfig(config: unknown): boolean {
     return parseMqttAccountConfig(config) !== undefined;
+  }
+
+  /**
+   * The broker URL without the credentials written into it, which become the
+   * account's username and password. They replace the fields because the MQTT
+   * client lets a URL's credentials win over its options.
+   */
+  normalizeAccountConfig(
+    config: Record<string, unknown>,
+  ): Record<string, unknown> {
+    if (typeof config.url !== 'string') return config;
+    const credentials = splitUrlCredentials(config.url);
+    if (!credentials) return config;
+    return {
+      ...config,
+      url: credentials.url,
+      ...(credentials.username ? { username: credentials.username } : {}),
+      ...(credentials.password ? { password: credentials.password } : {}),
+    };
   }
 
   async probeAccountConfig(config: unknown): Promise<void> {

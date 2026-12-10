@@ -282,6 +282,7 @@ const ProviderAccountPage: React.FC = () => {
                 control={control}
                 resetField={resetField}
                 mode="edit"
+                storedSecrets={account.stored_secrets}
                 onConnectProvider={() =>
                   void navigate('/settings/providers/new')
                 }

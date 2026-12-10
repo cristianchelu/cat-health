@@ -198,6 +198,7 @@ const EditDevicePage: React.FC = () => {
             <configModule.Fields
               control={control}
               mode="edit"
+              storedSecrets={device.stored_secrets}
               existingDevices={allDevices}
               deviceId={deviceId}
             />

@@ -264,6 +264,7 @@ const account = (
   provider: 'inference',
   name: 'OpenRouter',
   config: {},
+  stored_secrets: [],
   enabled: true,
   internal: false,
   health: null,

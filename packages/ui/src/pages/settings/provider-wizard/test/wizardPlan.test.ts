@@ -311,6 +311,7 @@ const account = (
   provider: 'surepet',
   name: 'Home',
   config: {},
+  stored_secrets: [],
   enabled: true,
   internal: false,
   health: null,

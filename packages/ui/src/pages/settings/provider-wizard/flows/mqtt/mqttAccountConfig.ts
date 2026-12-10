@@ -47,10 +47,12 @@ export function mqttToFormValues(config: unknown): MqttConfigFormValues {
 
 /**
  * Blank optional fields are left out rather than stored as `''`, so the
- * stored config says what the user set and nothing more. The password is not
- * trimmed; every other field is an address, a name or PEM, where surrounding
- * whitespace is never meaningful. TLS material is dropped on a plain scheme:
- * the form hides those fields then, and what it hides it must not keep.
+ * stored config says what the user set and nothing more; a blank secret keeps
+ * the stored one and a secret marked for removal goes as `null`. The password
+ * is not trimmed; every other field is an address, a name or PEM, where
+ * surrounding whitespace is never meaningful. TLS material is dropped on a
+ * plain scheme, the stored client key included: the form hides those fields
+ * then, and what it hides it must not keep.
  */
 export function mqttToConfig(
   values: Record<string, unknown>,
@@ -72,8 +74,10 @@ export function mqttToConfig(
     const value = (getStringValue(values, key) ?? '').trim();
     if (value) config[key] = value;
   }
+  if (!secure || values.client_key === null) config.client_key = null;
   const password = getStringValue(values, 'password') ?? '';
   if (password) config.password = password;
+  if (values.password === null) config.password = null;
   if (values.accept_commands === true) config.accept_commands = true;
   if (secure && values.allow_untrusted_certs === true) {
     config.allow_untrusted_certs = true;

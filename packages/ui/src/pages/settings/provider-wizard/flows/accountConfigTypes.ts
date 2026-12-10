@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import type { Control, FieldValues, UseFormResetField } from 'react-hook-form';
 import type { CalloutTone } from '@/components/ui/Callout';
+import type { SecretConfigKey } from 'shared';
 import type { TranslationKey } from '@/lib/translationKey';
 
 /**
@@ -27,6 +28,8 @@ export interface ProviderAccountFieldsProps {
    * use this for things like autocomplete hints and help text.
    */
   mode: 'connect' | 'edit';
+  /** Secrets the account already has; their fields may be left blank to keep them. */
+  storedSecrets: readonly SecretConfigKey[];
   /** Leaves this form to connect an account of another provider first. */
   onConnectProvider: (provider: string) => void;
   /**

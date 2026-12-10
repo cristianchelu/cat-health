@@ -1,6 +1,7 @@
 import {
   Type,
   type Static,
+  type TObject,
   type TSchema,
 } from '@fastify/type-provider-typebox';
 import Compile from 'typebox/compile';
@@ -50,4 +51,9 @@ export function literalUnion<Value extends string>(values: readonly Value[]) {
   return Type.Unsafe<Value>(
     Type.Union(values.map((value) => Type.Literal(value))),
   );
+}
+
+/** Whether `schema` lets an object leave `key` out. */
+export function isOptionalKey(schema: TObject, key: string): boolean {
+  return !(schema.required ?? []).includes(key);
 }

@@ -35,21 +35,6 @@ export class CameraDeviceController implements Camera {
       device.config,
       'camera configuration',
     );
-
-    // If snapshotUrl contains credentials, extract them and clean the URL
-    try {
-      const url = new URL(this.config.snapshotUrl);
-      if (url.username || url.password) {
-        if (!this.config.snapshotAuth) {
-          this.config.snapshotAuth = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
-        }
-        url.username = '';
-        url.password = '';
-        this.config.snapshotUrl = url.toString();
-      }
-    } catch {
-      // Ignore invalid URLs, they will fail later
-    }
   }
 
   async connect(): Promise<void> {

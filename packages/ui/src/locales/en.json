@@ -361,6 +361,8 @@
     "surepet_email_placeholder": "you@example.com",
     "surepet_email_required": "Email is required",
     "surepet_password_label": "SurePetcare Password",
+    "stored_secret_placeholder": "Leave blank to keep",
+    "stored_secret_remove_action": "Remove saved value",
     "surepet_password_placeholder": "App password",
     "surepet_password_required": "Password is required",
     "pet_linking_title": "Link pets",

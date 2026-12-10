@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import type { Control, FieldValues } from 'react-hook-form';
-import type { GetDeviceResponseDTO } from 'shared';
+import type { GetDeviceResponseDTO, SecretConfigKey } from 'shared';
 
 /**
  * Form shape shared by device registration and `/settings/devices/:id`.
@@ -19,6 +19,8 @@ export interface DeviceConfigFieldsProps {
   control: Control<DeviceFormValues>;
   /** `register` is first-time setup; `edit` is an existing device. */
   mode: 'register' | 'edit';
+  /** Secrets the device already has; their fields may be left blank to keep them. */
+  storedSecrets: readonly SecretConfigKey[];
   existingDevices: GetDeviceResponseDTO[];
   /** Set on edit so a recognizer cannot pick itself as the source camera. */
   deviceId?: number;

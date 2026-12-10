@@ -2,7 +2,6 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execa } from 'execa';
-import { type Static, Type } from '@fastify/type-provider-typebox';
 import {
   DEVICE_SIGNAL_KEYS,
   requireWithSchema,
@@ -10,6 +9,8 @@ import {
   type DeviceStatus,
   type EventType,
   isRecord,
+  ThinginoConfigSchema,
+  type ThinginoConfig,
 } from 'shared';
 import type {
   Camera,
@@ -44,15 +45,6 @@ import {
   recordingLayoutKind,
   type RecordingLayoutKind,
 } from './thinginoLayout.ts';
-
-export const ThinginoConfigSchema = Type.Object(
-  {
-    origin: Type.String({ minLength: 1 }),
-    token: Type.String({ minLength: 1 }),
-  },
-  { additionalProperties: true },
-);
-export type ThinginoConfig = Static<typeof ThinginoConfigSchema>;
 
 const FILE_MANAGER_PATH = '/x/tool-file-manager.cgi';
 const RECORD_TOOL_PATH = '/x/tool-record.cgi';

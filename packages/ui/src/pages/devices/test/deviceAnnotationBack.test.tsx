@@ -34,6 +34,7 @@ function device(
     name: 'Hall litterbox',
     type: 'litterbox',
     config: { visit_annotation_enabled: true },
+    stored_secrets: [],
     enabled: true,
     account_enabled: true,
     account_health_state: null,

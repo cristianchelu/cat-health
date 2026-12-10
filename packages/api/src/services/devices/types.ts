@@ -239,6 +239,20 @@ export interface DeviceProvider {
   ): AccountManager;
   validateAccountConfig(config: unknown): boolean;
   /**
+   * An account config as a client sent it, in the shape this provider stores:
+   * credentials written into a URL move to the fields that hold them, or the
+   * config is refused with a 400 where the provider cannot use them. Runs
+   * before stored secrets are merged in, so what the client sent wins.
+   */
+  normalizeAccountConfig?(
+    config: Record<string, unknown>,
+  ): Record<string, unknown>;
+  /** The same as `normalizeAccountConfig`, for a device config of this provider. */
+  normalizeDeviceConfig?(device: {
+    type: DeviceType;
+    config: Record<string, unknown>;
+  }): Record<string, unknown>;
+  /**
    * Try the config against the remote before it is written. Account create
    * and config PATCH both call this; throw with a user-facing message to
    * reject the write with 400. Omit when the provider has nothing to reach
@@ -301,6 +315,16 @@ export interface DeviceIntegrationContext {
   getProviders(): ProviderListing[];
   /** False when the provider is unregistered or rejects the config. */
   validateAccountConfig(providerName: string, config: unknown): boolean;
+  /** See DeviceProvider.normalizeAccountConfig; the config as sent when the provider has none. */
+  normalizeAccountConfig(
+    providerName: string,
+    config: Record<string, unknown>,
+  ): Record<string, unknown>;
+  /** See DeviceProvider.normalizeDeviceConfig; the config as sent when the provider has none. */
+  normalizeDeviceConfig(
+    providerName: string,
+    device: { type: DeviceType; config: Record<string, unknown> },
+  ): Record<string, unknown>;
   /** Rejects with the provider's reason when the remote refuses the config. */
   probeAccountConfig(providerName: string, config: unknown): Promise<void>;
   /** Runtime state to keep after a config edit. See DeviceProvider.reconcileRuntimeState. */

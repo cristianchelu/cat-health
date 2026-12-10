@@ -10,6 +10,7 @@ import {
 } from './inference.ts';
 import { EventCauseSchema } from './events.ts';
 import { DeviceSignalSchema } from './deviceSignals.ts';
+import { StoredSecretsSchema } from './secretConfig.ts';
 import { DeviceControlsSchema } from './deviceControls.ts';
 
 export const DeviceStatusSchema = Type.Union([
@@ -106,7 +107,9 @@ export const ProviderAccountSchema = Type.Object({
   id: Type.Number(),
   provider: Type.String(),
   name: Type.String(),
-  config: Type.Unknown(), // JSONB
+  /** Without its secrets, which `stored_secrets` names. */
+  config: Type.Unknown(),
+  stored_secrets: StoredSecretsSchema,
   enabled: Type.Boolean(),
   internal: Type.Boolean(),
   created_at: Type.String(),
@@ -218,7 +221,9 @@ export const GetDeviceResponseSchema = Type.Object({
   external_id: Type.String(),
   name: Type.String(),
   type: DeviceTypeSchema,
+  /** Without its secrets, which `stored_secrets` names. */
   config: Type.Unknown(),
+  stored_secrets: StoredSecretsSchema,
   /** The device's own switch — what the settings form writes. */
   enabled: Type.Boolean(),
   /**

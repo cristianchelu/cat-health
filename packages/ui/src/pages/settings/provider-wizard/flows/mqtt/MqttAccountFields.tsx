@@ -5,20 +5,38 @@ import {
   isSecureMqttUrl,
   isValidMqttTopicPrefix,
   MQTT_DEFAULT_TOPIC_PREFIX,
+  MqttAccountConfigSchema,
   parseMqttUrl,
 } from 'shared';
 import { FormInput, FormSwitch, FormTextarea } from '@/components/ui/form';
 import type { ProviderAccountFieldsProps } from '../accountConfigTypes.ts';
+import { RemoveStoredSecret } from '../shared/RemoveStoredSecret.tsx';
+import { useStoredSecret } from '../shared/useStoredSecret.ts';
 
 const PEM_PLACEHOLDER = '-----BEGIN CERTIFICATE-----';
 
 export const MqttAccountFields: React.FC<ProviderAccountFieldsProps> = ({
   control,
   mode,
+  storedSecrets,
 }) => {
   const { t } = useTranslation();
   const url = useWatch({ control, name: 'config.url' });
   const secure = isSecureMqttUrl(typeof url === 'string' ? url : '');
+  const password = useStoredSecret({
+    control,
+    name: 'config.password',
+    secret: 'password',
+    schema: MqttAccountConfigSchema,
+    storedSecrets,
+  });
+  const clientKey = useStoredSecret({
+    control,
+    name: 'config.client_key',
+    secret: 'client_key',
+    schema: MqttAccountConfigSchema,
+    storedSecrets,
+  });
 
   return (
     <>
@@ -51,7 +69,11 @@ export const MqttAccountFields: React.FC<ProviderAccountFieldsProps> = ({
         type="password"
         autoComplete={mode === 'connect' ? 'new-password' : 'current-password'}
         label={t('settings.mqtt_password_label')}
+        placeholder={
+          password.kept ? t('settings.stored_secret_placeholder') : undefined
+        }
       />
+      {password.removable && <RemoveStoredSecret onRemove={password.remove} />}
       <FormInput
         name="config.client_id"
         control={control}
@@ -114,8 +136,15 @@ export const MqttAccountFields: React.FC<ProviderAccountFieldsProps> = ({
             rows={4}
             spellCheck={false}
             label={t('settings.mqtt_client_key_label')}
-            placeholder="-----BEGIN PRIVATE KEY-----"
+            placeholder={
+              clientKey.kept
+                ? t('settings.stored_secret_placeholder')
+                : '-----BEGIN PRIVATE KEY-----'
+            }
           />
+          {clientKey.removable && (
+            <RemoveStoredSecret onRemove={clientKey.remove} />
+          )}
           <FormSwitch
             name="config.allow_untrusted_certs"
             control={control}

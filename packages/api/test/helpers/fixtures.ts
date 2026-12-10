@@ -1,6 +1,10 @@
 import type { Kysely } from 'kysely';
 
-import type { EventAttributionSourceDTO, EventCauseDTO } from 'shared';
+import {
+  isRecord,
+  type EventAttributionSourceDTO,
+  type EventCauseDTO,
+} from 'shared';
 
 import type { Database } from '../../src/database/index.ts';
 import type { Event } from '../../src/database/types/EventTable.ts';
@@ -339,4 +343,20 @@ export async function insertPetPresenceEvent(
     })
     .returningAll()
     .executeTakeFirstOrThrow();
+}
+
+/** An account's or device's config as the database holds it, secrets included. */
+export async function storedConfig(
+  db: Kysely<Database>,
+  table: 'provider_account' | 'device',
+  id: number,
+): Promise<Record<string, unknown>> {
+  const row = await db
+    .selectFrom(table)
+    .select('config')
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow();
+  const config: unknown =
+    typeof row.config === 'string' ? JSON.parse(row.config) : row.config;
+  return isRecord(config) ? config : {};
 }

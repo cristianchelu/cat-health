@@ -4,6 +4,7 @@ import type {
   ProviderAccount,
   AccountManager,
 } from '../../types.ts';
+import { refuseUrlCredentials } from '../../secretConfig.ts';
 import { InferenceAccountManager } from './InferenceAccountManager.ts';
 
 export class InferenceProvider implements DeviceProvider {
@@ -22,6 +23,14 @@ export class InferenceProvider implements DeviceProvider {
 
   createAccountManager(account: ProviderAccount): AccountManager {
     return new InferenceAccountManager(account);
+  }
+
+  /** The service takes its key in `api_key`, so credentials in its address are refused. */
+  normalizeAccountConfig(
+    config: Record<string, unknown>,
+  ): Record<string, unknown> {
+    refuseUrlCredentials(config.base_url, 'The inference service address');
+    return config;
   }
 
   validateAccountConfig(config: unknown): boolean {

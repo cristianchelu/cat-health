@@ -88,6 +88,7 @@ const CameraDirectForm: React.FC<RegisterDeviceFormProps> = ({
           <configModule.Fields
             control={control}
             mode="register"
+            storedSecrets={[]}
             existingDevices={existingDevices}
           />
         </RegisterDeviceCard>

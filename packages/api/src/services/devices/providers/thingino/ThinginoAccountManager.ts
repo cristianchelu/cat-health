@@ -1,5 +1,5 @@
 import { Bonjour } from 'bonjour-service';
-import { requireWithSchema } from 'shared';
+import { requireWithSchema, ThinginoConfigSchema } from 'shared';
 import type {
   AccountManager,
   DeviceController,
@@ -8,10 +8,7 @@ import type {
   ProviderAccount,
   ProviderDeps,
 } from '../../types.ts';
-import {
-  ThinginoConfigSchema,
-  ThinginoDeviceController,
-} from './ThinginoDeviceController.ts';
+import { ThinginoDeviceController } from './ThinginoDeviceController.ts';
 import {
   ThinginoHttpClient,
   originFromBonjour,

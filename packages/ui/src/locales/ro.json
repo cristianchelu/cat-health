@@ -311,6 +311,8 @@
     "surepet_email_placeholder": "tu@exemplu.com",
     "surepet_email_required": "Emailul este obligatoriu",
     "surepet_password_label": "Parolă SurePetcare",
+    "stored_secret_placeholder": "Lasă gol pentru a-l păstra",
+    "stored_secret_remove_action": "Elimină valoarea salvată",
     "surepet_password_placeholder": "Parola din aplicație",
     "surepet_password_required": "Parola este obligatorie",
     "pet_linking_title": "Asociază animalele",

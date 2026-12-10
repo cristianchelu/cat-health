@@ -94,6 +94,7 @@ describe('account config registry', () => {
         url: 'mqtt://broker.local:1883',
         username: 'hub',
         password: ' keep me ',
+        client_key: null,
       },
     );
     assert.deepEqual(
@@ -119,7 +120,7 @@ describe('account config registry', () => {
         client_key: 'KEY',
         allow_untrusted_certs: true,
       }),
-      { url: 'mqtt://broker.local' },
+      { url: 'mqtt://broker.local', client_key: null },
     );
   });
 

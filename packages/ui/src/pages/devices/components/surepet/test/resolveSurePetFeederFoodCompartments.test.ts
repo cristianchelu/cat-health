@@ -15,6 +15,7 @@ function feeder(state: unknown): GetDeviceResponseDTO {
     name: 'Kitchen feeder',
     type: 'feeder',
     config: null,
+    stored_secrets: [],
     enabled: true,
     account_enabled: true,
     account_health_state: null,

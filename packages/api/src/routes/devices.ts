@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   type FastifyPluginAsyncTypebox,
   type Static,
@@ -43,6 +44,11 @@ import type {
   GetDeviceResponseDTO,
   ProviderAccountDTO,
 } from 'shared';
+import {
+  keepStoredSecrets,
+  withoutRemovedSecrets,
+  redactConfig,
+} from '../services/devices/secretConfig.ts';
 import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitterboxVisits.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
@@ -62,6 +68,16 @@ import {
   Http409ConflictSchema,
   Http503ServiceUnavailableSchema,
 } from './httpErrorSchemas.ts';
+
+function accountNotFound(
+  accountId: number,
+): Static<typeof Http404NotFoundSchema> {
+  return {
+    statusCode: 404,
+    error: 'Not Found',
+    message: `Account ${accountId} not found`,
+  };
+}
 
 const NOT_A_PUBLISHING_ACCOUNT: Static<typeof Http404NotFoundSchema> = {
   statusCode: 404,
@@ -254,6 +270,8 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     device: DeviceWithProvider,
     { includeState = true }: { includeState?: boolean } = {},
   ): Promise<GetDeviceResponseDTO> => {
+    const config = parseJsonValue(device.config);
+    const redacted = redactConfig(config);
     const mapped: GetDeviceResponseDTO = {
       id: device.id,
       provider_account_id: device.provider_account_id,
@@ -261,7 +279,8 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       external_id: device.external_id,
       name: device.name,
       type: device.type,
-      config: parseJsonValue(device.config),
+      config: redacted.config,
+      stored_secrets: redacted.storedSecrets,
       enabled: Boolean(device.enabled),
       account_enabled: Boolean(device.account_enabled),
       account_health_state:
@@ -294,7 +313,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       getController: () =>
         integrationManager.instantiateDeviceController({
           ...device,
-          config: asConfigRecord(mapped.config),
+          config: asConfigRecord(config),
         }),
       now: Date.now(),
       readController: readStateAndControls,
@@ -391,17 +410,23 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     return attachLitterboxDeposits(db, devices.filter(isDeviceReachable));
   }
 
-  const mapAccount = (account: ProviderAccount): ProviderAccountDTO => ({
-    id: account.id,
-    provider: account.provider,
-    name: account.name,
-    enabled: Boolean(account.enabled),
-    internal: Boolean(account.internal),
-    created_at: new Date(account.created_at).toISOString(),
-    updated_at: new Date(account.updated_at).toISOString(),
-    config: parseJsonValue(account.config),
-    health: integrationManager.getAccountHealth(account.id),
-  });
+  const mapAccount = (account: ProviderAccount): ProviderAccountDTO => {
+    const { config, storedSecrets } = redactConfig(
+      parseJsonValue(account.config),
+    );
+    return {
+      id: account.id,
+      provider: account.provider,
+      name: account.name,
+      enabled: Boolean(account.enabled),
+      internal: Boolean(account.internal),
+      created_at: new Date(account.created_at).toISOString(),
+      updated_at: new Date(account.updated_at).toISOString(),
+      config,
+      stored_secrets: storedSecrets,
+      health: integrationManager.getAccountHealth(account.id),
+    };
+  };
 
   // --- Providers ---
 
@@ -451,7 +476,13 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const { provider, name, config } = request.body;
+      const { provider, name } = request.body;
+      const config = withoutRemovedSecrets(
+        integrationManager.normalizeAccountConfig(
+          provider,
+          request.body.config,
+        ),
+      );
 
       if (!integrationManager.validateAccountConfig(provider, config)) {
         return reply.code(400).send({
@@ -507,11 +538,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .executeTakeFirst();
       if (!account) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: `Account ${id} not found`,
-        });
+        return reply.code(404).send(accountNotFound(id));
       }
       return mapAccount(account);
     },
@@ -540,11 +567,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .executeTakeFirst();
       if (!existing) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: `Account ${id} not found`,
-        });
+        return reply.code(404).send(accountNotFound(id));
       }
 
       const updateData: Record<string, unknown> = {
@@ -555,10 +578,18 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         updateData.enabled = updates.enabled ? 1 : 0;
 
       if (updates.config !== undefined) {
+        const previousConfig = parseJsonValue(existing.config);
+        const nextConfig = keepStoredSecrets(
+          integrationManager.normalizeAccountConfig(
+            existing.provider,
+            updates.config,
+          ),
+          previousConfig,
+        );
         if (
           !integrationManager.validateAccountConfig(
             existing.provider,
-            updates.config,
+            nextConfig,
           )
         ) {
           return reply.code(400).send({
@@ -573,10 +604,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         const rejection = await integrationManager.validateAccountConfigChange(
           id,
           existing.provider,
-          {
-            previousConfig: parseJsonValue(existing.config),
-            nextConfig: updates.config,
-          },
+          { previousConfig, nextConfig },
         );
         if (rejection) {
           return reply.code(400).send({
@@ -589,20 +617,20 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         try {
           await integrationManager.probeAccountConfig(
             existing.provider,
-            updates.config,
+            nextConfig,
           );
         } catch (error) {
           return invalidConfigReply(reply, error);
         }
 
-        updateData.config = updates.config;
+        updateData.config = nextConfig;
         // Config is user-owned and replaced wholesale; runtime state derived
         // from it may no longer apply, so let the provider decide what survives.
         updateData.runtime_state = integrationManager.reconcileRuntimeState(
           existing.provider,
           {
-            previousConfig: parseJsonValue(existing.config),
-            nextConfig: updates.config,
+            previousConfig,
+            nextConfig,
             runtimeState: parseJsonValue(existing.runtime_state),
           },
         );
@@ -615,11 +643,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .returningAll()
         .executeTakeFirst();
       if (!result) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: `Account ${id} not found`,
-        });
+        return reply.code(404).send(accountNotFound(id));
       }
       await integrationManager.initializeAccount(id);
       return mapAccount(result);
@@ -647,11 +671,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .executeTakeFirst();
       if (!account) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: `Account ${id} not found`,
-        });
+        return reply.code(404).send(accountNotFound(id));
       }
       if (!account.enabled) {
         return reply.code(400).send({
@@ -842,12 +862,30 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         response: {
           '200': GetDeviceResponseSchema,
           '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
     async (request, reply) => {
-      const { name, type, provider_account_id, external_id, config } =
-        request.body;
+      const { name, type, provider_account_id, external_id } = request.body;
+      const account = await db
+        .selectFrom('provider_account')
+        .select(['provider', 'enabled'])
+        .where('id', '=', provider_account_id)
+        .executeTakeFirst();
+      if (!account) {
+        return reply.code(404).send(accountNotFound(provider_account_id));
+      }
+
+      let config: Record<string, unknown> | undefined;
+      if (request.body.config !== undefined) {
+        config = withoutRemovedSecrets(
+          integrationManager.normalizeDeviceConfig(account.provider, {
+            type,
+            config: request.body.config,
+          }),
+        );
+      }
 
       const manager = integrationManager.getAccountManager(provider_account_id);
       try {
@@ -871,12 +909,6 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .returningAll()
         .executeTakeFirstOrThrow();
 
-      const account = await db
-        .selectFrom('provider_account')
-        .select(['provider', 'enabled'])
-        .where('id', '=', provider_account_id)
-        .executeTakeFirstOrThrow();
-
       const mapped = await mapDevice({
         ...result,
         provider: account.provider,
@@ -886,7 +918,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (manager?.onDeviceRegistered) {
         await manager.onDeviceRegistered({
           ...result,
-          config: asConfigRecord(mapped.config),
+          config: asConfigRecord(parseJsonValue(result.config)),
         });
       }
 
@@ -1052,10 +1084,18 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (updates.config !== undefined) {
         const existing = await db
           .selectFrom('device')
-          .select('config')
-          .select('type')
-          .select('provider_account_id')
-          .where('id', '=', id)
+          .innerJoin(
+            'provider_account',
+            'device.provider_account_id',
+            'provider_account.id',
+          )
+          .select([
+            'device.config',
+            'device.type',
+            'device.provider_account_id',
+            'provider_account.provider',
+          ])
+          .where('device.id', '=', id)
           .executeTakeFirst();
         if (!existing) {
           return reply.code(404).send({
@@ -1065,8 +1105,14 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           });
         }
         const previousConfig = parseJsonValue(existing.config);
-        const nextConfig = updates.config;
-        if (JSON.stringify(previousConfig) !== JSON.stringify(nextConfig)) {
+        const nextConfig = keepStoredSecrets(
+          integrationManager.normalizeDeviceConfig(existing.provider, {
+            type: existing.type,
+            config: updates.config,
+          }),
+          previousConfig,
+        );
+        if (!isDeepStrictEqual(previousConfig, nextConfig)) {
           try {
             await assertValidDeviceConfig(
               existing.provider_account_id,

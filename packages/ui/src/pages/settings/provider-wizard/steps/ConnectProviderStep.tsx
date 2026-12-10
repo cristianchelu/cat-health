@@ -110,6 +110,7 @@ export const ConnectProviderStep: React.FC<ConnectProviderStepProps> = ({
               control={control}
               resetField={resetField}
               mode="connect"
+              storedSecrets={[]}
               onConnectProvider={onConnectProvider}
               onBlockedChange={setBlocked}
             />

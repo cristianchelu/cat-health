@@ -24,7 +24,7 @@ The Fastify API does not implement authentication or authorization. Any client t
 
 ### Credentials in the database
 
-Integration credentials (SurePet email/password/token, inference API keys, ESPHome encryption keys, camera SSH passwords or key paths) are persisted in the local SQLite database. Account GET endpoints return stored configuration to the UI.
+Integration credentials (SurePet email/password/token, inference API keys, ESPHome encryption keys, camera SSH passwords or key paths) are persisted in the local SQLite database. The API never returns them: account and device responses list which secrets are stored (`stored_secrets`) and drop credentials written into URLs, and an edit that leaves a secret blank keeps the stored value. Anyone who can reach the API can still replace them.
 
 Treat the host running this application like any other secrets-bearing service on your network: firewall it, do not port-forward it without additional protection, and restrict filesystem access to the database file.
 

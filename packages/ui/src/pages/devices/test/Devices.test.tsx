@@ -28,6 +28,7 @@ function device(overrides: Partial<DeviceListItemDTO>): DeviceListItemDTO {
     name: 'Hall litterbox',
     type: 'litterbox',
     config: null,
+    stored_secrets: [],
     enabled: true,
     account_enabled: true,
     account_health_state: null,
