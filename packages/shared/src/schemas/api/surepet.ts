@@ -15,6 +15,25 @@ export const ProductId = {
 
 export type ProductIdValue = (typeof ProductId)[keyof typeof ProductId];
 
+/**
+ * py-surepetcare `BowlType`, the feeder's bowl layout. Their own app only knows
+ * `Single = 1` and `Half = 4`; `NOT_DETERMINED` is py-surepetcare's and has
+ * never been observed on the wire here.
+ */
+export const SurePetBowlType = {
+  LARGE: 1,
+  TWO_SMALL: 4,
+  NOT_DETERMINED: 5,
+} as const;
+
+/** py-surepetcare `FoodType`, what a feeder bowl is set to hold. */
+export const SurePetFoodType = {
+  NOT_SET: 0,
+  WET: 1,
+  DRY: 2,
+  BOTH: 3,
+} as const;
+
 export const SurePetSyncConfigSchema = Type.Object({
   last_timeline_since_id: Type.Optional(Type.Number()),
   /** One-time full timeline parse after feeder payload shape support (type 22 weights). */

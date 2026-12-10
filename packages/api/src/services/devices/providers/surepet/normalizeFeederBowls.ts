@@ -1,5 +1,10 @@
-import type { SurePetBowlSetting, SurePetBowlStatus } from 'shared';
-import { BowlPosition, BowlType, FoodType } from './constants.ts';
+import {
+  SurePetBowlType,
+  SurePetFoodType,
+  type SurePetBowlSetting,
+  type SurePetBowlStatus,
+} from 'shared';
+import { BowlPosition } from './constants.ts';
 import type { SurePetCloudDevice } from './types.ts';
 
 /** py-surepetcare `BowlTypeOptions` name → (bowl type, food types per slot). */
@@ -8,27 +13,35 @@ const BOWL_TYPE_OPTIONS: Array<{
   bowlType: number;
   foodTypes: number[];
 }> = [
-  { name: 'LARGE_WET', bowlType: BowlType.LARGE, foodTypes: [FoodType.WET] },
-  { name: 'LARGE_DRY', bowlType: BowlType.LARGE, foodTypes: [FoodType.DRY] },
+  {
+    name: 'LARGE_WET',
+    bowlType: SurePetBowlType.LARGE,
+    foodTypes: [SurePetFoodType.WET],
+  },
+  {
+    name: 'LARGE_DRY',
+    bowlType: SurePetBowlType.LARGE,
+    foodTypes: [SurePetFoodType.DRY],
+  },
   {
     name: 'TWO_SMALL_WET_WET',
-    bowlType: BowlType.TWO_SMALL,
-    foodTypes: [FoodType.WET, FoodType.WET],
+    bowlType: SurePetBowlType.TWO_SMALL,
+    foodTypes: [SurePetFoodType.WET, SurePetFoodType.WET],
   },
   {
     name: 'TWO_SMALL_WET_DRY',
-    bowlType: BowlType.TWO_SMALL,
-    foodTypes: [FoodType.WET, FoodType.DRY],
+    bowlType: SurePetBowlType.TWO_SMALL,
+    foodTypes: [SurePetFoodType.WET, SurePetFoodType.DRY],
   },
   {
     name: 'TWO_SMALL_DRY_WET',
-    bowlType: BowlType.TWO_SMALL,
-    foodTypes: [FoodType.DRY, FoodType.WET],
+    bowlType: SurePetBowlType.TWO_SMALL,
+    foodTypes: [SurePetFoodType.DRY, SurePetFoodType.WET],
   },
   {
     name: 'TWO_SMALL_DRY_DRY',
-    bowlType: BowlType.TWO_SMALL,
-    foodTypes: [FoodType.DRY, FoodType.DRY],
+    bowlType: SurePetBowlType.TWO_SMALL,
+    foodTypes: [SurePetFoodType.DRY, SurePetFoodType.DRY],
   },
 ];
 
@@ -79,7 +92,7 @@ export function normalizeFeederBowls(
 
   let bowlStatus: SurePetBowlStatus[];
 
-  if (bowlType === BowlType.LARGE && rawStatus.length > 0) {
+  if (bowlType === SurePetBowlType.LARGE && rawStatus.length > 0) {
     const first = rawStatus[0];
     bowlStatus = [
       {

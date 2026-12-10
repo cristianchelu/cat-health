@@ -1,4 +1,4 @@
-import { isRecord } from 'shared';
+import { isRecord, SurePetFoodType } from 'shared';
 import { createHash } from 'node:crypto';
 import type { EventCauseDTO, SurePetAccountConfig } from 'shared';
 import { getLinkRemotePetId, getLinkTagId } from './petLinkResolvers.ts';
@@ -7,7 +7,6 @@ import type {
   NormalizedServedDatapoint,
 } from './types.ts';
 import {
-  FoodType,
   SubstanceType,
   TimelineEventType,
   WeightContext,
@@ -470,8 +469,8 @@ export function resolveLocalPetId(
 export function foodTypeFromId(
   foodTypeId: number | undefined,
 ): 'dry' | 'wet' | 'unknown' {
-  if (foodTypeId === FoodType.WET) return 'wet';
-  if (foodTypeId === FoodType.DRY) return 'dry';
+  if (foodTypeId === SurePetFoodType.WET) return 'wet';
+  if (foodTypeId === SurePetFoodType.DRY) return 'dry';
   return 'unknown';
 }
 

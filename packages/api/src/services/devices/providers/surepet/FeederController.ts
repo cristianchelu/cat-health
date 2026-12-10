@@ -2,12 +2,13 @@ import {
   DEVICE_SIGNAL_KEYS,
   requireWithSchema,
   SurePetFeederConfigSchema,
+  SurePetFoodType,
   type DeviceSignal,
   type DeviceStatus,
   type SignalSplitCell,
   type SureFeederState,
+  type SurePetFeederConfig,
 } from 'shared';
-import type { SurePetFeederConfig } from 'shared';
 import type { DeviceController, Device, ProviderDeps } from '../../types.ts';
 import type { ControlSurface } from '../../control/types.ts';
 import type {
@@ -20,11 +21,7 @@ import {
   type SurePetControlWriter,
 } from './feederControls.ts';
 import { computeFillPercentages } from './mapFeedingEvent.ts';
-import {
-  computeBatteryPercent,
-  FoodType,
-  SUREPET_RSSI_LADDER,
-} from './constants.ts';
+import { computeBatteryPercent, SUREPET_RSSI_LADDER } from './constants.ts';
 import { normalizeFeederBowls } from './normalizeFeederBowls.ts';
 import {
   batterySignal,
@@ -193,9 +190,9 @@ export class FeederController implements DeviceController {
     const index = Number.parseInt(bowlKey, 10);
     const foodType = this.feederState.bowl_settings?.[index]?.food_type;
     const labelKey =
-      foodType === FoodType.WET
+      foodType === SurePetFoodType.WET
         ? 'devices.signals.values.food_wet'
-        : foodType === FoodType.DRY
+        : foodType === SurePetFoodType.DRY
           ? 'devices.signals.values.food_dry'
           : 'devices.signals.values.bowl';
 

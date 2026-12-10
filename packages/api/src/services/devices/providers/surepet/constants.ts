@@ -142,30 +142,11 @@ export const SubstanceType = {
 export type SubstanceTypeId =
   (typeof SubstanceType)[keyof typeof SubstanceType];
 
-/**
- * py-surepetcare `BowlType` — feeder bowl layout. Their own app only knows
- * `Single = 1` and `Half = 4`; `NOT_DETERMINED` is py-surepetcare's and has
- * never been observed on the wire here.
- */
-export const BowlType = {
-  LARGE: 1,
-  TWO_SMALL: 4,
-  NOT_DETERMINED: 5,
-} as const;
-
 /** py-surepetcare `BowlPosition`. */
 export const BowlPosition = {
   ONE: 0,
   TWO: 1,
   BOTH: 2,
-} as const;
-
-/** py-surepetcare `FoodType` for bowl settings. */
-export const FoodType = {
-  NOT_SET: 0,
-  WET: 1,
-  DRY: 2,
-  BOTH: 3,
 } as const;
 
 /** py-surepetcare `FeederTrainingMode`. */

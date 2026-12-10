@@ -1,5 +1,4 @@
-import { isRecord } from 'shared';
-import { BowlType } from './constants.ts';
+import { isRecord, SurePetBowlType } from 'shared';
 
 function getNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value)
@@ -22,7 +21,7 @@ export function resolveSurePetFoodCompartmentId(
   bowlIndex: number | undefined,
 ): string {
   const bowlType = getBowlType(control);
-  if (bowlType === BowlType.TWO_SMALL && bowlIndex != null) {
+  if (bowlType === SurePetBowlType.TWO_SMALL && bowlIndex != null) {
     return String(bowlIndex);
   }
   return 'default';
@@ -31,5 +30,5 @@ export function resolveSurePetFoodCompartmentId(
 export function shouldIncludeBowlIndexOnProviderData(
   control: unknown,
 ): boolean {
-  return getBowlType(control) === BowlType.TWO_SMALL;
+  return getBowlType(control) === SurePetBowlType.TWO_SMALL;
 }

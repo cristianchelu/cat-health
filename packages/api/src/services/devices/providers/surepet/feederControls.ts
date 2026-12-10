@@ -1,6 +1,8 @@
 import {
   isRecord,
   KNOWN_ACTIONS,
+  SurePetBowlType,
+  SurePetFoodType,
   parseFeederFoodCompartments,
   type ActionDescriptor,
   type FeederFoodCompartmentsDTO,
@@ -25,11 +27,9 @@ import type {
   Settlement,
 } from '../../control/types.ts';
 import {
-  BowlType,
   CloseDelay,
   ControlRequestStatus,
   FeederTareType,
-  FoodType,
   SUREPET_CONTROL_POLL_INTERVAL_MS,
   SUREPET_CONTROL_TIMEOUT_MS,
   SUREPET_LEARN_TIMEOUT_MS,
@@ -151,18 +151,22 @@ const MIN_PORTION_G = 10;
  * each and the compartment ids feeding events are attributed under.
  */
 const BOWL_LAYOUTS = {
-  single: { type: BowlType.LARGE, maxPortionG: 250, compartments: ['default'] },
+  single: {
+    type: SurePetBowlType.LARGE,
+    maxPortionG: 250,
+    compartments: ['default'],
+  },
   split: {
-    type: BowlType.TWO_SMALL,
+    type: SurePetBowlType.TWO_SMALL,
     maxPortionG: 100,
     compartments: ['0', '1'],
   },
 } as const;
 
 const layoutOf = (type: number | null | undefined): Bowls['layout'] | null =>
-  type === BowlType.LARGE
+  type === SurePetBowlType.LARGE
     ? 'single'
-    : type === BowlType.TWO_SMALL
+    : type === SurePetBowlType.TWO_SMALL
       ? 'split'
       : null;
 
@@ -189,8 +193,8 @@ function parseBowls(value: unknown): Bowls | null {
 }
 
 const SUREPET_FOOD_TYPE: Partial<Record<FoodGroup, number>> = {
-  wet: FoodType.WET,
-  dry: FoodType.DRY,
+  wet: SurePetFoodType.WET,
+  dry: SurePetFoodType.DRY,
 };
 
 /** Bowl layout and contents; `writer` looks up whether a food is wet or dry. */

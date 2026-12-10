@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseFeederFoodCompartments } from 'shared';
-import { BowlType } from '../constants.ts';
+import { parseFeederFoodCompartments, SurePetBowlType } from 'shared';
 import {
   buildFeedingExternalKey,
   expandTimelineWeightRecordToDatapoints,
@@ -125,8 +124,8 @@ describe('buildFeedingExternalKey', () => {
 });
 
 describe('resolveSurePetFoodCompartmentId', () => {
-  const largeControl = { bowls: { type: BowlType.LARGE } };
-  const twoSmallControl = { bowls: { type: BowlType.TWO_SMALL } };
+  const largeControl = { bowls: { type: SurePetBowlType.LARGE } };
+  const twoSmallControl = { bowls: { type: SurePetBowlType.TWO_SMALL } };
 
   it('maps LARGE to default regardless of bowl index', () => {
     assert.equal(resolveSurePetFoodCompartmentId(largeControl, 0), 'default');

@@ -1,11 +1,20 @@
 import type { TFunction } from 'i18next';
+import { SurePetBowlType, SurePetFoodType } from 'shared';
 
+import type { CoarseFoodGroup } from '@/components/food-picker/foodGroups';
 import type { TranslationKey } from '@/lib/translationKey';
-import {
-  SUREPET_BOWL_TYPE_LARGE,
-  SUREPET_BOWL_TYPE_TWO_SMALL,
-  surePetFoodTypeHint,
-} from './surePetConstants';
+
+/**
+ * What a bowl says it holds, in this app's vocabulary. Undefined when the
+ * feeder has not been told — which is a real state, not a default to dry.
+ */
+function surePetFoodTypeHint(
+  foodType: number | undefined,
+): CoarseFoodGroup | undefined {
+  if (foodType === SurePetFoodType.WET) return 'wet';
+  if (foodType === SurePetFoodType.DRY) return 'dry';
+  return undefined;
+}
 
 const TRAINING_MODE_KEYS: Partial<Record<number, TranslationKey>> = {
   0: 'devices.feeder.training_mode_off',
@@ -43,10 +52,10 @@ export function getBowlLabel(
   bowlType: number | undefined,
   t: TFunction,
 ): string {
-  if (bowlType === SUREPET_BOWL_TYPE_LARGE) {
+  if (bowlType === SurePetBowlType.LARGE) {
     return t('devices.feeder.bowl_single');
   }
-  if (bowlType === SUREPET_BOWL_TYPE_TWO_SMALL) {
+  if (bowlType === SurePetBowlType.TWO_SMALL) {
     const position = bowl.position ?? index;
     if (position === 0) {
       return t('devices.feeder.bowl_left');
