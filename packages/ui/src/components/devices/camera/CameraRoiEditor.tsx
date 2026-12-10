@@ -1,16 +1,11 @@
 import * as React from 'react';
 import { RefreshCw, VideoOff } from 'lucide-react';
-import { gravityUpEdge } from 'shared';
+import { gravityUpEdge, type DeviceCameraCrop } from 'shared';
 import { FallbackImage } from '@/components/ui/FallbackImage';
 import './CameraMediaSurface.css';
 import './CameraRoiEditor.css';
 
-export interface CameraCropRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+export type CameraCropRect = DeviceCameraCrop;
 
 type InteractionCorner = 'nw' | 'ne' | 'sw' | 'se';
 

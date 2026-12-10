@@ -1,15 +1,10 @@
-export interface LitterboxBoutAnnotation {
-  bout_index: number;
-  t_start_s: number;
-  t_end_s: number;
-  bout_type: 'urination' | 'defecation' | 'unknown';
-}
+import type {
+  LitterboxAnnotationDTO,
+  LitterboxBoutAnnotationDTO,
+} from 'shared';
 
-export interface LitterboxAnnotation {
-  bouts: LitterboxBoutAnnotation[];
-  /** When true, omit from human-verified export / training fixtures (bad data). */
-  excluded?: boolean;
-}
+export type LitterboxBoutAnnotation = LitterboxBoutAnnotationDTO;
+export type LitterboxAnnotation = LitterboxAnnotationDTO;
 
 /** Persisted annotation workspace data on a litterbox event (superset of verified-only). */
 export function hasPersistedLitterboxAnnotation(data: {

@@ -52,6 +52,7 @@ export type LitterboxBoutAnnotationDTO = Static<
 
 export const LitterboxAnnotationSchema = Type.Object({
   bouts: Type.Array(LitterboxBoutAnnotationSchema),
+  /** When true, omit from human-verified export / training fixtures (bad data). */
   excluded: Type.Optional(Type.Boolean()),
 });
 export type LitterboxAnnotationDTO = Static<typeof LitterboxAnnotationSchema>;
