@@ -18,6 +18,17 @@ import { HEALTHY_WEIGHT_GRAMS, UTI_ACUTE_WEIGHT_GRAMS } from './metrics.ts';
 import { seedPetAvatars } from './avatars.ts';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
 
+/** A row the seed inserted under `key`; a scenario naming one it did not insert is a bug in the scenario. */
+function seeded<K, V>(byKey: ReadonlyMap<K, V>, key: K): V {
+  const value = byKey.get(key);
+  if (value === undefined) {
+    throw new Error(
+      `Seed scenario names ${String(key)}, which it never inserted`,
+    );
+  }
+  return value;
+}
+
 export interface SeedResult {
   pets: Array<{ key: string; id: number; name: string }>;
   devices: Array<{ key: string; id: number; name: string }>;
@@ -145,9 +156,9 @@ export async function runSeedDemo(
   const avatarCount = await seedPetAvatars(db, scenario.pets, petIds);
   const deviceIds = await insertDevices(db, scenario, foodsByKey);
 
-  const litterboxId = deviceIds.get('litterbox')!;
-  const fountainId = deviceIds.get('fountain')!;
-  const feederId = deviceIds.get('feeder')!;
+  const litterboxId = seeded(deviceIds, 'litterbox');
+  const fountainId = seeded(deviceIds, 'fountain');
+  const feederId = seeded(deviceIds, 'feeder');
 
   const eventCounts: Record<string, number> = {
     weight_measurement: 0,
@@ -168,7 +179,7 @@ export async function runSeedDemo(
   for (const checkIn of scenario.weightCheckIns.filter(
     (w) => w.dayIndex === 0,
   )) {
-    const petId = petIds.get(checkIn.petKey)!;
+    const petId = seeded(petIds, checkIn.petKey);
     await db
       .insertInto('event')
       .values({
@@ -185,7 +196,7 @@ export async function runSeedDemo(
   }
 
   for (const visit of scenario.visits) {
-    const petId = petIds.get(visit.petKey)!;
+    const petId = seeded(petIds, visit.petKey);
     const dayStart = scenario.dayStarts[visit.dayIndex];
     const timestamp = ts(dayStart, visit.hour, visit.minute);
     const catWeight = catWeightForVisit(
@@ -240,7 +251,7 @@ export async function runSeedDemo(
 
   // Daily weigh-ins after day 0.
   for (const checkIn of scenario.weightCheckIns.filter((w) => w.dayIndex > 0)) {
-    const petId = petIds.get(checkIn.petKey)!;
+    const petId = seeded(petIds, checkIn.petKey);
     const dayStart = scenario.dayStarts[checkIn.dayIndex];
     await db
       .insertInto('event')
@@ -275,8 +286,8 @@ export async function runSeedDemo(
   }
 
   for (const meal of scenario.meals) {
-    const petId = petIds.get(meal.petKey)!;
-    const food = foodsByKey.get(meal.foodKey)!;
+    const petId = seeded(petIds, meal.petKey);
+    const food = seeded(foodsByKey, meal.foodKey);
     const dayStart = scenario.dayStarts[meal.dayIndex];
     const timestamp = ts(dayStart, meal.hour, meal.minute);
 
@@ -336,7 +347,7 @@ export async function runSeedDemo(
   }
 
   for (const sip of scenario.fountainSips) {
-    const petId = petIds.get(sip.petKey)!;
+    const petId = seeded(petIds, sip.petKey);
     const dayStart = scenario.dayStarts[sip.dayIndex];
     await db
       .insertInto('event')
@@ -361,17 +372,17 @@ export async function runSeedDemo(
   return {
     pets: scenario.pets.map((pet) => ({
       key: pet.key,
-      id: petIds.get(pet.key)!,
+      id: seeded(petIds, pet.key),
       name: pet.name,
     })),
     devices: scenario.devices.map((device) => ({
       key: device.key,
-      id: deviceIds.get(device.key)!,
+      id: seeded(deviceIds, device.key),
       name: device.name,
     })),
     foods: scenario.foods.map((food) => ({
       key: food.key,
-      id: foodsByKey.get(food.key)!.id,
+      id: seeded(foodsByKey, food.key).id,
       name: food.name,
     })),
     eventCounts,

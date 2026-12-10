@@ -1,4 +1,4 @@
-import type { ProviderCapabilities } from 'shared';
+import { isRecord, type ProviderCapabilities } from 'shared';
 import type {
   DeviceProvider,
   ProviderAccount,
@@ -25,16 +25,12 @@ export class InferenceProvider implements DeviceProvider {
   }
 
   validateAccountConfig(config: unknown): boolean {
-    if (typeof config !== 'object' || config === null) {
-      return false;
-    }
-
-    const cfg = config as Record<string, unknown>;
+    if (!isRecord(config)) return false;
     return (
-      typeof cfg.api_key === 'string' &&
-      cfg.api_key.length > 0 &&
-      typeof cfg.base_url === 'string' &&
-      cfg.base_url.length > 0
+      typeof config.api_key === 'string' &&
+      config.api_key.length > 0 &&
+      typeof config.base_url === 'string' &&
+      config.base_url.length > 0
     );
   }
 }
