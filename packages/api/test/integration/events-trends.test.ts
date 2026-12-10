@@ -3,6 +3,12 @@ import { after, before, describe, it } from 'node:test';
 import { addMinutes, subDays } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { FastifyInstance } from 'fastify';
+import type {
+  DailyMetricTrendDayDTO,
+  LitterboxTrendsResponseDTO,
+  WaterTrendsResponseDTO,
+  WeightTrendsResponseDTO,
+} from 'shared';
 
 import {
   createTestApp,
@@ -47,11 +53,15 @@ describe('events API trends', () => {
     });
 
     assert.equal(res.statusCode, 200);
-    const days = res.json() as Array<{ date: string; amount: number }>;
-    const bucket = days.find((day) => day.amount === 42);
-
-    assert.ok(bucket);
-    assert.equal(bucket.amount, 42);
+    const today = formatInTimeZone(anchor, 'UTC', 'yyyy-MM-dd');
+    const days = res.json<WaterTrendsResponseDTO>();
+    assert.deepEqual(
+      days.map((day) => [day.date, day.amount]),
+      [
+        [formatInTimeZone(subDays(anchor, 1), 'UTC', 'yyyy-MM-dd'), 0],
+        [today, 42],
+      ],
+    );
   });
 
   it("puts each drink on the household's local day", async () => {
@@ -73,7 +83,7 @@ describe('events API trends', () => {
       url: `/api/events/water-trends/${pet.id}?days=2&timezone=${tz}`,
     });
 
-    const days = res.json<Array<{ date: string; amount: number }>>();
+    const days = res.json<WaterTrendsResponseDTO>();
     assert.deepEqual(
       days.map((day) => day.amount),
       [1, 110],
@@ -119,11 +129,7 @@ describe('events API trends', () => {
     });
 
     assert.equal(res.statusCode, 200);
-    const days = res.json() as Array<{
-      date: string;
-      amount: number;
-      tracked: boolean;
-    }>;
+    const days = res.json<WaterTrendsResponseDTO>();
     assert.equal(days.length, 2);
     assert.ok(days.every((day) => day.amount === 0));
   });
@@ -158,20 +164,7 @@ describe('events API trends', () => {
     });
 
     assert.equal(res.statusCode, 200);
-    const body = res.json() as {
-      days: Array<{
-        date: string;
-        events: Array<{
-          id?: number;
-          elimination_weight?: number;
-          human_verified?: boolean;
-          type: string;
-        }>;
-        summary?: { defecationCount: number; urinationCount: number };
-      }>;
-      lastPee: string | null;
-      lastPoop: string | null;
-    };
+    const body = res.json<LitterboxTrendsResponseDTO>();
 
     const day = body.days.find((entry) => entry.date === '2026-04-12');
     assert.ok(day);
@@ -210,22 +203,11 @@ describe('events API trends', () => {
     });
 
     assert.equal(res.statusCode, 200);
-    const body = res.json() as {
-      points: Array<{ weight: number; timestamp: string }>;
-    };
+    const body = res.json<WeightTrendsResponseDTO>();
 
     assert.equal(body.points.length, 1);
     assert.equal(body.points[0].weight, 4100);
   });
-
-  /** One day of a trend, as the API sends it. */
-  interface TrendDay {
-    date: string;
-    amount: number;
-    lowerBound: number | null;
-    upperBound: number | null;
-    averageWeight: number;
-  }
 
   /** A pet with one 50 kcal meal just now, so her food series is not empty. */
   async function fedPet(name: string): Promise<number> {
@@ -240,13 +222,16 @@ describe('events API trends', () => {
     return pet.id;
   }
 
-  async function foodTrend(petId: number, days: number): Promise<TrendDay[]> {
+  async function foodTrend(
+    petId: number,
+    days: number,
+  ): Promise<DailyMetricTrendDayDTO[]> {
     const res = await app.inject({
       method: 'GET',
       url: `/api/events/food-trends/${petId}?days=${days}&timezone=UTC`,
     });
     assert.equal(res.statusCode, 200);
-    return res.json<TrendDay[]>();
+    return res.json<DailyMetricTrendDayDTO[]>();
   }
 
   const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
@@ -278,7 +263,7 @@ describe('events API trends', () => {
       method: 'GET',
       url: `/api/events/water-trends/${pet.id}?days=1&timezone=UTC`,
     });
-    const [today] = res.json<TrendDay[]>();
+    const [today] = res.json<DailyMetricTrendDayDTO[]>();
     assert.deepEqual([today.lowerBound, today.upperBound], [92, 204]);
   });
 
