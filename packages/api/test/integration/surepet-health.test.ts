@@ -5,7 +5,10 @@ import { afterEach, describe, it, mock } from 'node:test';
 import { ProductId } from 'shared';
 
 import { SurePetAccountManager } from '../../src/services/devices/providers/surepet/SurePetAccountManager.ts';
-import { SUREPET_DEVICE_STATE_POLL_INTERVAL_MS } from '../../src/services/devices/providers/surepet/constants.ts';
+import {
+  SUREPET_DEVICE_STATE_POLL_INTERVAL_MS,
+  SUREPET_TIMELINE_POLL_INTERVAL_MS,
+} from '../../src/services/devices/providers/surepet/constants.ts';
 import { ProviderPermanentError } from '../../src/services/devices/providerFailure.ts';
 import { SurePetResponseShapeError } from '../../src/services/devices/providers/surepet/responseChecks.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
@@ -22,11 +25,17 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 
-/** What a state-poll tick leaves behind: a warning, a feeder error, or a report. */
-const STATE_POLL_OUTCOME =
-  /SurePet feeder state refresh failed|Failed to refresh SurePet feeder state/;
+/** What a failing poll or walk logs when it does not report the account. */
+const POLL_OUTCOME = new RegExp(
+  [
+    'SurePet feeder state refresh failed',
+    'Failed to refresh SurePet feeder state',
+    'SurePet timeline fetch failed',
+    'SurePet feeding timeline backfill failed',
+  ].join('|'),
+);
 
-describe('SurePet state poll as the account heartbeat', () => {
+describe('SurePet account health', () => {
   const contexts: TestDbContext[] = [];
   const managers: SurePetAccountManager[] = [];
 
@@ -40,7 +49,10 @@ describe('SurePet state poll as the account heartbeat', () => {
     }
   });
 
-  /** Starts a manager against a healthy cloud; each `tick` fires its state poll. */
+  /**
+   * Starts a manager against a healthy cloud. `tick` fires one of its poll
+   * intervals, the state poll by default; `register` hands it a second feeder.
+   */
   const start = async () => {
     const ctx = await createTestDb();
     contexts.push(ctx);
@@ -70,7 +82,7 @@ describe('SurePet state poll as the account heartbeat', () => {
     const failures: unknown[] = [];
     let outcomes = 0;
     const record = (message: unknown) => {
-      if (STATE_POLL_OUTCOME.test(String(message))) outcomes += 1;
+      if (POLL_OUTCOME.test(String(message))) outcomes += 1;
     };
     const cloud = mockSurePetCloud({ mode: 'up' });
     mock.timers.enable({ apis: ['setInterval'] });
@@ -90,13 +102,34 @@ describe('SurePet state poll as the account heartbeat', () => {
     managers.push(manager);
     await manager.initialize();
 
-    const tick = async (mode: SurePetCloudMode) => {
-      cloud.mode = mode;
-      const before = outcomes;
-      mock.timers.tick(SUREPET_DEVICE_STATE_POLL_INTERVAL_MS);
+    const untilOutcome = async (before: number) => {
       while (outcomes === before) await nextTurn();
     };
-    return { tick, failures };
+    const tick = async (
+      mode: SurePetCloudMode,
+      interval = SUREPET_DEVICE_STATE_POLL_INTERVAL_MS,
+    ) => {
+      cloud.mode = mode;
+      const before = outcomes;
+      mock.timers.tick(interval);
+      await untilOutcome(before);
+    };
+    const register = async (mode: SurePetCloudMode) => {
+      cloud.mode = mode;
+      const before = outcomes;
+      const feeder = await insertDevice(ctx.db, {
+        provider_account_id: account.id,
+        external_id: '50003',
+        type: 'feeder',
+        config: {
+          product_id: ProductId.FEEDER_CONNECT,
+          household_id: SUREPET_HOUSEHOLD_ID,
+        },
+      });
+      await manager.onDeviceRegistered(feeder);
+      await untilOutcome(before);
+    };
+    return { tick, register, failures };
   };
 
   it('does not report the account after one unreachable tick', async () => {
@@ -139,6 +172,25 @@ describe('SurePet state poll as the account heartbeat', () => {
     const { tick, failures } = await start();
 
     await tick('reshaped-feeder');
+
+    assert.equal(failures.length, 1);
+    assert.ok(failures[0] instanceof SurePetResponseShapeError);
+  });
+
+  it('reports a timeline reply of an unexpected shape from the sync', async () => {
+    const { tick, failures } = await start();
+
+    await tick('reshaped-timeline', SUREPET_TIMELINE_POLL_INTERVAL_MS);
+
+    assert.equal(failures.length, 1);
+    assert.ok(failures[0] instanceof SurePetResponseShapeError);
+  });
+
+  it('reports a timeline reply of an unexpected shape from the walk', async () => {
+    const { register, failures } = await start();
+
+    // A newly registered feeder owes the walk again; no interval fires.
+    await register('reshaped-timeline');
 
     assert.equal(failures.length, 1);
     assert.ok(failures[0] instanceof SurePetResponseShapeError);

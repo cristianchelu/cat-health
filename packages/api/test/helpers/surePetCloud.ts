@@ -21,14 +21,16 @@ export const SUREPET_HOUSEHOLD_ID = 42;
  * `up` answers every read; `down` fails at the socket; `refuses-feeder`
  * answers the household but 404s every device; `refuses-login` answers 401 to
  * everything, which is a revoked token followed by a rejected password;
- * `reshaped-feeder` renames the device detail's `product_id`.
+ * `reshaped-feeder` renames the device detail's `product_id`;
+ * `reshaped-timeline` answers the timeline with an object where its list was.
  */
 export type SurePetCloudMode =
   | 'up'
   | 'down'
   | 'refuses-feeder'
   | 'refuses-login'
-  | 'reshaped-feeder';
+  | 'reshaped-feeder'
+  | 'reshaped-timeline';
 
 export interface FakeSurePetCloud {
   mode: SurePetCloudMode;
@@ -86,6 +88,9 @@ export function mockSurePetCloud(
       return json({ data: [] });
     }
     if (url.href.startsWith(`${SUREPET_API_BASE}/timeline/household/`)) {
+      if (cloud.mode === 'reshaped-timeline') {
+        return json({ data: { entries: cloud.timeline } });
+      }
       return json({ data: timelinePage(cloud.timeline, url.searchParams) });
     }
     const device = /\/device\/(\d+)(\/tag)?$/.exec(url.pathname);
