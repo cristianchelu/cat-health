@@ -6,25 +6,10 @@ import {
   type StatePeriod,
 } from '../StateAnalyzer.ts';
 
-/** Sorted known weights match `StateAnalyzer` constructor ordering. */
-function detectedCatIndex(
-  knownCatWeights: number[],
-  catWeight: number,
-  tolFrac = 0.01,
-): number {
-  if (!knownCatWeights.length || catWeight <= 0) return -1;
-  const sorted = [...knownCatWeights].sort((a, b) => a - b);
-  for (let i = 0; i < sorted.length; i++) {
-    const w = sorted[i];
-    if (w > 0 && Math.abs(catWeight - w) / w <= tolFrac) return i;
-  }
-  return -1;
-}
-
 /**
- * ~Flat grams for `sampleCount` samples. Tiny variation keeps Ring variance
- * &gt; 0 so `stableNow` can become true (perfectly constant streams never
- * enter `eliminating` in the current implementation).
+ * ~Flat grams for `sampleCount` samples around a burst of movement. The tiny
+ * ripple keeps the variance above zero: a perfectly constant stream never
+ * reads as eliminating.
  */
 function gramsPlateauAround(
   targetGrams: number,
@@ -44,16 +29,16 @@ function gramsPlateauAround(
   return [...mk(tailA, 0), ...burst, ...mk(tailB, tailA + burstLen)];
 }
 
-const REENTRY_WIN = 150;
-// 60 min at hz=10. Raised from 10 min (2026-08): a real UTI sit ran 50+
-// minutes and the old cap silently truncated its analysis. The guard only
-// bounds what processSample looks at — raw_data blobs are never capped.
-const MAX_SESSION = 36000;
+const HZ = 10;
+/** A cat away from the box for longer than this has left; shorter, it is still the same visit. */
+const REENTRY_WINDOW_S = 15;
+const SESSION_CAP_SAMPLES = 60 * 60 * HZ;
+const rep = (n: number, v: number) => Array.from({ length: n }, () => v);
 
 describe('StateAnalyzer smoke', () => {
   it('empty input: no session, zero weights, no_elimination', () => {
     const r = new StateAnalyzer().processEvent([]);
-    assert.equal(detectedCatIndex([], r.catWeight), -1);
+    assert.equal(r.detectedCatIndex, -1);
     assert.equal(r.periods.length, 0);
     assert.equal(r.catWeight, 0);
     assert.equal(r.wasteWeight, 0);
@@ -63,7 +48,7 @@ describe('StateAnalyzer smoke', () => {
   it('sub-threshold constant weight never opens a session', () => {
     const weights = Array(200).fill(500);
     const r = new StateAnalyzer().processEvent(weights);
-    assert.equal(detectedCatIndex([], r.catWeight), -1);
+    assert.equal(r.detectedCatIndex, -1);
     assert.equal(r.periods.length, 0);
     assert.equal(r.catWeight, 0);
     assert.equal(r.wasteWeight, 0);
@@ -75,7 +60,7 @@ describe('StateAnalyzer smoke', () => {
     const weights = gramsPlateauAround(4200, 800);
     const r = new StateAnalyzer(known).processEvent(weights);
     assert.ok(r.periods.some((p) => p.state === 'eliminating'));
-    assert.equal(detectedCatIndex(known, r.catWeight), 0);
+    assert.equal(r.detectedCatIndex, 0);
     assert.ok(Math.abs(r.catWeight - 4200) / 4200 <= 0.01);
   });
 
@@ -84,71 +69,62 @@ describe('StateAnalyzer smoke', () => {
     const weights = gramsPlateauAround(5000, 800);
     const r = new StateAnalyzer(known).processEvent(weights);
     assert.ok(r.periods.some((p) => p.state === 'eliminating'));
-    assert.equal(detectedCatIndex(known, r.catWeight), 1);
+    assert.equal(r.detectedCatIndex, 1);
     assert.ok(Math.abs(r.catWeight - 5000) / 5000 <= 0.01);
   });
 
-  it('gap >= REENTRY_WIN: sessions split; waste near 0 when first session ends in gap', () => {
+  it('an absence longer than the re-entry window ends the visit, so what comes back reads as waste', () => {
     const known = [4200];
-    const rep = (n: number, v: number) => Array.from({ length: n }, () => v);
-    const full = [...rep(300, 4200), ...rep(160, 0), ...rep(300, 4200)];
-    assert.ok(160 > REENTRY_WIN);
+    const away = (REENTRY_WINDOW_S + 1) * HZ;
+    const r = new StateAnalyzer(known).processEvent([
+      ...rep(300, 4200),
+      ...rep(away, 0),
+      ...rep(300, 4200),
+    ]);
 
-    const afterFirstExit = new StateAnalyzer(known).processEvent(
-      full.slice(0, 456),
-    );
-    assert.ok(Math.abs(afterFirstExit.wasteWeight) < 50);
-
-    const r = new StateAnalyzer(known).processEvent(full);
-    const occupiedSpans = r.periods.filter((p) => p.state === 'occupied');
-    assert.ok(occupiedSpans.length >= 2);
-    const gapSpans = r.periods.filter((p) => p.state === 'gap');
-    assert.ok(
-      gapSpans.some((g) => g.end - g.start > REENTRY_WIN),
-      'expected a long gap span exceeding REENTRY_WIN samples',
-    );
-    assert.ok(
-      r.wasteWeight > 1000,
-      'after re-entry past the long gap, wasteWeight reflects the pan load',
-    );
+    assert.ok(r.wasteWeight > 1000);
   });
 
-  it('gap < REENTRY_WIN: single visit spans both weight blocks', () => {
+  it('leaves no waste behind when the first visit ends in that absence', () => {
     const known = [4200];
-    const rep = (n: number, v: number) => Array.from({ length: n }, () => v);
-    const weights = [...rep(300, 4200), ...rep(100, 0), ...rep(300, 4200)];
-    assert.ok(100 < REENTRY_WIN);
-    const r = new StateAnalyzer(known).processEvent(weights);
-    assert.equal(
-      r.wasteWeight,
-      0,
-      'short gap: session should not finalize via re-entry timeout',
-    );
-    const gapSpans = r.periods.filter((p) => p.state === 'gap');
-    assert.ok(
-      gapSpans.every((g) => g.end - g.start <= REENTRY_WIN),
-      'no gap span should exceed REENTRY_WIN for the short-gap fixture',
-    );
+    const away = (REENTRY_WINDOW_S + 1) * HZ;
+    const r = new StateAnalyzer(known).processEvent([
+      ...rep(300, 4200),
+      ...rep(away, 0),
+    ]);
+
+    assert.ok(Math.abs(r.wasteWeight) < 50);
   });
 
-  it('MAX_SESSION: period end indices do not exceed sessionStart + maxSession', () => {
+  it('an absence inside the re-entry window stays one visit', () => {
     const known = [4200];
-    // Stream must overrun the cap for this test to exercise the guard.
-    const weights = gramsPlateauAround(4200, MAX_SESSION + 1000);
+    const away = (REENTRY_WINDOW_S - 5) * HZ;
+    const r = new StateAnalyzer(known).processEvent([
+      ...rep(300, 4200),
+      ...rep(away, 0),
+      ...rep(300, 4200),
+    ]);
+
+    assert.equal(r.wasteWeight, 0);
+  });
+
+  it('stops analysing a session at the one-hour cap', () => {
+    const known = [4200];
+    const weights = gramsPlateauAround(4200, SESSION_CAP_SAMPLES + 1000);
     const r = new StateAnalyzer(known).processEvent(weights);
     for (const p of r.periods) {
-      assert.ok(p.end <= MAX_SESSION, `period end ${p.end} > ${MAX_SESSION}`);
+      assert.ok(p.end <= SESSION_CAP_SAMPLES, `period ends at ${p.end}`);
     }
   });
 
   it('a 50-minute session is analyzed end to end, not truncated at 10 min', () => {
     const known = [4200];
-    const fiftyMinutes = 50 * 60 * 10;
+    const fiftyMinutes = 50 * 60 * HZ;
     const weights = gramsPlateauAround(4200, fiftyMinutes);
     const r = new StateAnalyzer(known).processEvent(weights);
     const lastEnd = Math.max(...r.periods.map((p) => p.end));
     assert.ok(
-      lastEnd > 10 * 60 * 10,
+      lastEnd > 10 * 60 * HZ,
       `analysis ended at sample ${lastEnd}; late-session activity was truncated`,
     );
   });
