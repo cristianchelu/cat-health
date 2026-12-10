@@ -11,6 +11,7 @@ import {
   snapIntervalsToBuckets,
   type BucketResolution,
   type MonitorDeviceClass,
+  type TimeInterval,
   type TimeRange,
 } from './analyticsCoverage.ts';
 
@@ -19,17 +20,16 @@ export interface UntrackedInterval {
   end: string;
 }
 
-export async function computeUntrackedBuckets(
+/** When the pet was away or a device of the class was dark, merged into one timeline. */
+export async function loadUntrackedIntervals(
   db: Kysely<Database>,
   options: {
     petId: number;
     deviceClass: MonitorDeviceClass;
     range: TimeRange;
-    resolution: BucketResolution;
-    timezone: string;
   },
-): Promise<Set<string>> {
-  const { petId, deviceClass, range, resolution, timezone } = options;
+): Promise<TimeInterval[]> {
+  const { petId, deviceClass, range } = options;
 
   const [thresholdMinutes, deviceIds, petAway] = await Promise.all([
     getTrackingGapThresholdMinutes(db),
@@ -44,8 +44,21 @@ export async function computeUntrackedBuckets(
     thresholdMinutes,
   );
 
-  const merged = mergeUntrackedIntervals(petAway, deviceOutage);
-  return snapIntervalsToBuckets(merged, resolution, timezone);
+  return mergeUntrackedIntervals(petAway, deviceOutage);
+}
+
+export async function computeUntrackedBuckets(
+  db: Kysely<Database>,
+  options: {
+    petId: number;
+    deviceClass: MonitorDeviceClass;
+    range: TimeRange;
+    resolution: BucketResolution;
+    timezone: string;
+  },
+): Promise<Set<string>> {
+  const merged = await loadUntrackedIntervals(db, options);
+  return snapIntervalsToBuckets(merged, options.resolution, options.timezone);
 }
 
 export function bucketsToUntrackedIntervals(

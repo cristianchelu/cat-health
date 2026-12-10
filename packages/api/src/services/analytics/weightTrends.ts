@@ -3,10 +3,13 @@ import { formatInTimeZone } from 'date-fns-tz';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
-import { isBucketTracked } from './analyticsCoverage.ts';
+import {
+  isBucketTracked,
+  snapIntervalsToBuckets,
+} from './analyticsCoverage.ts';
 import {
   bucketsToUntrackedIntervals,
-  computeUntrackedBuckets,
+  loadUntrackedIntervals,
   type UntrackedInterval,
 } from './trendCoverage.ts';
 
@@ -48,24 +51,24 @@ export async function loadWeightTrends(
     query = query.where('timestamp', '>=', rangeStart);
   }
 
-  const [weightEvents, untrackedDayBuckets, untrackedHourBuckets] =
-    await Promise.all([
-      query.execute(),
-      computeUntrackedBuckets(db, {
-        petId,
-        deviceClass: 'litterbox',
-        range: { start: rangeStart, end: rangeEnd },
-        resolution: 'day',
-        timezone,
-      }),
-      computeUntrackedBuckets(db, {
-        petId,
-        deviceClass: 'litterbox',
-        range: { start: rangeStart, end: rangeEnd },
-        resolution: 'hour',
-        timezone,
-      }),
-    ]);
+  const [weightEvents, untracked] = await Promise.all([
+    query.execute(),
+    loadUntrackedIntervals(db, {
+      petId,
+      deviceClass: 'litterbox',
+      range: { start: rangeStart, end: rangeEnd },
+    }),
+  ]);
+  const untrackedDayBuckets = snapIntervalsToBuckets(
+    untracked,
+    'day',
+    timezone,
+  );
+  const untrackedHourBuckets = snapIntervalsToBuckets(
+    untracked,
+    'hour',
+    timezone,
+  );
 
   const todayKey = formatInTimeZone(rangeEnd, timezone, 'yyyy-MM-dd');
 
