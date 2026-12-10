@@ -67,7 +67,7 @@
     justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
   }
 
   label {

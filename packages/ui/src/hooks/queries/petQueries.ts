@@ -46,7 +46,6 @@ export function usePets() {
   });
 }
 
-// TODO: create the darned api route
 export function usePet(petId: number, enabled: boolean) {
   return useQuery({
     queryKey: ['pet', petId],

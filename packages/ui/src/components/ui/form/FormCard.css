@@ -35,7 +35,7 @@
     }
 
     p {
-      margin: 3px 0 0;
+      margin: var(--space-2xs) 0 0;
       font-size: var(--text-sm);
       color: var(--color-text-light);
       overflow: hidden;

@@ -89,8 +89,6 @@ export function invalidateQueriesAfterEventPatch(
  * PATCH an event and invalidate the same queries as {@link useUpdateEvent}, without using
  * `useMutation`. `useMutation` subscribes via `useSyncExternalStore` and forces a re-render on
  * every mutation state transition — bad for interaction-heavy UIs (e.g. annotation chart drags).
- *
- * TODO: Drag jank may persist — see TODO on `AnnotationWorkspace` chart column.
  */
 export function usePatchEvent() {
   const queryClient = useQueryClient();

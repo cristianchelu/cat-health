@@ -5,7 +5,7 @@
 
   .section-title {
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: var(--font-semibold);
     color: var(--color-text);
     margin: 0;
   }
@@ -50,7 +50,7 @@
   }
 
   .cloud-pet-name {
-    font-weight: 500;
+    font-weight: var(--font-medium);
     color: var(--color-text);
     margin-bottom: var(--space-xs);
   }

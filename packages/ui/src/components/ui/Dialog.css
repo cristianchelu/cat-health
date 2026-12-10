@@ -60,7 +60,7 @@
     transition: opacity var(--transition-fast);
 
     color: var(--color-text);
-    padding: 4px;
+    padding: var(--space-2xs);
     border-radius: 50%;
     top: var(--space-sm);
     right: var(--space-sm);
