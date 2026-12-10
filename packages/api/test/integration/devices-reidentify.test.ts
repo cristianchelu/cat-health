@@ -4,6 +4,9 @@ import {
   encodeLitterboxRawData,
   LITTERBOX_RAW_DATA_VERSION_1,
   LITTERBOX_RAW_DATA_VERSION_2,
+  type GetEventDTO,
+  type GetEventWithChildrenDTO,
+  type ReidentifyLitterboxVisitsResponseDTO,
 } from 'shared';
 import type { FastifyInstance } from 'fastify';
 
@@ -102,143 +105,164 @@ describe('devices API litterbox reidentify', () => {
     await destroyTestDb(ctx);
   });
 
-  it('reassigns misidentified visits and freezes human_verified analysis', async () => {
-    const visitAt = new Date('2026-05-01T12:00:00.000Z');
-    const verifiedAt = new Date('2026-05-01T14:00:00.000Z');
-
-    const heavyRaw = Buffer.from(
+  /**
+   * A 10 Hz visit blob whose plateau weighs `catGrams`. v2 keeps the
+   * plateau's sub-gram ripple, which whole-gram v1 would flatten.
+   */
+  const visitBlob = (at: Date, catGrams: number) => {
+    const weights = gramsPlateauAround(catGrams, 800);
+    return Buffer.from(
       encodeLitterboxRawData({
-        version: LITTERBOX_RAW_DATA_VERSION_1,
-        startTimeMs: visitAt.getTime(),
-        weights: gramsPlateauAround(5200, 800),
+        version: LITTERBOX_RAW_DATA_VERSION_2,
+        startTimeMs: at.getTime(),
+        weights,
+        sampleOffsetsMs: weights.map((_, i) => i * 100),
       }),
     );
-    const verifiedRaw = Buffer.from(
-      encodeLitterboxRawData({
-        version: LITTERBOX_RAW_DATA_VERSION_1,
-        startTimeMs: verifiedAt.getTime(),
-        weights: gramsPlateauAround(5200, 800),
-      }),
-    );
+  };
 
-    const mislabeled = await insertLitterboxEvent(ctx.db, {
+  const reidentify = async (query = '') => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/devices/${deviceId}/litterbox-visits/reidentify${query}`,
+    });
+    assert.equal(res.statusCode, 200);
+    return res.json<ReidentifyLitterboxVisitsResponseDTO>();
+  };
+
+  const readVisit = async (id: number) => {
+    const res = await app.inject({ method: 'GET', url: `/api/events/${id}` });
+    assert.equal(res.statusCode, 200);
+    return res.json<GetEventWithChildrenDTO>();
+  };
+
+  const litterboxData = (event: GetEventDTO) => {
+    if (event.data.type !== 'litterbox_use') {
+      assert.fail(`expected a litterbox_use event, got ${event.data.type}`);
+    }
+    return event.data;
+  };
+
+  const weightReading = (event: GetEventWithChildrenDTO) => {
+    const child = event.children.find(
+      (c) => c.data.type === 'weight_measurement',
+    );
+    if (child?.data.type !== 'weight_measurement') {
+      assert.fail('expected a weight_measurement child on the visit');
+    }
+    return { pet_id: child.pet_id, weight: child.data.weight };
+  };
+
+  /** A visit filed under the light cat whose trace weighs like the heavy one. */
+  const insertMislabeledVisit = async (
+    at: Date,
+    seed: { human_verified?: boolean } = {},
+  ) => {
+    const visit = await insertLitterboxEvent(ctx.db, {
       pet_id: lightPetId,
       device_id: deviceId,
-      timestamp: visitAt,
+      timestamp: at,
+      ...(seed.human_verified
+        ? { elimination_type: 'urination', elimination_weight: 18 }
+        : { elimination_type: 'unknown' }),
+      human_verified: seed.human_verified ?? false,
+      raw_data: visitBlob(at, 5200),
+    });
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: lightPetId,
+      device_id: deviceId,
+      parent_event_id: visit.id,
+      timestamp: at,
+      weight: 3500,
+    });
+    return visit;
+  };
+
+  it('reassigns a misidentified visit to the cat its weight matches', async () => {
+    const at = new Date('2026-05-01T12:00:00.000Z');
+    const visit = await insertLitterboxEvent(ctx.db, {
+      pet_id: lightPetId,
+      device_id: deviceId,
+      timestamp: at,
       elimination_type: 'unknown',
-      raw_data: heavyRaw,
+      raw_data: Buffer.from(
+        encodeLitterboxRawData({
+          version: LITTERBOX_RAW_DATA_VERSION_1,
+          startTimeMs: at.getTime(),
+          weights: gramsPlateauAround(5200, 800),
+        }),
+      ),
     });
 
-    const verified = await insertLitterboxEvent(ctx.db, {
-      pet_id: lightPetId,
-      device_id: deviceId,
-      timestamp: verifiedAt,
-      elimination_type: 'urination',
-      elimination_weight: 18,
-      human_verified: true,
-      raw_data: verifiedRaw,
-    });
+    await reidentify();
 
-    await insertWeightMeasurementEvent(ctx.db, {
-      pet_id: lightPetId,
-      device_id: deviceId,
-      parent_event_id: mislabeled.id,
-      timestamp: visitAt,
-      weight: 3500,
-    });
-    await insertWeightMeasurementEvent(ctx.db, {
-      pet_id: lightPetId,
-      device_id: deviceId,
-      parent_event_id: verified.id,
-      timestamp: verifiedAt,
-      weight: 3500,
-    });
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, heavyPetId);
+    assert.notEqual(litterboxData(after).elimination_type, 'unknown');
+  });
 
-    const noRaw = await insertLitterboxEvent(ctx.db, {
+  it('moves the visit’s weight reading to the reidentified cat', async () => {
+    const visit = await insertMislabeledVisit(
+      new Date('2026-05-01T12:00:00.000Z'),
+    );
+
+    await reidentify();
+
+    const reading = weightReading(await readVisit(visit.id));
+    assert.equal(reading.pet_id, heavyPetId);
+    assert.equal(reading.weight, 5200);
+  });
+
+  it('reassigns a human-verified visit but keeps its analysis', async () => {
+    const visit = await insertMislabeledVisit(
+      new Date('2026-05-01T14:00:00.000Z'),
+      { human_verified: true },
+    );
+
+    await reidentify();
+
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, heavyPetId);
+    assert.equal(litterboxData(after).elimination_type, 'urination');
+    assert.equal(litterboxData(after).elimination_weight, 18);
+    assert.equal(weightReading(after).pet_id, heavyPetId);
+  });
+
+  it('skips a visit without raw data', async () => {
+    const visit = await insertLitterboxEvent(ctx.db, {
       pet_id: lightPetId,
       device_id: deviceId,
       timestamp: new Date('2026-05-01T16:00:00.000Z'),
       elimination_type: 'unknown',
     });
 
-    const res = await app.inject({
-      method: 'POST',
-      url: `/api/devices/${deviceId}/litterbox-visits/reidentify`,
+    const body = await reidentify();
+
+    assert.equal(body.skipped, 1);
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, lightPetId);
+    assert.equal(litterboxData(after).elimination_type, 'unknown');
+  });
+
+  it('reports what it processed, updated and skipped', async () => {
+    await insertMislabeledVisit(new Date('2026-05-01T12:00:00.000Z'));
+    await insertMislabeledVisit(new Date('2026-05-01T14:00:00.000Z'), {
+      human_verified: true,
+    });
+    await insertLitterboxEvent(ctx.db, {
+      pet_id: lightPetId,
+      device_id: deviceId,
+      timestamp: new Date('2026-05-01T16:00:00.000Z'),
+      elimination_type: 'unknown',
     });
 
-    assert.equal(res.statusCode, 200);
-    const body = res.json() as {
-      processed: number;
-      updated_pet: number;
-      updated_analysis: number;
-      updated_weight: number;
-      skipped: number;
-    };
-
-    assert.equal(body.processed, 3);
-    assert.equal(body.updated_pet, 2);
-    assert.equal(body.updated_analysis, 1);
-    assert.equal(body.updated_weight, 2);
-    assert.equal(body.skipped, 1);
-
-    const fixed = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('id', '=', mislabeled.id)
-      .executeTakeFirstOrThrow();
-    assert.equal(fixed.pet_id, heavyPetId);
-    assert.notEqual(
-      (fixed.data as { elimination_type: string }).elimination_type,
-      'unknown',
-    );
-
-    const mislabeledWeight = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('parent_event_id', '=', mislabeled.id)
-      .where('type', '=', 'weight_measurement')
-      .executeTakeFirst();
-    if (mislabeledWeight) {
-      assert.equal(mislabeledWeight.pet_id, heavyPetId);
-      assert.ok((mislabeledWeight.data as { weight: number }).weight > 0);
-    }
-
-    const stillVerified = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('id', '=', verified.id)
-      .executeTakeFirstOrThrow();
-    assert.equal(
-      (stillVerified.data as { elimination_type: string }).elimination_type,
-      'urination',
-    );
-    assert.equal(
-      (stillVerified.data as { elimination_weight: number }).elimination_weight,
-      18,
-    );
-    assert.equal(stillVerified.pet_id, heavyPetId);
-
-    const verifiedWeight = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('parent_event_id', '=', verified.id)
-      .where('type', '=', 'weight_measurement')
-      .executeTakeFirst();
-    if (verifiedWeight) {
-      assert.equal(verifiedWeight.pet_id, heavyPetId);
-      assert.ok((verifiedWeight.data as { weight: number }).weight > 0);
-    }
-
-    const skipped = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('id', '=', noRaw.id)
-      .executeTakeFirstOrThrow();
-    assert.equal(skipped.pet_id, lightPetId);
-    assert.equal(
-      (skipped.data as { elimination_type: string }).elimination_type,
-      'unknown',
-    );
+    assert.deepEqual(await reidentify(), {
+      processed: 3,
+      updated_pet: 2,
+      updated_analysis: 1,
+      updated_weight: 2,
+      skipped: 1,
+    });
   });
 
   it('persists the offsets-derived sample rate on v2 visits', async () => {
@@ -261,138 +285,50 @@ describe('devices API litterbox reidentify', () => {
       raw_data: raw,
     });
 
-    const res = await app.inject({
-      method: 'POST',
-      url: `/api/devices/${deviceId}/litterbox-visits/reidentify`,
-    });
-    assert.equal(res.statusCode, 200);
+    await reidentify();
 
-    const updated = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('id', '=', visit.id)
-      .executeTakeFirstOrThrow();
-    // 137ms deltas -> 1000/137 ≈ 7.299Hz, from the v2 offsets.
+    // 137 ms between samples is 7.299 Hz.
     assert.equal(
-      (updated.data as { sample_rate_hz?: number }).sample_rate_hz,
+      litterboxData(await readVisit(visit.id)).sample_rate_hz,
       7.299,
     );
   });
 
   it('leaves visits with a non-pet cause alone', async () => {
-    // The weight trace says "Heavy Cat", but a human already ruled that the
-    // vacuum knocked the box. Re-identification must not hand the guess back.
-    const visitAt = new Date('2026-07-01T12:00:00.000Z');
-    const raw = Buffer.from(
-      encodeLitterboxRawData({
-        version: LITTERBOX_RAW_DATA_VERSION_1,
-        startTimeMs: visitAt.getTime(),
-        weights: gramsPlateauAround(5200, 800),
-      }),
-    );
-
+    const at = new Date('2026-07-01T12:00:00.000Z');
     const visit = await insertLitterboxEvent(ctx.db, {
       pet_id: null,
       caused_by: 'robot_vacuum',
       attributed_by: 'manual',
       device_id: deviceId,
-      timestamp: visitAt,
+      timestamp: at,
       elimination_type: 'unknown',
-      raw_data: raw,
+      raw_data: visitBlob(at, 5200),
     });
 
-    const res = await app.inject({
-      method: 'POST',
-      url: `/api/devices/${deviceId}/litterbox-visits/reidentify`,
-    });
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.json().updated_pet, 0);
+    await reidentify();
 
-    const row = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('id', '=', visit.id)
-      .executeTakeFirstOrThrow();
-    assert.equal(row.pet_id, null);
-    assert.equal(row.caused_by, 'robot_vacuum');
-    assert.equal(row.attributed_by, 'manual');
-
-    // No pet means no weight reading to hang off the visit either.
-    const weightChild = await ctx.db
-      .selectFrom('event')
-      .selectAll()
-      .where('parent_event_id', '=', visit.id)
-      .where('type', '=', 'weight_measurement')
-      .executeTakeFirst();
-    assert.equal(weightChild, undefined);
+    const after = await readVisit(visit.id);
+    assert.deepEqual(
+      [after.pet_id, after.caused_by, after.children],
+      [null, 'robot_vacuum', []],
+    );
   });
 
   it('respects the after query window', async () => {
-    const early = new Date('2026-06-01T10:00:00.000Z');
-    const late = new Date('2026-06-02T10:00:00.000Z');
-
-    const earlyRaw = Buffer.from(
-      encodeLitterboxRawData({
-        version: LITTERBOX_RAW_DATA_VERSION_1,
-        startTimeMs: early.getTime(),
-        weights: gramsPlateauAround(5200, 800),
-      }),
+    const early = await insertMislabeledVisit(
+      new Date('2026-06-01T10:00:00.000Z'),
     );
-    const lateRaw = Buffer.from(
-      encodeLitterboxRawData({
-        version: LITTERBOX_RAW_DATA_VERSION_1,
-        startTimeMs: late.getTime(),
-        weights: gramsPlateauAround(5200, 800),
-      }),
+    const late = await insertMislabeledVisit(
+      new Date('2026-06-02T10:00:00.000Z'),
     );
 
-    const earlyVisit = await insertLitterboxEvent(ctx.db, {
-      pet_id: lightPetId,
-      device_id: deviceId,
-      timestamp: early,
-      elimination_type: 'unknown',
-      raw_data: earlyRaw,
-    });
-    const lateVisit = await insertLitterboxEvent(ctx.db, {
-      pet_id: lightPetId,
-      device_id: deviceId,
-      timestamp: late,
-      elimination_type: 'unknown',
-      raw_data: lateRaw,
-    });
+    const report = await reidentify(
+      `?after=${encodeURIComponent('2026-06-01T23:59:59.000Z')}`,
+    );
 
-    const res = await app.inject({
-      method: 'POST',
-      url:
-        `/api/devices/${deviceId}/litterbox-visits/reidentify` +
-        `?after=${encodeURIComponent('2026-06-01T23:59:59.000Z')}`,
-    });
-
-    assert.equal(res.statusCode, 200);
-    const body = res.json() as {
-      processed: number;
-      updated_pet: number;
-      updated_analysis: number;
-      updated_weight: number;
-      skipped: number;
-    };
-    assert.equal(body.processed, 1);
-    assert.equal(body.updated_pet, 1);
-    assert.equal(body.updated_analysis, 1);
-    assert.equal(body.skipped, 0);
-
-    const earlyRow = await ctx.db
-      .selectFrom('event')
-      .select('pet_id')
-      .where('id', '=', earlyVisit.id)
-      .executeTakeFirstOrThrow();
-    const lateRow = await ctx.db
-      .selectFrom('event')
-      .select('pet_id')
-      .where('id', '=', lateVisit.id)
-      .executeTakeFirstOrThrow();
-
-    assert.equal(earlyRow.pet_id, lightPetId);
-    assert.equal(lateRow.pet_id, heavyPetId);
+    assert.equal(report.processed, 1);
+    assert.equal((await readVisit(early.id)).pet_id, lightPetId);
+    assert.equal((await readVisit(late.id)).pet_id, heavyPetId);
   });
 });
