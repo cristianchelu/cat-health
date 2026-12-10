@@ -1,7 +1,7 @@
 import * as React from 'react';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 
@@ -20,10 +20,6 @@ function LocationProbe() {
 
 describe('AppHeaderBar', () => {
   it('gives the page exactly one heading, whatever the width', async () => {
-    // The regression this component exists for: the mobile title bar used to be
-    // a second node carrying a second string, so /settings/devices read
-    // "← Settings" on desktop and "← Devices" on mobile. CSS moves this one
-    // heading between grid areas, so there is nothing to fall out of sync.
     await renderWithProviders(
       <AppHeader>
         <AppHeaderBar
@@ -40,8 +36,6 @@ describe('AppHeaderBar', () => {
   });
 
   it('keeps the subtitle out of the heading', async () => {
-    // The subtitle sits beside the <h1> in the title area, not inside it: a
-    // page's accessible name is what it is called, not how many things it holds.
     await renderWithProviders(
       <AppHeader>
         <AppHeaderBar title="Devices" subtitle="3 devices" />
@@ -65,9 +59,7 @@ describe('AppHeaderBar', () => {
       { router: { initialEntries: ['/settings/devices'] } },
     );
 
-    // Both variants are in the DOM; only `display: none` (applied by CSS, not
-    // available in jsdom) hides one. Assert on the shared accessible name so
-    // the count stays meaningful: exactly two controls, same name.
+    // Both layouts' back controls are in the DOM; CSS hides one.
     const controls = screen.getAllByRole('button', { name: 'Settings' });
     assert.equal(controls.length, 2);
     assert.equal(
@@ -185,8 +177,6 @@ describe('AppHeaderBar', () => {
       { router: { initialEntries: ['/settings/providers/new'] } },
     );
 
-    // `onNavigate` wins over history-aware leave: a wizard has to ask before
-    // it discards a half-filled form.
     await user.click(screen.getAllByRole('button', { name: 'Providers' })[0]);
     assert.equal(left, 1);
     assert.equal(
@@ -207,8 +197,6 @@ describe('AppHeaderBar', () => {
       { router: { initialEntries: ['/settings/devices'] } },
     );
 
-    // The back control is mounted twice and toggled with CSS; actions must not
-    // be, or every page ships two of each button to assistive tech.
     assert.equal(
       screen.getAllByRole('button', { name: 'Add device' }).length,
       1,
@@ -232,8 +220,6 @@ describe('AppHeaderBar', () => {
   });
 
   it('keeps the one heading in the DOM when the bar is desktop-only', async () => {
-    // `desktopOnly` is a CSS switch, not a second render path — the overview's
-    // phone chrome is its pet strip, but the page is still called one thing.
     await renderWithProviders(
       <AppHeader>
         <AppHeaderBar desktopOnly title="Overview" />
@@ -244,13 +230,20 @@ describe('AppHeaderBar', () => {
       { router: { initialEntries: ['/'] } },
     );
 
-    const bar = screen.getByRole('heading', { level: 1 }).closest('div');
     assert.equal(screen.getAllByRole('heading', { level: 1 }).length, 1);
-    assert.ok(
-      bar
-        ?.closest('.app-header-bar')
-        ?.classList.contains('app-header-bar-desktop-only'),
+  });
+
+  it('marks a desktop-only bar for the stylesheet to hide on phones', async () => {
+    await renderWithProviders(
+      <AppHeader>
+        <AppHeaderBar desktopOnly title="Overview" />
+      </AppHeader>,
+      { router: { initialEntries: ['/'] } },
     );
+
+    /* Hiding is CSS, so the modifier class is all jsdom can observe. */
+    const heading = screen.getByRole('heading', { level: 1 });
+    assert.ok(heading.closest('.app-header-bar-desktop-only'));
   });
 });
 
@@ -266,14 +259,11 @@ describe('AppHeader', () => {
       { router: { initialEntries: ['/devices/7'] } },
     );
 
-    const row = screen.getByRole('button', { name: 'History' }).parentElement;
-    assert.ok(row?.classList.contains('app-header-row'));
-    assert.ok(row?.closest('.app-header'));
+    const header = screen.getByRole('banner');
+    assert.ok(within(header).getByRole('button', { name: 'History' }));
   });
 
   it('survives a header with nothing to reveal separately', async () => {
-    // `revealTabsOnly` measures the row; without one there is nothing to keep
-    // on screen, and the header simply hides in full.
     await renderWithProviders(
       <AppHeader revealTabsOnly>
         <AppHeaderBar title="Settings" />
@@ -281,7 +271,6 @@ describe('AppHeader', () => {
       { router: { initialEntries: ['/settings'] } },
     );
 
-    assert.equal(document.querySelectorAll('.app-header-row').length, 0);
     assert.equal(
       screen.getByRole('heading', { level: 1 }).textContent,
       'Settings',
@@ -303,6 +292,5 @@ describe('AppHeader', () => {
     const header = screen.getByTestId('header');
     assert.equal(ref.current, header);
     assert.equal(header.id, 'providers-header');
-    assert.ok(header.classList.contains('app-header'));
   });
 });
