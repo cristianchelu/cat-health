@@ -1,144 +1,167 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEVICE_SIGNAL_KEYS, type DeviceSignal } from 'shared';
+import { after, afterEach, before, describe, it } from 'node:test';
+import { DEVICE_SIGNAL_KEYS } from 'shared';
+
 import { FountainController } from '../FountainController.ts';
-import type { Device, ProviderDeps } from '../../../types.ts';
-
-/**
- * A fountain whose entity table and sensor readings the test writes directly,
- * standing in for a connected device. The client is constructed but never
- * connects, so nothing here touches the network.
- */
-class TestFountain extends FountainController {
-  bindEntity(objectId: string, key: number): void {
-    this.objectIdToKeyMap.set(objectId, key);
-  }
-
-  /** A publish, exactly as the `sensor` listener delivers it. */
-  publish(key: number, state: unknown): void {
-    this.sensorValues.set(key, state);
-    this.handleSensorUpdate(key, state);
-  }
-
-  signals(): DeviceSignal[] {
-    return this.getSignals();
-  }
-}
-
-const noop = () => {};
-
-const deps = {
-  db: null,
-  eventBus: { publish: noop },
-  mediaManager: {},
-  directory: {},
-  presence: { reportOnline: noop, reportOffline: noop, recordActivity: noop },
-  logger: console,
-} as unknown as ProviderDeps;
-
-const device = {
-  id: 1,
-  name: 'Test Bowl',
-  type: 'water_fountain',
-  config: { host: '127.0.0.1', port: 6053 },
-} as unknown as Device;
+import {
+  benchFakeEspHomeDevice,
+  type FakeDeviceBench,
+  type FakeEntity,
+} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+import {
+  createTestDb,
+  destroyTestDb,
+  type TestDbContext,
+} from '../../../../../../test/helpers/testDb.ts';
 
 const WATER_LEVEL_KEY = 42;
 const BOWL_MISSING_KEY = 43;
 
-function fountain(): TestFountain {
-  const controller = new TestFountain(device, deps);
-  controller.bindEntity('water_level', WATER_LEVEL_KEY);
-  controller.bindEntity('bowl_missing', BOWL_MISSING_KEY);
-  return controller;
-}
+const WATER_LEVEL: FakeEntity = {
+  type: 'sensor',
+  key: WATER_LEVEL_KEY,
+  name: 'Water Level',
+};
+const BOWL_MISSING: FakeEntity = {
+  type: 'binary_sensor',
+  key: BOWL_MISSING_KEY,
+  name: 'Bowl Missing',
+};
 
-function waterLevel(controller: TestFountain) {
-  const signal = controller
-    .signals()
-    .find((entry) => entry.key === DEVICE_SIGNAL_KEYS.WATER_LEVEL);
-  assert.ok(signal, 'expected a water level signal');
-  return signal;
-}
+describe('FountainController signals', () => {
+  let ctx: TestDbContext;
+  const benches: FakeDeviceBench[] = [];
 
-function bowlMissing(controller: TestFountain) {
-  return controller
-    .signals()
-    .find((entry) => entry.key === DEVICE_SIGNAL_KEYS.BOWL_MISSING);
-}
+  before(async () => {
+    ctx = await createTestDb();
+  });
 
-describe('FountainController water level', () => {
-  it('reports the last published level', () => {
-    const controller = fountain();
-    controller.publish(WATER_LEVEL_KEY, 83.37821960449219);
+  afterEach(async () => {
+    for (const bench of benches.splice(0)) {
+      await bench.close();
+    }
+  });
 
-    assert.deepEqual(waterLevel(controller).value, {
-      kind: 'percent',
-      value: 83,
+  after(async () => {
+    await destroyTestDb(ctx);
+  });
+
+  const connectedFountain = async (
+    entities: FakeEntity[] = [WATER_LEVEL, BOWL_MISSING],
+    config: Record<string, unknown> = {},
+  ) => {
+    const bench = await benchFakeEspHomeDevice(ctx, {
+      type: 'water_fountain',
+      entities,
+      config,
+    });
+    benches.push(bench);
+    const controller = new FountainController(bench.row, bench.deps);
+    await bench.connect(controller);
+    return { controller, device: bench.device };
+  };
+
+  const signal = (controller: FountainController, key: string) =>
+    controller.getSignals().find((entry) => entry.key === key);
+
+  describe('water level', () => {
+    it('reports the last published level, rounded', async () => {
+      const { controller, device } = await connectedFountain();
+      await device.publish(WATER_LEVEL_KEY, 83.37821960449219);
+
+      assert.deepEqual(
+        signal(controller, DEVICE_SIGNAL_KEYS.WATER_LEVEL)?.value,
+        { kind: 'percent', value: 83 },
+      );
+    });
+
+    it('reads unknown, not empty, when the bowl is off its scale', async () => {
+      const { controller, device } = await connectedFountain();
+      await device.publish(WATER_LEVEL_KEY, 83.37821960449219);
+      await device.publish(WATER_LEVEL_KEY, Number.NaN);
+
+      const level = signal(controller, DEVICE_SIGNAL_KEYS.WATER_LEVEL);
+      assert.ok(level);
+      assert.deepEqual(level.value, { kind: 'none' });
+      assert.deepEqual(level.display, { kind: 'none' });
+      assert.equal(level.severity, undefined);
+    });
+
+    it('reads unknown before any reading has arrived', async () => {
+      const { controller } = await connectedFountain();
+
+      assert.deepEqual(
+        signal(controller, DEVICE_SIGNAL_KEYS.WATER_LEVEL)?.value,
+        { kind: 'none' },
+      );
+    });
+
+    it('recovers the live reading once the bowl is back', async () => {
+      const { controller, device } = await connectedFountain();
+      await device.publish(WATER_LEVEL_KEY, 83.37821960449219);
+      await device.publish(WATER_LEVEL_KEY, Number.NaN);
+      await device.publish(WATER_LEVEL_KEY, 12.5);
+
+      assert.deepEqual(
+        signal(controller, DEVICE_SIGNAL_KEYS.WATER_LEVEL)?.value,
+        { kind: 'percent', value: 13 },
+      );
     });
   });
 
-  /*
-   * A bowl lifted off the scale publishes NaN — ESPHome's "unknown". NaN is
-   * not serializable against the signal value union, so one removed bowl used
-   * to fail the response for every device in the list, not just its own.
-   */
-  it('reads unknown, not empty, when the bowl is off its scale', () => {
-    const controller = fountain();
-    controller.publish(WATER_LEVEL_KEY, 83.37821960449219);
-    controller.publish(WATER_LEVEL_KEY, Number.NaN);
+  describe('bowl presence', () => {
+    it('explains the missing level while the bowl is off', async () => {
+      const { controller, device } = await connectedFountain();
+      await device.publish(BOWL_MISSING_KEY, true);
 
-    const signal = waterLevel(controller);
-    assert.deepEqual(signal.value, { kind: 'none' });
-    assert.deepEqual(signal.display, { kind: 'none' });
-    /* No severity: an unknown level is not a low level, and 0% would score
-     * as an empty bowl the moment it is picked up for a rinse. */
-    assert.equal(signal.severity, undefined);
-  });
+      const missing = signal(controller, DEVICE_SIGNAL_KEYS.BOWL_MISSING);
+      assert.ok(missing);
+      assert.deepEqual(missing.value, {
+        kind: 'text',
+        key: 'devices.signals.values.bowl_removed',
+      });
+      assert.deepEqual(missing.severity, { kind: 'flag', value: 1 });
+    });
 
-  it('reads unknown before any reading has arrived', () => {
-    assert.deepEqual(waterLevel(fountain()).value, { kind: 'none' });
-  });
+    it('stays quiet once the bowl is back in place', async () => {
+      const { controller, device } = await connectedFountain();
+      await device.publish(BOWL_MISSING_KEY, true);
+      await device.publish(BOWL_MISSING_KEY, false);
 
-  it('recovers the live reading once the bowl is back', () => {
-    const controller = fountain();
-    controller.publish(WATER_LEVEL_KEY, 83.37821960449219);
-    controller.publish(WATER_LEVEL_KEY, Number.NaN);
-    controller.publish(WATER_LEVEL_KEY, 12.5);
+      assert.equal(
+        signal(controller, DEVICE_SIGNAL_KEYS.BOWL_MISSING),
+        undefined,
+      );
+    });
 
-    assert.deepEqual(waterLevel(controller).value, {
-      kind: 'percent',
-      value: 13,
+    it('says nothing on a device without the sensor', async () => {
+      const { controller, device } = await connectedFountain([WATER_LEVEL]);
+      await device.publish(WATER_LEVEL_KEY, 50);
+
+      assert.equal(
+        signal(controller, DEVICE_SIGNAL_KEYS.BOWL_MISSING),
+        undefined,
+      );
     });
   });
-});
 
-describe('FountainController bowl presence', () => {
-  it('explains the missing level while the bowl is off', () => {
-    const controller = fountain();
-    controller.publish(BOWL_MISSING_KEY, true);
+  describe('filter life', () => {
+    it('draws the countdown against the configured interval when the device states none', async () => {
+      const filterRemaining: FakeEntity = {
+        type: 'sensor',
+        key: 44,
+        name: 'Filter Days Remaining',
+      };
+      const { controller, device } = await connectedFountain(
+        [filterRemaining],
+        { filterIntervalDays: 30 },
+      );
+      await device.publish(filterRemaining.key, 15);
 
-    const signal = bowlMissing(controller);
-    assert.ok(signal, 'expected a bowl missing signal');
-    assert.deepEqual(signal.value, {
-      kind: 'text',
-      key: 'devices.signals.values.bowl_removed',
+      assert.deepEqual(
+        signal(controller, DEVICE_SIGNAL_KEYS.FILTER_LIFE)?.display,
+        { kind: 'bar', fill: 0.5 },
+      );
     });
-    assert.deepEqual(signal.severity, { kind: 'flag', value: 1 });
-  });
-
-  it('stays quiet while the bowl is in place', () => {
-    const controller = fountain();
-    controller.publish(BOWL_MISSING_KEY, false);
-
-    assert.equal(bowlMissing(controller), undefined);
-  });
-
-  it('says nothing on a device without the sensor', () => {
-    const controller = new TestFountain(device, deps);
-    controller.bindEntity('water_level', WATER_LEVEL_KEY);
-    controller.publish(WATER_LEVEL_KEY, 50);
-
-    assert.equal(bowlMissing(controller), undefined);
   });
 });
