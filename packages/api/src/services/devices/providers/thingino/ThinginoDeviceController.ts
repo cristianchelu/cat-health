@@ -90,7 +90,6 @@ interface RecordingLayout {
 
 export class ThinginoDeviceController implements Camera, RecordingSource {
   readonly deviceId: number;
-  private readonly device: Device;
   private readonly deps: ProviderDeps;
   private readonly config: ThinginoConfig;
   private readonly client: ThinginoHttpClient;
@@ -102,7 +101,6 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private heartbeatMisses = 0;
 
   constructor(device: Device, deps: ProviderDeps, client?: ThinginoHttpClient) {
-    this.device = device;
     this.deps = deps;
     this.deviceId = device.id;
     this.config = requireWithSchema(

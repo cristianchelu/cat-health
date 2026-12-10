@@ -21,11 +21,9 @@ import {
 export class ThinginoAccountManager implements AccountManager {
   readonly accountId: number;
   private controllers = new Map<number, DeviceController>();
-  private account: ProviderAccount;
   private deps: ProviderDeps;
 
   constructor(account: ProviderAccount, deps: ProviderDeps) {
-    this.account = account;
     this.deps = deps;
     this.accountId = account.id;
   }
