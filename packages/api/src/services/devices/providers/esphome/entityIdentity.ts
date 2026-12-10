@@ -20,9 +20,8 @@ export function mapEspHomeEntityCategory(
   entity: EspHomeEntity,
 ): 'primary' | 'config' | 'diagnostic' {
   const raw =
-    'entityCategory' in entity &&
-    typeof (entity as { entityCategory?: unknown }).entityCategory === 'number'
-      ? (entity as { entityCategory: number }).entityCategory
+    'entityCategory' in entity && typeof entity.entityCategory === 'number'
+      ? entity.entityCategory
       : undefined;
   if (raw === EntityCategory.CONFIG) {
     return 'config';

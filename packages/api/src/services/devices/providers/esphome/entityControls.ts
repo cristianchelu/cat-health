@@ -4,10 +4,11 @@ import {
   type Entity as EspHomeEntity,
   type EspHomeClient,
 } from 'esphome-client';
-import type {
-  ControlValueType,
-  DeviceControlKey,
-  SettingDescriptor,
+import {
+  isRecord,
+  type ControlValueType,
+  type DeviceControlKey,
+  type SettingDescriptor,
 } from 'shared';
 
 import type {
@@ -16,6 +17,7 @@ import type {
   SettingBinding,
   WriteChannel,
 } from '../../control/types.ts';
+import { InvalidControlValueError } from '../../control/composeControlSurface.ts';
 import {
   mapEspHomeEntityCategory,
   objectIdFromName,
@@ -40,15 +42,19 @@ type WritableSetting = Exclude<EntityWrite['type'], 'button'>;
 const controlKey = (type: string, objectId: string): DeviceControlKey =>
   `dev:${type}.${objectId}`;
 
+/** A field only some entity kinds declare, read without trusting its type. */
+const fieldOf = (entity: unknown, field: string): unknown =>
+  isRecord(entity) ? entity[field] : undefined;
+
 const numberField = (entity: EspHomeEntity, field: string) => {
-  const value: unknown = (entity as unknown as Record<string, unknown>)[field];
+  const value = fieldOf(entity, field);
   return typeof value === 'number' && Number.isFinite(value)
     ? value
     : undefined;
 };
 
 const stringField = (entity: EspHomeEntity, field: string) => {
-  const value: unknown = (entity as unknown as Record<string, unknown>)[field];
+  const value = fieldOf(entity, field);
   return typeof value === 'string' && value !== '' ? value : undefined;
 };
 
@@ -68,8 +74,7 @@ function valueType(
         unit: stringField(entity, 'unitOfMeasurement'),
       };
     case 'select': {
-      const options: unknown = (entity as unknown as Record<string, unknown>)
-        .options;
+      const options = fieldOf(entity, 'options');
       return {
         kind: 'enum',
         options: (Array.isArray(options) ? options : [])
@@ -78,6 +83,24 @@ function valueType(
       };
     }
   }
+}
+
+/** The write that sets `value`, which must fit the setting's type. */
+function entityWrite(
+  type: WritableSetting,
+  objectId: string,
+  value: unknown,
+): EntityWrite {
+  if (type === 'switch' && typeof value === 'boolean') {
+    return { type, objectId, state: value };
+  }
+  if (type === 'number' && typeof value === 'number') {
+    return { type, objectId, state: value };
+  }
+  if (type === 'select' && typeof value === 'string') {
+    return { type, objectId, state: value };
+  }
+  throw new InvalidControlValueError(`${String(value)} does not fit a ${type}`);
 }
 
 /** What the device last reported, or null for "not yet" and ESPHome's NaN. */
@@ -113,7 +136,7 @@ function settingBinding(
     encode: (value, values) =>
       readValue(values, entity.key) === value
         ? []
-        : [{ type, objectId, state: value } as EntityWrite],
+        : [entityWrite(type, objectId, value)],
   };
 }
 
@@ -153,9 +176,7 @@ export function buildEntityBindings(entities: Iterable<EspHomeEntity>): {
   const settings: SettingBinding<EntityWrite, EntityValues>[] = [];
   const actions: ActionBinding<EntityWrite, EntityValues>[] = [];
   for (const entity of entities) {
-    if (
-      (entity as { disabledByDefault?: unknown }).disabledByDefault === true
-    ) {
+    if ('disabledByDefault' in entity && entity.disabledByDefault === true) {
       continue;
     }
     const objectId = entity.objectId || objectIdFromName(entity.name);

@@ -433,21 +433,13 @@ export abstract class BaseESPHomeController implements DeviceController {
         ? entity.icon
         : undefined;
 
+    const declaredDecimals: unknown =
+      entity.type === 'sensor' && 'accuracyDecimals' in entity
+        ? entity.accuracyDecimals
+        : undefined;
     const accuracyDecimals =
-      entity.type === 'sensor' &&
-      'accuracyDecimals' in entity &&
-      typeof (entity as { accuracyDecimals?: unknown }).accuracyDecimals ===
-        'number' &&
-      Number.isFinite((entity as { accuracyDecimals: number }).accuracyDecimals)
-        ? Math.min(
-            15,
-            Math.max(
-              0,
-              Math.floor(
-                (entity as { accuracyDecimals: number }).accuracyDecimals,
-              ),
-            ),
-          )
+      typeof declaredDecimals === 'number' && Number.isFinite(declaredDecimals)
+        ? Math.min(15, Math.max(0, Math.floor(declaredDecimals)))
         : undefined;
 
     // ESPHome names a number's bounds minValue / maxValue; the DTO calls them
@@ -461,7 +453,7 @@ export abstract class BaseESPHomeController implements DeviceController {
         ? entity.maxValue
         : undefined;
 
-    const dto = {
+    const dto: EntityDTO = {
       ...entity,
       id: objectId ?? entity.name,
       min,
@@ -476,7 +468,7 @@ export abstract class BaseESPHomeController implements DeviceController {
       accuracyDecimals,
     };
 
-    return dto as EntityDTO;
+    return dto;
   }
 
   /** Latest numeric reading for an object id, or null when absent or unread. */

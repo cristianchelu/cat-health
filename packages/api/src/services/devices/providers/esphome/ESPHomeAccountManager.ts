@@ -1,6 +1,11 @@
 import { Bonjour } from 'bonjour-service';
 import { EspHomeClient } from 'esphome-client';
-import type { DeviceType } from 'shared';
+import {
+  getNumberValue,
+  getStringValue,
+  isRecord,
+  type DeviceType,
+} from 'shared';
 import type {
   AccountManager,
   DeviceController,
@@ -163,20 +168,16 @@ export class ESPHomeAccountManager implements AccountManager {
     type: DeviceType;
     config: unknown;
   }): Promise<void> {
-    const config = device.config as {
-      host: string;
-      port?: number;
-      encryptionKey?: string;
-    };
-
-    if (!config.host) {
+    const config = isRecord(device.config) ? device.config : {};
+    const host = getStringValue(config, 'host');
+    if (!host) {
       throw new Error('Device host is required');
     }
 
     const client = new EspHomeClient({
-      host: config.host,
-      port: config.port ?? 6053,
-      psk: config.encryptionKey,
+      host,
+      port: getNumberValue(config, 'port') ?? 6053,
+      psk: getStringValue(config, 'encryptionKey'),
       clientId: 'CatHealth Validator',
       // One probe, no retries: a wrong host should fail, not back off.
       reconnect: false,

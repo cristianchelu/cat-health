@@ -196,11 +196,11 @@ export class FountainController
       const drinkDurationKey = this.getEntityKey(SENSORS.LAST_DRINK_DURATION);
       if (drinkAmountKey !== null && key === drinkAmountKey) {
         console.log(`Last drink amount updated: ${state}ml`);
-        this.currentEvent.data.amount = Math.round(state as number);
+        this.currentEvent.data.amount = Math.round(Number(state));
       }
       if (drinkDurationKey !== null && key === drinkDurationKey) {
         console.log(`Last drink duration updated: ${state}s`);
-        this.currentEvent.data.duration = Math.round(state as number);
+        this.currentEvent.data.duration = Math.round(Number(state));
       }
     }
   }
@@ -293,7 +293,7 @@ export class FountainController
                 deviceDuration,
                 analysis,
                 sessionStart: session.startTime,
-                sessionEnd: session.endTime!,
+                sessionEnd: session.endTime ?? activityEndTime,
               });
 
               eventToSave.data.amount = metrics.amount;
@@ -347,7 +347,8 @@ export class FountainController
 
     const onSensorUpdate = (event: { key: number; state?: number }) => {
       console.debug('Sensor update during drink event:', event);
-      const { data } = this.currentEvent!;
+      if (!this.currentEvent) return;
+      const { data } = this.currentEvent;
 
       if (
         drinkAmountKey !== null &&
@@ -431,8 +432,8 @@ export class FountainController
     const waterLevelKey = this.getEntityKey(SENSORS.WATER_LEVEL);
     let waterLevel: number | null = null;
     if (waterLevelKey !== null) {
-      const raw = this.sensorValues.get(waterLevelKey) as number | undefined;
-      waterLevel = Math.min(100, Math.max(0, Math.round(raw ?? 255)));
+      const raw = this.sensorValues.get(waterLevelKey);
+      waterLevel = Math.min(100, Math.max(0, Math.round(Number(raw ?? 255))));
     }
 
     const encoded = encodeWaterRawData({
