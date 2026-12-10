@@ -2,13 +2,13 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { sql, type Kysely } from 'kysely';
 import { boundsOf } from 'shared';
 import type { Database } from '../../database/index.ts';
-import { parseStoredEventData } from '../../database/types/storedEventData.ts';
+import {
+  parseStoredEventData,
+  StoredEliminationTypeSchema,
+} from '../../database/types/storedEventData.ts';
 import type {
-  EventData,
-  LitterboxUseEventData,
   PetPresenceContext,
   PetPresenceState,
-  WaterIntakeEventData,
 } from '../../domain/events.ts';
 import { floorToBucket } from '../analytics/analyticsCoverage.ts';
 import { mealKcal } from '../analytics/dailyMetricTrends.ts';
@@ -148,76 +148,75 @@ async function loadDayTotals(
   return byPet;
 }
 
-/** Which of a pet's last times a group of her events can move. */
-function lastTimesFedBy(group: {
-  type: EventData['type'];
-  elimination_type: LitterboxUseEventData['elimination_type'] | null;
-  source: WaterIntakeEventData['source'] | null;
-}): (keyof LastTimes)[] {
-  switch (group.type) {
-    case 'food_intake':
-      return ['meal'];
-    case 'water_intake':
-      return group.source === 'food' ? [] : ['drink'];
-    case 'litterbox_use':
-      return ['visit', ...eliminationTimes(group.elimination_type)];
-    default:
-      return [];
-  }
-}
-
-function eliminationTimes(
-  type: LitterboxUseEventData['elimination_type'] | null,
-): (keyof LastTimes)[] {
-  if (type == null) return [];
-  const fed: (keyof LastTimes)[] = [];
-  if (hasUrination(type)) fed.push('urination');
-  if (hasDefecation(type)) fed.push('defecation');
-  return fed;
-}
+/** Every elimination type a litterbox visit can be stored with. */
+const ELIMINATION_TYPES = StoredEliminationTypeSchema.anyOf.map(
+  (literal) => literal.const,
+);
+const URINATING = ELIMINATION_TYPES.filter(hasUrination);
+const DEFECATING = ELIMINATION_TYPES.filter(hasDefecation);
 
 /**
  * When each pet last did each thing, at or before `until` and however long
- * ago. Grouped in SQL so that reading her history returns a handful of rows
- * instead of the history itself.
+ * ago: a correlated subquery per kind, each a backward seek on
+ * `idx_event_pet_type_timestamp` that stops at the first row its filter keeps.
  */
+function lastTimesQuery(
+  db: Kysely<Database>,
+  petIds: readonly number[],
+  until: Date,
+) {
+  return db
+    .selectFrom('pet')
+    .select((eb) => {
+      const latest = (type: (typeof DAILY_EVENT_TYPES)[number]) =>
+        eb
+          .selectFrom('event')
+          .select('event.timestamp')
+          .whereRef('event.pet_id', '=', 'pet.id')
+          .where('event.type', '=', type)
+          .where('event.timestamp', '<=', until)
+          .orderBy('event.timestamp', 'desc')
+          .limit(1);
+      const eliminationType = sql<string>`json_extract(event.data, '$.elimination_type')`;
+      return [
+        'pet.id as pet_id',
+        latest('food_intake').as('meal'),
+        latest('water_intake')
+          .where(
+            sql<boolean>`json_extract(event.data, '$.source') IS NOT 'food'`,
+          )
+          .as('drink'),
+        latest('litterbox_use').as('visit'),
+        latest('litterbox_use')
+          .where(eliminationType, 'in', URINATING)
+          .as('urination'),
+        latest('litterbox_use')
+          .where(eliminationType, 'in', DEFECATING)
+          .as('defecation'),
+      ];
+    })
+    .where('pet.id', 'in', [...petIds]);
+}
+
+/** `lastTimesQuery`, read; a meal's moisture is not a drink. */
 async function loadLastTimes(
   db: Kysely<Database>,
   petIds: readonly number[],
   until: Date,
 ): Promise<Map<number, LastTimes>> {
-  const groups = await db
-    .selectFrom('event')
-    .select(({ fn }) => [
-      'pet_id',
-      'type',
-      sql<
-        LitterboxUseEventData['elimination_type'] | null
-      >`json_extract(data, '$.elimination_type')`.as('elimination_type'),
-      sql<
-        WaterIntakeEventData['source'] | null
-      >`json_extract(data, '$.source')`.as('source'),
-      fn.max('timestamp').as('last_at'),
-    ])
-    .where('pet_id', 'in', [...petIds])
-    .where('type', 'in', [...DAILY_EVENT_TYPES])
-    .where('timestamp', '<=', until)
-    .groupBy(['pet_id', 'type', 'elimination_type', 'source'])
-    .execute();
-
-  const byPet = new Map<number, LastTimes>();
-  for (const group of groups) {
-    if (group.pet_id == null) continue;
-    const times = byPet.get(group.pet_id) ?? { ...NO_LAST_TIMES };
-    byPet.set(group.pet_id, times);
-
-    const at = new Date(group.last_at);
-    for (const key of lastTimesFedBy(group)) {
-      const known = times[key];
-      if (!known || at > known) times[key] = at;
-    }
-  }
-  return byPet;
+  const rows = await lastTimesQuery(db, petIds, until).execute();
+  return new Map(
+    rows.map((row) => [
+      row.pet_id,
+      {
+        visit: row.visit,
+        urination: row.urination,
+        defecation: row.defecation,
+        drink: row.drink,
+        meal: row.meal,
+      },
+    ]),
+  );
 }
 
 function presenceStatus(

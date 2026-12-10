@@ -114,7 +114,7 @@ const StoredLitterboxAnalysisStatePeriodSchema = Type.Object({
   ),
 });
 
-const StoredEliminationTypeSchema = Type.Union([
+export const StoredEliminationTypeSchema = Type.Union([
   Type.Literal('urination'),
   Type.Literal('defecation'),
   Type.Literal('both'),

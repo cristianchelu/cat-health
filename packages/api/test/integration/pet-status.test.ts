@@ -173,6 +173,35 @@ describe('pet status readers', () => {
       );
     });
 
+    it('counts a visit with both as her last urination and defecation', async () => {
+      await insertLitterboxEvent(ctx.db, {
+        pet_id: mochi,
+        elimination_type: 'urination',
+        timestamp: LAST_NIGHT,
+      });
+      await insertLitterboxEvent(ctx.db, {
+        pet_id: mochi,
+        elimination_type: 'both',
+        timestamp: THIS_MORNING,
+      });
+      await insertLitterboxEvent(ctx.db, {
+        pet_id: mochi,
+        elimination_type: 'no_elimination',
+        timestamp: NOW,
+      });
+
+      const status = await statusOf(mochi);
+
+      assert.deepEqual(
+        [
+          status?.litterbox.lastVisitAt,
+          status?.litterbox.lastUrinationAt,
+          status?.litterbox.lastDefecationAt,
+        ],
+        [NOW, THIS_MORNING, THIS_MORNING],
+      );
+    });
+
     it("totals today's water and leaves last night's out", async () => {
       await insertWaterIntakeEvent(ctx.db, {
         pet_id: mochi,
@@ -214,6 +243,31 @@ describe('pet status readers', () => {
         [status?.water.mlToday, status?.water.lastDrinkAt],
         [30, null],
       );
+    });
+
+    it("keeps the drink before a meal's moisture as her last drink", async () => {
+      await insertWaterIntakeEvent(ctx.db, {
+        pet_id: mochi,
+        amount: 25,
+        timestamp: LAST_NIGHT,
+      });
+      await ctx.db
+        .insertInto('event')
+        .values({
+          ...attributionColumns('pet', mochi, null),
+          device_id: null,
+          parent_event_id: null,
+          timestamp: THIS_MORNING,
+          recorded_at: NOW,
+          data: { type: 'water_intake', amount: 30, source: 'food' },
+          raw_data: null,
+          human_verified: true,
+        })
+        .execute();
+
+      const status = await statusOf(mochi);
+
+      assert.equal(status?.water.lastDrinkAt?.getTime(), LAST_NIGHT.getTime());
     });
 
     it("totals today's meals in whole kilocalories", async () => {
