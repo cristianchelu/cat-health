@@ -104,6 +104,46 @@ describe('foods API', () => {
     assert.equal(get.json().serving_size_g, null);
   });
 
+  it('stores patched nutrients and reads them back', async () => {
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/foods',
+      payload: { name: 'Pate', food_type: 'complete_wet' },
+    });
+    const nutrients = [{ nutrient: 'protein', unit: 'percent', value: 11 }];
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/api/foods/${create.json<GetFoodDTO>().id}`,
+      payload: { nutrients },
+    });
+    assert.equal(patch.statusCode, 200);
+    assert.deepEqual(patch.json<GetFoodDTO>().nutrients, nutrients);
+
+    const get = await app.inject({
+      method: 'GET',
+      url: `/api/foods/${create.json<GetFoodDTO>().id}`,
+    });
+    assert.deepEqual(get.json<GetFoodDTO>().nutrients, nutrients);
+  });
+
+  it('answers an empty patch with the food unchanged', async () => {
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/foods',
+      payload: { name: 'Untouched', food_type: 'treat' },
+    });
+    const created = create.json<GetFoodDTO>();
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/api/foods/${created.id}`,
+      payload: {},
+    });
+    assert.equal(patch.statusCode, 200);
+    assert.deepEqual(patch.json<GetFoodDTO>(), created);
+  });
+
   it('stores a UPC-A barcode as entered', async () => {
     const create = await app.inject({
       method: 'POST',

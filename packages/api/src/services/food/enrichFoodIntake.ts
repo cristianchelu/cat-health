@@ -1,4 +1,4 @@
-import type { FoodTypeDTO } from 'shared';
+import type { FoodNutrientsDTO, FoodTypeDTO } from 'shared';
 import { parseFeederFoodCompartments, parseFoodNutrients } from 'shared';
 import type { Food } from '../../database/types/FoodTable.ts';
 import type {
@@ -11,9 +11,8 @@ import type { EventTable } from '../../database/types/EventTable.ts';
 import type { EventAttributionColumns } from '../../domain/eventAttribution.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 
-type FoodNutrientItem = { nutrient: string; unit: string; value: number };
-
-function readFoodNutrients(food: Food): FoodNutrientItem[] | null {
+/** A food's nutrients, whether the row hands them back parsed or as JSON text. */
+export function readFoodNutrients(food: Food): FoodNutrientsDTO | null {
   if (typeof food.nutrients === 'string') {
     return parseFoodNutrients(JSON.parse(food.nutrients));
   }

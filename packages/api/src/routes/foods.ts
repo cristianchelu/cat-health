@@ -8,7 +8,13 @@ import {
   DeleteFoodResponseSchema,
 } from 'shared';
 import { type FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
-import type { PatchFoodRequestDTO } from 'shared';
+import type { GetFoodDTO } from 'shared';
+import type { Food, FoodUpdate } from '../database/types/FoodTable.ts';
+import { readFoodNutrients } from '../services/food/enrichFoodIntake.ts';
+
+function toFoodResponse(row: Food): GetFoodDTO {
+  return { ...row, nutrients: readFoodNutrients(row) };
+}
 
 const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   const { db } = fastify;
@@ -61,13 +67,7 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
         .returningAll()
         .executeTakeFirstOrThrow();
-      return {
-        ...result,
-        nutrients:
-          typeof result.nutrients === 'string'
-            ? (JSON.parse(result.nutrients) as typeof result.nutrients)
-            : result.nutrients,
-      };
+      return toFoodResponse(result);
     },
   );
 
@@ -89,13 +89,7 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .executeTakeFirst();
       if (!row) throw new Error('Food not found');
-      return {
-        ...row,
-        nutrients:
-          typeof row.nutrients === 'string'
-            ? (JSON.parse(row.nutrients) as typeof row.nutrients)
-            : row.nutrients,
-      };
+      return toFoodResponse(row);
     },
   );
 
@@ -112,61 +106,39 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params;
-      const data = request.body as PatchFoodRequestDTO;
+      const data = request.body;
 
-      const update: Record<string, unknown> = {};
-      const keys = [
-        'name',
-        'brand',
-        'food_type',
-        'barcode',
-        'moisture_percent',
-        'calories_per_100g',
-        'nutrients',
-        'serving_size_g',
-        'notes',
-      ] as const;
-      for (const key of keys) {
-        const value = data[key];
-        if (value !== undefined) {
-          update[key] =
-            key === 'nutrients' && value != null
-              ? JSON.stringify(value)
-              : value;
-        }
-      }
+      // Kysely leaves undefined columns out of the SET list.
+      const update: FoodUpdate = {
+        name: data.name,
+        brand: data.brand,
+        food_type: data.food_type,
+        barcode: data.barcode,
+        moisture_percent: data.moisture_percent,
+        calories_per_100g: data.calories_per_100g,
+        nutrients: data.nutrients,
+        serving_size_g: data.serving_size_g,
+        notes: data.notes,
+      };
 
-      if (Object.keys(update).length === 0) {
+      if (Object.values(update).every((value) => value === undefined)) {
         const existing = await db
           .selectFrom('food')
           .selectAll()
           .where('id', '=', id)
           .executeTakeFirst();
         if (!existing) throw new Error('Food not found');
-        return {
-          ...existing,
-          nutrients:
-            typeof existing.nutrients === 'string'
-              ? (JSON.parse(existing.nutrients) as typeof existing.nutrients)
-              : existing.nutrients,
-        };
+        return toFoodResponse(existing);
       }
 
-      update.updated_at = Math.floor(Date.now() / 1000);
       const result = await db
         .updateTable('food')
-        .set(update as Record<string, number | string | null>)
+        .set({ ...update, updated_at: Math.floor(Date.now() / 1000) })
         .where('id', '=', id)
         .returningAll()
         .executeTakeFirst();
       if (!result) throw new Error('Food not found');
-      return {
-        ...result,
-        nutrients:
-          typeof result.nutrients === 'string'
-            ? (JSON.parse(result.nutrients) as typeof result.nutrients)
-            : result.nutrients,
-      };
+      return toFoodResponse(result);
     },
   );
 
