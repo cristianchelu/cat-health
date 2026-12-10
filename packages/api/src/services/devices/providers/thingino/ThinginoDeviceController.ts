@@ -1,7 +1,6 @@
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execa } from 'execa';
 import {
   DEVICE_SIGNAL_KEYS,
   requireWithSchema,
@@ -45,6 +44,7 @@ import {
   recordingLayoutKind,
   type RecordingLayoutKind,
 } from './thinginoLayout.ts';
+import { concatAndTrim, normalizeSegment } from './thinginoVideo.ts';
 
 const FILE_MANAGER_PATH = '/x/tool-file-manager.cgi';
 const RECORD_TOOL_PATH = '/x/tool-record.cgi';
@@ -582,62 +582,20 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     startEpoch: number,
     endEpoch: number,
   ): Promise<void> {
-    // Thingino MP4s keep a running PTS, so container duration is the last
-    // timestamp rather than clip length. Concat-copy without a reset makes
-    // -ss/-t a no-op.
     const normalized: string[] = [];
     for (const name of localNames) {
       const outName = `norm-${name}`;
-      await execa(
-        'ffmpeg',
-        [
-          '-y',
-          '-loglevel',
-          'warning',
-          '-i',
-          name,
-          '-c',
-          'copy',
-          '-bsf:v',
-          'setts=ts=PTS-STARTPTS',
-          '-bsf:a',
-          'setts=ts=PTS-STARTPTS',
-          outName,
-        ],
-        { cwd: tempDir },
-      );
+      await normalizeSegment(tempDir, name, outName);
       normalized.push(outName);
     }
 
-    const filelistPath = path.join(tempDir, 'filelist.txt');
-    await fs.writeFile(
-      filelistPath,
-      normalized.map((name) => `file '${name}'`).join('\n'),
-    );
-
     const startTrim = Math.max(0, startEpoch - filenameToEpoch(files[0]));
-    const totalDuration = endEpoch - startEpoch;
-    await execa(
-      'ffmpeg',
-      [
-        '-y',
-        '-loglevel',
-        'warning',
-        '-f',
-        'concat',
-        '-safe',
-        '0',
-        '-i',
-        'filelist.txt',
-        '-ss',
-        String(startTrim),
-        '-t',
-        String(totalDuration),
-        '-c',
-        'copy',
-        path.resolve(outputPath),
-      ],
-      { cwd: tempDir },
+    await concatAndTrim(
+      tempDir,
+      normalized,
+      startTrim,
+      endEpoch - startEpoch,
+      outputPath,
     );
   }
 
