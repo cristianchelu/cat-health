@@ -25,7 +25,7 @@ import {
   waterChange,
   waterDraftFromNeeds,
   waterNotches,
-  waterSettingOf,
+  settingOf,
   withTarget,
   withTolerance,
   type BandDraft,
@@ -107,7 +107,7 @@ const WaterBandSheet: React.FC<WaterBandSheetProps> = ({
     const track = holding(WATER_SCALE, band);
     const resolved = resolveWaterBand(draft.setting, plan, intakePet);
     const setBand = (next: BandDraft) =>
-      patchDraft({ setting: waterSettingOf(next, stops) });
+      patchDraft({ setting: settingOf(next, stops) });
 
     const whole = (value: number) =>
       formatNumber(value, { maximumFractionDigits: 0 });

@@ -23,10 +23,6 @@ function isExplicitDateFormat(
   return dateFormat === 'DMY' || dateFormat === 'MDY' || dateFormat === 'YMD';
 }
 
-function getSystemTimezone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
 function resolveNumberFormatLocale(
   prefs: ResolvedRegionalPreferences,
 ): string | undefined {
@@ -306,7 +302,7 @@ export function getWeekOptions(prefs: ResolvedRegionalPreferences) {
 }
 
 export function resolveSystemTimezone(): string {
-  return getSystemTimezone();
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 export function clearRegionalFormatCaches(): void {

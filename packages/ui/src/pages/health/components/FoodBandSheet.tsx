@@ -24,7 +24,7 @@ import {
   foodDraftFromNeeds,
   foodNotches,
   foodScale,
-  foodSettingOf,
+  settingOf,
   holding,
   intakePetFor,
   parseTargetWeight,
@@ -117,7 +117,7 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
     const resolved = resolveFoodBand(draft.setting, plan, intakePet);
     const resting = restingKcal(intakePet);
     const setBand = (next: BandDraft) =>
-      patchDraft({ setting: foodSettingOf(next, stops) });
+      patchDraft({ setting: settingOf(next, stops) });
 
     const weight = formatNumber(weightKg, { maximumFractionDigits: 2 });
     const whole = (value: number) =>

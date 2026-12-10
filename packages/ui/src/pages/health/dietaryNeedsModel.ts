@@ -184,22 +184,6 @@ export function settingOf<Preset extends string>(
   return { target: draft.target, tolerance: draft.tolerance };
 }
 
-/** The food setting a draft saves as; see `settingOf`. */
-export function foodSettingOf(
-  draft: BandDraft,
-  notches: readonly Notch<FoodPreset>[],
-): FoodBandSetting {
-  return settingOf(draft, notches);
-}
-
-/** The water setting a draft saves as; see `settingOf`. */
-export function waterSettingOf(
-  draft: BandDraft,
-  notches: readonly Notch<WaterPreset>[],
-): WaterBandSetting {
-  return settingOf(draft, notches);
-}
-
 /** How far above her resting need the food slider reaches. */
 const FOOD_SCALE_RER_FACTOR = 1.6;
 
