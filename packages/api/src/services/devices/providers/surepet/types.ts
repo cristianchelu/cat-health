@@ -1,72 +1,107 @@
-/** Ported / inferred SurePetcare API response shapes. */
+/**
+ * SurePetcare API response shapes. The schemas describe only the fields the
+ * code reads and leave additional properties open, so a field the vendor adds
+ * never fails a check; `SurePetClient` validates every body against them.
+ */
 
-import { Type, type Static } from '@fastify/type-provider-typebox';
+import {
+  Type,
+  type Static,
+  type TSchema,
+} from '@fastify/type-provider-typebox';
 import type { EventCauseDTO } from 'shared';
-import type { SubstanceTypeId, WeightContextId } from './constants.ts';
 
-export interface SurePetApiListResponse<T> {
-  data?: T[];
-}
+/** Optional and nullable: the cloud sends absent and `null` interchangeably. */
+export const Maybe = <S extends TSchema>(schema: S) =>
+  Type.Optional(Type.Union([schema, Type.Null()]));
 
-export interface SurePetApiObjectResponse<T> {
-  data?: T;
-}
+export const SurePetCloudPetSchema = Type.Object({
+  id: Type.Number(),
+  name: Maybe(Type.String()),
+  household_id: Maybe(Type.Number()),
+  tag_id: Maybe(Type.Number()),
+  tag: Maybe(Type.Object({ id: Type.Number() })),
+});
+export type SurePetCloudPet = Static<typeof SurePetCloudPetSchema>;
 
-export interface SurePetMeStartData {
-  devices?: SurePetCloudDevice[];
-  pets?: SurePetCloudPet[];
-  households?: Array<{ id: number }>;
-}
-
-export interface SurePetCloudPet {
-  id: number;
-  name?: string | null;
-  household_id?: number | null;
-  tag_id?: number | null;
-  tag?: { id: number } | null;
-}
-
-export interface SurePetCloudDevice {
-  id: number;
-  product_id: number;
-  household_id?: number | null;
-  name?: string | null;
-  serial_number?: string | null;
-  parent_device_id?: number | null;
-  status?: SurePetDeviceStatusPayload;
-  control?: SurePetDeviceControlPayload;
-  /** The pet tags assigned to this device; `id` is a pet's `tag_id`. */
-  tags?: Array<SurePetDeviceTag | null> | null;
-}
-
-export interface SurePetDeviceTag {
-  id: number;
+export const SurePetDeviceTagSchema = Type.Object({
+  id: Type.Number(),
   /** A flap's per-tag profile; feeders carry whatever the cloud defaults to. */
-  profile?: number | null;
-}
+  profile: Maybe(Type.Number()),
+});
+export type SurePetDeviceTag = Static<typeof SurePetDeviceTagSchema>;
 
-export interface SurePetDeviceSignal {
-  device_rssi?: number | null;
-}
+export const SurePetBowlStatusPayloadSchema = Type.Object({
+  position: Maybe(Type.Number()),
+  current_weight: Maybe(Type.Number()),
+});
+export type SurePetBowlStatusPayload = Static<
+  typeof SurePetBowlStatusPayloadSchema
+>;
 
-export interface SurePetDeviceStatusPayload {
-  battery?: number | null;
-  signal?: SurePetDeviceSignal | null;
-  bowl_status?: SurePetBowlStatusPayload[] | null;
-  online?: boolean | null;
-}
+export const SurePetDeviceStatusPayloadSchema = Type.Object({
+  battery: Maybe(Type.Number()),
+  signal: Maybe(Type.Object({ device_rssi: Maybe(Type.Number()) })),
+  bowl_status: Maybe(Type.Array(SurePetBowlStatusPayloadSchema)),
+  online: Maybe(Type.Boolean()),
+});
+export type SurePetDeviceStatusPayload = Static<
+  typeof SurePetDeviceStatusPayloadSchema
+>;
 
-export interface SurePetDeviceControlPayload {
-  lid?: { close_delay?: number | null } | null;
-  training_mode?: number | null;
-  bowls?: {
-    type?: number | null;
-    settings?: Array<{
-      food_type?: number | null;
-      target?: number | null;
-    } | null> | null;
-  } | null;
-}
+export const SurePetDeviceControlPayloadSchema = Type.Object({
+  lid: Maybe(Type.Object({ close_delay: Maybe(Type.Number()) })),
+  training_mode: Maybe(Type.Number()),
+  bowls: Maybe(
+    Type.Object({
+      type: Maybe(Type.Number()),
+      settings: Maybe(
+        Type.Array(
+          Type.Union([
+            Type.Object({
+              food_type: Maybe(Type.Number()),
+              target: Maybe(Type.Number()),
+            }),
+            Type.Null(),
+          ]),
+        ),
+      ),
+    }),
+  ),
+});
+export type SurePetDeviceControlPayload = Static<
+  typeof SurePetDeviceControlPayloadSchema
+>;
+
+/** One device, as both the device list and the single-device route return it. */
+export const SurePetCloudDeviceSchema = Type.Object({
+  id: Type.Number(),
+  product_id: Type.Number(),
+  household_id: Maybe(Type.Number()),
+  name: Maybe(Type.String()),
+  serial_number: Maybe(Type.String()),
+  parent_device_id: Maybe(Type.Number()),
+  status: Type.Optional(SurePetDeviceStatusPayloadSchema),
+  control: Type.Optional(SurePetDeviceControlPayloadSchema),
+  /** The pet tags assigned to this device; `id` is a pet's `tag_id`. */
+  tags: Maybe(Type.Array(Type.Union([SurePetDeviceTagSchema, Type.Null()]))),
+});
+export type SurePetCloudDevice = Static<typeof SurePetCloudDeviceSchema>;
+
+/**
+ * `me/start`, read only to find the household id. Its lists are part of the
+ * envelope rather than items checked one by one.
+ */
+export const SurePetMeStartDataSchema = Type.Object({
+  devices: Type.Optional(
+    Type.Array(Type.Object({ household_id: Maybe(Type.Number()) })),
+  ),
+  pets: Type.Optional(
+    Type.Array(Type.Object({ household_id: Maybe(Type.Number()) })),
+  ),
+  households: Type.Optional(Type.Array(Type.Object({ id: Type.Number() }))),
+});
+export type SurePetMeStartData = Static<typeof SurePetMeStartDataSchema>;
 
 /**
  * A partial control document for `control/async`. Their app sends one
@@ -101,32 +136,33 @@ export const SurePetControlRequestSchema = Type.Object({
     Type.Union([Type.String(), Type.Number(), Type.Null()]),
   ),
   /** `ControlRequestStatus`; their app reads either field. */
-  status_id: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
-  status: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  status_id: Maybe(Type.Number()),
+  status: Maybe(Type.Number()),
 });
 export type SurePetControlRequest = Static<typeof SurePetControlRequestSchema>;
 
-export interface SurePetBowlStatusPayload {
-  position?: number | null;
-  current_weight?: number | null;
-}
+export const SurePetTimelineWeightFrameSchema = Type.Object({
+  index: Maybe(Type.Number()),
+  change: Maybe(Type.Number()),
+  current_weight: Maybe(Type.Number()),
+});
+export type SurePetTimelineWeightFrame = Static<
+  typeof SurePetTimelineWeightFrameSchema
+>;
 
-export interface SurePetTimelineWeightFrame {
-  index?: number | null;
-  change?: number | null;
-  current_weight?: number | null;
-}
-
-export interface SurePetTimelineWeightRecord {
-  id?: number;
-  device_id?: number | null;
-  tag_id?: number | null;
-  duration?: number | null;
-  created_at?: string | null;
+export const SurePetTimelineWeightRecordSchema = Type.Object({
+  id: Type.Optional(Type.Number()),
+  device_id: Maybe(Type.Number()),
+  tag_id: Maybe(Type.Number()),
+  duration: Maybe(Type.Number()),
+  created_at: Maybe(Type.String()),
   /** `WeightContext` — why this record exists. Absent on older rows. */
-  context?: WeightContextId | number | null;
-  frames?: SurePetTimelineWeightFrame[] | null;
-}
+  context: Maybe(Type.Number()),
+  frames: Maybe(Type.Array(SurePetTimelineWeightFrameSchema)),
+});
+export type SurePetTimelineWeightRecord = Static<
+  typeof SurePetTimelineWeightRecordSchema
+>;
 
 /**
  * The `data` column of a timeline entry, which arrives as a JSON *string*
@@ -145,31 +181,24 @@ export interface SurePetTimelineEntryData {
   tare_type?: number | null;
 }
 
-export interface SurePetTimelinePetRef {
-  id?: number;
-  tag_id?: number | null;
-}
+export const SurePetTimelinePetRefSchema = Type.Object({
+  id: Type.Optional(Type.Number()),
+  tag_id: Maybe(Type.Number()),
+});
+export type SurePetTimelinePetRef = Static<typeof SurePetTimelinePetRefSchema>;
 
-export interface SurePetTimelineEntry {
-  id?: number;
-  type?: number | null;
-  created_at?: string | null;
-  /** JSON-encoded `SurePetTimelineEntryData`; parse, do not index. */
-  data?: string | null;
-  consumptions?: SurePetConsumptionRecord[] | null;
-  feeding?: { datapoints?: SurePetFeedingDatapoint[] | null } | null;
-  weights?: SurePetTimelineWeightRecord[] | null;
-  pets?: SurePetTimelinePetRef[] | null;
-}
-
-export interface SurePetConsumptionRecord {
-  id?: number;
-  tag_id?: number | null;
-  device_id?: number | null;
-  substance_type?: SubstanceTypeId | null;
-  change?: number[] | null;
-  at?: string | null;
-}
+export const SurePetConsumptionRecordSchema = Type.Object({
+  id: Type.Optional(Type.Number()),
+  tag_id: Maybe(Type.Number()),
+  device_id: Maybe(Type.Number()),
+  /** `SubstanceType`. */
+  substance_type: Maybe(Type.Number()),
+  change: Maybe(Type.Array(Type.Number())),
+  at: Maybe(Type.String()),
+});
+export type SurePetConsumptionRecord = Static<
+  typeof SurePetConsumptionRecordSchema
+>;
 
 /**
  * One bowl's entry in a report datapoint.
@@ -178,40 +207,61 @@ export interface SurePetConsumptionRecord {
  * took — the two are not interchangeable and only `change` is an amount. A
  * 3 g nibble from a full bowl reports `weight: 59, change: -3`.
  */
-export interface SurePetFeedingDatapointWeight {
-  index?: number | null;
+export const SurePetFeedingDatapointWeightSchema = Type.Object({
+  index: Maybe(Type.Number()),
   /** Bowl level after the visit, in grams. NOT the amount consumed. */
-  weight?: number | null;
+  weight: Maybe(Type.Number()),
   /** Grams consumed, negative. This is the amount. */
-  change?: number | null;
-  food_type_id?: number | null;
-  target_weight?: number | null;
-}
+  change: Maybe(Type.Number()),
+  food_type_id: Maybe(Type.Number()),
+  target_weight: Maybe(Type.Number()),
+});
+export type SurePetFeedingDatapointWeight = Static<
+  typeof SurePetFeedingDatapointWeightSchema
+>;
 
-export interface SurePetFeedingDatapoint {
-  from?: string | null;
-  to?: string | null;
-  duration?: number | null;
-  /**
-   * The feeder's current bowl reading, repeated verbatim on every datapoint in
-   * the response — a property of the device now, not of this visit. Never an
-   * amount; deliberately unread.
-   */
-  actual_weight?: number | null;
+export const SurePetFeedingDatapointSchema = Type.Object({
+  from: Maybe(Type.String()),
+  to: Maybe(Type.String()),
+  duration: Maybe(Type.Number()),
   /** `WeightContext`; report datapoints observed so far are all `PET_CLOSED`. */
-  context?: WeightContextId | number | null;
-  weights?: SurePetFeedingDatapointWeight[] | null;
-  tag_id?: number | null;
-  device_id?: number | null;
-  bowl_count?: number | null;
-  pet_id?: number | null;
+  context: Maybe(Type.Number()),
+  weights: Maybe(Type.Array(SurePetFeedingDatapointWeightSchema)),
+  tag_id: Maybe(Type.Number()),
+  device_id: Maybe(Type.Number()),
+  bowl_count: Maybe(Type.Number()),
+  pet_id: Maybe(Type.Number()),
+});
+export type SurePetFeedingDatapoint = Static<
+  typeof SurePetFeedingDatapointSchema
+>;
+
+/**
+ * A timeline entry without its report datapoints, which are items of their
+ * own: one that fails its check is dropped and the rest of the entry kept.
+ */
+export const SurePetTimelineEntryShellSchema = Type.Object({
+  id: Type.Optional(Type.Number()),
+  type: Maybe(Type.Number()),
+  created_at: Maybe(Type.String()),
+  /** JSON-encoded `SurePetTimelineEntryData`; parse, do not index. */
+  data: Maybe(Type.String()),
+  consumptions: Maybe(Type.Array(SurePetConsumptionRecordSchema)),
+  weights: Maybe(Type.Array(SurePetTimelineWeightRecordSchema)),
+  pets: Maybe(Type.Array(SurePetTimelinePetRefSchema)),
+});
+export type SurePetTimelineEntryShell = Static<
+  typeof SurePetTimelineEntryShellSchema
+>;
+
+/** The report a timeline entry may carry. Not checked as one piece. */
+export interface SurePetTimelineFeeding {
+  datapoints?: SurePetFeedingDatapoint[] | null;
 }
 
-export interface SurePetHouseholdReportPair {
-  pet_id?: number;
-  device_id?: number;
-  feeding?: { datapoints?: SurePetFeedingDatapoint[] | null } | null;
-}
+export type SurePetTimelineEntry = SurePetTimelineEntryShell & {
+  feeding?: SurePetTimelineFeeding | null;
+};
 
 /**
  * A serving: food going INTO a bowl rather than out of it.
@@ -266,9 +316,4 @@ export interface NormalizedFeedingDatapoint {
   cause?: EventCauseDTO;
   /** The record's raw `WeightContext`, when it had one. */
   weight_context?: number;
-}
-
-export interface SurePetDeviceDetailPayload extends SurePetCloudDevice {
-  status?: SurePetDeviceStatusPayload;
-  control?: SurePetDeviceControlPayload;
 }

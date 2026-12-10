@@ -1,6 +1,6 @@
 import type { SurePetBowlSetting, SurePetBowlStatus } from 'shared';
 import { BowlPosition, BowlType, FoodType } from './constants.ts';
-import type { SurePetDeviceDetailPayload } from './types.ts';
+import type { SurePetCloudDevice } from './types.ts';
 
 /** py-surepetcare `BowlTypeOptions` name → (bowl type, food types per slot). */
 const BOWL_TYPE_OPTIONS: Array<{
@@ -69,7 +69,7 @@ function resolveBowlTypeLabel(
 }
 
 export function normalizeFeederBowls(
-  payload: SurePetDeviceDetailPayload,
+  payload: SurePetCloudDevice,
 ): NormalizedFeederBowls {
   const bowlsControl = payload.control?.bowls;
   const bowlType = bowlsControl?.type ?? undefined;

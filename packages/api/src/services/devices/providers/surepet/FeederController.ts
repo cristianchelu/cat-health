@@ -12,7 +12,7 @@ import type { DeviceController, Device, ProviderDeps } from '../../types.ts';
 import type { ControlSurface } from '../../control/types.ts';
 import type {
   SurePetDeviceControlPayload,
-  SurePetDeviceDetailPayload,
+  SurePetCloudDevice,
   SurePetDeviceTag,
 } from './types.ts';
 import {
@@ -209,7 +209,7 @@ export class FeederController implements DeviceController {
     };
   }
 
-  updateFromCloudPayload(payload: SurePetDeviceDetailPayload): void {
+  updateFromCloudPayload(payload: SurePetCloudDevice): void {
     const normalized = normalizeFeederBowls(payload);
 
     const fillPercentages = computeFillPercentages(

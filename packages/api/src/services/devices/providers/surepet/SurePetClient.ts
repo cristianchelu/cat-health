@@ -15,11 +15,8 @@ import {
   tokenSeemsValid,
 } from './constants.ts';
 import type {
-  SurePetApiListResponse,
-  SurePetApiObjectResponse,
   SurePetCloudDevice,
   SurePetCloudPet,
-  SurePetDeviceDetailPayload,
   SurePetDeviceTag,
   SurePetControlReply,
   SurePetControlRequest,
@@ -29,6 +26,23 @@ import type {
   SurePetTimelineEntry,
 } from './types.ts';
 import { SurePetControlRequestSchema } from './types.ts';
+import {
+  AnyBodyCheck,
+  CloudDeviceCheck,
+  CloudPetCheck,
+  ControlRequestCheck,
+  ControlStatusEnvelopeCheck,
+  DeviceEnvelopeCheck,
+  DeviceTagOrNullCheck,
+  keepValidItems,
+  ListEnvelopeCheck,
+  MeStartEnvelopeCheck,
+  readTimelineEntries,
+  requireShape,
+  type ResponseCheck,
+  type SkipItem,
+  type SurePetSkippedItem,
+} from './responseChecks.ts';
 import { getStringValue, isRecord, parseWithSchema } from 'shared';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
@@ -100,6 +114,17 @@ export interface SurePetClientCredentials {
    * lived in memory and the next process start had to log in again.
    */
   onToken?: (token: string) => Promise<void> | void;
+  /** Called once for each list item dropped because it failed its check. */
+  onItemSkipped?: (skipped: SurePetSkippedItem) => void;
+}
+
+/** A timeline page: the entries that passed their check, and its extent. */
+export interface SurePetTimelinePage {
+  entries: SurePetTimelineEntry[];
+  /** Entries the cloud sent, skipped ones included. */
+  size: number;
+  minId: number | undefined;
+  maxId: number | undefined;
 }
 
 export class SurePetClient {
@@ -108,6 +133,7 @@ export class SurePetClient {
   private deviceId: string;
   private token?: string;
   private onToken?: (token: string) => Promise<void> | void;
+  private onItemSkipped?: (skipped: SurePetSkippedItem) => void;
 
   constructor(credentials: SurePetClientCredentials) {
     this.email = credentials.email;
@@ -115,6 +141,7 @@ export class SurePetClient {
     this.deviceId = credentials.deviceId;
     this.token = credentials.token;
     this.onToken = credentials.onToken;
+    this.onItemSkipped = credentials.onItemSkipped;
   }
 
   getToken(): string | undefined {
@@ -178,9 +205,11 @@ export class SurePetClient {
   }
 
   async meStart(): Promise<SurePetMeStartData> {
-    const response = await this.request<
-      SurePetApiObjectResponse<SurePetMeStartData>
-    >('GET', SUREPET_ME_START_URL);
+    const response = await this.request(
+      'GET',
+      SUREPET_ME_START_URL,
+      MeStartEnvelopeCheck,
+    );
     return response.data ?? {};
   }
 
@@ -191,10 +220,14 @@ export class SurePetClient {
       params.set('HouseholdId', String(householdId));
     }
 
-    const response = await this.request<
-      SurePetApiListResponse<SurePetCloudPet>
-    >('GET', `${SUREPET_API_BASE}/pet?${params.toString()}`);
-    return response.data ?? [];
+    const url = `${SUREPET_API_BASE}/pet?${params.toString()}`;
+    const response = await this.request('GET', url, ListEnvelopeCheck);
+    return keepValidItems(
+      CloudPetCheck,
+      response.data ?? [],
+      '/data',
+      this.skipper('GET', url),
+    );
   }
 
   async getDevices(householdId?: number): Promise<SurePetCloudDevice[]> {
@@ -206,16 +239,22 @@ export class SurePetClient {
       params.set('HouseholdId', String(householdId));
     }
 
-    const response = await this.request<
-      SurePetApiListResponse<SurePetCloudDevice>
-    >('GET', `${SUREPET_API_BASE}/device?${params.toString()}`);
-    return response.data ?? [];
+    const url = `${SUREPET_API_BASE}/device?${params.toString()}`;
+    const response = await this.request('GET', url, ListEnvelopeCheck);
+    return keepValidItems(
+      CloudDeviceCheck,
+      response.data ?? [],
+      '/data',
+      this.skipper('GET', url),
+    );
   }
 
-  async getDevice(deviceId: number): Promise<SurePetDeviceDetailPayload> {
-    const response = await this.request<
-      SurePetApiObjectResponse<SurePetDeviceDetailPayload>
-    >('GET', `${SUREPET_API_BASE}/device/${deviceId}`);
+  async getDevice(deviceId: number): Promise<SurePetCloudDevice> {
+    const response = await this.request(
+      'GET',
+      `${SUREPET_API_BASE}/device/${deviceId}`,
+      DeviceEnvelopeCheck,
+    );
     if (!response.data) {
       throw new SurePetClientError(`Device ${deviceId} not found`, 404);
     }
@@ -227,12 +266,14 @@ export class SurePetClient {
    * `with[]=tags`; only the device list and this route carry them.
    */
   async getDeviceTags(deviceId: number): Promise<SurePetDeviceTag[]> {
-    const response = await this.request<
-      SurePetApiListResponse<SurePetDeviceTag | null>
-    >('GET', `${SUREPET_API_BASE}/device/${deviceId}/tag`);
-    return (response.data ?? []).filter(
-      (tag): tag is SurePetDeviceTag => tag != null,
-    );
+    const url = `${SUREPET_API_BASE}/device/${deviceId}/tag`;
+    const response = await this.request('GET', url, ListEnvelopeCheck);
+    return keepValidItems(
+      DeviceTagOrNullCheck,
+      response.data ?? [],
+      '/data',
+      this.skipper('GET', url),
+    ).filter((tag): tag is SurePetDeviceTag => tag != null);
   }
 
   /**
@@ -244,9 +285,10 @@ export class SurePetClient {
     deviceId: number,
     write: SurePetTagWrite,
   ): Promise<SurePetControlReply> {
-    const body = await this.request<unknown>(
+    const body = await this.request(
       'PUT',
       `${SUREPET_API_V2_BASE}/device/${deviceId}/tag/async`,
+      AnyBodyCheck,
       [write],
     );
     return {
@@ -263,9 +305,10 @@ export class SurePetClient {
     deviceId: number,
     control: SurePetControlWrite,
   ): Promise<SurePetControlReply> {
-    const body = await this.request<unknown>(
+    const body = await this.request(
       'PUT',
       `${SUREPET_API_BASE}/device/${deviceId}/control/async`,
+      AnyBodyCheck,
       control,
     );
     return { request: firstControlResult(body), body };
@@ -273,16 +316,25 @@ export class SurePetClient {
 
   /** The device's control requests the cloud has not finished with. */
   async getControlStatus(deviceId: number): Promise<SurePetControlRequest[]> {
-    const response = await this.request<
-      SurePetApiListResponse<SurePetControlRequest>
-    >('GET', `${SUREPET_API_BASE}/device/${deviceId}/control/status`);
-    return Array.isArray(response?.data) ? response.data : [];
+    const url = `${SUREPET_API_BASE}/device/${deviceId}/control/status`;
+    const response = await this.request('GET', url, ControlStatusEnvelopeCheck);
+    return keepValidItems(
+      ControlRequestCheck,
+      response?.data ?? [],
+      '/data',
+      this.skipper('GET', url),
+    );
   }
 
+  /**
+   * One page of the household timeline. The ids span every entry the cloud
+   * sent, skipped ones included, so a cursor moves past an entry that failed
+   * its check instead of fetching it again.
+   */
   async getTimeline(
     householdId: number,
     options?: { sinceId?: number; beforeId?: number; pageSize?: number },
-  ): Promise<SurePetTimelineEntry[]> {
+  ): Promise<SurePetTimelinePage> {
     const params = new URLSearchParams();
     if (options?.sinceId != null) {
       params.set('since_id', String(options.sinceId));
@@ -296,11 +348,17 @@ export class SurePetClient {
 
     const query = params.toString();
     const url = `${SUREPET_API_BASE}/timeline/household/${householdId}${query ? `?${query}` : ''}`;
-    const response = await this.request<
-      SurePetApiListResponse<SurePetTimelineEntry>
-    >('GET', url);
-    const entries = response.data ?? [];
-    return entries;
+    const response = await this.request('GET', url, ListEnvelopeCheck);
+    const raw = response.data ?? [];
+    const ids = raw
+      .map((entry) => (isRecord(entry) ? entry.id : undefined))
+      .filter((id): id is number => typeof id === 'number');
+    return {
+      entries: readTimelineEntries(raw, '/data', this.skipper('GET', url)),
+      size: raw.length,
+      minId: ids.length > 0 ? Math.min(...ids) : undefined,
+      maxId: ids.length > 0 ? Math.max(...ids) : undefined,
+    };
   }
 
   /**
@@ -340,18 +398,15 @@ export class SurePetClient {
     let beforeId: number | undefined = options?.startBeforeId;
 
     while (true) {
-      const page = await this.getTimeline(householdId, {
-        beforeId,
-        pageSize,
-      });
-      if (page.length === 0) break;
+      const {
+        entries: page,
+        size,
+        minId,
+      } = await this.getTimeline(householdId, { beforeId, pageSize });
+      if (size === 0) break;
 
       allEntries.push(...page);
 
-      const ids = page
-        .map((entry) => entry.id)
-        .filter((id): id is number => typeof id === 'number');
-      const minId = ids.length > 0 ? Math.min(...ids) : undefined;
       // A cursor that does not move would re-fetch this page forever. That is
       // not the end of the timeline, so it must not read as one: a caller
       // that took it for completion would mark a truncated walk as done.
@@ -431,9 +486,20 @@ export class SurePetClient {
     throw new SurePetClientError(`SurePet ${label} exhausted retries`);
   }
 
+  /** Reports a dropped item, naming the request it came from. */
+  private skipper(method: string, url: string): SkipItem {
+    return (path, detail) =>
+      this.onItemSkipped?.({ request: `${method} ${url}`, path, detail });
+  }
+
+  /**
+   * One authenticated call whose body must pass `check`. A body that does not
+   * throws `SurePetResponseShapeError`; lists check their items afterwards.
+   */
   private async request<T>(
     method: string,
     url: string,
+    check: ResponseCheck<T>,
     body?: unknown,
   ): Promise<T> {
     await this.ensureAuthenticated();
@@ -469,8 +535,11 @@ export class SurePetClient {
       );
     }
 
-    // Bodies take the ported shapes in types.ts on trust; no schema validates them yet.
-    return (await this.parseJson(response)) as T;
+    return requireShape(
+      check,
+      await this.parseJson(response),
+      `${method} ${url}`,
+    );
   }
 
   private async parseJson(response: Response): Promise<unknown> {

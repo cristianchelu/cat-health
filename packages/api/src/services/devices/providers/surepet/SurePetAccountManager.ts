@@ -31,6 +31,10 @@ import { recordDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
 import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
+import {
+  SurePetResponseShapeError,
+  type SurePetSkippedItem,
+} from './responseChecks.ts';
 import { FeederController } from './FeederController.ts';
 import {
   SUREPET_DEVICE_STATE_POLL_INTERVAL_MS,
@@ -52,7 +56,7 @@ import type {
   NormalizedFeedingDatapoint,
   NormalizedServedDatapoint,
   SurePetCloudPet,
-  SurePetDeviceDetailPayload,
+  SurePetCloudDevice,
   SurePetTimelineEntry,
 } from './types.ts';
 
@@ -63,7 +67,7 @@ import type {
 async function fetchFeederPayload(
   client: SurePetClient,
   cloudDeviceId: number,
-): Promise<SurePetDeviceDetailPayload> {
+): Promise<SurePetCloudDevice> {
   const [detail, tags] = await Promise.all([
     client.getDevice(cloudDeviceId),
     client.getDeviceTags(cloudDeviceId),
@@ -117,6 +121,18 @@ function parseRuntimeState(runtimeState: unknown): SurePetRuntimeState {
   return salvaged;
 }
 
+/**
+ * Failures no amount of waiting out the poll will fix: rejected credentials,
+ * and a cloud whose replies no longer match what the code reads. Both mark
+ * the account unhealthy on the first occurrence.
+ */
+function failsAccountAtOnce(error: unknown): boolean {
+  return (
+    error instanceof ProviderPermanentError ||
+    error instanceof SurePetResponseShapeError
+  );
+}
+
 export class SurePetAccountManager implements AccountManager {
   readonly accountId: number;
   private account: ProviderAccount;
@@ -130,6 +146,8 @@ export class SurePetAccountManager implements AccountManager {
   private statePollTimer: ReturnType<typeof setInterval> | null = null;
   private syncInProgress = false;
   private consecutiveStateFailures = 0;
+  /** List items the client dropped for failing their check, since start. */
+  private skippedItems = 0;
   /** A feeder registered while the walk was running; run it again after. */
   private backfillRestartRequested = false;
   /**
@@ -359,6 +377,7 @@ export class SurePetAccountManager implements AccountManager {
         deviceId,
         token: this.runtime.token,
         onToken: (token) => this.onTokenRefreshed(token),
+        onItemSkipped: (skipped) => this.onItemSkipped(skipped),
       });
     }
 
@@ -394,6 +413,13 @@ export class SurePetAccountManager implements AccountManager {
     if (token === this.runtime.token) return;
     this.runtime.token = token;
     await this.persistRuntimeState();
+  }
+
+  private onItemSkipped(skipped: SurePetSkippedItem): void {
+    this.skippedItems += 1;
+    this.deps.logger.warn(
+      `SurePet ${skipped.request}: skipped an item at ${skipped.path} (${skipped.detail}); ${this.skippedItems} skipped since start`,
+    );
   }
 
   /** pet_links are owned by provider account settings; always read fresh from DB before use. */
@@ -495,9 +521,10 @@ export class SurePetAccountManager implements AccountManager {
   }
 
   /**
-   * The state poll is the account's heartbeat, and the only poller that
-   * reports an outage: after enough failed ticks in a row the account is
-   * handed to the integration manager, which tears it down and owns the retry.
+   * The state poll is the account's heartbeat, and the poller that reports an
+   * outage: after enough failed ticks in a row the account is handed to the
+   * integration manager, which tears it down and owns the retry. A failure
+   * that `failsAccountAtOnce` names is handed over on the first tick.
    */
   private async pollFeederStates(): Promise<void> {
     try {
@@ -507,7 +534,7 @@ export class SurePetAccountManager implements AccountManager {
       if (this.retired) return;
       this.consecutiveStateFailures += 1;
       if (
-        error instanceof ProviderPermanentError ||
+        failsAccountAtOnce(error) ||
         this.consecutiveStateFailures >= SUREPET_UNAVAILABLE_AFTER_FAILURES
       ) {
         this.deps.health.fail(error);
@@ -519,8 +546,9 @@ export class SurePetAccountManager implements AccountManager {
 
   /**
    * Throws when the account cannot reach the cloud: the login or the
-   * household's pets fail. A feeder that fails on its own is only logged, so
-   * one missing device never takes the account down.
+   * household's pets fail, or a feeder's reply has an unexpected shape. A
+   * feeder that fails on its own is only logged, so one missing device never
+   * takes the account down.
    */
   private async refreshFeederStates(): Promise<void> {
     if (this.retired) return;
@@ -533,6 +561,7 @@ export class SurePetAccountManager implements AccountManager {
         const payload = await fetchFeederPayload(client, surepetDeviceId);
         controller.updateFromCloudPayload(payload);
       } catch (error) {
+        if (error instanceof SurePetResponseShapeError) throw error;
         this.deps.logger.error(
           `Failed to refresh SurePet feeder state for device ${controller.deviceId}:`,
           error,
@@ -560,14 +589,18 @@ export class SurePetAccountManager implements AccountManager {
       // its per-pet replacement reports no fills. `backfillFeedingTimeline`
       // walks the whole timeline instead, which sees both directions.
       try {
-        const timeline = await client.getTimeline(householdId, {
+        const page = await client.getTimeline(householdId, {
           sinceId: isFirstSync ? undefined : sinceId,
         });
-        const extracted = extractFeedingDatapointsFromTimeline(timeline);
+        const extracted = extractFeedingDatapointsFromTimeline(page.entries);
         datapoints.push(...extracted.datapoints);
         served.push(...extracted.served);
-        maxTimelineEntryId = extracted.maxEntryId;
+        maxTimelineEntryId = page.maxId ?? null;
       } catch (error) {
+        if (error instanceof SurePetResponseShapeError) {
+          this.deps.health.fail(error);
+          return;
+        }
         // A rate limit is the cloud asking us to wait, not a fault of ours.
         // The next poll is minutes away and the backoff inside the client has
         // already had its turn, so this only needs saying, not escalating.
@@ -638,6 +671,10 @@ export class SurePetAccountManager implements AccountManager {
     })()
       .catch((error) => {
         if (this.retired) return;
+        if (error instanceof SurePetResponseShapeError) {
+          this.deps.health.fail(error);
+          return;
+        }
         // The walk checkpoints after every page it stores, so an interrupted
         // backfill is paused rather than lost: the next poll tick resumes it.
         if (isRetryableSurePetError(error)) {
