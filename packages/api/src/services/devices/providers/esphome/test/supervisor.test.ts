@@ -1,202 +1,28 @@
 import assert from 'node:assert/strict';
-import { createServer, type Server, type Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, it } from 'node:test';
-import {
-  encodeProtoFields,
-  encodeVarint,
-  MessageType,
-  readVarint,
-  WireType,
-} from 'esphome-client';
 
 import { BaseESPHomeController } from '../BaseESPHomeController.ts';
 import type { Device, ProviderDeps } from '../../../types.ts';
+import {
+  FakeEspHomeDevice,
+  type FakeDeviceOptions,
+} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
 
-/**
- * A plaintext ESPHome device on a loopback port: answers the handshake, lists
- * one sensor, publishes its state, and answers pings. Its sockets can be
- * dropped at will, which is what a rebooting device looks like from here.
- */
-class FakeDevice {
-  readonly sockets = new Set<Socket>();
-  connections = 0;
-  private server: Server | null = null;
+/** One sensor reading 42, which is what "connected and reading" looks like here. */
+const WATER_LEVEL: FakeDeviceOptions = {
+  entities: [
+    { type: 'sensor', key: 1, name: 'Water Level', objectId: 'water_level' },
+  ],
+  states: new Map([[1, 42]]),
+};
 
-  private readonly options: { helloMajor?: number };
-
-  constructor(options: { helloMajor?: number } = {}) {
-    this.options = options;
-  }
-
-  static async listen(
-    port = 0,
-    options: { helloMajor?: number } = {},
-  ): Promise<FakeDevice> {
-    const device = new FakeDevice(options);
-    await device.start(port);
-    return device;
-  }
-
-  get port(): number {
-    const address = this.server?.address();
-    if (
-      address === null ||
-      address === undefined ||
-      typeof address === 'string'
-    ) {
-      throw new Error('fake device is not listening');
-    }
-    return address.port;
-  }
-
-  private start(port: number): Promise<void> {
-    this.server = createServer((socket) => this.serve(socket));
-    return new Promise((resolve, reject) => {
-      this.server!.once('error', reject);
-      this.server!.listen(port, '127.0.0.1', () => resolve());
-    });
-  }
-
-  /** Kill every live session without closing the listener. */
-  dropAll(): void {
-    for (const socket of this.sockets) {
-      socket.destroy();
-    }
-  }
-
-  async close(): Promise<void> {
-    this.dropAll();
-    await new Promise<void>((resolve) => this.server?.close(() => resolve()));
-    this.server = null;
-  }
-
-  private serve(socket: Socket): void {
-    this.connections++;
-    this.sockets.add(socket);
-    socket.on('close', () => this.sockets.delete(socket));
-    socket.on('error', () => {});
-
-    let pending = Buffer.alloc(0);
-    socket.on('data', (chunk: Buffer) => {
-      pending = Buffer.concat([pending, chunk]);
-      for (;;) {
-        const frame = this.readFrame(pending);
-        if (frame === null) return;
-        pending = pending.subarray(frame.consumed);
-        this.handle(socket, frame.type);
-      }
-    });
-  }
-
-  private readFrame(buffer: Buffer): { type: number; consumed: number } | null {
-    if (buffer.length < 3) return null;
-    assert.equal(buffer[0], 0x00, 'client must speak plaintext to the fake');
-    try {
-      const [length, lengthBytes] = readVarint(buffer, 1);
-      const [type, typeBytes] = readVarint(buffer, 1 + lengthBytes);
-      const consumed = 1 + lengthBytes + typeBytes + length;
-      return buffer.length < consumed ? null : { type, consumed };
-    } catch {
-      return null;
-    }
-  }
-
-  private send(
-    socket: Socket,
-    type: number,
-    payload: Buffer = Buffer.alloc(0),
-  ): void {
-    if (socket.destroyed) return;
-    socket.write(
-      Buffer.concat([
-        Buffer.from([0x00]),
-        encodeVarint(payload.length),
-        encodeVarint(type),
-        payload,
-      ]),
-    );
-  }
-
-  private handle(socket: Socket, type: number): void {
-    const str = (fieldNumber: number, value: string) => ({
-      fieldNumber,
-      value: Buffer.from(value, 'utf8'),
-      wireType: WireType.LENGTH_DELIMITED,
-    });
-    const int = (fieldNumber: number, value: number) => ({
-      fieldNumber,
-      value,
-      wireType: WireType.VARINT,
-    });
-    switch (type) {
-      case MessageType.HELLO_REQUEST:
-        this.send(
-          socket,
-          MessageType.HELLO_RESPONSE,
-          encodeProtoFields([
-            int(1, this.options.helloMajor ?? 1),
-            int(2, 14),
-            str(3, 'fake 2025.10.0'),
-            str(4, 'fake'),
-          ]),
-        );
-        break;
-      case MessageType.CONNECT_REQUEST:
-        this.send(socket, MessageType.CONNECT_RESPONSE);
-        break;
-      case MessageType.DEVICE_INFO_REQUEST:
-        this.send(
-          socket,
-          MessageType.DEVICE_INFO_RESPONSE,
-          encodeProtoFields([
-            str(2, 'fake'),
-            str(3, 'AA:BB:CC:DD:EE:FF'),
-            str(4, '2025.10.0'),
-          ]),
-        );
-        break;
-      case MessageType.LIST_ENTITIES_REQUEST:
-        this.send(
-          socket,
-          MessageType.LIST_ENTITIES_SENSOR_RESPONSE,
-          encodeProtoFields([
-            str(1, 'water_level'),
-            { fieldNumber: 2, value: 1, wireType: WireType.FIXED32 },
-            str(3, 'Water Level'),
-          ]),
-        );
-        this.send(socket, MessageType.LIST_ENTITIES_DONE_RESPONSE);
-        break;
-      case MessageType.SUBSCRIBE_STATES_REQUEST: {
-        const state = Buffer.alloc(4);
-        state.writeFloatLE(42, 0);
-        this.send(
-          socket,
-          MessageType.SENSOR_STATE_RESPONSE,
-          encodeProtoFields([
-            { fieldNumber: 1, value: 1, wireType: WireType.FIXED32 },
-            { fieldNumber: 2, value: state, wireType: WireType.FIXED32 },
-          ]),
-        );
-        break;
-      }
-      case MessageType.PING_REQUEST:
-        this.send(socket, MessageType.PING_RESPONSE);
-        break;
-      case MessageType.DISCONNECT_REQUEST:
-        this.send(socket, MessageType.DISCONNECT_RESPONSE);
-        socket.end();
-        break;
-      default:
-        break;
-    }
-  }
-}
+const listen = (options: FakeDeviceOptions = {}, port?: number) =>
+  FakeEspHomeDevice.listen({ ...WATER_LEVEL, ...options }, port);
 
 /** Grab a free loopback port and release it, so a test can start closed. */
 async function reservePort(): Promise<number> {
-  const device = await FakeDevice.listen();
+  const device = await listen();
   const port = device.port;
   await device.close();
   return port;
@@ -264,7 +90,7 @@ describe('ESPHome connection supervision', () => {
   });
 
   it('reconnects on its own after a live session drops', async () => {
-    const device = await FakeDevice.listen();
+    const device = await listen();
     cleanups.push(() => device.close());
     const controller = new TestController(device.port);
     cleanups.push(() => controller.disconnect());
@@ -295,7 +121,7 @@ describe('ESPHome connection supervision', () => {
     await sleep(250);
     assert.equal(controller.getStatus(), 'offline');
 
-    const device = await FakeDevice.listen(port);
+    const device = await listen({}, port);
     cleanups.push(() => device.close());
     await connected;
 
@@ -304,7 +130,7 @@ describe('ESPHome connection supervision', () => {
   });
 
   it('stops when the device rejects the API version for good', async () => {
-    const device = await FakeDevice.listen(0, { helloMajor: 99 });
+    const device = await listen({ helloMajor: 99 });
     cleanups.push(() => device.close());
     const controller = new TestController(device.port);
     cleanups.push(() => controller.disconnect());
@@ -325,7 +151,7 @@ describe('ESPHome connection supervision', () => {
     await controller.disconnect();
     await connected;
 
-    const device = await FakeDevice.listen(port);
+    const device = await listen({}, port);
     cleanups.push(() => device.close());
     await sleep(300);
 
