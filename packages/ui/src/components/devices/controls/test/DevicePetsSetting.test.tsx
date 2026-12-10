@@ -3,13 +3,23 @@ import { afterEach, describe, it } from 'node:test';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { GetPetResponseDTO, SettingControl } from 'shared';
+import {
+  createDefaultSettingsResponse,
+  type GetPetResponseDTO,
+  type SettingControl,
+} from 'shared';
 
 import { DeviceSettingsSections } from '../DeviceSettingsSections.tsx';
+import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
 import { renderWithProviders } from '@/test/render.tsx';
+
+const queryClients: QueryClient[] = [];
 
 afterEach(() => {
   cleanup();
+  for (const client of queryClients.splice(0)) {
+    client.clear();
+  }
 });
 
 const PETS: GetPetResponseDTO[] = [
@@ -54,66 +64,71 @@ const petsSetting: SettingControl = {
   group: 'primary',
 };
 
-/** The pets query is seeded so the container renders without a fetch. */
-async function renderPets(onChange: (key: string, value: unknown) => void) {
+/* Seeded queries keep the container off the network; the provider brings the
+   app's English copy, which is what names each switch after its pet. */
+async function renderPets(
+  onChange: (key: string, value: unknown) => void = () => {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
+  queryClients.push(client);
   client.setQueryData(['pets'], PETS);
+  client.setQueryData(['settings'], createDefaultSettingsResponse());
   await renderWithProviders(
     <QueryClientProvider client={client}>
-      <DeviceSettingsSections
-        settings={[petsSetting]}
-        draft={{ pets: ['11', '99'] }}
-        onChange={onChange}
-        invalidKeys={[]}
-        disabled={false}
-        accountId={5}
-      />
+      <RegionalPreferencesProvider>
+        <DeviceSettingsSections
+          settings={[petsSetting]}
+          draft={{ pets: ['11', '99'] }}
+          onChange={onChange}
+          invalidKeys={[]}
+          disabled={false}
+          accountId={5}
+        />
+      </RegionalPreferencesProvider>
     </QueryClientProvider>,
     { router: { initialEntries: ['/devices/14'] } },
   );
 }
 
-/** The tile that names `pet`; test copy has no aria labels to query by. */
-function tileFor(pet: string): HTMLElement {
-  const tile = screen.getByText(pet).closest('.form-tile');
-  assert.ok(tile instanceof HTMLElement);
-  return tile;
-}
-
-const switchFor = (pet: string): HTMLInputElement =>
-  within(tileFor(pet)).getByRole('checkbox') as HTMLInputElement;
+const switchFor = (name: string) =>
+  screen.getByRole<HTMLInputElement>('checkbox', {
+    name: `Let ${name} use this device`,
+  });
 
 describe('DevicePetsSetting', () => {
-  it('draws linked identities as pets, unlinked ones by name, and locks unseen pets', async () => {
-    await renderPets(() => {});
+  it('draws a linked identity as its pet, switched on, with the tag beside it', async () => {
+    await renderPets();
 
-    const jazz = switchFor('Jazz');
-    const testTag = switchFor('Test tag');
-    const luna = switchFor('Luna');
-    assert.equal(jazz.checked, true);
-    assert.equal(jazz.disabled, false);
+    assert.equal(switchFor('Jazz').checked, true);
+    assert.equal(switchFor('Jazz').disabled, false);
     assert.ok(screen.getByText('Jazzy'));
-    assert.equal(testTag.checked, true);
-    assert.equal(testTag.disabled, false);
-    assert.equal(luna.checked, false);
-    assert.equal(luna.disabled, true);
-    assert.equal(within(tileFor('Jazz')).queryByRole('button'), null);
+    assert.equal(screen.queryByRole('button', { name: 'About Jazz' }), null);
+  });
+
+  it('draws an unlinked identity by its own name, still switchable', async () => {
+    await renderPets();
+
+    assert.equal(switchFor('Test tag').checked, true);
+    assert.equal(switchFor('Test tag').disabled, false);
+  });
+
+  it('locks a pet the device has never seen, switched off', async () => {
+    await renderPets();
+
+    assert.equal(switchFor('Luna').checked, false);
+    assert.equal(switchFor('Luna').disabled, true);
   });
 
   it('explains an unlinked tag behind its help glyph, with the way to link it', async () => {
-    await renderPets(() => {});
+    await renderPets();
     const user = userEvent.setup();
 
-    await user.click(within(tileFor('Test tag')).getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'About Test tag' }));
 
     const panel = await screen.findByRole('dialog');
-    assert.ok(
-      within(panel).getByRole('button', {
-        name: 'devices.controls.pets_link_account',
-      }),
-    );
+    assert.ok(within(panel).getByRole('button', { name: 'Link pets' }));
   });
 
   it('drafts a flipped switch as the new set of identities', async () => {
