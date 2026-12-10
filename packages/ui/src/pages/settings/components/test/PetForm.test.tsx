@@ -31,12 +31,13 @@ afterEach(() => {
 
 interface Spies {
   submitted: PetFormSubmit[];
+  cancelled: number;
   closed: number;
   deleted: number;
 }
 
 async function renderPetForm(pet: GetPetResponseDTO | undefined = MITTENS) {
-  const spies: Spies = { submitted: [], closed: 0, deleted: 0 };
+  const spies: Spies = { submitted: [], cancelled: 0, closed: 0, deleted: 0 };
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -55,7 +56,9 @@ async function renderPetForm(pet: GetPetResponseDTO | undefined = MITTENS) {
               spies.submitted.push(values);
               return true;
             }}
-            onCancel={() => {}}
+            onCancel={() => {
+              spies.cancelled += 1;
+            }}
             onCloseProfile={async () => {
               spies.closed += 1;
             }}
@@ -137,18 +140,37 @@ describe('PetForm', () => {
     assert.equal(saveButton().hasAttribute('disabled'), false);
   });
 
-  it('confirms before closing the profile and before deleting', async () => {
+  it('closes the profile only once the dialog confirms it', async () => {
     const user = userEvent.setup();
     const spies = await renderPetForm();
 
     await user.click(screen.getByRole('button', { name: 'Close…' }));
+    assert.equal(spies.closed, 0);
     await user.click(screen.getByRole('button', { name: 'Close profile' }));
+
     assert.equal(spies.closed, 1);
+  });
+
+  it('deletes only once the dialog confirms it', async () => {
+    const user = userEvent.setup();
+    const spies = await renderPetForm();
 
     await user.click(screen.getByRole('button', { name: 'Delete…' }));
     assert.equal(spies.deleted, 0);
     await user.click(screen.getByRole('button', { name: 'Delete forever' }));
+
     assert.equal(spies.deleted, 1);
+  });
+
+  it('leaves on Cancel without saving the edits', async () => {
+    const user = userEvent.setup();
+    const spies = await renderPetForm();
+
+    await user.type(screen.getByLabelText(/^Breed/), ' mix');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    assert.equal(spies.cancelled, 1);
+    assert.deepEqual(spies.submitted, []);
   });
 
   it('hides presence and offers Reopen once the profile is closed', async () => {
