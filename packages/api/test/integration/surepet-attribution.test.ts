@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { afterEach, describe, it, mock } from 'node:test';
+
+import { isRecord, ProductId } from 'shared';
 
 import { EventBus } from '../../src/services/devices/EventBus.ts';
-import { DevicePresence } from '../../src/services/devices/DevicePresence.ts';
-import { MediaManager } from '../../src/services/media/MediaManager.ts';
-import {
-  recordDeviceEvent,
-  recordExternalDeviceEvent,
-} from '../../src/services/events/recordDeviceEvent.ts';
+import { recordExternalDeviceEvent } from '../../src/services/events/recordDeviceEvent.ts';
 import { SurePetAccountManager } from '../../src/services/devices/providers/surepet/SurePetAccountManager.ts';
-import { WeightContext } from '../../src/services/devices/providers/surepet/constants.ts';
-import type {
-  NormalizedFeedingDatapoint,
-  NormalizedServedDatapoint,
-} from '../../src/services/devices/providers/surepet/types.ts';
-import type { AccountDeps } from '../../src/services/devices/types.ts';
+import {
+  WeightContext,
+  type WeightContextId,
+} from '../../src/services/devices/providers/surepet/constants.ts';
+import type { SurePetTimelineEntry } from '../../src/services/devices/providers/surepet/types.ts';
 import {
   insertDevice,
   insertPet,
   insertProviderAccount,
 } from '../helpers/fixtures.ts';
+import {
+  mockSurePetCloud,
+  SUREPET_HOUSEHOLD_ID,
+  SUREPET_STORED_TOKEN,
+  surePetAccountDeps,
+} from '../helpers/surePetCloud.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -28,81 +31,68 @@ import {
 
 const CLOUD_DEVICE_ID = 50002;
 const TAG_ID = 80002;
-const TOKEN = `stored.${'x'.repeat(340)}`;
 
-function buildDeps(ctx: TestDbContext): AccountDeps {
-  const eventBus = new EventBus();
-  const db = ctx.db;
+/** A `PET_HAS_EATEN` timeline row: 5 g left bowl 0 under the given lid context. */
+function mealEntry(
+  id: number,
+  context: WeightContextId | undefined,
+): SurePetTimelineEntry {
   return {
-    db,
-    eventBus,
-    mediaManager: new MediaManager(db),
-    directory: {
-      instantiateController: async () => undefined,
+    id,
+    type: 22,
+    data: '{"weight":{"food_type":[2,0],"target":[65,0]}}',
+    created_at: '2026-09-20T08:00:00+00:00',
+    pets: [{ id: 70002, tag_id: TAG_ID }],
+    weights: [
+      {
+        id: id + 1,
+        device_id: CLOUD_DEVICE_ID,
+        tag_id: TAG_ID,
+        context,
+        duration: 89,
+        created_at: '2026-09-20T08:00:00+00:00',
+        frames: [{ index: 0, current_weight: 33, change: -5 }],
+      },
+    ],
+  };
+}
+
+/** A `FEEDER_FILLED` timeline row: a person put 63 g into an empty bowl 0. */
+const BOWL_FILLED: SurePetTimelineEntry = {
+  id: 999,
+  type: 21,
+  data: '{"weight":{"count":1,"food_type":[2,0],"target":[65,0],"tare_value":null}}',
+  created_at: '2026-09-20T07:00:00+00:00',
+  weights: [
+    {
+      id: 1000,
+      device_id: CLOUD_DEVICE_ID,
+      tag_id: 0,
+      context: WeightContext.USER_CLOSED,
+      duration: 126,
+      created_at: '2026-09-20T07:00:00+00:00',
+      frames: [{ index: 0, current_weight: 63, change: 63 }],
     },
-    accounts: { getAccountManager: () => undefined },
-    health: { fail: () => {} },
-    presence: new DevicePresence({
-      db,
-      eventBus,
-      recordDeviceEvent: (input) => recordDeviceEvent({ db, eventBus }, input),
-    }),
-    logger: console,
-  };
-}
-
-/** The private ingest surface, reached the way the poll and backfill reach it. */
-interface ManagerInternals {
-  ingestFeedingDatapoints(d: NormalizedFeedingDatapoint[]): Promise<unknown>;
-  ingestServedDatapoints(d: NormalizedServedDatapoint[]): Promise<void>;
-  backfillSurePetFeedingEventPetIds(): Promise<void>;
-  reloadPetLinksFromDb(): Promise<void>;
-}
-
-function meal(
-  overrides: Partial<NormalizedFeedingDatapoint> = {},
-): NormalizedFeedingDatapoint {
-  return {
-    from: new Date('2026-09-20T08:00:00Z'),
-    amount_g: 5,
-    tag_id: TAG_ID,
-    device_id: CLOUD_DEVICE_ID,
-    timeline_entry_id: 1000,
-    source_id: 'timeline-weight:1000:1',
-    bowl_index: 0,
-    cause: 'pet',
-    weight_context: WeightContext.PET_CLOSED,
-    ...overrides,
-  };
-}
-
-const SERVING: NormalizedServedDatapoint = {
-  from: new Date('2026-09-20T07:00:00Z'),
-  amount_g: 63,
-  device_id: CLOUD_DEVICE_ID,
-  bowl_index: 0,
-  level_before_g: 0,
-  level_after_g: 63,
-  timeline_entry_id: 999,
-  source_id: 'timeline-served:999:1',
+  ],
 };
 
-/**
- * The event table's CHECK allows a `pet_id` only beside `caused_by = 'pet'`.
- * Every path that names a pet after the insert has to respect it, and none may
- * turn a tag on an intruder or a dubious record into an identification.
- */
+const quietLogger: Console = { ...console, log: () => {}, error: () => {} };
+
 describe('SurePet attribution', () => {
   const contexts: TestDbContext[] = [];
 
   afterEach(async () => {
+    mock.restoreAll();
     while (contexts.length) {
       const ctx = contexts.pop();
       if (ctx) await destroyTestDb(ctx);
     }
   });
 
-  const setup = async (options: { linked: boolean }) => {
+  const setup = async (options: {
+    linked: boolean;
+    timeline: SurePetTimelineEntry[];
+  }) => {
     const ctx = await createTestDb();
     contexts.push(ctx);
     const pet = await insertPet(ctx.db);
@@ -111,60 +101,101 @@ describe('SurePet attribution', () => {
       pet_id: pet.id,
       metadata: { tag_id: TAG_ID },
     };
+    const credentials = { email: 'you@example.com', password: 'pw' };
     const account = await insertProviderAccount(ctx.db, {
       provider: 'surepet',
       name: 'Casa Whiskers',
-      config: {
-        email: 'you@example.com',
-        password: 'pw',
-        pet_links: options.linked ? [link] : [],
+      config: { ...credentials, pet_links: options.linked ? [link] : [] },
+      runtime_state: {
+        device_id: 'install',
+        token: SUREPET_STORED_TOKEN,
+        household_id: SUREPET_HOUSEHOLD_ID,
       },
-      runtime_state: { device_id: 'install', token: TOKEN, household_id: 42 },
     });
     const device = await insertDevice(ctx.db, {
       provider_account_id: account.id,
       external_id: String(CLOUD_DEVICE_ID),
       type: 'feeder',
-      config: {},
+      config: {
+        product_id: ProductId.FEEDER_CONNECT,
+        household_id: SUREPET_HOUSEHOLD_ID,
+      },
     });
-    const manager = new SurePetAccountManager(account, buildDeps(ctx));
-    const internals = manager as unknown as ManagerInternals;
+    mockSurePetCloud({ timeline: options.timeline });
+
+    const backfillDone = async () => {
+      const row = await ctx.db
+        .selectFrom('provider_account')
+        .select('runtime_state')
+        .where('id', '=', account.id)
+        .executeTakeFirstOrThrow();
+      const sync = isRecord(row.runtime_state)
+        ? row.runtime_state.sync
+        : undefined;
+      return isRecord(sync) && sync.feeding_timeline_backfill_done === true;
+    };
+
+    /** One process lifetime: start, let the timeline walk finish, stop. */
+    const runManager = async () => {
+      const stored = await ctx.db
+        .selectFrom('provider_account')
+        .selectAll()
+        .where('id', '=', account.id)
+        .executeTakeFirstOrThrow();
+      const manager = new SurePetAccountManager(
+        stored,
+        surePetAccountDeps(ctx, { logger: quietLogger }),
+      );
+      await manager.initialize();
+      const deadline = Date.now() + 5_000;
+      while (!(await backfillDone())) {
+        assert.ok(Date.now() < deadline, 'timeline walk never finished');
+        await nextTurn();
+      }
+      await manager.shutdown();
+    };
+
+    // The app walks the timeline again after a feeder is registered anew.
+    const forgetWalk = () =>
+      ctx.db
+        .updateTable('provider_account')
+        .set({
+          runtime_state: {
+            device_id: 'install',
+            token: SUREPET_STORED_TOKEN,
+            household_id: SUREPET_HOUSEHOLD_ID,
+          },
+        })
+        .where('id', '=', account.id)
+        .execute();
 
     const linkTag = () =>
       ctx.db
         .updateTable('provider_account')
-        .set({
-          config: {
-            email: 'you@example.com',
-            password: 'pw',
-            pet_links: [link],
-          },
-        })
+        .set({ config: { ...credentials, pet_links: [link] } })
         .where('id', '=', account.id)
         .execute();
 
     const rows = () =>
       ctx.db
         .selectFrom('event')
-        .select(['id', 'pet_id', 'caused_by', 'attributed_by', 'data'])
+        .select(['id', 'pet_id', 'caused_by', 'attributed_by'])
         .where('device_id', '=', device.id)
+        .where('type', 'in', ['food_intake', 'food_served'])
         .orderBy('id')
         .execute();
 
-    return { ctx, pet, internals, linkTag, rows };
+    return { ctx, pet, runManager, forgetWalk, linkTag, rows };
   };
 
   it('never names a pet on a dubious reading, however often it is seen', async () => {
-    const { internals, rows } = await setup({ linked: true });
-    const dubious = meal({
-      cause: 'unknown',
-      weight_context: WeightContext.DUBIOUS_CLOSED,
+    const { runManager, rows } = await setup({
+      linked: true,
+      timeline: [mealEntry(1000, WeightContext.DUBIOUS_CLOSED)],
     });
 
-    await internals.ingestFeedingDatapoints([dubious]);
-    // Seen again by the backfill walk, and again on the next start.
-    await internals.ingestFeedingDatapoints([dubious]);
-    await internals.backfillSurePetFeedingEventPetIds();
+    await runManager();
+    await runManager();
 
     const [row, ...rest] = await rows();
     assert.equal(rest.length, 0);
@@ -173,31 +204,42 @@ describe('SurePet attribution', () => {
   });
 
   it('keeps an intruder off our pet even when its tag is linked', async () => {
-    const { internals, rows } = await setup({ linked: true });
+    const { runManager, rows } = await setup({
+      linked: true,
+      timeline: [mealEntry(1000, WeightContext.INTRUDER_CLOSED)],
+    });
 
-    await internals.ingestFeedingDatapoints([
-      meal({
-        cause: 'other_animal',
-        weight_context: WeightContext.INTRUDER_CLOSED,
-      }),
-    ]);
-    await internals.backfillSurePetFeedingEventPetIds();
+    await runManager();
+    await runManager();
 
-    for (const row of await rows()) {
-      assert.equal(row.pet_id, null);
-      assert.equal(row.caused_by, 'other_animal');
-    }
+    const stored = await rows();
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0]?.pet_id, null);
+    assert.equal(stored[0]?.caused_by, 'other_animal');
   });
 
-  it('names the pet once its tag is linked, writing the whole decision', async () => {
-    const { pet, internals, linkTag, rows } = await setup({ linked: false });
+  it('leaves a meal unnamed while its tag is not linked', async () => {
+    const { runManager, rows } = await setup({
+      linked: false,
+      timeline: [mealEntry(1000, WeightContext.PET_CLOSED)],
+    });
 
-    await internals.ingestFeedingDatapoints([meal()]);
-    const [before] = await rows();
-    assert.equal(before?.pet_id, null);
+    await runManager();
+
+    const [row] = await rows();
+    assert.ok(row);
+    assert.equal(row.pet_id, null);
+  });
+
+  it('names the pet on the next start once its tag is linked, writing the whole decision', async () => {
+    const { pet, runManager, linkTag, rows } = await setup({
+      linked: false,
+      timeline: [mealEntry(1000, WeightContext.PET_CLOSED)],
+    });
+    await runManager();
 
     await linkTag();
-    await internals.backfillSurePetFeedingEventPetIds();
+    await runManager();
 
     const [after] = await rows();
     assert.equal(after?.pet_id, pet.id);
@@ -206,23 +248,23 @@ describe('SurePet attribution', () => {
   });
 
   it('can name the pet on a legacy row stored as unknown', async () => {
-    // Rows from before `caused_by` was passed explicitly were `unknown` when
-    // unlinked; setting only `pet_id` on them broke the CHECK.
-    const { pet, ctx, internals, linkTag, rows } = await setup({
+    const { pet, ctx, runManager, linkTag, rows } = await setup({
       linked: false,
+      timeline: [mealEntry(1000, undefined)],
     });
-    await internals.ingestFeedingDatapoints([
-      meal({ cause: undefined, weight_context: undefined }),
-    ]);
+    await runManager();
+    // Rows stored before `caused_by` was written explicitly read `unknown`
+    // when their tag was unlinked, with no attribution source.
     const [stored] = await rows();
+    assert.ok(stored);
     await ctx.db
       .updateTable('event')
       .set({ caused_by: 'unknown', attributed_by: null })
-      .where('id', '=', stored!.id)
+      .where('id', '=', stored.id)
       .execute();
 
     await linkTag();
-    await internals.backfillSurePetFeedingEventPetIds();
+    await runManager();
 
     const [after] = await rows();
     assert.equal(after?.pet_id, pet.id);
@@ -230,41 +272,35 @@ describe('SurePet attribution', () => {
   });
 
   it('records a serving as a person’s doing', async () => {
-    const { internals, rows } = await setup({ linked: true });
+    const { runManager, rows } = await setup({
+      linked: true,
+      timeline: [BOWL_FILLED],
+    });
 
-    await internals.ingestServedDatapoints([SERVING]);
+    await runManager();
 
-    const [row] = await rows();
-    assert.equal(row?.caused_by, 'human');
-    assert.equal(row?.pet_id, null);
-    assert.equal(row?.attributed_by, null);
+    const stored = await rows();
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0]?.caused_by, 'human');
+    assert.equal(stored[0]?.pet_id, null);
+    assert.equal(stored[0]?.attributed_by, null);
   });
 
-  it('names the pet when a stored meal is seen again once its tag is linked', async () => {
-    const { pet, internals, linkTag, rows } = await setup({ linked: false });
-    await internals.ingestFeedingDatapoints([meal()]);
+  it('stores a serving seen on two walks once', async () => {
+    const { runManager, forgetWalk, rows } = await setup({
+      linked: true,
+      timeline: [BOWL_FILLED],
+    });
 
-    await linkTag();
-    await internals.reloadPetLinksFromDb();
-    await internals.ingestFeedingDatapoints([meal()]);
-
-    const [row, ...rest] = await rows();
-    assert.equal(rest.length, 0);
-    assert.equal(row?.pet_id, pet.id);
-    assert.equal(row?.attributed_by, 'microchip');
-  });
-
-  it('stores a serving seen twice once', async () => {
-    const { internals, rows } = await setup({ linked: true });
-
-    await internals.ingestServedDatapoints([SERVING]);
-    await internals.ingestServedDatapoints([SERVING]);
+    await runManager();
+    await forgetWalk();
+    await runManager();
 
     assert.equal((await rows()).length, 1);
   });
 
   it('leaves another account’s meals to that account', async () => {
-    const { ctx, internals } = await setup({ linked: true });
+    const { ctx, runManager } = await setup({ linked: true, timeline: [] });
     const other = await insertProviderAccount(ctx.db, { provider: 'surepet' });
     const otherFeeder = await insertDevice(ctx.db, {
       provider_account_id: other.id,
@@ -285,7 +321,7 @@ describe('SurePet attribution', () => {
       },
     );
 
-    await internals.backfillSurePetFeedingEventPetIds();
+    await runManager();
 
     const row = await ctx.db
       .selectFrom('event')
