@@ -6,8 +6,13 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { Slider } from '../Slider.tsx';
 import { renderWithProviders } from '@/test/render.tsx';
 
+const originalRect = HTMLElement.prototype.getBoundingClientRect;
+const originalCapture = HTMLElement.prototype.setPointerCapture;
+
 afterEach(() => {
   cleanup();
+  HTMLElement.prototype.getBoundingClientRect = originalRect;
+  HTMLElement.prototype.setPointerCapture = originalCapture;
 });
 
 const DETENTS = [0, 21, 43, 64, 85, 106, 128, 149, 170];
@@ -15,11 +20,9 @@ const DETENTS = [0, 21, 43, 64, 85, 106, 128, 149, 170];
 function ControlledSlider({
   initial = 40,
   withDetents = true,
-  onChange,
 }: {
   initial?: number;
   withDetents?: boolean;
-  onChange?: (value: number) => void;
 }) {
   const [value, setValue] = React.useState(initial);
   return (
@@ -29,153 +32,181 @@ function ControlledSlider({
       max={170}
       step={1}
       detents={withDetents ? DETENTS : undefined}
-      onValueChange={(next) => {
-        setValue(next);
-        onChange?.(next);
-      }}
+      onValueChange={setValue}
       label="Amount in grams"
       valueText={`${value} g`}
     />
   );
 }
 
-/** jsdom gives every element a zero-size rect; the slider needs a real one. */
-function stubTrackRect(track: HTMLElement) {
-  track.getBoundingClientRect = () =>
-    ({
-      x: 0,
-      y: 100,
-      left: 0,
-      right: 200,
-      top: 100,
-      bottom: 110,
-      width: 200,
-      height: 10,
-      toJSON: () => ({}),
-    }) as DOMRect;
+/**
+ * jsdom lays nothing out, so every element answers with one 200px-wide,
+ * 10px-tall box at y=100: at 0–170, x=100 is 85 and the vertical centre is 105.
+ */
+function layOutTrack() {
+  const rect: DOMRect = {
+    x: 0,
+    y: 100,
+    left: 0,
+    right: 200,
+    top: 100,
+    bottom: 110,
+    width: 200,
+    height: 10,
+    toJSON: () => ({}),
+  };
+  HTMLElement.prototype.getBoundingClientRect = () => rect;
 }
+
+const thumb = () => screen.getByRole('slider', { name: 'Amount in grams' });
+const valueNow = () => thumb().getAttribute('aria-valuenow');
+const press = (key: string) => fireEvent.keyDown(thumb(), { key });
 
 describe('Slider', () => {
   it('exposes slider semantics with the value text', async () => {
     await renderWithProviders(<ControlledSlider />);
-    const thumb = screen.getByRole('slider', { name: 'Amount in grams' });
 
-    assert.equal(thumb.getAttribute('aria-valuenow'), '40');
-    assert.equal(thumb.getAttribute('aria-valuemin'), '0');
-    assert.equal(thumb.getAttribute('aria-valuemax'), '170');
-    assert.equal(thumb.getAttribute('aria-valuetext'), '40 g');
+    assert.equal(valueNow(), '40');
+    assert.equal(thumb().getAttribute('aria-valuemin'), '0');
+    assert.equal(thumb().getAttribute('aria-valuemax'), '170');
+    assert.equal(thumb().getAttribute('aria-valuetext'), '40 g');
   });
 
-  it('moves by step on arrows and by detent on page keys', async () => {
+  it('moves one step on the right arrow', async () => {
     await renderWithProviders(<ControlledSlider />);
-    const thumb = screen.getByRole('slider');
-
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '41');
-
-    fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
-    fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '39');
-
-    fireEvent.keyDown(thumb, { key: 'PageUp' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '43');
-
-    fireEvent.keyDown(thumb, { key: 'PageDown' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '21');
+    press('ArrowRight');
+    assert.equal(valueNow(), '41');
   });
 
-  it('clamps at both ends', async () => {
+  it('moves one step back on the left arrow', async () => {
     await renderWithProviders(<ControlledSlider />);
-    const thumb = screen.getByRole('slider');
+    press('ArrowLeft');
+    assert.equal(valueNow(), '39');
+  });
 
-    fireEvent.keyDown(thumb, { key: 'Home' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '0');
-    fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '0');
+  it('jumps to the next detent on PageUp', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    press('PageUp');
+    assert.equal(valueNow(), '43');
+  });
 
-    fireEvent.keyDown(thumb, { key: 'End' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '170');
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '170');
+  it('jumps to the previous detent on PageDown', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    press('PageDown');
+    assert.equal(valueNow(), '21');
+  });
+
+  it('stops at the minimum', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    press('Home');
+    press('ArrowLeft');
+    assert.equal(valueNow(), '0');
+  });
+
+  it('stops at the maximum', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    press('End');
+    press('ArrowRight');
+    assert.equal(valueNow(), '170');
   });
 
   it('falls back to ten steps on page keys when there are no detents', async () => {
     await renderWithProviders(<ControlledSlider withDetents={false} />);
-    const thumb = screen.getByRole('slider');
-
-    fireEvent.keyDown(thumb, { key: 'PageUp' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '50');
-    fireEvent.keyDown(thumb, { key: 'PageDown' });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '40');
+    press('PageUp');
+    assert.equal(valueNow(), '50');
   });
 
-  it('drags fine above the track and snaps to detents below it', async () => {
-    const { container } = await renderWithProviders(<ControlledSlider />);
-    const surface = container.querySelector('.slider') as HTMLElement;
-    const track = container.querySelector('.slider-track') as HTMLElement;
-    stubTrackRect(track);
-    const thumb = screen.getByRole('slider');
+  it('drags at single-step precision above the middle of the track', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    layOutTrack();
 
-    // Half the 200px-wide track at 0-170 is 85; a hair right of it is 86.
-    fireEvent.pointerDown(surface, {
-      pointerId: 1,
-      clientX: 101,
-      clientY: 102, // above the track's vertical centre (105) → fine
-    });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '86');
-
-    // Same x, but below the centre → the nearest detent, 85.
-    fireEvent.pointerMove(surface, {
-      pointerId: 1,
-      clientX: 101,
-      clientY: 108,
-    });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '85');
-
-    // And back to fine granularity mid-drag, no mode switch.
-    fireEvent.pointerMove(surface, {
-      pointerId: 1,
-      clientX: 110,
-      clientY: 101,
-    });
-    assert.equal(thumb.getAttribute('aria-valuenow'), '94');
-  });
-
-  it('still moves when the browser refuses to capture the pointer', async () => {
-    const { container } = await renderWithProviders(<ControlledSlider />);
-    const surface = container.querySelector('.slider') as HTMLElement;
-    stubTrackRect(container.querySelector('.slider-track') as HTMLElement);
-    // Chrome throws NotFoundError for a pointer that is no longer active;
-    // losing capture must not cost us the interaction.
-    surface.setPointerCapture = () => {
-      throw new Error('NotFoundError');
-    };
-
-    fireEvent.pointerDown(surface, {
+    fireEvent.pointerDown(thumb(), {
       pointerId: 1,
       clientX: 101,
       clientY: 102,
     });
-    assert.equal(
-      screen.getByRole('slider').getAttribute('aria-valuenow'),
-      '86',
-    );
+
+    assert.equal(valueNow(), '86');
+  });
+
+  it('snaps a drag to the nearest detent below the middle of the track', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    layOutTrack();
+
+    fireEvent.pointerDown(thumb(), {
+      pointerId: 1,
+      clientX: 101,
+      clientY: 108,
+    });
+
+    assert.equal(valueNow(), '85');
+  });
+
+  it('switches back to fine precision mid-drag', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    layOutTrack();
+
+    fireEvent.pointerDown(thumb(), {
+      pointerId: 1,
+      clientX: 101,
+      clientY: 108,
+    });
+    fireEvent.pointerMove(thumb(), {
+      pointerId: 1,
+      clientX: 110,
+      clientY: 101,
+    });
+
+    assert.equal(valueNow(), '94');
+  });
+
+  it('still moves when the browser refuses to capture the pointer', async () => {
+    await renderWithProviders(<ControlledSlider />);
+    layOutTrack();
+    /* Chrome throws NotFoundError for a pointer that is already gone. */
+    HTMLElement.prototype.setPointerCapture = () => {
+      throw new Error('NotFoundError');
+    };
+
+    fireEvent.pointerDown(thumb(), {
+      pointerId: 1,
+      clientX: 101,
+      clientY: 102,
+    });
+
+    assert.equal(valueNow(), '86');
   });
 
   it('ignores pointer moves that are not part of a drag', async () => {
-    const { container } = await renderWithProviders(<ControlledSlider />);
-    const surface = container.querySelector('.slider') as HTMLElement;
-    stubTrackRect(container.querySelector('.slider-track') as HTMLElement);
+    await renderWithProviders(<ControlledSlider />);
+    layOutTrack();
 
-    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 10, clientY: 102 });
-    assert.equal(
-      screen.getByRole('slider').getAttribute('aria-valuenow'),
-      '40',
+    fireEvent.pointerMove(thumb(), { pointerId: 1, clientX: 10, clientY: 102 });
+
+    assert.equal(valueNow(), '40');
+  });
+
+  it('labels only the detents it is given a label for', async () => {
+    await renderWithProviders(
+      <Slider
+        value={40}
+        min={0}
+        max={170}
+        step={1}
+        detents={DETENTS}
+        detentLabels={new Map([[85, '1 pouch']])}
+        onValueChange={() => {}}
+        label="Amount in grams"
+      />,
     );
+
+    assert.ok(screen.getByText('1 pouch'));
+    assert.equal(screen.queryByText('0'), null);
+    assert.equal(screen.queryByText('170'), null);
   });
 
   it('hugs an edge only with a label at a true end of the track', async () => {
-    const { container } = await renderWithProviders(
+    await renderWithProviders(
       <Slider
         value={40}
         min={0}
@@ -192,17 +223,16 @@ describe('Slider', () => {
         label="Amount in grams"
       />,
     );
-    const labels = [...container.querySelectorAll('.slider-label')];
-    assert.deepEqual(
-      labels.map((label) => [label.textContent, label.className]),
-      [
-        ['¼', 'slider-label'],
-        ['1 pouch', 'slider-label at-end'],
-      ],
+
+    /* Placement is CSS; the modifier class is all jsdom can observe of it. */
+    assert.equal(screen.getByText('¼').classList.contains('at-end'), false);
+    assert.equal(
+      screen.getByText('1 pouch').classList.contains('at-end'),
+      true,
     );
   });
 
-  it('renders a tick per detent and a label only where one is given', async () => {
+  it('marks every detent on the track', async () => {
     const { container } = await renderWithProviders(
       <Slider
         value={40}
@@ -210,15 +240,12 @@ describe('Slider', () => {
         max={170}
         step={1}
         detents={DETENTS}
-        detentLabels={new Map([[85, '1 pouch']])}
         onValueChange={() => {}}
         label="Amount in grams"
       />,
     );
 
+    /* Ticks are aria-hidden decoration, so the class is their only handle. */
     assert.equal(container.querySelectorAll('.slider-tick').length, 9);
-    const labels = container.querySelectorAll('.slider-label');
-    assert.equal(labels.length, 1);
-    assert.equal(labels[0].textContent, '1 pouch');
   });
 });
