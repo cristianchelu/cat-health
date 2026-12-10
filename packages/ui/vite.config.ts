@@ -39,8 +39,7 @@ function vendorFamilyChunk(moduleId: string): string | undefined {
       name: 'i18n-vendor',
       test: (s) =>
         s.includes('/node_modules/i18next/') ||
-        s.includes('/node_modules/react-i18next/') ||
-        s.includes('/node_modules/i18next-browser-languagedetector/'),
+        s.includes('/node_modules/react-i18next/'),
     },
     {
       name: 'forms-vendor',
@@ -52,9 +51,7 @@ function vendorFamilyChunk(moduleId: string): string | undefined {
     },
     {
       name: 'icons-vendor',
-      test: (s) =>
-        s.includes('/node_modules/lucide-react/') ||
-        s.includes('/node_modules/react-icons/'),
+      test: (s) => s.includes('/node_modules/lucide-react/'),
     },
     {
       name: 'radix-vendor',

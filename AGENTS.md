@@ -27,7 +27,7 @@ This is a **Pet Assistant** application focused on cat health monitoring through
 - **Routing**: React Router v7
 - **State Management**: TanStack Query for server state
 - **Charts / metrics**: Custom SVG and layout components (no Chart.js)
-- **Icons**: Lucide React + React Icons
+- **Icons**: Lucide React
 
 ## Code Standards & Patterns
 
