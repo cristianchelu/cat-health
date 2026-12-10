@@ -202,11 +202,24 @@ export function ensureSlashEnd(s: string) {
   return s.endsWith('/') ? s : s + '/';
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '"': '&quot;',
+  '<': '&lt;',
+  '>': '&gt;',
+};
+
+/**
+ * `baseHref` comes from a request header, so it is escaped once for the
+ * attribute and once as a script string that cannot close its `<script>`.
+ */
 export function injectBase(html: string, baseHref: string) {
-  const href = ensureSlashEnd(baseHref).replace(/"/g, '&quot;');
+  const href = ensureSlashEnd(baseHref);
+  const attribute = href.replace(/[&"<>]/g, (char) => HTML_ESCAPES[char]);
+  const script = JSON.stringify(href).replace(/</g, '\\u003c');
   return html.replace(
     '<base href="/" />',
-    `<base href="${href}"><script>window.baseUrl = "${href}";</script>`,
+    `<base href="${attribute}"><script>window.baseUrl = ${script};</script>`,
   );
 }
 
