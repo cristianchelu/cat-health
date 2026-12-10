@@ -48,12 +48,11 @@ describe('buildWaterAdvancedModel', () => {
     const model = buildWaterAdvancedModel(drink(), DRINK_ONLY);
 
     it('averages the intake over the drinking period at about the rate the bowl emptied', () => {
-      near(model.meanIntake, 30, 3);
+      near(model.meanIntake, 30, 1.5);
     });
 
-    it('never rates the fastest lapping above the 90 ml/min a cat can manage', () => {
-      assert.ok(model.peakIntake.value > 25);
-      assert.ok(model.peakIntake.value <= 90);
+    it('rates the fastest lapping at the rate the bowl emptied', () => {
+      near(model.peakIntake.value, 30, 1.5);
     });
 
     it('places the fastest lapping inside the stretch where the bowl was draining', () => {
@@ -87,14 +86,17 @@ describe('buildWaterAdvancedModel', () => {
     });
 
     it('names the fastest excluded stretch at about 300 ml/min, inside the spill', () => {
-      assert.ok(model.peakExcluded.value > 200);
-      assert.ok(model.peakExcluded.value <= 300 + 1e-6);
+      near(model.peakExcluded.value, 300, 15);
       assert.ok(model.peakExcluded.index >= 60);
       assert.ok(model.peakExcluded.index <= 135);
     });
 
     it('leaves the spill out of the mean intake', () => {
-      near(model.meanIntake, 30, 3);
+      near(model.meanIntake, 30, 1.5);
+    });
+
+    it('leaves the spill out of the fastest lapping', () => {
+      assert.ok(model.peakIntake.value < 90);
     });
 
     it('reports the excluded amount the event carries', () => {

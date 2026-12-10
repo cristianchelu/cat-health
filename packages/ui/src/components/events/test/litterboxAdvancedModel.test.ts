@@ -66,6 +66,9 @@ describe('buildLitterboxAdvancedModel', () => {
   it('reports the load at the first and last sample as start and end weight', () => {
     assert.equal(model.startWeight, 0);
     assert.equal(model.endWeight, 4410);
+  });
+
+  it('reports the visit duration in seconds', () => {
     assert.equal(model.durationSeconds, 10);
   });
 
