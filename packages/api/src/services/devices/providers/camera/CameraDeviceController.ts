@@ -3,6 +3,7 @@ import { requireWithSchema } from 'shared';
 import type { Camera, ProviderDeps, Device } from '../../types.ts';
 import { type Static, Type } from '@fastify/type-provider-typebox';
 import { readBodyWithin } from '../../../../helpers/boundedFetch.ts';
+import { fetchDeviceUrl } from '../../../../helpers/deviceUrl.ts';
 
 /**
  * Bounds on one snapshot request. The preview poller shares a single fetch
@@ -69,7 +70,7 @@ export class CameraDeviceController implements Camera {
           }
         : undefined;
 
-      const response = await fetch(this.config.snapshotUrl, {
+      const response = await fetchDeviceUrl(this.config.snapshotUrl, {
         headers,
         signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
       });

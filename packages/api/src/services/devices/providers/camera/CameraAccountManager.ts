@@ -12,6 +12,7 @@ import {
   CameraConfigSchema,
   CameraDeviceController,
 } from './CameraDeviceController.ts';
+import { checkDeviceUrl } from '../../../../helpers/deviceUrl.ts';
 
 export class CameraAccountManager implements AccountManager {
   readonly accountId: number;
@@ -59,6 +60,7 @@ export class CameraAccountManager implements AccountManager {
       device.config,
       'camera configuration',
     );
+    checkDeviceUrl(config.snapshotUrl);
 
     // Validate that the URL is reachable
     try {

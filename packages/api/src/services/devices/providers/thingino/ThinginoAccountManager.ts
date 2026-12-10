@@ -14,6 +14,7 @@ import {
   originFromBonjour,
   confirmThinginoCandidates,
 } from './ThinginoHttpClient.ts';
+import { checkDeviceUrl } from '../../../../helpers/deviceUrl.ts';
 
 export class ThinginoAccountManager implements AccountManager {
   readonly accountId: number;
@@ -101,6 +102,7 @@ export class ThinginoAccountManager implements AccountManager {
       device.config,
       'Thingino configuration',
     );
+    checkDeviceUrl(config.origin);
     const client = new ThinginoHttpClient(
       config.origin.replace(/\/+$/, ''),
       config.token,
