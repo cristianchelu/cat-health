@@ -10,8 +10,6 @@ services:
       - '3000:3000'
     volumes:
       - ./data:/app/data:Z
-      - ./recordings:/app/recordings:Z
-      - ./images:/app/images:Z
     environment:
       - NODE_ENV=production
       # Comma-separated origins for browser CORS (e.g. http://homeassistant.local:8123 for HA panels)

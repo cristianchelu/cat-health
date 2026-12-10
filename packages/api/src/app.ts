@@ -214,11 +214,7 @@ export async function registerProductionSpa(fastify: FastifyInstance) {
 
   fastify.setNotFoundHandler((request, reply) => {
     const url = request.raw.url || '';
-    const isSpaRoute =
-      request.raw.method === 'GET' &&
-      !url.startsWith('/api') &&
-      !url.startsWith('/api/recordings') &&
-      !url.startsWith('/api/images');
+    const isSpaRoute = request.raw.method === 'GET' && !url.startsWith('/api');
 
     if (!isSpaRoute) {
       return reply.status(404).send({ error: 'Not Found' });
