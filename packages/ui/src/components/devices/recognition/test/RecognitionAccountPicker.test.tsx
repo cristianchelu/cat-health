@@ -40,6 +40,12 @@ function renderPicker(
 /* DS picker rows: the list is a radiogroup, so the rows answer as radios. */
 const rows = () => screen.getAllByRole('radio');
 
+/** The name of every row that answers as chosen. */
+const checkedRows = () =>
+  rows()
+    .filter((row) => row.getAttribute('aria-checked') === 'true')
+    .map((row) => row.textContent?.match(/None|OpenRouter|Spare key/)?.[0]);
+
 describe('RecognitionAccountPicker', () => {
   it('lists every account with its provider, plus a None row', async () => {
     await renderPicker();
@@ -53,17 +59,13 @@ describe('RecognitionAccountPicker', () => {
   it('marks the linked one, and only that one', async () => {
     await renderPicker({ selectedId: 2 });
 
-    assert.equal(rows()[2].getAttribute('aria-checked'), 'true');
-    assert.equal(rows()[1].getAttribute('aria-checked'), 'false');
-    /* The check belongs to the choice, not to every row that could be one. */
-    assert.equal(document.querySelectorAll('.picker-row-check').length, 1);
+    assert.deepEqual(checkedRows(), ['Spare key']);
   });
 
   it('marks None when nothing is linked', async () => {
     await renderPicker({ selectedId: null });
 
-    assert.equal(rows()[0].getAttribute('aria-checked'), 'true');
-    assert.equal(document.querySelectorAll('.picker-row-check').length, 1);
+    assert.deepEqual(checkedRows(), ['None']);
   });
 
   it('reports the account that was picked', async () => {
@@ -86,6 +88,6 @@ describe('RecognitionAccountPicker', () => {
     await renderPicker({ accounts: [] });
 
     assert.ok(screen.getByText('No accounts available.'));
-    assert.equal(document.querySelectorAll('.picker-row').length, 0);
+    assert.equal(screen.queryAllByRole('radio').length, 0);
   });
 });
