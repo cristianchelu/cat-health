@@ -15,11 +15,6 @@ import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider'
 import { TooltipProvider } from '@/components/ui/Tooltip';
 import { renderWithProviders } from '@/test/render.tsx';
 
-/* The card's four tiers — identity, gauge, meta lines, drawer — say what a
-   device currently needs. Phase 8 swaps the meta line, the status dot and the
-   identity block for kit components; what a reader can see and name has to
-   survive that, so it is what these hold. */
-
 const queryClients: QueryClient[] = [];
 
 afterEach(() => {
@@ -130,6 +125,17 @@ function card() {
   return screen.getByRole('link', { name: 'Kitchen fountain' });
 }
 
+/* The camera frame is a decorative background, so its cell's class is the
+   only handle on it; the style it carries is what the browser paints. */
+function previewCells(): HTMLElement[] {
+  return [...card().querySelectorAll('.device-card-tile-preview')].filter(
+    (cell) => cell instanceof HTMLElement,
+  );
+}
+
+const atlasCss = (url: string) =>
+  `url(${JSON.stringify(new URL(url, document.baseURI).href)})`;
+
 describe('DeviceCard', () => {
   it('is one link to the device, named for it', async () => {
     await renderCard();
@@ -140,15 +146,17 @@ describe('DeviceCard', () => {
     assert.match(card().textContent ?? '', /Sure Petcare/);
   });
 
-  it('states whether the device is reachable', async () => {
+  it('says a reachable device is online', async () => {
     await renderCard();
     assert.ok(within(card()).getByTitle('Online'));
+  });
 
-    cleanup();
+  it('says an unreachable device is offline', async () => {
     await renderCard({ status: 'offline' });
     assert.ok(within(card()).getByTitle('Offline'));
+  });
 
-    cleanup();
+  it('says so when it cannot tell whether the device is reachable', async () => {
     await renderCard({ status: null });
     assert.ok(within(card()).getByTitle('Unknown'));
   });
@@ -215,11 +223,11 @@ describe('DeviceCard', () => {
       },
     );
 
-    const overlay = card().querySelector('.device-card-tile-preview');
-    assert.ok(overlay instanceof HTMLElement);
-    assert.equal(
-      overlay.style.getPropertyValue('--device-card-atlas'),
-      `url(${JSON.stringify(new URL('api/devices/previews/atlas?g=1', document.baseURI).href)})`,
+    assert.deepEqual(
+      previewCells().map((cell) =>
+        cell.style.getPropertyValue('--device-card-atlas'),
+      ),
+      [atlasCss('api/devices/previews/atlas?g=1')],
     );
   });
 
@@ -239,17 +247,14 @@ describe('DeviceCard', () => {
 
     rerenderPreview({ ...first, atlasUrl: 'api/devices/previews/atlas?g=2' });
 
-    const overlays = [
-      ...card().querySelectorAll('.device-card-tile-preview'),
-    ] as HTMLElement[];
-    assert.equal(overlays.length, 2);
-    assert.equal(
-      overlays[0]?.style.getPropertyValue('--device-card-atlas'),
-      `url(${JSON.stringify(new URL('api/devices/previews/atlas?g=1', document.baseURI).href)})`,
-    );
-    assert.equal(
-      overlays[1]?.style.getPropertyValue('--device-card-atlas'),
-      `url(${JSON.stringify(new URL('api/devices/previews/atlas?g=2', document.baseURI).href)})`,
+    assert.deepEqual(
+      previewCells().map((cell) =>
+        cell.style.getPropertyValue('--device-card-atlas'),
+      ),
+      [
+        atlasCss('api/devices/previews/atlas?g=1'),
+        atlasCss('api/devices/previews/atlas?g=2'),
+      ],
     );
   });
 
@@ -266,8 +271,8 @@ describe('DeviceCard', () => {
       },
     );
 
-    const overlay = card().querySelector('.device-card-tile-preview');
-    assert.ok(overlay instanceof HTMLElement);
+    const [overlay] = previewCells();
+    assert.ok(overlay);
     assert.equal(
       overlay.style.getPropertyValue('--device-card-atlas-col'),
       '1',
@@ -280,6 +285,6 @@ describe('DeviceCard', () => {
 
   it('keeps the type icon when no preview cell is passed', async () => {
     await renderCard({ camera_link: { camera_id: 9 } });
-    assert.equal(card().querySelector('.device-card-tile-preview'), null);
+    assert.deepEqual(previewCells(), []);
   });
 });
