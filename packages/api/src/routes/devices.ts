@@ -84,7 +84,8 @@ function parseJsonValue(
 ): unknown {
   if (typeof config === 'string') {
     try {
-      return JSON.parse(config) as unknown;
+      const parsed: unknown = JSON.parse(config);
+      return parsed;
     } catch {
       return null;
     }

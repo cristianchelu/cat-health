@@ -228,17 +228,14 @@ export async function resolveMonitorDevices(
  */
 interface TransitionSource {
   eventTypes: readonly EventData['type'][];
-  stateOf: (data: unknown) => string | null;
+  stateOf: (data: EventData) => string | null;
   startStates: ReadonlySet<string>;
   endStates: ReadonlySet<string>;
 }
 
 const PET_AWAY: TransitionSource = {
   eventTypes: ['pet_presence'],
-  stateOf: (data) => {
-    const record = data as Partial<EventData> | null | undefined;
-    return record?.type === 'pet_presence' ? (record.state ?? null) : null;
-  },
+  stateOf: (data) => (data.type === 'pet_presence' ? data.state : null),
   startStates: new Set(['away', 'outside']),
   endStates: new Set(['home']),
 };
@@ -252,12 +249,11 @@ const PET_AWAY: TransitionSource = {
 const DEVICE_OUTAGE: TransitionSource = {
   eventTypes: ['device_connectivity', 'device_enablement'],
   stateOf: (data) => {
-    const record = data as Partial<EventData> | null | undefined;
-    switch (record?.type) {
+    switch (data.type) {
       case 'device_connectivity':
-        return record.state ?? null;
+        return data.state;
       case 'device_enablement':
-        return record.enabled ? 'enabled' : 'disabled';
+        return data.enabled ? 'enabled' : 'disabled';
       default:
         return null;
     }
