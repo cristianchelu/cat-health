@@ -314,3 +314,36 @@ describe('isJpegBuffer', () => {
     assert.equal(isJpegBuffer(Buffer.from('<html>')), false);
   });
 });
+
+describe('ThinginoHttpClient response bounds', () => {
+  // The body starts and then never ends; it errors only once the request's
+  // signal aborts, as a real socket would.
+  const stalledBody: typeof fetch = async (_input, init) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"hostname":'));
+          init?.signal?.addEventListener('abort', () =>
+            controller.error(new Error('aborted')),
+          );
+        },
+      }),
+      { status: 200 },
+    );
+
+  it('times out a body that stops arriving', { timeout: 3_000 }, async () => {
+    const client = new ThinginoHttpClient('http://cam.lan', 't', stalledBody);
+    await assert.rejects(client.getJson('/x/agent.cgi/api/v1/device', {}, 200));
+  });
+
+  it('refuses a JSON answer larger than any the agent sends', async () => {
+    const client = new ThinginoHttpClient(
+      'http://cam.lan',
+      't',
+      async () => new Response(' '.repeat(5_000_000), { status: 200 }),
+    );
+    await assert.rejects(client.getJson('/x/agent.cgi/api/v1/device'), {
+      name: 'ResponseTooLarge',
+    });
+  });
+});

@@ -1,10 +1,21 @@
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { isRecord } from 'shared';
+
+import {
+  readBodyWithin,
+  ResponseTooLarge,
+} from '../../../../helpers/boundedFetch.ts';
 
 const REQUEST_TIMEOUT_MS = 12_000;
 const DOWNLOAD_TIMEOUT_MS = 90_000;
+/** The agent's JSON answers are a few kilobytes. */
+const JSON_MAX_BYTES = 2_000_000;
+/** Well above a 4K JPEG. */
+const BUFFER_MAX_BYTES = 20_000_000;
+/** Well above one recording segment. */
+const DOWNLOAD_MAX_BYTES = 1_000_000_000;
 
 type RequestOptions = {
   method?: string;
@@ -41,11 +52,18 @@ export class ThinginoHttpClient {
     extraQuery?: Record<string, string>,
     timeoutMs?: number,
   ): Promise<unknown> {
-    const response = await this.request(path, { extraQuery, timeoutMs });
-    const text = await response.text();
+    const readText = (response: Response) =>
+      readBodyWithin(response, JSON_MAX_BYTES).then((body) =>
+        body.toString('utf8'),
+      );
+    const text = await this.request(path, { extraQuery, timeoutMs }, readText);
     if (!text.trim() || isEmptyCgiChunk(text)) {
-      const retry = await this.request(path, { extraQuery, timeoutMs });
-      return parseJsonBody(retry);
+      const retry = await this.request(
+        path,
+        { extraQuery, timeoutMs },
+        readText,
+      );
+      return retry ? parseCameraJson(retry) : null;
     }
     return parseCameraJson(text);
   }
@@ -54,8 +72,9 @@ export class ThinginoHttpClient {
     path: string,
     extraQuery?: Record<string, string>,
   ): Promise<Buffer> {
-    const response = await this.request(path, { extraQuery });
-    return Buffer.from(await response.arrayBuffer());
+    return this.request(path, { extraQuery }, (response) =>
+      readBodyWithin(response, BUFFER_MAX_BYTES),
+    );
   }
 
   async downloadToFile(
@@ -63,31 +82,42 @@ export class ThinginoHttpClient {
     extraQuery: Record<string, string>,
     destPath: string,
   ): Promise<void> {
-    const response = await this.request(path, {
-      extraQuery,
-      timeoutMs: DOWNLOAD_TIMEOUT_MS,
-    });
-    if (!response.body) {
-      throw new Error('Camera returned an empty body');
-    }
-    // lib.dom's and @types/node's ReadableStream disagree on `closed`; at runtime they are one class.
-    const nodeStream = Readable.fromWeb(
-      response.body as import('node:stream/web').ReadableStream,
+    await this.request(
+      path,
+      { extraQuery, timeoutMs: DOWNLOAD_TIMEOUT_MS },
+      async (response) => {
+        if (!response.body) {
+          throw new Error('Camera returned an empty body');
+        }
+        // lib.dom's and @types/node's ReadableStream disagree on `closed`; at runtime they are one class.
+        const nodeStream = Readable.fromWeb(
+          response.body as import('node:stream/web').ReadableStream,
+        );
+        await pipeline(
+          nodeStream,
+          limitBytes(DOWNLOAD_MAX_BYTES),
+          createWriteStream(destPath),
+        );
+      },
     );
-    await pipeline(nodeStream, createWriteStream(destPath));
   }
 
   agentPath(subpath: string): string {
     return `/x/agent.cgi/api/v1/${subpath.replace(/^\//, '')}`;
   }
 
-  private request(
+  /**
+   * One request at a time per camera, its timeout covering `read` as well as
+   * the headers, so a body that stops arriving still fails.
+   */
+  private request<T>(
     path: string,
-    options: RequestOptions = {},
-  ): Promise<Response> {
+    options: RequestOptions,
+    read: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const run = this.queue.then(
-      () => this.send(path, options),
-      () => this.send(path, options),
+      () => this.send(path, options, read),
+      () => this.send(path, options, read),
     );
     this.queue = run.then(
       () => undefined,
@@ -96,7 +126,11 @@ export class ThinginoHttpClient {
     return run;
   }
 
-  private async send(path: string, options: RequestOptions): Promise<Response> {
+  private async send<T>(
+    path: string,
+    options: RequestOptions,
+    read: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const url = this.buildUrl(path, options.extraQuery);
     const controller = new AbortController();
     const timer = setTimeout(
@@ -120,9 +154,10 @@ export class ThinginoHttpClient {
           response.status,
         );
       }
-      return response;
+      return await read(response);
     } catch (error) {
       if (error instanceof ThinginoHttpError) throw error;
+      if (error instanceof ResponseTooLarge) throw error;
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
         `Camera request failed: ${redactToken(message, this.token)}`,
@@ -142,6 +177,18 @@ export class ThinginoHttpClient {
     }
     return url.toString();
   }
+}
+
+/** Passes bytes through until more than `maxBytes` have gone by, then fails. */
+function limitBytes(maxBytes: number): Transform {
+  let seen = 0;
+  return new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      seen += chunk.length;
+      if (seen > maxBytes) callback(new ResponseTooLarge(maxBytes));
+      else callback(null, chunk);
+    },
+  });
 }
 
 export function unwrapAgentValue(payload: unknown, key?: string): unknown {

@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 import { getMediaPath } from '../../mediaPaths.ts';
+import { readBodyWithin } from '../../helpers/boundedFetch.ts';
 import {
   attributionColumns,
   isResolvedCause,
@@ -17,6 +18,10 @@ import type {
 } from 'shared';
 
 const RESIZE_SIZE = 256;
+/** A vision model with several reference images can take this long to answer. */
+const INFERENCE_TIMEOUT_MS = 90_000;
+/** A verdict asks for 50 tokens; an answer past this is not one. */
+const INFERENCE_MAX_BYTES = 1_000_000;
 
 /**
  * The non-pet causes a snapshot can show. A device acting on its own leaves
@@ -399,14 +404,19 @@ export async function identifyPetFromMedia(
         max_tokens: 50,
         temperature: 0.1,
       }),
+      signal: AbortSignal.timeout(INFERENCE_TIMEOUT_MS),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorText = (
+        await readBodyWithin(response, INFERENCE_MAX_BYTES)
+      ).toString('utf8');
       throw new Error(`OpenRouter API error: ${response.status} ${errorText}`);
     }
 
-    const result = await response.json();
+    const result = JSON.parse(
+      (await readBodyWithin(response, INFERENCE_MAX_BYTES)).toString('utf8'),
+    );
     const rawResponse =
       result.choices[0]?.message?.content?.trim() || 'unknown';
 
