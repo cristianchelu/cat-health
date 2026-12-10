@@ -7,6 +7,8 @@ import mqttPacket, {
 export interface FakeBrokerOptions {
   /** Returns the CONNACK return code for a CONNECT; 0 accepts. */
   answer: (packet: IConnectPacket) => number;
+  /** Whether a QoS 1 PUBLISH gets its PUBACK; defaults to true. */
+  acknowledge?: boolean;
 }
 
 export interface ReceivedPublish {
@@ -77,7 +79,11 @@ export async function startFakeBroker(
           retain: packet.retain,
           qos: packet.qos,
         });
-        if (packet.qos === 1 && packet.messageId !== undefined) {
+        if (
+          options.acknowledge !== false &&
+          packet.qos === 1 &&
+          packet.messageId !== undefined
+        ) {
           socket.write(
             mqttPacket.generate({
               cmd: 'puback',
