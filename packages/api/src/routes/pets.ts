@@ -31,6 +31,11 @@ import {
   toPreviousState,
 } from '../services/events/petPresence.ts';
 import { avatarUrlForFilePath, loadPets } from '../services/pets/loadPets.ts';
+import {
+  exceedsPixelLimit,
+  MAX_IMAGE_PIXELS,
+  PIXEL_LIMIT_MESSAGE,
+} from '../services/media/stagedUploads.ts';
 import { recordPetPresenceEvent } from '../services/events/recordPetPresenceEvent.ts';
 import type { Database } from '../database/index.ts';
 import type { PetUpdate } from '../database/types/PetTable.ts';
@@ -388,8 +393,9 @@ export const petRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const fileBuffer = await filePart.toBuffer();
 
       // Process image via sharp: square crop + resize to 256px + webp
-      const img = sharp(fileBuffer, { failOn: 'warning' });
-      const metadata = await img.metadata();
+      // The header alone is read first, so a size past the limit answers 413
+      // rather than failing inside the decoder.
+      const metadata = await sharp(fileBuffer).metadata();
       if (!metadata.width || !metadata.height) {
         return reply.code(400).send({
           statusCode: 400,
@@ -397,8 +403,18 @@ export const petRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           message: 'Invalid image',
         });
       }
+      if (exceedsPixelLimit(metadata.width, metadata.height)) {
+        return reply.code(413).send({
+          statusCode: 413,
+          error: 'Payload Too Large',
+          message: PIXEL_LIMIT_MESSAGE,
+        });
+      }
       const size = Math.min(metadata.width, metadata.height);
-      const processed = await img
+      const processed = await sharp(fileBuffer, {
+        failOn: 'warning',
+        limitInputPixels: MAX_IMAGE_PIXELS,
+      })
         .extract({
           left: Math.floor((metadata.width - size) / 2),
           top: Math.floor((metadata.height - size) / 2),

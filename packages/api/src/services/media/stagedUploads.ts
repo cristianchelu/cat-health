@@ -16,6 +16,19 @@ import { getMediaTempPath } from '../../mediaPaths.ts';
 /** Long edge a stored photo is scaled down to; enough to read a lab slip. */
 const MAX_IMAGE_EDGE = 3000;
 
+/**
+ * The most pixels an uploaded image may decode to. A flat PNG of a few hundred
+ * kilobytes can declare hundreds of megapixels, each costing memory to decode.
+ */
+export const MAX_IMAGE_PIXELS = 50_000_000;
+
+/** Whether an image of this size may be decoded at all. */
+export function exceedsPixelLimit(width = 0, height = 0): boolean {
+  return width * height > MAX_IMAGE_PIXELS;
+}
+
+export const PIXEL_LIMIT_MESSAGE = `Images may be at most ${MAX_IMAGE_PIXELS / 1_000_000} megapixels`;
+
 const EXTENSION: Record<AttachmentMimeType, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -150,20 +163,27 @@ async function normalize(
     return { bytes, width: null, height: null };
   }
 
-  const format = await sharp(bytes)
+  const metadata = await sharp(bytes)
     .metadata()
-    .then((metadata) => metadata.format)
     .catch(() => undefined);
-  if (format !== SHARP_FORMAT[type]) {
+  if (metadata?.format !== SHARP_FORMAT[type]) {
     throw new UploadRefused(415, `The file is not a ${type} image`);
   }
+  if (exceedsPixelLimit(metadata.width, metadata.height)) {
+    throw new UploadRefused(413, PIXEL_LIMIT_MESSAGE);
+  }
 
-  const pipeline = sharp(bytes, { failOn: 'error' }).rotate().resize({
-    width: MAX_IMAGE_EDGE,
-    height: MAX_IMAGE_EDGE,
-    fit: 'inside',
-    withoutEnlargement: true,
-  });
+  const pipeline = sharp(bytes, {
+    failOn: 'error',
+    limitInputPixels: MAX_IMAGE_PIXELS,
+  })
+    .rotate()
+    .resize({
+      width: MAX_IMAGE_EDGE,
+      height: MAX_IMAGE_EDGE,
+      fit: 'inside',
+      withoutEnlargement: true,
+    });
   const encoded = await encoderFor(pipeline, type).toBuffer({
     resolveWithObject: true,
   });
