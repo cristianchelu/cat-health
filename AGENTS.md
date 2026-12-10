@@ -479,7 +479,7 @@ External integrations (ESPHome, SurePet, inference, cameras, etc.) follow a **pr
 **Provider state siloing (UI):** Only **provider-specific UI modules** may import provider-scoped shared schemas (e.g. `SureFeederState` from `surepet.ts`) or parse `device.state` / account config internals. Generic device surfaces — list cards, detail page shells, settings lists — must stay ignorant of vendor field names and enum values.
 
 - **Wire format:** `GetDeviceResponse.state` remains `Record<string, unknown>`. Live state from controllers should include a flat `provider` discriminant (same pattern as event `provider_data`), e.g. `{ provider: 'surepet', bowl_status, ... }`.
-- **Parsing:** Provider UI owns helpers like `parseSurePetFeederState(state)` that check `state.provider` and map enums to labels. Do not cast `device.state as SureFeederState` in generic components.
+- **Parsing:** Provider UI owns the parse, e.g. `parseWithSchema(SurePetDeviceStateSchema, device.state)` in `devicePageRegistry`, and maps enums to labels. Do not cast `device.state as SureFeederState` in generic components.
 - **Composition:** Use registries (e.g. `devicePageRegistry`, `deviceCardStatusRegistry`) keyed by `device.provider` + `device.type` to mount provider views. Registries import provider components; generic callers only call `resolveDevicePage(device)` / `resolveDeviceCardStatus(device)`.
 - **Colocation:** Provider device UI lives under `packages/ui/src/pages/devices/components/<provider>/` (detail views, card status widgets, formatters). Registration wizards stay under `.../flows/<provider>/`.
 
