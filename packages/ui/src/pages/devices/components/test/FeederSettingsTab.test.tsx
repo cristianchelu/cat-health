@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { GetDeviceResponseDTO, GetFoodDTO } from 'shared';
+import {
+  createDefaultSettingsResponse,
+  type GetDeviceResponseDTO,
+  type GetFoodDTO,
+} from 'shared';
 
 import FeederSettingsTab from '../FeederSettingsTab.tsx';
 import apiClient from '@/api/apiClient';
+import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
+import { isRecord } from '@/lib/utils';
 import { renderWithProviders } from '@/test/render.tsx';
 
 const queryClients: QueryClient[] = [];
@@ -68,6 +74,7 @@ const FOODS = [
   food('Dreamies', 'treat', 'Mars'),
 ];
 
+/** A two-bowl SureFeed whose left bowl is set to dry and right to wet. */
 function feeder(): GetDeviceResponseDTO {
   return {
     id: 7,
@@ -92,10 +99,12 @@ function feeder(): GetDeviceResponseDTO {
       bowl_status: [],
       bowl_type: 4,
       bowl_settings: [{ food_type: 2 }, { food_type: 1 }],
-    } as unknown as GetDeviceResponseDTO['state'],
+    },
   };
 }
 
+/* The provider brings the app's own English copy, so each bowl's button is
+   named for its bowl. */
 async function renderTab() {
   const client = new QueryClient({
     defaultOptions: {
@@ -105,78 +114,70 @@ async function renderTab() {
   });
   queryClients.push(client);
   client.setQueryData(['foods'], FOODS);
+  client.setQueryData(['settings'], createDefaultSettingsResponse());
 
   return renderWithProviders(
     <QueryClientProvider client={client}>
-      <FeederSettingsTab device={feeder()} />
+      <RegionalPreferencesProvider>
+        <FeederSettingsTab device={feeder()} />
+      </RegionalPreferencesProvider>
     </QueryClientProvider>,
     { router: { initialEntries: ['/devices/7'] } },
   );
 }
 
-/* One row per bowl: what it holds, and the button that changes it. The rows
-   are the assertion target — the button only ever says "Change". */
-function bowls() {
-  return [
-    ...document.querySelectorAll<HTMLElement>(
-      '.feeder-settings-compartments .list-item',
-    ),
-  ];
-}
+const button = (name: RegExp | string) => screen.getByRole('button', { name });
 
-function openBowl(index: number) {
-  return userEvent.click(within(bowls()[index]).getByRole('button'));
+async function linkLeftBowlToSterilised() {
+  await userEvent.click(button('Choose a food for Left'));
+  await userEvent.click(button(/Dry food/));
+  await userEvent.click(button(/Royal Canin/));
+  await userEvent.click(button(/Sterilised 37/));
+  await waitFor(() => assert.ok(button('Change the food in Left')));
 }
 
 describe('FeederSettingsTab', () => {
-  it('offers a field per bowl, unlinked until a food is chosen', async () => {
+  it('offers a choice per bowl, each unlinked until a food is chosen', async () => {
     await renderTab();
 
-    const fields = bowls();
-    assert.equal(fields.length, 2);
-    for (const field of fields) {
-      assert.match(field.textContent ?? '', /food_compartment_unlinked/);
-    }
+    assert.ok(button('Choose a food for Left'));
+    assert.ok(button('Choose a food for Right'));
+    assert.equal(screen.getAllByText('Not linked').length, 2);
   });
 
-  it('assigns into the draft, and only Save writes it', async () => {
+  it('names the chosen food in its bowl with its brand, type and density', async () => {
     await renderTab();
 
-    await openBowl(0);
-    await userEvent.click(
-      screen
-        .getAllByRole('button')
-        .find((b) => /Dry food/.test(b.textContent ?? ''))!,
-    );
-    await userEvent.click(
-      screen
-        .getAllByRole('button')
-        .find((b) => /Royal Canin/.test(b.textContent ?? ''))!,
-    );
-    await userEvent.click(
-      screen
-        .getAllByRole('button')
-        .find((b) => /Sterilised 37/.test(b.textContent ?? ''))!,
-    );
+    await linkLeftBowlToSterilised();
 
-    /* The row names the choice and what it is — brand, type, density —
-       since that is what tells you the right bag went in the right bowl. */
-    await waitFor(() =>
-      assert.match(bowls()[0].textContent ?? '', /Sterilised 37/),
-    );
-    const linked = bowls()[0].textContent ?? '';
-    assert.match(linked, /Royal Canin/);
-    assert.match(linked, /dry/);
-    assert.match(linked, /3800 kcal\/kg/);
+    assert.ok(screen.getByText(/Sterilised 37/));
+    assert.ok(screen.getByText(/Royal Canin/));
+    assert.ok(screen.getByText(/\bdry\b/));
+    assert.ok(screen.getByText(/3,?800 kcal\/kg/));
+    assert.equal(screen.getAllByText('Not linked').length, 1);
+    assert.ok(button('Choose a food for Right'));
+  });
+
+  it('holds a chosen food in the draft without writing it', async () => {
+    await renderTab();
+
+    await linkLeftBowlToSterilised();
+
     assert.equal(requests.length, 0);
+    assert.equal(button('Save').hasAttribute('disabled'), false);
+  });
 
-    const save = screen.getByRole('button', { name: 'Save' });
-    assert.equal(save.hasAttribute('disabled'), false);
-    await userEvent.click(save);
+  it('writes the bowl assignments as one device patch on Save', async () => {
+    await renderTab();
+    await linkLeftBowlToSterilised();
+
+    await userEvent.click(button('Save'));
 
     await waitFor(() => assert.equal(requests.length, 1));
-    assert.equal(requests[0].method?.toLowerCase(), 'patch');
-    assert.deepEqual((requests[0].body as { config: unknown }).config, {
+    const [{ method, body }] = requests;
+    assert.equal(method?.toLowerCase(), 'patch');
+    assert.ok(isRecord(body));
+    assert.deepEqual(body.config, {
       food_compartments: [
         { compartment: '0', food_id: DRY.id },
         { compartment: '1', food_id: null },
@@ -187,29 +188,16 @@ describe('FeederSettingsTab', () => {
   it('keeps Save inert until something actually changed', async () => {
     await renderTab();
 
-    assert.equal(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-      true,
-    );
+    assert.equal(button('Save').hasAttribute('disabled'), true);
   });
 
   it('opens every bowl on the whole library, whatever it holds today', async () => {
-    /* The left bowl reports dry, but a SureFeed bowl takes either — what the
-       device is set to is its contents, not its capability. */
+    /* The left bowl reports dry, but a SureFeed bowl takes either. */
     await renderTab();
 
-    await openBowl(0);
-    await waitFor(() =>
-      assert.ok(
-        screen
-          .getAllByRole('button')
-          .some((b) => /Wet food/.test(b.textContent ?? '')),
-      ),
-    );
-    assert.ok(
-      screen
-        .getAllByRole('button')
-        .some((b) => /Dry food/.test(b.textContent ?? '')),
-    );
+    await userEvent.click(button('Choose a food for Left'));
+
+    assert.ok(await screen.findByRole('button', { name: /Wet food/ }));
+    assert.ok(button(/Dry food/));
   });
 });
