@@ -51,11 +51,11 @@ describe('MqttAccountManager commands', () => {
     },
   };
 
-  const waitFor = async (condition: () => boolean) => {
+  const waitFor = async (condition: () => boolean, what: string) => {
     for (let i = 0; i < 100 && !condition(); i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    assert.ok(condition(), 'condition was not met in time');
+    assert.ok(condition(), `${what} did not happen in time`);
   };
 
   // One account per test, each under its own prefix, since the fake broker
@@ -77,7 +77,10 @@ describe('MqttAccountManager commands', () => {
     const manager = integrationManager.getAccountManager(account.id);
     assert.ok(manager instanceof MqttAccountManager);
     managers.push(manager);
-    await waitFor(() => manager.mqttTransport()?.connected === true);
+    await waitFor(
+      () => manager.mqttTransport()?.connected === true,
+      `${prefix} connecting`,
+    );
     return manager;
   };
 
@@ -86,12 +89,12 @@ describe('MqttAccountManager commands', () => {
 
   /**
    * A message sent after the command, so hearing it shows the command was
-   * handled. Waits for the marker itself, not for any write, and removes it
-   * so only the command's own writes remain in `written`.
+   * handled. The command's own write can still land after this is called, so
+   * it waits for the marker entry and removes only that.
    */
   const settle = async (prefix: string) => {
     broker.publish(`${prefix}/hub/devices/99/actions/marker/run`, '');
-    await waitFor(() => written.some(isMarker));
+    await waitFor(() => written.some(isMarker), `${prefix} marker`);
     written.splice(written.findIndex(isMarker), 1);
   };
 
@@ -118,7 +121,7 @@ describe('MqttAccountManager commands', () => {
   it('writes the value sent to a setting command topic', async () => {
     await startAccount('set');
     broker.publish('set/hub/devices/4/settings/dev:switch.pump/set', 'false');
-    await waitFor(() => written.length > 0);
+    await waitFor(() => written.length > 0, 'the setting write');
     assert.deepEqual(written.pop(), {
       kind: 'setting',
       deviceId: 4,
@@ -153,8 +156,7 @@ describe('MqttAccountManager commands', () => {
     await startAccount('changed');
     const before = changes;
     broker.publish('changed/hub/devices/5/actions/dev:button.reset/run', '');
-    await waitFor(() => changes > before);
-    written.pop();
+    await waitFor(() => changes > before, 'record.changed');
   });
 
   it('ignores commands while the account does not accept them', async () => {
