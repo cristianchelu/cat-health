@@ -1,4 +1,5 @@
 import {
+  isRecord,
   KNOWN_ACTIONS,
   parseFeederFoodCompartments,
   type ActionDescriptor,
@@ -100,6 +101,10 @@ const CLOSE_DELAY_SECONDS: Record<LidCloseDelay, number> = {
   slow: CloseDelay.SLOWER,
 };
 
+const isLidCloseDelay = (value: unknown): value is LidCloseDelay =>
+  typeof value === 'string' &&
+  Object.prototype.hasOwnProperty.call(CLOSE_DELAY_SECONDS, value);
+
 const lidCloseDelay: SettingBinding<FeederWrite, FeederControlState> = {
   key: 'lid_close_delay',
   descriptor: () => ({
@@ -123,17 +128,19 @@ const lidCloseDelay: SettingBinding<FeederWrite, FeederControlState> = {
     return entry?.[0] ?? null;
   },
   // Their app sends `lid` whole, so the rest of it rides along unchanged.
-  encode: (value, { control }) => [
-    {
-      to: 'cloud',
-      control: {
-        lid: {
-          ...control?.lid,
-          close_delay: CLOSE_DELAY_SECONDS[value as LidCloseDelay],
+  encode: (value, { control }) => {
+    if (!isLidCloseDelay(value)) {
+      throw new InvalidControlValueError(`${String(value)} is not a delay`);
+    }
+    return [
+      {
+        to: 'cloud',
+        control: {
+          lid: { ...control?.lid, close_delay: CLOSE_DELAY_SECONDS[value] },
         },
       },
-    },
-  ],
+    ];
+  },
 };
 
 /** A portion is either none or at least this, as their app enforces. */
@@ -158,6 +165,28 @@ const layoutOf = (type: number | null | undefined): Bowls['layout'] | null =>
     : type === BowlType.TWO_SMALL
       ? 'split'
       : null;
+
+const nullableNumber = (value: unknown): number | null =>
+  typeof value === 'number' ? value : null;
+
+/**
+ * A `bowls` value as its type, once `validateControlValue` has accepted it;
+ * null for anything else.
+ */
+function parseBowls(value: unknown): Bowls | null {
+  if (!isRecord(value) || !Array.isArray(value.compartments)) return null;
+  const { layout } = value;
+  if (layout !== 'single' && layout !== 'split') return null;
+  return {
+    layout,
+    compartments: value.compartments.map((compartment: unknown) => ({
+      food: isRecord(compartment) ? nullableNumber(compartment.food) : null,
+      portion: isRecord(compartment)
+        ? nullableNumber(compartment.portion)
+        : null,
+    })),
+  };
+}
 
 const SUREPET_FOOD_TYPE: Partial<Record<FoodGroup, number>> = {
   wet: FoodType.WET,
@@ -220,7 +249,9 @@ function bowlsSetting(
     },
 
     validate: (value) => {
-      const { compartments } = value as Bowls;
+      const bowls = parseBowls(value);
+      if (!bowls) return 'must be a layout and its compartments';
+      const { compartments } = bowls;
       if (compartments.some((compartment) => compartment.food == null)) {
         return 'every bowl needs a food, which sets it to wet or dry';
       }
@@ -242,7 +273,12 @@ function bowlsSetting(
      * attribution changed, since their app never sends a value unchanged.
      */
     encode: async (value, { control, config }) => {
-      const next = value as Bowls;
+      const next = parseBowls(value);
+      if (!next) {
+        throw new InvalidControlValueError(
+          'bowls must be a layout and its compartments',
+        );
+      }
       const layout = BOWL_LAYOUTS[next.layout];
       const foodIds = next.compartments.map((compartment) =>
         Number(compartment.food),
@@ -269,8 +305,9 @@ function bowlsSetting(
           })),
         ) === JSON.stringify(settings);
 
+      const layoutCompartments: readonly string[] = layout.compartments;
       const kept = [...parseFeederFoodCompartments(config)].filter(
-        ([id]) => !(layout.compartments as readonly string[]).includes(id),
+        ([id]) => !layoutCompartments.includes(id),
       );
       const local: FeederWrite = {
         to: 'local',
@@ -358,7 +395,11 @@ const petsSetting: SettingBinding<FeederWrite, FeederControlState> = {
   }),
   read: readIdentities,
   encode: (value, state) => {
-    const wanted = new Set(value as Identities);
+    const wanted = new Set(
+      Array.isArray(value)
+        ? value.filter((id): id is string => typeof id === 'string')
+        : [],
+    );
     const current = new Set(readIdentities(state));
     const op = (id: string, request_action: number): FeederWrite => ({
       to: 'tag',
@@ -505,10 +546,9 @@ function holds(actual: unknown, expected: unknown): boolean {
   }
   if (typeof expected === 'object' && expected !== null) {
     return (
-      typeof actual === 'object' &&
-      actual !== null &&
+      isRecord(actual) &&
       Object.entries(expected).every(([key, value]) =>
-        holds((actual as Record<string, unknown>)[key], value),
+        holds(actual[key], value),
       )
     );
   }

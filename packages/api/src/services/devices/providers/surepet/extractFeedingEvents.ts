@@ -15,9 +15,7 @@ import {
 import type {
   SurePetConsumptionRecord,
   SurePetFeedingDatapoint,
-  SurePetHouseholdReportPair,
   SurePetTimelineEntry,
-  SurePetTimelineEntryData,
   SurePetTimelineWeightRecord,
 } from './types.ts';
 
@@ -67,23 +65,27 @@ function resolvePetIdFromTimelineEntry(
  */
 function parseTimelineEntryData(
   entry: SurePetTimelineEntry,
-): SurePetTimelineEntryData | undefined {
+): Record<string, unknown> | undefined {
   const raw = getString(entry.data);
   if (!raw) return undefined;
   try {
     const parsed: unknown = JSON.parse(raw);
-    return isRecord(parsed) ? (parsed as SurePetTimelineEntryData) : undefined;
+    return isRecord(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** `FoodType` configured for one hardware bowl, from the entry's own payload. */
+/**
+ * `FoodType` configured for one hardware bowl, from the entry's own payload,
+ * whose `weight.food_type` lists one per bowl index.
+ */
 function foodTypeIdForBowl(
-  data: SurePetTimelineEntryData | undefined,
+  data: Record<string, unknown> | undefined,
   bowlIndex: number,
 ): number | undefined {
-  const types = data?.weight?.food_type;
+  const weight = data?.weight;
+  const types = isRecord(weight) ? weight.food_type : undefined;
   if (!Array.isArray(types)) return undefined;
   return getNumber(types[bowlIndex]);
 }
@@ -422,16 +424,19 @@ export function extractFeedingDatapointsFromReportPairs(
 
   const datapoints: NormalizedFeedingDatapoint[] = [];
 
-  for (const pair of data as SurePetHouseholdReportPair[]) {
+  for (const pair of data) {
+    if (!isRecord(pair)) continue;
     const cloudPetId = getNumber(pair.pet_id);
-    const reportDatapoints = pair.feeding?.datapoints;
+    const reportDatapoints = isRecord(pair.feeding)
+      ? pair.feeding.datapoints
+      : undefined;
     if (!Array.isArray(reportDatapoints)) continue;
 
     for (const datapoint of reportDatapoints) {
       datapoints.push(
         ...expandReportDatapointToDatapoints(datapoint, {
           pet_id: cloudPetId,
-          sourcePrefix: `report:${cloudPetId ?? 'unknown'}:${pair.device_id ?? 'unknown'}`,
+          sourcePrefix: `report:${cloudPetId ?? 'unknown'}:${String(pair.device_id ?? 'unknown')}`,
         }),
       );
     }

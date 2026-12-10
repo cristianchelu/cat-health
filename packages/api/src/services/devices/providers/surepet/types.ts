@@ -1,5 +1,6 @@
 /** Ported / inferred SurePetcare API response shapes. */
 
+import { Type, type Static } from '@fastify/type-provider-typebox';
 import type { EventCauseDTO } from 'shared';
 import type { SubstanceTypeId, WeightContextId } from './constants.ts';
 
@@ -95,12 +96,15 @@ export interface SurePetControlReply {
 }
 
 /** One request as `control/async` returns it and `control/status` lists it. */
-export interface SurePetControlRequest {
-  request_id?: string | number | null;
+export const SurePetControlRequestSchema = Type.Object({
+  request_id: Type.Optional(
+    Type.Union([Type.String(), Type.Number(), Type.Null()]),
+  ),
   /** `ControlRequestStatus`; their app reads either field. */
-  status_id?: number | null;
-  status?: number | null;
-}
+  status_id: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  status: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+});
+export type SurePetControlRequest = Static<typeof SurePetControlRequestSchema>;
 
 export interface SurePetBowlStatusPayload {
   position?: number | null;

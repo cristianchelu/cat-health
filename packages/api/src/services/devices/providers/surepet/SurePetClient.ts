@@ -28,6 +28,8 @@ import type {
   SurePetMeStartData,
   SurePetTimelineEntry,
 } from './types.ts';
+import { SurePetControlRequestSchema } from './types.ts';
+import { getStringValue, isRecord, parseWithSchema } from 'shared';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
 function delay(ms: number): Promise<void> {
@@ -56,7 +58,9 @@ export class SurePetClientError extends Error {
 }
 
 /** True when the failure is the server asking us to slow down or come back. */
-export function isRetryableSurePetError(error: unknown): boolean {
+export function isRetryableSurePetError(
+  error: unknown,
+): error is SurePetClientError & { status: number } {
   return (
     error instanceof SurePetClientError &&
     error.status != null &&
@@ -482,9 +486,8 @@ export class SurePetClient {
   }
 
   private extractToken(body: unknown): string | undefined {
-    if (typeof body !== 'object' || body === null) return undefined;
-    const data = (body as { data?: { token?: string } }).data;
-    return typeof data?.token === 'string' ? data.token : undefined;
+    if (!isRecord(body) || !isRecord(body.data)) return undefined;
+    return getStringValue(body.data, 'token');
   }
 }
 
@@ -493,11 +496,7 @@ export class SurePetClient {
  * `results[0]`, which sits beside `data` at the top of the body.
  */
 function firstControlResult(body: unknown): SurePetControlRequest | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const results: unknown = (body as { results?: unknown }).results;
-  if (!Array.isArray(results)) return null;
-  const first: unknown = results[0];
-  return typeof first === 'object' && first !== null
-    ? (first as SurePetControlRequest)
-    : null;
+  if (!isRecord(body) || !Array.isArray(body.results)) return null;
+  const first: unknown = body.results[0];
+  return parseWithSchema(SurePetControlRequestSchema, first) ?? null;
 }

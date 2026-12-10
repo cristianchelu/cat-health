@@ -29,11 +29,7 @@ import {
 } from '../../../food/enrichFoodIntake.ts';
 import { recordDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
-import {
-  isRetryableSurePetError,
-  SurePetClient,
-  SurePetClientError,
-} from './SurePetClient.ts';
+import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 import { FeederController } from './FeederController.ts';
 import {
@@ -576,12 +572,9 @@ export class SurePetAccountManager implements AccountManager {
         // The next poll is minutes away and the backoff inside the client has
         // already had its turn, so this only needs saying, not escalating.
         if (isRetryableSurePetError(error)) {
-          const retryAfterMs =
-            error instanceof SurePetClientError
-              ? error.retryAfterMs
-              : undefined;
+          const { retryAfterMs } = error;
           this.deps.logger.log(
-            `SurePet timeline fetch deferred (${(error as SurePetClientError).status})` +
+            `SurePet timeline fetch deferred (${error.status})` +
               (retryAfterMs != null ? `; asked to wait ${retryAfterMs}ms` : ''),
           );
         } else {
@@ -649,7 +642,7 @@ export class SurePetAccountManager implements AccountManager {
         // backfill is paused rather than lost: the next poll tick resumes it.
         if (isRetryableSurePetError(error)) {
           this.deps.logger.log(
-            `SurePet feeding timeline backfill paused by the cloud (${(error as SurePetClientError).status}); resumes from its stored cursor`,
+            `SurePet feeding timeline backfill paused by the cloud (${error.status}); resumes from its stored cursor`,
           );
         } else {
           this.deps.logger.error(
@@ -889,24 +882,13 @@ export class SurePetAccountManager implements AccountManager {
   private parseDeviceConfig(config: unknown): Record<string, unknown> {
     if (typeof config === 'string') {
       try {
-        const parsed = JSON.parse(config) as unknown;
-        return typeof parsed === 'object' &&
-          parsed !== null &&
-          !Array.isArray(parsed)
-          ? (parsed as Record<string, unknown>)
-          : {};
+        const parsed: unknown = JSON.parse(config);
+        return isRecord(parsed) ? parsed : {};
       } catch {
         return {};
       }
     }
-    if (
-      typeof config === 'object' &&
-      config !== null &&
-      !Array.isArray(config)
-    ) {
-      return config as Record<string, unknown>;
-    }
-    return {};
+    return isRecord(config) ? config : {};
   }
 
   private async buildLocalDeviceMap(): Promise<
