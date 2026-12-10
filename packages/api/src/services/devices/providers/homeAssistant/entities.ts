@@ -58,6 +58,3 @@ export const TIMESTAMP = { device_class: 'timestamp' };
  */
 export const rounded = (value: number, decimals: number): number =>
   Number(value.toFixed(decimals));
-
-export const isoOrNull = (date: Date | null): string | null =>
-  date ? date.toISOString() : null;

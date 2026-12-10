@@ -1,6 +1,3 @@
-/** Matches `WeightTrendCard` (`usePetWeightTrends(petId, 15)`). */
-export const OVERVIEW_WEIGHT_TREND_DAYS = 15;
-
 /** Default seed window — covers the weight chart with headroom. */
 export const DEFAULT_SEED_DAYS = 30;
 

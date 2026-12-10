@@ -1,10 +1,6 @@
 import { isRecord } from 'shared';
 import { createHash } from 'node:crypto';
-import type {
-  EventCauseDTO,
-  ProviderPetLink,
-  SurePetAccountConfig,
-} from 'shared';
+import type { EventCauseDTO, SurePetAccountConfig } from 'shared';
 import { getLinkRemotePetId, getLinkTagId } from './petLinkResolvers.ts';
 import type {
   NormalizedFeedingDatapoint,
@@ -496,37 +492,6 @@ export function inferFoodTypeFromDeviceControl(
   }
 
   return 'unknown';
-}
-
-export function refreshPetLinkTagIds(
-  links: ProviderPetLink[],
-  pets: Array<{
-    id: number;
-    tag_id?: number | null;
-    tag?: { id: number } | null;
-  }>,
-): ProviderPetLink[] {
-  if (!links.length) return links;
-
-  const tagByPetId = new Map<number, number>();
-  for (const pet of pets) {
-    const tagId = getNumber(pet.tag_id) ?? getNumber(pet.tag?.id);
-    if (tagId != null) tagByPetId.set(pet.id, tagId);
-  }
-
-  return links.map((link) => {
-    const remotePetId = getLinkRemotePetId(link);
-    if (remotePetId == null) return link;
-    const tagId = tagByPetId.get(remotePetId);
-    if (tagId == null) return link;
-    return {
-      ...link,
-      metadata: {
-        ...(isRecord(link.metadata) ? link.metadata : {}),
-        tag_id: tagId,
-      },
-    };
-  });
 }
 
 export function resolveLocalPetIdFromProviderData(

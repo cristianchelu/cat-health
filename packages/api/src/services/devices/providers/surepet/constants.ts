@@ -68,9 +68,6 @@ export const TimelineEventType = {
   FELAQUA_UNKNOWN_DRINKER: 34,
 } as const;
 
-export type TimelineEventTypeId =
-  (typeof TimelineEventType)[keyof typeof TimelineEventType];
-
 /**
  * Why a weight record exists — the `context` on every `weights[]` entry.
  * Read off their app bundle's `WeightContext` enum (reverse-engineered).

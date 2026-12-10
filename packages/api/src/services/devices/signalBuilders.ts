@@ -5,7 +5,6 @@ import {
   type SignalCategory,
   type SignalIcon,
   type SignalTextKey,
-  type SignalValue,
 } from 'shared';
 import { rssiBars, type RssiLadder } from './signalStrength.ts';
 
@@ -196,10 +195,6 @@ export function timestampSignal(
     icon,
     category,
   };
-}
-
-export function signalValueNone(): SignalValue {
-  return { kind: 'none' };
 }
 
 /**
