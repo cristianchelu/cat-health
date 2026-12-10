@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GetFoodDTO } from 'shared';
 
@@ -46,6 +46,16 @@ const FOODS = [
   }),
 ];
 
+/** The short type words each row shows, in row order. */
+const rowTypeWords = () =>
+  screen
+    .getAllByRole('button')
+    .map((row) =>
+      ['wet', 'dry', 'treat'].filter((word) =>
+        within(row).queryByText(word, { exact: true }),
+      ),
+    );
+
 describe('FoodFlatList', () => {
   it('shows each food with its brand and calorie density', async () => {
     await renderWithProviders(
@@ -69,17 +79,20 @@ describe('FoodFlatList', () => {
     assert.doesNotMatch(screen.getByRole('button').textContent ?? '', /kcal/);
   });
 
-  it('tags types only when asked, since a filtered list already says the type', async () => {
-    const { rerender } = await renderWithProviders(
+  it('leaves the type off each row by default', async () => {
+    await renderWithProviders(
       <FoodFlatList foods={FOODS} onSelect={() => {}} />,
     );
-    assert.equal(document.querySelectorAll('.food-type-tag').length, 0);
 
-    rerender(<FoodFlatList foods={FOODS} onSelect={() => {}} showTypeTags />);
-    const tags = [...document.querySelectorAll('.food-type-tag')].map(
-      (tag) => tag.textContent,
+    assert.deepEqual(rowTypeWords(), [[], [], []]);
+  });
+
+  it('tags each row with its type when asked', async () => {
+    await renderWithProviders(
+      <FoodFlatList foods={FOODS} onSelect={() => {}} showTypeTags />,
     );
-    assert.deepEqual(tags, ['wet', 'dry', 'treat']);
+
+    assert.deepEqual(rowTypeWords(), [['wet'], ['dry'], ['treat']]);
   });
 
   it('reports the picked food and marks the current one', async () => {
