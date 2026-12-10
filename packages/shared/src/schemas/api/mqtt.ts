@@ -98,7 +98,8 @@ export function parseMqttUrl(value: string): URL | undefined {
   } catch {
     return undefined;
   }
-  if (!(MQTT_URL_PROTOCOLS as readonly string[]).includes(url.protocol)) {
+  const protocols: readonly string[] = MQTT_URL_PROTOCOLS;
+  if (!protocols.includes(url.protocol)) {
     return undefined;
   }
   if (!url.hostname) return undefined;
@@ -107,8 +108,6 @@ export function parseMqttUrl(value: string): URL | undefined {
 
 export function isSecureMqttUrl(value: string): boolean {
   const url = parseMqttUrl(value);
-  return (
-    url !== undefined &&
-    (MQTT_SECURE_PROTOCOLS as readonly string[]).includes(url.protocol)
-  );
+  const secure: readonly string[] = MQTT_SECURE_PROTOCOLS;
+  return url !== undefined && secure.includes(url.protocol);
 }
