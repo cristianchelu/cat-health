@@ -62,28 +62,6 @@ export function addCalendarDays(
 }
 
 /**
- * Convert a date string (YYYY-MM-DD) to start and end ISO timestamp strings for that day
- * in the user's local timezone
- * @param dateStr Date string in YYYY-MM-DD format
- * @returns Object with startTime and endTime ISO strings
- */
-export function dateToTimeRange(
-  dateStr: string,
-  timezone: string,
-): {
-  startTime: string;
-  endTime: string;
-} {
-  const startOfDay = fromZonedTime(`${dateStr}T00:00:00.000`, timezone);
-  const endOfDay = fromZonedTime(`${dateStr}T23:59:59.999`, timezone);
-
-  return {
-    startTime: startOfDay.toISOString(),
-    endTime: endOfDay.toISOString(),
-  };
-}
-
-/**
  * Convert a date range to start and end ISO timestamp strings
  * in the configured timezone
  */
