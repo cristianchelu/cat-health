@@ -16,6 +16,7 @@ function httpErrorSchema<Status extends number, Reason extends string>(
 }
 
 export const Http400BadRequestSchema = httpErrorSchema(400, 'Bad Request');
+export const Http403ForbiddenSchema = httpErrorSchema(403, 'Forbidden');
 export const Http404NotFoundSchema = httpErrorSchema(404, 'Not Found');
 export const Http409ConflictSchema = httpErrorSchema(409, 'Conflict');
 export const Http413PayloadTooLargeSchema = httpErrorSchema(

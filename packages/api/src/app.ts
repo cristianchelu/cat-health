@@ -2,7 +2,10 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
-import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import {
+  type Static,
+  type TypeBoxTypeProvider,
+} from '@fastify/type-provider-typebox';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
@@ -17,6 +20,7 @@ import deviceRoutes from './routes/devices.ts';
 import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
 import uploadRoutes from './routes/uploads.ts';
+import { Http403ForbiddenSchema } from './routes/httpErrorSchemas.ts';
 import type {
   EventBus,
   RecordChangedEvent,
@@ -58,6 +62,41 @@ function getCorsAllowedOrigins(): Set<string> {
     if (origin) set.add(origin);
   }
   return set;
+}
+
+const DEV_UI_ORIGINS = [
+  /^http:\/\/localhost:5173$/,
+  /^http:\/\/127\.0\.0\.1:5173$/,
+  /^http:\/\/\d+\.\d+\.\d+\.\d+:5173$/,
+  /^http:\/\/\[[\da-f:]+\]:5173$/i,
+];
+
+/** Whether a page on `origin` may call the API; CORS and the cross-site write guard both ask this. */
+function isAllowedOrigin(origin: string, allowed: Set<string>): boolean {
+  if (allowed.has(origin)) return true;
+  if (process.env.NODE_ENV === 'production') return false;
+  return DEV_UI_ORIGINS.some((pattern) => pattern.test(origin));
+}
+
+const CROSS_SITE_WRITE_REFUSED: Static<typeof Http403ForbiddenSchema> = {
+  statusCode: 403,
+  error: 'Forbidden',
+  message: 'Writes from a page on another site are refused',
+};
+
+/**
+ * A request the browser says another site's page started, from an origin CORS
+ * does not allow. CORS alone does not stop a write: a form post or a no-cors
+ * fetch goes out without a preflight. Clients that are not browsers send no
+ * `Sec-Fetch-Site` and pass.
+ */
+function isCrossSiteBrowserRequest(
+  headers: FastifyRequest['headers'],
+  allowed: Set<string>,
+): boolean {
+  if (headers['sec-fetch-site'] !== 'cross-site') return false;
+  const origin = headers.origin;
+  return !origin || !isAllowedOrigin(origin, allowed);
 }
 
 export async function buildApp({
@@ -111,31 +150,19 @@ export async function buildApp({
     done();
   });
 
+  fastify.addHook('onRequest', (req, reply, done) => {
+    if (
+      READ_METHODS.has(req.method) ||
+      !isCrossSiteBrowserRequest(req.headers, corsAllowedOrigins)
+    ) {
+      return done();
+    }
+    reply.code(403).send(CROSS_SITE_WRITE_REFUSED);
+  });
+
   await fastify.register(cors, {
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-
-      if (corsAllowedOrigins.has(origin)) {
-        return callback(null, true);
-      }
-
-      if (process.env.NODE_ENV !== 'production') {
-        const allowedPatterns = [
-          /^http:\/\/localhost:5173$/,
-          /^http:\/\/127\.0\.0\.1:5173$/,
-          /^http:\/\/\d+\.\d+\.\d+\.\d+:5173$/,
-          /^http:\/\/\[[\da-f:]+\]:5173$/i,
-        ];
-
-        const isAllowed = allowedPatterns.some((pattern) =>
-          pattern.test(origin),
-        );
-        if (isAllowed) {
-          return callback(null, true);
-        }
-      }
-
-      callback(null, false);
+      callback(null, !origin || isAllowedOrigin(origin, corsAllowedOrigins));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
