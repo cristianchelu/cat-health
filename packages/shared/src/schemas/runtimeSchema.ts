@@ -18,11 +18,19 @@ function getValidator<S extends TSchema>(
   return validator;
 }
 
+/** The compiled validator's verdict, as a guard on the schema's static type. */
+function matchesSchema<S extends TSchema>(
+  schema: S,
+  value: unknown,
+): value is Static<S> {
+  return getValidator(schema).Check(value);
+}
+
 export function parseWithSchema<S extends TSchema>(
   schema: S,
   value: unknown,
 ): Static<S> | undefined {
-  return getValidator(schema).Check(value) ? (value as Static<S>) : undefined;
+  return matchesSchema(schema, value) ? value : undefined;
 }
 
 export function requireWithSchema<S extends TSchema>(
@@ -30,13 +38,11 @@ export function requireWithSchema<S extends TSchema>(
   value: unknown,
   label: string,
 ): Static<S> {
-  const validator = getValidator(schema);
-  if (!validator.Check(value)) {
-    throw new Error(
-      `Invalid ${label}: ${JSON.stringify([...validator.Errors(value)])}`,
-    );
+  if (!matchesSchema(schema, value)) {
+    const errors = getValidator(schema).Errors(value);
+    throw new Error(`Invalid ${label}: ${JSON.stringify([...errors])}`);
   }
-  return value as Static<S>;
+  return value;
 }
 
 /** A schema accepting exactly `values`, typed as their union, so a list owned elsewhere stays the only copy. */

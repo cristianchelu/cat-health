@@ -6,6 +6,7 @@ import type {
   SupportedLanguageDTO,
   TimeFormatDTO,
 } from '../schemas/api/settings.ts';
+import { getNumberValue, isRecord } from '../typeGuards.ts';
 
 export type SupportedLanguage = SupportedLanguageDTO;
 export type TimeFormat = TimeFormatDTO;
@@ -75,10 +76,11 @@ export function resolveWeekStartsOn(
     'weekInfo' in Intl.Locale.prototype
   ) {
     try {
-      const locale = new Intl.Locale(intlLanguageTag) as Intl.Locale & {
-        weekInfo?: { firstDay?: number };
-      };
-      const firstDay = locale.weekInfo?.firstDay;
+      const locale = new Intl.Locale(intlLanguageTag);
+      const weekInfo = 'weekInfo' in locale ? locale.weekInfo : undefined;
+      const firstDay = isRecord(weekInfo)
+        ? getNumberValue(weekInfo, 'firstDay')
+        : undefined;
       if (firstDay === 1) {
         return 1;
       }

@@ -59,7 +59,14 @@ export interface KnownSettingValues {
   pets: string[];
 }
 
-const KNOWN_SETTING_KEYS = Object.keys(KNOWN_SETTINGS) as KnownSettingKey[];
+/** A table's own keys, typed as its keys. */
+function keysOf<T extends object>(table: T): (keyof T & string)[] {
+  return Object.keys(table).filter((key): key is keyof T & string =>
+    Object.prototype.hasOwnProperty.call(table, key),
+  );
+}
+
+const KNOWN_SETTING_KEYS = keysOf(KNOWN_SETTINGS);
 
 /**
  * Actions the app understands, each with its arguments and the words their
@@ -73,7 +80,7 @@ export const KNOWN_ACTIONS = {
 
 export type KnownActionKey = keyof typeof KNOWN_ACTIONS;
 
-const KNOWN_ACTION_KEYS = Object.keys(KNOWN_ACTIONS) as KnownActionKey[];
+const KNOWN_ACTION_KEYS = keysOf(KNOWN_ACTIONS);
 
 type KnownActionArgText = {
   [K in KnownActionKey]: {
@@ -95,9 +102,7 @@ export const KNOWN_PROCEDURES = {
 
 export type KnownProcedureKey = keyof typeof KNOWN_PROCEDURES;
 
-const KNOWN_PROCEDURE_KEYS = Object.keys(
-  KNOWN_PROCEDURES,
-) as KnownProcedureKey[];
+const KNOWN_PROCEDURE_KEYS = keysOf(KNOWN_PROCEDURES);
 
 type KnownProcedureText = {
   [K in KnownProcedureKey]:
@@ -158,35 +163,32 @@ export type ControlTextKey =
   | `devices.controls.compartments.${CompartmentName}`
   | `devices.controls.fields.${CompartmentField}`;
 
-// Built at runtime from the same tables the type is; TypeScript cannot pair
-// each key with only its own options inside `flatMap`, hence the casts.
-const CONTROL_TEXT_KEYS: ControlTextKey[] = [
-  ...KNOWN_SETTING_KEYS.flatMap((key): ControlTextKey[] => [
+// Built at runtime from the same tables the type is. TypeScript cannot pair
+// each key with only its own options inside `flatMap`, so the list is plain
+// strings and `ControlLabelSchema` names the static type.
+const CONTROL_TEXT_KEYS: string[] = [
+  ...KNOWN_SETTING_KEYS.flatMap((key) => [
     `devices.controls.settings.${key}`,
     ...KNOWN_SETTINGS[key].map(
-      (value) => `devices.controls.options.${key}.${value}` as ControlTextKey,
+      (value: string) => `devices.controls.options.${key}.${value}`,
     ),
   ]),
-  ...KNOWN_ACTION_KEYS.flatMap((key): ControlTextKey[] => [
+  ...KNOWN_ACTION_KEYS.flatMap((key) => [
     `devices.controls.actions.${key}`,
     ...Object.entries(KNOWN_ACTIONS[key]).flatMap(([arg, values]) =>
       values.map(
-        (value) =>
-          `devices.controls.args.${key}.${arg}.${value}` as ControlTextKey,
+        (value: string) => `devices.controls.args.${key}.${arg}.${value}`,
       ),
     ),
   ]),
-  ...KNOWN_PROCEDURE_KEYS.flatMap((key): ControlTextKey[] => [
+  ...KNOWN_PROCEDURE_KEYS.flatMap((key) => [
     `devices.controls.procedures.${key}.title`,
-    ...Object.entries(KNOWN_PROCEDURES[key]).flatMap(
-      ([step, inputs]): ControlTextKey[] => [
-        `devices.controls.procedures.${key}.steps.${step}` as ControlTextKey,
-        ...inputs.map(
-          (input: string) =>
-            `devices.controls.procedures.${key}.inputs.${input}` as ControlTextKey,
-        ),
-      ],
-    ),
+    ...Object.entries(KNOWN_PROCEDURES[key]).flatMap(([step, inputs]) => [
+      `devices.controls.procedures.${key}.steps.${step}`,
+      ...inputs.map(
+        (input: string) => `devices.controls.procedures.${key}.inputs.${input}`,
+      ),
+    ]),
   ]),
   ...COMPARTMENT_NAMES.map(
     (name) => `devices.controls.compartments.${name}` as const,
