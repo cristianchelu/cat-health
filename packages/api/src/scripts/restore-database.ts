@@ -1,6 +1,7 @@
 import { access, copyFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { errorCode } from '../helpers/errorCode.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const dbPath =
@@ -39,11 +40,7 @@ for (const sidecar of [walPath, shmPath]) {
   try {
     await unlink(sidecar);
   } catch (e: unknown) {
-    const code =
-      e && typeof e === 'object' && 'code' in e
-        ? (e as NodeJS.ErrnoException).code
-        : undefined;
-    if (code !== 'ENOENT') throw e;
+    if (errorCode(e) !== 'ENOENT') throw e;
   }
 }
 

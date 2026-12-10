@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
@@ -183,15 +183,22 @@ export function injectBase(html: string, baseHref: string) {
   );
 }
 
+/** The path a reverse proxy mounts the app under, from the header it sets. */
+function ingressPrefix(headers: FastifyRequest['headers']): string | undefined {
+  const first = (name: string) => {
+    const value = headers[name];
+    return typeof value === 'string' ? value : undefined;
+  };
+  return first('x-ingress-path') || first('x-forwarded-prefix');
+}
+
 export async function registerProductionSpa(fastify: FastifyInstance) {
   const spaDistDir = path.resolve(import.meta.dirname, '../../ui/dist');
   const indexHtmlPath = path.join(spaDistDir, 'index.html');
   const indexHtmlRaw = await fs.readFile(indexHtmlPath, 'utf8');
 
   fastify.get('/', async (request, reply) => {
-    const ingress =
-      (request.headers['x-ingress-path'] as string | undefined) ||
-      (request.headers['x-forwarded-prefix'] as string | undefined);
+    const ingress = ingressPrefix(request.headers);
 
     if (ingress && ingress !== '/') {
       const html = injectBase(indexHtmlRaw, ingress);
@@ -220,9 +227,7 @@ export async function registerProductionSpa(fastify: FastifyInstance) {
       return reply.status(404).send({ error: 'Not Found' });
     }
 
-    const ingress =
-      (request.headers['x-ingress-path'] as string | undefined) ||
-      (request.headers['x-forwarded-prefix'] as string | undefined);
+    const ingress = ingressPrefix(request.headers);
 
     if (ingress && ingress !== '/') {
       const html = injectBase(indexHtmlRaw, ingress);

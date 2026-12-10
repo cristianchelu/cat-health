@@ -15,6 +15,7 @@ import {
   parseWithSchema,
   type MqttAccountConfig,
 } from 'shared';
+import { errorCode } from '../../../../helpers/errorCode.ts';
 
 /** Upper bound on one connection attempt, TCP/TLS handshake and CONNACK included. */
 export const MQTT_CONNECT_TIMEOUT_MS = 10_000;
@@ -110,13 +111,12 @@ export function buildMqttClientOptions(
  */
 export function describeMqttConnectError(error: unknown): string {
   if (error instanceof ErrorWithReasonCode) {
-    const reason =
-      (ReasonCodes as Record<number, string>)[error.code] ??
-      `code ${error.code}`;
+    const reasons: Partial<Record<number, string>> = ReasonCodes;
+    const reason = reasons[error.code] ?? `code ${error.code}`;
     return `Broker refused the connection: ${reason}`;
   }
   if (!(error instanceof Error)) return String(error);
-  const code = (error as NodeJS.ErrnoException).code;
+  const code = errorCode(error);
   switch (code) {
     case 'ENOTFOUND':
     case 'EAI_AGAIN':

@@ -5,6 +5,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import type { MediaMetadata } from '../../database/types/MediaTable.ts';
 import { getMediaPath, getMediaTempPath } from '../../mediaPaths.ts';
+import { errorCode } from '../../helpers/errorCode.ts';
 
 export interface PendingMedia {
   path: string;
@@ -55,7 +56,7 @@ export class MediaManager {
           await fs.unlink(filePath);
         } catch (err) {
           // Ignore if file doesn't exist
-          if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+          if (errorCode(err) !== 'ENOENT') {
             console.error(`Failed to cleanup temp file ${filePath}:`, err);
           }
         }
@@ -133,7 +134,7 @@ export class MediaManager {
     try {
       await fs.unlink(path.join(this.mediaDir, relativePath));
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (errorCode(err) !== 'ENOENT') {
         console.error(`Failed to unlink media file ${relativePath}:`, err);
       }
     }
