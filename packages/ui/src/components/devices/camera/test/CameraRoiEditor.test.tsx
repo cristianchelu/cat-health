@@ -5,8 +5,11 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { CameraRoiEditor, type CameraCropRect } from '../CameraRoiEditor.tsx';
 import { renderWithProviders } from '@/test/render.tsx';
 
+const originalRect = HTMLElement.prototype.getBoundingClientRect;
+
 afterEach(() => {
   cleanup();
+  HTMLElement.prototype.getBoundingClientRect = originalRect;
 });
 
 const RESIZE_LABELS = {
@@ -38,24 +41,22 @@ async function renderEditor(
 }
 
 /**
- * Drag deltas divide by the container's measured bounds, which are zero in
- * jsdom; pin them to a 200x100 frame so pointer math is deterministic.
+ * Drag deltas divide by the frame's measured bounds, which are zero in jsdom;
+ * lay every element out as one 200x100 frame so pointer math is deterministic.
  */
 function stubContainerBounds() {
-  const container = document.querySelector('.roi-container');
-  assert.ok(container);
-  (container as HTMLElement).getBoundingClientRect = () =>
-    ({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 200,
-      bottom: 100,
-      width: 200,
-      height: 100,
-      toJSON: () => ({}),
-    }) as DOMRect;
+  const rect: DOMRect = {
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 200,
+    bottom: 100,
+    width: 200,
+    height: 100,
+    toJSON: () => ({}),
+  };
+  HTMLElement.prototype.getBoundingClientRect = () => rect;
 }
 
 function approximately(actual: number, expected: number, label: string) {
@@ -188,67 +189,33 @@ describe('CameraRoiEditor', () => {
     );
 
     const surface = screen.getByRole('button', { name: 'Region of interest' });
+    const describedBy = surface.getAttribute('aria-describedby');
+    assert.ok(describedBy);
     assert.equal(
-      surface.getAttribute('aria-describedby')
-        ? document.getElementById(
-            surface.getAttribute('aria-describedby') as string,
-          )?.textContent
-        : null,
+      document.getElementById(describedBy)?.textContent,
       'Drag or use the arrow keys.',
     );
   });
+
+  /* The gravity-up bar is aria-hidden decoration, so its `data-edge` is all
+     there is to read; which edge each angle maps to is `gravityUpEdge`'s. */
+  const upEdge = () =>
+    document.querySelector('[data-edge]')?.getAttribute('data-edge');
 
   it('marks the top interior edge as gravity-up by default', async () => {
     await renderEditor(
       { left: 0.2, top: 0.2, width: 0.4, height: 0.4 },
       () => {},
     );
-    const bar = document.querySelector('.roi-up-bar');
-    assert.equal(bar?.getAttribute('data-edge'), 'top');
+    assert.equal(upEdge(), 'top');
   });
 
-  it('moves the gravity-up bar to the right interior edge at -90', async () => {
+  it('moves the gravity-up mark with the rotation it is given', async () => {
     await renderEditor(
       { left: 0.2, top: 0.2, width: 0.4, height: 0.4 },
       () => {},
       -90,
     );
-    const bar = document.querySelector('.roi-up-bar');
-    assert.equal(bar?.getAttribute('data-edge'), 'right');
-  });
-
-  it('treats stored 270 as the same right-edge mark as -90', async () => {
-    await renderEditor(
-      { left: 0.2, top: 0.2, width: 0.4, height: 0.4 },
-      () => {},
-      270,
-    );
-    assert.equal(
-      document.querySelector('.roi-up-bar')?.getAttribute('data-edge'),
-      'right',
-    );
-  });
-
-  it('marks the left interior edge at 90 and the bottom at 180', async () => {
-    const { unmount } = await renderEditor(
-      { left: 0.2, top: 0.2, width: 0.4, height: 0.4 },
-      () => {},
-      90,
-    );
-    assert.equal(
-      document.querySelector('.roi-up-bar')?.getAttribute('data-edge'),
-      'left',
-    );
-    unmount();
-
-    await renderEditor(
-      { left: 0.2, top: 0.2, width: 0.4, height: 0.4 },
-      () => {},
-      180,
-    );
-    assert.equal(
-      document.querySelector('.roi-up-bar')?.getAttribute('data-edge'),
-      'bottom',
-    );
+    assert.equal(upEdge(), 'right');
   });
 });
