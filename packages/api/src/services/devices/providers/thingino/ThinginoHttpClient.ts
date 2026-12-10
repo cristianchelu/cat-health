@@ -1,6 +1,7 @@
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import { isRecord } from 'shared';
 
 const REQUEST_TIMEOUT_MS = 12_000;
 const DOWNLOAD_TIMEOUT_MS = 90_000;
@@ -147,12 +148,9 @@ export function unwrapAgentValue(payload: unknown, key?: string): unknown {
     if (payload.startsWith('unsupported setting path')) return null;
     return payload;
   }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return payload;
-  }
-  const record = payload as Record<string, unknown>;
-  if ('value' in record) return record.value;
-  if (key && key in record) return record[key];
+  if (!isRecord(payload)) return payload;
+  if ('value' in payload) return payload.value;
+  if (key && key in payload) return payload[key];
   return payload;
 }
 
@@ -160,22 +158,20 @@ export function parseFileManagerNames(payload: unknown): string[] {
   if (Array.isArray(payload)) {
     return payload.flatMap(entryName);
   }
-  if (!payload || typeof payload !== 'object') return [];
-  const record = payload as Record<string, unknown>;
+  if (!isRecord(payload)) return [];
   const list =
-    record.entries ?? record.files ?? record.items ?? record.list ?? [];
+    payload.entries ?? payload.files ?? payload.items ?? payload.list ?? [];
   if (!Array.isArray(list)) return [];
   return list.flatMap(entryName);
 }
 
 function entryName(entry: unknown): string[] {
-  if (!entry || typeof entry !== 'object') return [];
-  const record = entry as Record<string, unknown>;
-  const absolute = record.path;
+  if (!isRecord(entry)) return [];
+  const absolute = entry.path;
   if (typeof absolute === 'string' && absolute.startsWith('/')) {
     return [absolute];
   }
-  const name = record.name ?? record.filename;
+  const name = entry.name ?? entry.filename;
   return typeof name === 'string' && name.length > 0 ? [name] : [];
 }
 
@@ -219,7 +215,8 @@ export function parseCameraJson(text: string): unknown {
   if (!trimmed) return null;
   const decoded = decodeCgiFramedBody(trimmed).trim() || trimmed;
   try {
-    return JSON.parse(decoded) as unknown;
+    const parsed: unknown = JSON.parse(decoded);
+    return parsed;
   } catch {
     /* try to recover a JSON value from leftover CGI framing */
   }
@@ -232,11 +229,13 @@ export function parseCameraJson(text: string): unknown {
   }
   const slice = decoded.slice(start);
   try {
-    return JSON.parse(slice) as unknown;
+    const parsed: unknown = JSON.parse(slice);
+    return parsed;
   } catch {
     const end = Math.max(slice.lastIndexOf('}'), slice.lastIndexOf(']'));
     if (end >= 0) {
-      return JSON.parse(slice.slice(0, end + 1)) as unknown;
+      const parsed: unknown = JSON.parse(slice.slice(0, end + 1));
+      return parsed;
     }
     throw new Error('Camera returned non-JSON');
   }
@@ -309,14 +308,11 @@ export async function probeThinginoOrigin(
 }
 
 export function isThinginoDevicePayload(payload: unknown): boolean {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return false;
-  }
-  const record = payload as Record<string, unknown>;
+  if (!isRecord(payload)) return false;
   return (
-    typeof record.hostname === 'string' ||
-    typeof record.api_version === 'string' ||
-    typeof record.apiVersion === 'string'
+    typeof payload.hostname === 'string' ||
+    typeof payload.api_version === 'string' ||
+    typeof payload.apiVersion === 'string'
   );
 }
 

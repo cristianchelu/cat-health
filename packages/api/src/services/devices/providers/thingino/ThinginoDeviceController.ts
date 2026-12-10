@@ -9,6 +9,7 @@ import {
   type DeviceSignal,
   type DeviceStatus,
   type EventType,
+  isRecord,
 } from 'shared';
 import type {
   Camera,
@@ -669,20 +670,17 @@ function parseAgentConfigStorage(
   'hostname' | 'backendName' | 'backendConfigPath'
 > | null {
   const storage = objectField(payload, 'storage');
-  if (!storage || typeof storage !== 'object' || Array.isArray(storage)) {
-    return null;
-  }
-  const record = storage as Record<string, unknown>;
-  const devicePath = stringSetting(record.device_path);
-  const filename = stringSetting(record.filename);
-  const mount = stringSetting(record.mount);
+  if (!isRecord(storage)) return null;
+  const devicePath = stringSetting(storage.device_path);
+  const filename = stringSetting(storage.filename);
+  const mount = stringSetting(storage.mount);
   if (!mount && !devicePath && !filename) return null;
   return {
     mount,
     filename,
     devicePath,
-    durationSeconds: numberSetting(record.duration),
-    autostart: booleanSetting(record.autostart),
+    durationSeconds: numberSetting(storage.duration),
+    autostart: booleanSetting(storage.autostart),
   };
 }
 
@@ -690,19 +688,16 @@ function parseRuntimeAll(payload: unknown): {
   storage: { usedBytes: number | null; totalBytes: number | null } | null;
   recording: RuntimeRecording | null;
 } {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return { storage: null, recording: null };
-  }
-  const record = payload as Record<string, unknown>;
+  if (!isRecord(payload)) return { storage: null, recording: null };
   return {
     storage:
-      record.storage === undefined
+      payload.storage === undefined
         ? null
-        : parseRuntimeStoragePayload(record.storage),
+        : parseRuntimeStoragePayload(payload.storage),
     recording:
-      record.recording === undefined
+      payload.recording === undefined
         ? null
-        : parseRuntimeRecording(record.recording),
+        : parseRuntimeRecording(payload.recording),
   };
 }
 
@@ -710,10 +705,8 @@ function parseRuntimeStoragePayload(payload: unknown): {
   usedBytes: number | null;
   totalBytes: number | null;
 } {
-  if (!payload || typeof payload !== 'object') {
-    return { usedBytes: null, totalBytes: null };
-  }
-  const record = payload as Record<string, unknown>;
+  if (!isRecord(payload)) return { usedBytes: null, totalBytes: null };
+  const record = payload;
   const usedKib = numberSetting(record.used_kib);
   const totalKib = numberSetting(record.total_kib);
   return {
@@ -738,8 +731,8 @@ function parseRuntimeRecording(payload: unknown): RuntimeRecording {
         payload === 'recording' || payload === 'active' || payload === 'on',
     };
   }
-  if (!payload || typeof payload !== 'object') return empty;
-  const record = payload as Record<string, unknown>;
+  if (!isRecord(payload)) return empty;
+  const record = payload;
   const state = record.state ?? record.status ?? record.recording;
   let active = false;
   if (typeof state === 'boolean') active = state;
@@ -759,10 +752,7 @@ function parseRecordTool(
 ): Omit<RecordingLayout, 'hostname' | 'backendName' | 'backendConfigPath'> {
   const root = unwrapRecordTool(payload);
   const video = objectField(root, 'video');
-  const videoRecord =
-    video && typeof video === 'object' && !Array.isArray(video)
-      ? (video as Record<string, unknown>)
-      : {};
+  const videoRecord = isRecord(video) ? video : {};
   const mounts = objectField(root, 'mounts');
   const listedMount =
     Array.isArray(mounts) && typeof mounts[0] === 'string'
@@ -779,21 +769,14 @@ function parseRecordTool(
 }
 
 function unwrapRecordTool(payload: unknown): unknown {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return payload;
-  }
-  const record = payload as Record<string, unknown>;
-  if (record.data && typeof record.data === 'object') {
-    return record.data;
+  if (isRecord(payload) && payload.data && typeof payload.data === 'object') {
+    return payload.data;
   }
   return payload;
 }
 
 function objectField(payload: unknown, key: string): unknown {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return null;
-  }
-  return (payload as Record<string, unknown>)[key];
+  return isRecord(payload) ? payload[key] : null;
 }
 
 function stringSetting(value: unknown): string | null {
