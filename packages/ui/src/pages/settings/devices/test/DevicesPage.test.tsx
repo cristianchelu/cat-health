@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import type { ReactElement } from 'react';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DeviceListItemDTO } from 'shared';
 
@@ -68,6 +68,9 @@ function renderPage(devices: DeviceListItemDTO[]): Promise<unknown> {
   return renderWithProviders(ui, { router: { initialEntries: ['/'] } });
 }
 
+/** A device's row, which is one link named for the device. */
+const row = (name: RegExp) => screen.getByRole('link', { name });
+
 describe('settings DevicesPage', () => {
   it('marks a device the user switched off', async () => {
     await renderPage([
@@ -75,13 +78,8 @@ describe('settings DevicesPage', () => {
       device({ id: 2, name: 'Retired fountain', enabled: false }),
     ]);
 
-    const labels = screen.getAllByText(DISABLED_LABEL);
-    assert.equal(labels.length, 1);
-
-    // The pill belongs to the disabled row, not merely to the page.
-    const row = labels[0].closest('a');
-    assert.ok(row);
-    assert.match(row.textContent ?? '', /Retired fountain/);
+    assert.equal(screen.getAllByText(DISABLED_LABEL).length, 1);
+    assert.ok(within(row(/Retired fountain/)).getByText(DISABLED_LABEL));
   });
 
   it('marks a device whose provider account is switched off', async () => {
@@ -90,11 +88,8 @@ describe('settings DevicesPage', () => {
       device({ id: 2, name: 'Orphaned feeder', account_enabled: false }),
     ]);
 
-    const labels = screen.getAllByText(ACCOUNT_DISABLED_LABEL);
-    assert.equal(labels.length, 1);
-    assert.match(labels[0].closest('a')?.textContent ?? '', /Orphaned feeder/);
-
-    // The device's own switch is untouched, so the plain label would misdirect.
+    assert.equal(screen.getAllByText(ACCOUNT_DISABLED_LABEL).length, 1);
+    assert.ok(within(row(/Orphaned feeder/)).getByText(ACCOUNT_DISABLED_LABEL));
     assert.equal(screen.queryByText(DISABLED_LABEL), null);
   });
 

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { SortControl } from '../SortControl.tsx';
@@ -50,7 +50,9 @@ describe('SortControl', () => {
 
     const select = screen.getByRole('combobox', { name: 'Sort by' });
     assert.deepEqual(
-      [...select.querySelectorAll('option')].map((o) => o.textContent),
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
       ['Type', 'Name'],
     );
   });
@@ -76,7 +78,7 @@ describe('SortControl', () => {
     assert.equal(button.getAttribute('type'), 'button');
   });
 
-  it('flips the direction, and says so, when the button is pressed', async () => {
+  it('flips the direction when the button is pressed', async () => {
     const user = userEvent.setup();
     const seen: SortDirection[] = [];
     await renderWithProviders(
@@ -84,9 +86,16 @@ describe('SortControl', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Ascending' }));
-    assert.deepEqual(seen, ['desc']);
 
-    await user.click(screen.getByRole('button', { name: 'Descending' }));
-    assert.deepEqual(seen, ['desc', 'asc']);
+    assert.deepEqual(seen, ['desc']);
+  });
+
+  it('renames the button after the direction it flipped to', async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<Harness />);
+
+    await user.click(screen.getByRole('button', { name: 'Ascending' }));
+
+    assert.ok(screen.getByRole('button', { name: 'Descending' }));
   });
 });

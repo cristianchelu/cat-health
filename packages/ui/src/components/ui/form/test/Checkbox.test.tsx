@@ -24,23 +24,25 @@ describe('Checkbox', () => {
   it('is named by its own label', async () => {
     await renderWithProviders(<Harness label="Re-identify later visits" />);
 
-    const box = screen.getByRole('checkbox', {
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
       name: 'Re-identify later visits',
     });
     assert.equal(box.getAttribute('checked'), null);
 
     await userEvent.click(box);
-    assert.equal((box as HTMLInputElement).checked, true);
+    assert.equal(box.checked, true);
   });
 
   it('toggles from the keyboard', async () => {
     await renderWithProviders(<Harness label="Straining" />);
 
-    const box = screen.getByRole('checkbox', { name: 'Straining' });
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: 'Straining',
+    });
     box.focus();
     await userEvent.keyboard(' ');
 
-    assert.equal((box as HTMLInputElement).checked, true);
+    assert.equal(box.checked, true);
   });
 
   it('can be named by a label that sits beside it', async () => {
@@ -61,8 +63,8 @@ describe('Checkbox', () => {
     // relationship for whatever already names the box.
     const { container } = await renderWithProviders(<Harness id="bare" />);
 
+    assert.ok(screen.getByRole('checkbox'));
     assert.equal(container.querySelector('label'), null);
-    assert.ok(container.querySelector('span.checkbox'));
   });
 
   it('refuses input when disabled', async () => {
@@ -76,7 +78,7 @@ describe('Checkbox', () => {
       />,
     );
 
-    const box = screen.getByRole('checkbox', {
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
       name: 'Re-identify later visits',
     });
     assert.equal(box.hasAttribute('disabled'), true);
