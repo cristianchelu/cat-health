@@ -1,5 +1,9 @@
 import type { FoodNutrientsDTO, FoodTypeDTO } from 'shared';
-import { parseFeederFoodCompartments, parseFoodNutrients } from 'shared';
+import {
+  COARSE_FOOD_GROUP_BY_TYPE,
+  parseFoodNutrients,
+  parseFeederFoodCompartments,
+} from 'shared';
 import type { Food } from '../../database/types/FoodTable.ts';
 import type {
   FoodIntakeEventData,
@@ -51,18 +55,7 @@ export function calculateNutrientsFromFood(
 export function foodCatalogTypeToIntakeType(
   foodType: FoodTypeDTO,
 ): FoodIntakeFoodType {
-  if (foodType === 'treat') return 'treat';
-  if (foodType === 'complete_dry' || foodType === 'complementary_dry') {
-    return 'dry';
-  }
-  if (
-    foodType === 'drink' ||
-    foodType === 'complete_wet' ||
-    foodType === 'complementary_wet'
-  ) {
-    return 'wet';
-  }
-  return 'unknown';
+  return COARSE_FOOD_GROUP_BY_TYPE[foodType] ?? 'unknown';
 }
 
 export function resolveFoodIdForCompartment(

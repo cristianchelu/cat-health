@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GetFoodDTO } from 'shared';
+import { coarseFoodGroup, type GetFoodDTO } from 'shared';
 import { cn } from '@/lib/utils';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { PickerList } from '@/components/ui/PickerList';
 import type { PickerOption } from '@/components/ui/pickerOptions';
-import { coarseFoodGroup, kcalPerKilogram } from './foodGroups';
+import { kcalPerKilogram } from './foodGroups';
 import './FoodFlatList.css';
 
 interface FoodFlatListProps extends Omit<

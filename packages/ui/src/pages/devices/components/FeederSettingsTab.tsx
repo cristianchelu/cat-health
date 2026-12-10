@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { UtensilsCrossed } from 'lucide-react';
-import type { GetDeviceResponseDTO } from 'shared';
+import { coarseFoodGroup, type GetDeviceResponseDTO } from 'shared';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import {
@@ -15,10 +15,7 @@ import { MetaLine } from '@/components/ui/MetaLine';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FormField, FormShell } from '@/components/ui/form';
 import { FoodPickerSheet } from '@/components/food-picker/FoodPickerSheet';
-import {
-  coarseFoodGroup,
-  kcalPerKilogram,
-} from '@/components/food-picker/foodGroups';
+import { kcalPerKilogram } from '@/components/food-picker/foodGroups';
 import { useDraftForm } from '@/hooks/form';
 import { useFoods } from '@/hooks/queries/foodQueries';
 import {

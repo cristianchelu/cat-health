@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next';
-import { SurePetBowlType, SurePetFoodType } from 'shared';
+import { SurePetBowlType, SurePetFoodType, type CoarseFoodGroup } from 'shared';
 
-import type { CoarseFoodGroup } from '@/components/food-picker/foodGroups';
 import type { TranslationKey } from '@/lib/translationKey';
 
 /**

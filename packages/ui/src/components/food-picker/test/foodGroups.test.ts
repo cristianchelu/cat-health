@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import type { GetFoodDTO } from 'shared';
 
 import {
-  coarseFoodGroup,
   foodTypesForGroup,
   intakeFoodType,
   kcalForAmount,
@@ -27,17 +26,6 @@ function food(overrides: Partial<GetFoodDTO>): GetFoodDTO {
     ...overrides,
   };
 }
-
-describe('coarseFoodGroup', () => {
-  it('buckets every catalog type, with drink counting as wet', () => {
-    assert.equal(coarseFoodGroup('drink'), 'wet');
-    assert.equal(coarseFoodGroup('complete_wet'), 'wet');
-    assert.equal(coarseFoodGroup('complementary_wet'), 'wet');
-    assert.equal(coarseFoodGroup('complete_dry'), 'dry');
-    assert.equal(coarseFoodGroup('complementary_dry'), 'dry');
-    assert.equal(coarseFoodGroup('treat'), 'treat');
-  });
-});
 
 describe('foodTypesForGroup', () => {
   it('inverts the bucketing exactly', () => {

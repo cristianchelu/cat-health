@@ -1,9 +1,9 @@
-import type { GetFoodDTO } from 'shared';
 import {
   COARSE_FOOD_GROUPS,
   coarseFoodGroup,
   type CoarseFoodGroup,
-} from './foodGroups';
+  type GetFoodDTO,
+} from 'shared';
 
 export type { CoarseFoodGroup };
 

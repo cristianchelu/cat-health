@@ -1,8 +1,11 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ControlValueType, SettingControl } from 'shared';
+import {
+  coarseFoodGroup,
+  type ControlValueType,
+  type SettingControl,
+} from 'shared';
 import { FoodPickerSheet } from '@/components/food-picker/FoodPickerSheet';
-import { coarseFoodGroup } from '@/components/food-picker/foodGroups';
 import { useFoods } from '@/hooks/queries/foodQueries';
 import {
   resizeCompartments,

@@ -12,6 +12,28 @@ export const FoodTypeSchema = Type.Union([
 export type FoodTypeDTO = Static<typeof FoodTypeSchema>;
 
 /**
+ * The coarse wet/dry/treat grouping every food-choosing surface shares, and
+ * the `food_type` stamped on logged intake events. `drink` counts as wet.
+ */
+export const COARSE_FOOD_GROUPS = ['wet', 'dry', 'treat'] as const;
+export type CoarseFoodGroup = (typeof COARSE_FOOD_GROUPS)[number];
+
+export const COARSE_FOOD_GROUP_BY_TYPE: Readonly<
+  Record<FoodTypeDTO, CoarseFoodGroup>
+> = {
+  drink: 'wet',
+  complete_wet: 'wet',
+  complementary_wet: 'wet',
+  complete_dry: 'dry',
+  complementary_dry: 'dry',
+  treat: 'treat',
+};
+
+export function coarseFoodGroup(foodType: FoodTypeDTO): CoarseFoodGroup {
+  return COARSE_FOOD_GROUP_BY_TYPE[foodType];
+}
+
+/**
  * Digit counts of the GTIN family printed on retail packs: EAN-8 and UPC-E,
  * UPC-A, EAN-13 and GTIN-14. Check digits are not verified, because a UPC-E's
  * is computed over its expanded UPC-A form rather than the printed digits.

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ScanBarcode } from 'lucide-react';
-import type { GetFoodDTO } from 'shared';
+import { coarseFoodGroup, type GetFoodDTO } from 'shared';
 import { PickerSheet } from '@/components/ui/PickerSheet';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,6 @@ import { LoadingState } from '@/components/ui/PageState';
 import { FoodBrowseLevel } from '@/components/food-picker/FoodBrowseLevel';
 import { PickerRow } from '@/components/ui/PickerRow';
 import {
-  coarseFoodGroup,
   intakeFoodType,
   kcalPerKilogram,
 } from '@/components/food-picker/foodGroups';
