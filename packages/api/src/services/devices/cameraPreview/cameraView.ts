@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { normalizeCameraRotation } from 'shared';
 
 export interface CameraCrop {
@@ -48,7 +48,7 @@ function pixelCrop(
 export async function orientFrame(
   jpeg: Buffer,
   view: CameraView,
-): Promise<sharp.Sharp> {
+): Promise<Sharp> {
   const metadata = await sharp(jpeg).metadata();
   const sourceWidth = metadata.width ?? 0;
   const sourceHeight = metadata.height ?? 0;

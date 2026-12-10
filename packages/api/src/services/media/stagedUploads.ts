@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { type Static, Type } from '@fastify/type-provider-typebox';
 import {
   ATTACHMENT_MIME_TYPES,
@@ -175,9 +175,9 @@ async function normalize(
 }
 
 function encoderFor(
-  pipeline: sharp.Sharp,
+  pipeline: Sharp,
   type: Exclude<AttachmentMimeType, 'application/pdf'>,
-): sharp.Sharp {
+): Sharp {
   if (type === 'image/png') return pipeline.png();
   if (type === 'image/webp') return pipeline.webp({ quality: 85 });
   return pipeline.jpeg({ quality: 85 });

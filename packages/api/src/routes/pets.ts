@@ -388,7 +388,7 @@ export const petRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const fileBuffer = await filePart.toBuffer();
 
       // Process image via sharp: square crop + resize to 256px + webp
-      const img = sharp(fileBuffer, { failOnError: true });
+      const img = sharp(fileBuffer, { failOn: 'warning' });
       const metadata = await img.metadata();
       if (!metadata.width || !metadata.height) {
         return reply.code(400).send({

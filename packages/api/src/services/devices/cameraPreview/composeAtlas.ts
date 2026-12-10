@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 
 import { orientFrame, type CameraView } from './cameraView.ts';
 
@@ -107,7 +107,7 @@ export async function composeAtlas(
   const width = columns * cellPx;
   const height = rows * cellPx;
   const devices: AtlasLayoutDevice[] = [];
-  const composites: sharp.OverlayOptions[] = [];
+  const composites: OverlayOptions[] = [];
 
   rendered.forEach((cell, index) => {
     const col = index % columns;
