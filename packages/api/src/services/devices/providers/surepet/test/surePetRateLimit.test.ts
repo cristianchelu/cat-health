@@ -155,6 +155,8 @@ describe('getFullTimeline paging', () => {
         return ok({
           data: Array.from({ length: SUREPET_TIMELINE_PAGE_SIZE }, (_, i) => ({
             id: base - i,
+            type: 22,
+            created_at: '2026-12-01T08:00:00+00:00',
           })),
         });
       }

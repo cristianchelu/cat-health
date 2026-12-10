@@ -40,14 +40,27 @@ const DEVICE = {
   tags: [{ id: 77, profile: 2 }, null],
 };
 
+const DATAPOINT_WEIGHT = { index: 0, weight: 37, change: -3, food_type_id: 1 };
+
 const DATAPOINT = {
   from: '2026-12-01T08:00:00+00:00',
   to: '2026-12-01T08:01:00+00:00',
   duration: 60,
   context: 1,
-  weights: [{ index: 0, weight: 37, change: -3, food_type_id: 1 }],
+  weights: [DATAPOINT_WEIGHT],
   tag_id: 77,
   device_id: FEEDER,
+};
+
+const FRAME = { index: 0, change: -3, current_weight: 37 };
+
+const WEIGHT_RECORD = {
+  id: 1,
+  device_id: FEEDER,
+  tag_id: 77,
+  duration: 60,
+  context: 1,
+  frames: [FRAME],
 };
 
 const ENTRY = {
@@ -55,16 +68,7 @@ const ENTRY = {
   type: 22,
   created_at: '2026-12-01T08:01:00+00:00',
   data: '{"weight":{"food_type":[1,1],"target":[25,25]}}',
-  weights: [
-    {
-      id: 1,
-      device_id: FEEDER,
-      tag_id: 77,
-      duration: 60,
-      context: 1,
-      frames: [{ index: 0, change: -3, current_weight: 37 }],
-    },
-  ],
+  weights: [WEIGHT_RECORD],
   pets: [{ id: 501, tag_id: 77 }],
   feeding: { datapoints: [DATAPOINT] },
 };
@@ -285,7 +289,7 @@ describe('SurePet response checks', () => {
       const reshaped = {
         ...ENTRY,
         id: 9002,
-        weights: [{ ...ENTRY.weights[0], frames: { index: 0 } }],
+        weights: [{ ...WEIGHT_RECORD, frames: { index: 0 } }],
       };
       answer({ data: [reshaped, ENTRY] });
 
@@ -324,6 +328,81 @@ describe('SurePet response checks', () => {
         ['/data/0/feeding/datapoints/0/weights/0/change'],
       );
     });
+
+    const withFrame = (frame: unknown) => ({
+      ...ENTRY,
+      weights: [{ ...WEIGHT_RECORD, frames: [frame] }],
+    });
+    const entryLosing = [
+      { field: 'type', entry: renamed(ENTRY, 'type'), at: '' },
+      { field: 'created_at', entry: renamed(ENTRY, 'created_at'), at: '' },
+      {
+        field: 'a weight record device_id',
+        entry: { ...ENTRY, weights: [renamed(WEIGHT_RECORD, 'device_id')] },
+        at: '/weights/0',
+      },
+      {
+        field: 'a frame index',
+        entry: withFrame(renamed(FRAME, 'index')),
+        at: '/weights/0/frames/0',
+      },
+      {
+        field: 'a frame change',
+        entry: withFrame(renamed(FRAME, 'change')),
+        at: '/weights/0/frames/0',
+      },
+    ];
+    for (const { field, entry, at } of entryLosing) {
+      it(`skips an entry that lost ${field}`, async () => {
+        const skipped: SurePetSkippedItem[] = [];
+        answer({ data: [entry, { ...ENTRY, id: 9002 }] });
+
+        const page = await client(skipped).getTimeline(HOUSEHOLD);
+
+        assert.deepEqual(
+          page.entries.map((kept) => kept.id),
+          [9002],
+        );
+        assert.deepEqual(
+          skipped.map((item) => item.path),
+          [`/data/0${at}`],
+        );
+      });
+    }
+
+    const datapointLosing = [
+      { field: 'from', datapoint: renamed(DATAPOINT, 'from'), at: '' },
+      {
+        field: 'device_id',
+        datapoint: renamed(DATAPOINT, 'device_id'),
+        at: '',
+      },
+      { field: 'weights', datapoint: renamed(DATAPOINT, 'weights'), at: '' },
+      {
+        field: 'a bowl change',
+        datapoint: {
+          ...DATAPOINT,
+          weights: [renamed(DATAPOINT_WEIGHT, 'change')],
+        },
+        at: '/weights/0',
+      },
+    ];
+    for (const { field, datapoint, at } of datapointLosing) {
+      it(`skips a report datapoint that lost ${field}`, async () => {
+        const skipped: SurePetSkippedItem[] = [];
+        answer({
+          data: [{ ...ENTRY, feeding: { datapoints: [datapoint, DATAPOINT] } }],
+        });
+
+        const page = await client(skipped).getTimeline(HOUSEHOLD);
+
+        assert.deepEqual(page.entries[0]?.feeding?.datapoints, [DATAPOINT]);
+        assert.deepEqual(
+          skipped.map((item) => item.path),
+          [`/data/0/feeding/datapoints/0${at}`],
+        );
+      });
+    }
 
     it('rejects the whole reply when data is no longer a list', async () => {
       answer({ data: { entries: [ENTRY] } });

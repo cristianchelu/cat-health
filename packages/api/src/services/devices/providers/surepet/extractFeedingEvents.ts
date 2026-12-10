@@ -149,7 +149,7 @@ export function expandTimelineWeightRecordToDatapoints(
   if (!from) return [];
 
   const tag_id = getNumber(record.tag_id);
-  const device_id = getNumber(record.device_id);
+  const device_id = record.device_id;
   // Only a recognised pet gets to keep the tag's identification. An intruder
   // or a dubious reading may still carry a tag id; it just does not mean what
   // it would on a `PET_CLOSED` record.
@@ -162,12 +162,11 @@ export function expandTimelineWeightRecordToDatapoints(
   const datapoints: NormalizedFeedingDatapoint[] = [];
 
   for (const frame of record.frames ?? []) {
-    const change = getNumber(frame.change);
-    if (change == null || change >= 0) continue;
+    const { change, index: bowl_index } = frame;
+    if (change >= 0) continue;
 
-    const bowl_index = getNumber(frame.index) ?? 0;
     const amount_g = Math.abs(change);
-    const source_id = `timeline-weight:${timelineEntryId ?? ''}:${record.id ?? ''}:${from.toISOString()}:${device_id ?? ''}:${tag_id ?? ''}:${bowl_index}:${amount_g}`;
+    const source_id = `timeline-weight:${timelineEntryId ?? ''}:${record.id ?? ''}:${from.toISOString()}:${device_id}:${tag_id ?? ''}:${bowl_index}:${amount_g}`;
 
     datapoints.push({
       from,
@@ -205,17 +204,16 @@ export function expandTimelineWeightRecordToServed(
   const from = parseDate(record.created_at) ?? parseDate(entry.created_at);
   if (!from) return [];
 
-  const device_id = getNumber(record.device_id);
+  const device_id = record.device_id;
   const entryData = parseTimelineEntryData(entry);
   const served: NormalizedServedDatapoint[] = [];
 
   for (const frame of record.frames ?? []) {
-    const change = getNumber(frame.change);
-    if (change == null || change <= 0) continue;
+    const { change, index: bowl_index } = frame;
+    if (change <= 0) continue;
 
-    const bowl_index = getNumber(frame.index) ?? 0;
     const level_after_g = getNumber(frame.current_weight);
-    const source_id = `timeline-served:${timelineEntryId ?? ''}:${record.id ?? ''}:${from.toISOString()}:${device_id ?? ''}:${bowl_index}:${change}`;
+    const source_id = `timeline-served:${timelineEntryId ?? ''}:${record.id ?? ''}:${from.toISOString()}:${device_id}:${bowl_index}:${change}`;
 
     served.push({
       from,

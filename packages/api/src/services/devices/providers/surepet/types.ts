@@ -2,6 +2,9 @@
  * SurePetcare API response shapes. The schemas describe only the fields the
  * code reads and leave additional properties open, so a field the vendor adds
  * never fails a check; `SurePetClient` validates every body against them.
+ * A field is required when its absence would make the resulting event wrong
+ * rather than less detailed, so a renamed field skips the item instead of
+ * misreading it.
  */
 
 import {
@@ -142,8 +145,10 @@ export const SurePetControlRequestSchema = Type.Object({
 export type SurePetControlRequest = Static<typeof SurePetControlRequestSchema>;
 
 export const SurePetTimelineWeightFrameSchema = Type.Object({
-  index: Maybe(Type.Number()),
-  change: Maybe(Type.Number()),
+  /** Hardware bowl index. */
+  index: Type.Number(),
+  /** Grams the bowl gained (a serving) or lost (a meal). */
+  change: Type.Number(),
   current_weight: Maybe(Type.Number()),
 });
 export type SurePetTimelineWeightFrame = Static<
@@ -152,9 +157,10 @@ export type SurePetTimelineWeightFrame = Static<
 
 export const SurePetTimelineWeightRecordSchema = Type.Object({
   id: Type.Optional(Type.Number()),
-  device_id: Maybe(Type.Number()),
+  device_id: Type.Number(),
   tag_id: Maybe(Type.Number()),
   duration: Maybe(Type.Number()),
+  /** Falls back to the entry's `created_at` when absent. */
   created_at: Maybe(Type.String()),
   /** `WeightContext` — why this record exists. Absent on older rows. */
   context: Maybe(Type.Number()),
@@ -212,7 +218,7 @@ export const SurePetFeedingDatapointWeightSchema = Type.Object({
   /** Bowl level after the visit, in grams. NOT the amount consumed. */
   weight: Maybe(Type.Number()),
   /** Grams consumed, negative. This is the amount. */
-  change: Maybe(Type.Number()),
+  change: Type.Number(),
   food_type_id: Maybe(Type.Number()),
   target_weight: Maybe(Type.Number()),
 });
@@ -221,14 +227,14 @@ export type SurePetFeedingDatapointWeight = Static<
 >;
 
 export const SurePetFeedingDatapointSchema = Type.Object({
-  from: Maybe(Type.String()),
+  from: Type.String(),
   to: Maybe(Type.String()),
   duration: Maybe(Type.Number()),
   /** `WeightContext`; report datapoints observed so far are all `PET_CLOSED`. */
   context: Maybe(Type.Number()),
-  weights: Maybe(Type.Array(SurePetFeedingDatapointWeightSchema)),
+  weights: Type.Array(SurePetFeedingDatapointWeightSchema),
   tag_id: Maybe(Type.Number()),
-  device_id: Maybe(Type.Number()),
+  device_id: Type.Number(),
   bowl_count: Maybe(Type.Number()),
   pet_id: Maybe(Type.Number()),
 });
@@ -242,8 +248,9 @@ export type SurePetFeedingDatapoint = Static<
  */
 export const SurePetTimelineEntryShellSchema = Type.Object({
   id: Type.Optional(Type.Number()),
-  type: Maybe(Type.Number()),
-  created_at: Maybe(Type.String()),
+  /** `TimelineEventType`; decides a weight record's role without `context`. */
+  type: Type.Number(),
+  created_at: Type.String(),
   /** JSON-encoded `SurePetTimelineEntryData`; parse, do not index. */
   data: Maybe(Type.String()),
   consumptions: Maybe(Type.Array(SurePetConsumptionRecordSchema)),
