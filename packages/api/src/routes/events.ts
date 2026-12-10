@@ -1,4 +1,5 @@
 import type { ExpressionBuilder, Kysely } from 'kysely';
+import { differenceInDays } from 'date-fns';
 
 import {
   DeleteEventParamsSchema,
@@ -23,6 +24,7 @@ import {
   LitterboxTrendParamsSchema,
   LitterboxTrendQuerySchema,
   LitterboxTrendsResponseSchema,
+  TREND_WINDOW_MAX_DAYS,
   PutEventAttachmentsRequestSchema,
   allowsTimestampPrecision,
   isStatedTime,
@@ -260,10 +262,11 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: LitterboxTrendQuerySchema,
         response: {
           '200': LitterboxTrendsResponseSchema,
+          '400': Http400BadRequestSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { petId } = request.params;
       const {
         startTime,
@@ -271,11 +274,20 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         timezone = 'UTC',
         detail = false,
       } = request.query;
+      const start = new Date(startTime);
+      const end = new Date(endTime);
+      if (differenceInDays(end, start) > TREND_WINDOW_MAX_DAYS) {
+        return reply.code(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: `A trend spans at most ${TREND_WINDOW_MAX_DAYS} days`,
+        });
+      }
 
       return loadLitterboxTrends(db, {
         petId,
-        startTime: new Date(startTime),
-        endTime: new Date(endTime),
+        startTime: start,
+        endTime: end,
         timezone,
         includeDetails: detail,
         onInvalidRow: (eventId) =>

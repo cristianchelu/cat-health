@@ -326,6 +326,15 @@ describe('events API trends', () => {
     );
   });
 
+  it('refuses a litterbox trend window of centuries', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Long litterbox Cat' });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/events/litterbox-trends/${pet.id}?startTime=1800-01-01T00:00:00.000Z&endTime=2026-01-01T00:00:00.000Z`,
+    });
+    assert.equal(res.statusCode, 400);
+  });
+
   for (const metric of ['water', 'food', 'weight']) {
     it(`refuses a ${metric} trend window of centuries`, async () => {
       const pet = await insertPet(ctx.db, { name: `Long ${metric} Cat` });

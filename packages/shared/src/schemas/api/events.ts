@@ -238,11 +238,13 @@ export const DeleteEventResponseSchema = Type.Object({
 export type DeleteEventResponseDTO = Static<typeof DeleteEventResponseSchema>;
 
 /**
- * How many days a trend looks back. The series is built a day at a time, so
+ * The most days one trend may span. Every series is built a day at a time, so
  * the cap keeps one GET from allocating centuries of buckets.
  */
+export const TREND_WINDOW_MAX_DAYS = 3660;
+
 const TrendWindowDaysSchema = Type.Optional(
-  Type.Number({ minimum: 1, maximum: 3660 }),
+  Type.Number({ minimum: 1, maximum: TREND_WINDOW_MAX_DAYS }),
 );
 
 // Weight trends
