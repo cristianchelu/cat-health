@@ -1,7 +1,26 @@
 import type { DecodedLitterboxRawData } from './types.ts';
 
 /** Legacy assumed rate; real hardware pushes ~7.3Hz. Prefer derived rates. */
-const LEGACY_SAMPLE_HZ = 10;
+export const LEGACY_SAMPLE_HZ = 10;
+
+/**
+ * Samples dropped from each edge of an analyzer period before it is measured:
+ * they are the transition into and out of the period, and including them
+ * measures the cat arriving rather than what it then did.
+ */
+const PERIOD_EDGE_SAMPLES = 10;
+
+/** The weights of one analyzer period without its edges; empty when nothing is left. */
+export function periodInteriorWeights(
+  weights: number[],
+  startSample: number,
+  endSample: number,
+): number[] {
+  const lo = startSample + PERIOD_EDGE_SAMPLES;
+  const hiExclusive = endSample + 1 - PERIOD_EDGE_SAMPLES;
+  if (hiExclusive <= lo) return [];
+  return weights.slice(lo, hiExclusive);
+}
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;

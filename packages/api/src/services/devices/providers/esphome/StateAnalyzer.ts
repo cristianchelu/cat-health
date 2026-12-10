@@ -1,4 +1,7 @@
-import type { LitterboxUseEliminationType } from 'shared';
+import {
+  periodInteriorWeights,
+  type LitterboxUseEliminationType,
+} from 'shared';
 
 /** Urination vs defecation split from eliminating-period variance (server-only). */
 export const URINATION_VARIANCE_THRESHOLD_G = 4;
@@ -409,10 +412,10 @@ export class StateAnalyzer {
     }
     const result = this.getSessionSummary();
     result.periods.forEach((period) => {
-      const buffer = 10;
-      const periodWeights = weights.slice(
-        period.start + buffer,
-        period.end + 1 - buffer,
+      const periodWeights = periodInteriorWeights(
+        weights,
+        period.start,
+        period.end,
       );
       period.variance = eliminatingPeriodMotionMetric(
         periodWeights,

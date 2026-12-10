@@ -1,4 +1,7 @@
-import type { LitterboxAnalysisStatePeriod as StatePeriod } from 'shared';
+import {
+  LEGACY_SAMPLE_HZ,
+  type LitterboxAnalysisStatePeriod as StatePeriod,
+} from 'shared';
 import type { LitterboxBoutAnnotation } from '@/types/litterbox';
 
 function isEliminatingPeriod(p: StatePeriod): boolean {
@@ -18,7 +21,9 @@ export function deriveDetectorBouts(
   sampleRateHz: number,
 ): LitterboxBoutAnnotation[] {
   const hz =
-    Number.isFinite(sampleRateHz) && sampleRateHz > 0 ? sampleRateHz : 10;
+    Number.isFinite(sampleRateHz) && sampleRateHz > 0
+      ? sampleRateHz
+      : LEGACY_SAMPLE_HZ;
 
   const eliminating: StatePeriod[] = [];
   for (const period of periods) {

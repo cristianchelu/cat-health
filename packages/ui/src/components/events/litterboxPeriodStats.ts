@@ -1,9 +1,4 @@
-/**
- * Must match `buffer` in `LitterboxStateTracker.processEvent` (API): the
- * samples at each edge of a period are the transition into and out of it, and
- * including them measures the cat arriving rather than what it then did.
- */
-const PERIOD_STATS_BUFFER = 10;
+import { periodInteriorWeights } from 'shared';
 
 export interface PeriodStats {
   mean: number;
@@ -27,10 +22,7 @@ export function trimmedSliceMeanSigma(
   startSample: number,
   endSample: number,
 ): PeriodStats | null {
-  const lo = startSample + PERIOD_STATS_BUFFER;
-  const hiExclusive = endSample + 1 - PERIOD_STATS_BUFFER;
-  if (hiExclusive - lo < 2) return null;
-  const slice = weights.slice(lo, hiExclusive);
+  const slice = periodInteriorWeights(weights, startSample, endSample);
   if (slice.length < 2) return null;
   const mean = slice.reduce((s, w) => s + w, 0) / slice.length;
   const v = slice.reduce((s, w) => s + (w - mean) ** 2, 0) / slice.length;
