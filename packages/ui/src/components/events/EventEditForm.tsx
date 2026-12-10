@@ -1,23 +1,12 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Bot,
-  Cat,
-  CircleHelp,
-  CloudDrizzle,
-  PawPrint,
-  Trash2,
-  Undo2,
-  User,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Cat, CircleHelp, Trash2, Undo2 } from 'lucide-react';
 import {
   EVENT_TIMESTAMP_PRECISIONS,
   NON_PET_CAUSES,
   isStatedTime,
   overrideWaterAmount,
   parseLitterboxUseEliminationType,
-  type EventCauseDTO,
   type EventDataDTO,
   type GetEventChildDTO,
   type GetEventListItemDTO,
@@ -56,6 +45,7 @@ import {
 import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
 import type { TranslationKey } from '@/lib/translationKey';
 import { offerablePets } from '@/lib/pets';
+import { CAUSE_ICONS } from './causeIcons';
 import { EventTimeField } from './EventTimeField';
 import {
   eventTimeDraftOf,
@@ -78,16 +68,6 @@ import {
   type EditableMeasure,
 } from './eventMeasures';
 import './EventEditForm.css';
-
-const CAUSE_ICONS: Record<
-  Exclude<EventCauseDTO, 'unknown' | 'pet'>,
-  LucideIcon
-> = {
-  robot_vacuum: Bot,
-  human: User,
-  other_animal: PawPrint,
-  environment: CloudDrizzle,
-};
 
 const ELIMINATION_TYPES: LitterboxUseEliminationType[] = [
   'urination',

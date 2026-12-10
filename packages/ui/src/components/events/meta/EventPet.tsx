@@ -1,26 +1,16 @@
 import * as React from 'react';
-import { Cat, Bot, User, PawPrint, CloudDrizzle } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Cat } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Timeline from '@/components/ui/Timeline';
 import { usePets } from '@/hooks/queries/petQueries';
 import { causeLabelKey } from '@/lib/eventAttribution';
+import { CAUSE_ICONS } from '@/components/events/causeIcons';
 import type { EventCauseDTO } from 'shared';
 
 interface EventPetProps {
   petId: number | null;
   causedBy: EventCauseDTO;
 }
-
-const CAUSE_ICONS: Record<
-  Exclude<EventCauseDTO, 'unknown' | 'pet'>,
-  LucideIcon
-> = {
-  robot_vacuum: Bot,
-  human: User,
-  other_animal: PawPrint,
-  environment: CloudDrizzle,
-};
 
 /**
  * The attribution chip.
