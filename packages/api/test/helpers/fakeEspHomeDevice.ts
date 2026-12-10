@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { createServer, type Server, type Socket } from 'node:net';
 import {
+  createESPHomeHandshake,
   ENTITY_SCHEMAS,
   encodeProtoFields,
   encodeVarint,
   MessageType,
   readVarint,
   WireType,
+  type CipherState,
   type EntitySchema,
   type FieldSpec,
   type ProtoField,
@@ -52,6 +54,8 @@ export type FakeState = string | number | boolean | null;
 export interface FakeDeviceOptions {
   /** Answer the handshake with this API major version. */
   helloMajor?: number;
+  /** Speak Noise with this base64 key, as a device with `api: encryption:` does. */
+  encryptionKey?: string;
   entities?: readonly FakeEntity[];
   /** The state dump the device sends when a client subscribes. */
   states?: ReadonlyMap<number, FakeState>;
@@ -63,8 +67,19 @@ interface Frame {
   consumed: number;
 }
 
+interface NoiseFrame {
+  body: Buffer;
+  consumed: number;
+}
+
+type NoiseSession =
+  | { phase: 'hello' | 'handshake' }
+  | { phase: 'data'; send: CipherState; receive: CipherState };
+
+const NO_AD = Buffer.alloc(0);
+
 /**
- * A plaintext ESPHome device on a loopback port. It lists the entities it was
+ * An ESPHome device on a loopback port, plaintext unless given a key. It lists the entities it was
  * given, dumps their states on subscribe, publishes more on demand, and
  * answers pings. Its sockets can be dropped at will, which is what a rebooting
  * device looks like from the client's side.
@@ -78,6 +93,7 @@ export class FakeEspHomeDevice {
   /** Sessions that have subscribed to states, the only ones a device publishes to. */
   private readonly subscribed = new Set<Socket>();
   private readonly subscribeWaiters: Array<() => void> = [];
+  private readonly noise = new Map<Socket, NoiseSession>();
 
   private constructor(options: FakeDeviceOptions) {
     this.options = options;
@@ -86,13 +102,22 @@ export class FakeEspHomeDevice {
   static async listen(
     options: FakeDeviceOptions = {},
     port = 0,
+    host = '127.0.0.1',
   ): Promise<FakeEspHomeDevice> {
     const device = new FakeEspHomeDevice(options);
-    await device.start(port);
+    await device.start(port, host);
     return device;
   }
 
+  get host(): string {
+    return this.address().address;
+  }
+
   get port(): number {
+    return this.address().port;
+  }
+
+  private address() {
     const address = this.server?.address();
     if (
       address === null ||
@@ -101,7 +126,7 @@ export class FakeEspHomeDevice {
     ) {
       throw new Error('fake device is not listening');
     }
-    return address.port;
+    return address;
   }
 
   /**
@@ -141,12 +166,12 @@ export class FakeEspHomeDevice {
     }
   }
 
-  private start(port: number): Promise<void> {
+  private start(port: number, host: string): Promise<void> {
     const server = createServer((socket) => this.serve(socket));
     this.server = server;
     return new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => resolve());
+      server.listen(port, host, () => resolve());
     });
   }
 
@@ -169,21 +194,93 @@ export class FakeEspHomeDevice {
     socket.on('close', () => this.forget(socket));
     socket.on('error', () => {});
 
+    const key = this.options.encryptionKey;
+    if (key !== undefined) {
+      this.noise.set(socket, { phase: 'hello' });
+    }
     let pending = Buffer.alloc(0);
     socket.on('data', (chunk: Buffer) => {
       pending = Buffer.concat([pending, chunk]);
       for (;;) {
-        const frame = readFrame(pending);
+        if (key === undefined) {
+          const frame = readFrame(pending);
+          if (frame === null) return;
+          pending = pending.subarray(frame.consumed);
+          this.handle(socket, frame.type);
+          continue;
+        }
+        if (pending.length > 0 && pending[0] !== 0x01) {
+          socket.destroy();
+          return;
+        }
+        const frame = readNoiseFrame(pending);
         if (frame === null) return;
         pending = pending.subarray(frame.consumed);
-        this.handle(socket, frame.type);
+        this.handleNoise(socket, frame.body, key);
       }
     });
+  }
+
+  /** The responder side of ESPHome's Noise NNpsk0 handshake, then decryption. */
+  private handleNoise(socket: Socket, body: Buffer, key: string): void {
+    const session = this.noise.get(socket);
+    if (session === undefined) return;
+    switch (session.phase) {
+      case 'hello':
+        this.noise.set(socket, { phase: 'handshake' });
+        this.writeNoise(
+          socket,
+          Buffer.concat([Buffer.from([0x01]), Buffer.from('fake\0')]),
+        );
+        return;
+      case 'handshake': {
+        const responder = createESPHomeHandshake({
+          role: 'responder',
+          psk: Buffer.from(key, 'base64'),
+        });
+        try {
+          responder.readMessage(body.subarray(1));
+        } catch {
+          this.writeNoise(
+            socket,
+            Buffer.concat([
+              Buffer.from([0x01]),
+              Buffer.from('Handshake MAC failure'),
+            ]),
+          );
+          socket.end();
+          return;
+        }
+        const reply = responder.writeMessage();
+        const { sendCipher, receiveCipher } = responder;
+        assert.ok(sendCipher && receiveCipher, 'handshake left no ciphers');
+        this.writeNoise(socket, Buffer.concat([Buffer.from([0x00]), reply]));
+        this.noise.set(socket, {
+          phase: 'data',
+          send: sendCipher,
+          receive: receiveCipher,
+        });
+        return;
+      }
+      case 'data': {
+        const inner = session.receive.DecryptWithAd(NO_AD, body);
+        this.handle(socket, inner.readUInt16BE(0));
+        return;
+      }
+    }
+  }
+
+  private writeNoise(socket: Socket, body: Buffer): void {
+    if (socket.destroyed) return;
+    const header = Buffer.from([0x01, 0, 0]);
+    header.writeUInt16BE(body.length, 1);
+    socket.write(Buffer.concat([header, body]));
   }
 
   private forget(socket: Socket): void {
     this.sockets.delete(socket);
     this.subscribed.delete(socket);
+    this.noise.delete(socket);
     for (const resolve of this.pongWaiters.get(socket) ?? []) resolve();
     this.pongWaiters.delete(socket);
   }
@@ -194,6 +291,15 @@ export class FakeEspHomeDevice {
     payload: Buffer = Buffer.alloc(0),
   ): void {
     if (socket.destroyed) return;
+    const session = this.noise.get(socket);
+    if (session?.phase === 'data') {
+      const inner = Buffer.alloc(4 + payload.length);
+      inner.writeUInt16BE(type, 0);
+      inner.writeUInt16BE(payload.length, 2);
+      payload.copy(inner, 4);
+      this.writeNoise(socket, session.send.EncryptWithAd(NO_AD, inner));
+      return;
+    }
     socket.write(
       Buffer.concat([
         Buffer.from([0x00]),
@@ -324,6 +430,14 @@ function readFrame(buffer: Buffer): Frame | null {
   }
 }
 
+function readNoiseFrame(buffer: Buffer): NoiseFrame | null {
+  if (buffer.length < 3) return null;
+  const consumed = 3 + buffer.readUInt16BE(1);
+  return buffer.length < consumed
+    ? null
+    : { body: buffer.subarray(3, consumed), consumed };
+}
+
 function encodeString(fieldNumber: number, value: string): ProtoField[] {
   return value === ''
     ? []
@@ -387,21 +501,33 @@ export interface FakeDeviceBench {
 export type FakeDeviceBenchOptions = FakeDeviceOptions & {
   type: DeviceType;
   config?: Record<string, unknown>;
+  /**
+   * Listen on this port, at a loopback address of the fake's own so parallel
+   * runs cannot collide, and leave the port out of the device config.
+   */
+  listenPort?: number;
 };
 
 /** A fake device on loopback with a device row in `ctx.db` addressing it. */
 export async function benchFakeEspHomeDevice(
   ctx: TestDbContext,
-  { type, config = {}, ...options }: FakeDeviceBenchOptions,
+  { type, config = {}, listenPort, ...options }: FakeDeviceBenchOptions,
 ): Promise<FakeDeviceBench> {
-  const device = await FakeEspHomeDevice.listen(options);
+  const device =
+    listenPort === undefined
+      ? await FakeEspHomeDevice.listen(options)
+      : await listenOnOwnLoopbackAddress(options, listenPort);
+  const address =
+    listenPort === undefined
+      ? { host: device.host, port: device.port }
+      : { host: device.host };
   const account = await insertProviderAccount(ctx.db, { provider: 'esphome' });
   const row = await insertDevice(ctx.db, {
     provider_account_id: account.id,
-    external_id: `fake-${device.port}`,
+    external_id: `fake-${device.host}-${device.port}`,
     name: 'Fake',
     type,
-    config: { host: '127.0.0.1', port: device.port, ...config },
+    config: { ...address, ...config },
   });
   const controllers: DeviceController[] = [];
   return {
@@ -420,4 +546,25 @@ export async function benchFakeEspHomeDevice(
       await device.close();
     },
   };
+}
+
+/** Linux routes all of 127.0.0.0/8 to loopback, so an address of its own frees a fixed port. */
+async function listenOnOwnLoopbackAddress(
+  options: FakeDeviceOptions,
+  port: number,
+): Promise<FakeEspHomeDevice> {
+  const octet = () => 1 + Math.floor(Math.random() * 254);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const host = `127.${octet()}.${octet()}.${octet()}`;
+    try {
+      return await FakeEspHomeDevice.listen(options, port, host);
+    } catch (error) {
+      const inUse =
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EADDRINUSE';
+      if (!inUse) throw error;
+    }
+  }
+  throw new Error(`no free loopback address for port ${port}`);
 }
