@@ -22,6 +22,7 @@ import {
 import EventDetailsModal from '../EventDetailsModal.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
+import { isRecord } from '@/lib/utils';
 import { renderWithProviders } from '@/test/render.tsx';
 
 /* What the modal is for: reading one event, and — only where the machine
@@ -57,6 +58,30 @@ apiClient.defaults.adapter = async (config) => {
 /** Everything the modal did that was not just reading. */
 function writes() {
   return requests.filter((r) => r.method?.toLowerCase() !== 'get');
+}
+
+/** The body of the first write, narrowed for field reads. */
+function firstWrite(): Record<string, unknown> {
+  const body = writes()[0]?.body;
+  assert.ok(isRecord(body));
+  return body;
+}
+
+/** The event payload the first write carried. */
+function firstWriteData(): Record<string, unknown> {
+  const data = firstWrite().data;
+  assert.ok(isRecord(data));
+  return data;
+}
+
+function inputValue(element: HTMLElement): string {
+  assert.ok(element instanceof HTMLInputElement);
+  return element.value;
+}
+
+function isChecked(element: HTMLElement): boolean {
+  assert.ok(element instanceof HTMLInputElement);
+  return element.checked;
 }
 
 afterEach(() => {
@@ -138,6 +163,19 @@ const GUESSED_VISIT: GetEventListItemDTO = {
     segments: [{ state: 'occupied', start: 0, end: 3 }],
   },
   human_verified: false,
+};
+
+const STRAINING_VISIT: GetEventListItemDTO = {
+  ...GUESSED_VISIT,
+  id: 16,
+  data: {
+    type: 'litterbox_use',
+    elimination_type: 'urination',
+    elimination_weight: 30,
+    duration: 45,
+    straining: true,
+    segments: [{ state: 'occupied', start: 0, end: 3 }],
+  },
 };
 
 /** The hardware knew. Certainty has no question to ask. */
@@ -356,19 +394,13 @@ describe('EventDetailsModal', () => {
     assert.match(dialog.textContent ?? '', /Urination\s*Type/);
   });
 
-  it('keeps quiet about straining until there is some', async () => {
+  it('keeps quiet about straining while there is none', async () => {
     await renderModal(GUESSED_VISIT);
     assert.equal(screen.queryByText('Straining'), null);
+  });
 
-    cleanup();
-    await renderModal({
-      ...GUESSED_VISIT,
-      id: 16,
-      data: { ...GUESSED_VISIT.data, type: 'litterbox_use', straining: true },
-    } as GetEventListItemDTO);
-
-    /* A slot that mostly says nothing-is-wrong trains you to skip the one
-       time it does not. */
+  it('names straining once it was observed', async () => {
+    await renderModal(STRAINING_VISIT);
     assert.ok(screen.getByText('Straining'));
   });
 
@@ -405,22 +437,20 @@ describe('EventDetailsModal', () => {
     assert.ok(screen.getByRole('menuitem', { name: 'Download Media' }));
   });
 
-  it('shows an empty stage only where a camera should have recorded', async () => {
-    /* Enough of a device for the modal: it reads the name and the camera
-       link, and nothing else. */
-    const withCamera = [
-      { id: 4, name: 'Main Litterbox', camera_link: { camera_id: 9 } },
-    ];
-
-    await renderModal(GUESSED_VISIT, { devices: withCamera });
-    /* A camera that produced no clip is a failure worth showing. */
+  /* Enough of a device for the modal: it reads the name and the camera link. */
+  it('shows an empty stage where a linked camera recorded nothing', async () => {
+    await renderModal(GUESSED_VISIT, {
+      devices: [
+        { id: 4, name: 'Main Litterbox', camera_link: { camera_id: 9 } },
+      ],
+    });
     assert.ok(screen.getByLabelText('No recording'));
+  });
 
-    cleanup();
+  it('shows no stage for a device without a camera', async () => {
     await renderModal(GUESSED_VISIT, {
       devices: [{ id: 4, name: 'Main Litterbox' }],
     });
-    /* No camera, no clip to miss — the surface starts at its title. */
     assert.equal(screen.queryByLabelText('No recording'), null);
   });
 
@@ -489,8 +519,8 @@ describe('EventDetailsModal', () => {
 
     await waitFor(() => assert.equal(writes().length, 1));
     assert.equal(writes()[0].url, '/events/13');
-    const body = writes()[0].body as Record<string, unknown>;
-    assert.equal((body.data as { amount: number }).amount, 0);
+    const body = firstWrite();
+    assert.equal(firstWriteData().amount, 0);
     assert.equal(body.human_verified, true);
     /* An untouched attribution is not a decision: restating it would stamp
        `attributed_by: 'manual'` over what the chip actually read. */
@@ -520,14 +550,12 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const body = writes()[0].body as {
-      data: { food_id: number; food_type: string; amount: number };
-    };
-    assert.equal(body.data.food_id, 7);
+    const data = firstWriteData();
+    assert.equal(data.food_id, 7);
     /* The same wet/dry/treat bucket the log ladder would stamp; the server
        recomputes the nutrients from the row. */
-    assert.equal(body.data.food_type, 'wet');
-    assert.equal(body.data.amount, 42);
+    assert.equal(data.food_type, 'wet');
+    assert.equal(data.amount, 42);
   });
 
   it('never claims "Not linked" for a linked meal whose row is missing', async () => {
@@ -566,18 +594,11 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const body = writes()[0].body as {
-      data: {
-        amount: number;
-        raw_amount: number;
-        excluded_amount: number;
-        filtered: boolean;
-      };
-    };
-    assert.equal(body.data.amount, 20);
-    assert.equal(body.data.raw_amount, 45);
-    assert.equal(body.data.excluded_amount, 25);
-    assert.equal(body.data.filtered, true);
+    const data = firstWriteData();
+    assert.equal(data.amount, 20);
+    assert.equal(data.raw_amount, 45);
+    assert.equal(data.excluded_amount, 25);
+    assert.equal(data.filtered, true);
   });
 
   it('promises the exact split the save will write, fractions included', async () => {
@@ -601,13 +622,11 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const body = writes()[0].body as {
-      data: { amount: number; excluded_amount: number; filtered: boolean };
-    };
-    assert.equal(body.data.amount, 44.6);
+    const data = firstWriteData();
+    assert.equal(data.amount, 44.6);
     /* The hint and the stored value came from the same arithmetic. */
-    assert.ok(Math.abs(body.data.excluded_amount - 0.4) < 1e-9);
-    assert.equal(body.data.filtered, true);
+    assert.ok(Math.abs(Number(data.excluded_amount) - 0.4) < 1e-9);
+    assert.equal(data.filtered, true);
   });
 
   it('rejects an amount outside its window before anything is written', async () => {
@@ -643,7 +662,7 @@ describe('EventDetailsModal', () => {
     await user.click(
       within(form).getByRole('button', { name: 'Restore 42 g' }),
     );
-    assert.equal((amount as HTMLInputElement).value, '42');
+    assert.equal(inputValue(amount), '42');
     assert.equal(writes().length, 0);
   });
 
@@ -676,7 +695,7 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const body = writes()[0].body as Record<string, unknown>;
+    const body = firstWrite();
     assert.equal(body.timestamp_precision, 'day');
     assert.match(String(body.timestamp), /^2026-08-17T/);
   });
@@ -763,7 +782,7 @@ describe('EventDetailsModal', () => {
     await waitFor(() => assert.equal(writes().length, 1));
     assert.equal(writes()[0].method?.toLowerCase(), 'patch');
     assert.equal(writes()[0].url, '/events/12');
-    const body = writes()[0].body as Record<string, unknown>;
+    const body = firstWrite();
     assert.equal(body.pet_id, 2);
     assert.equal(body.caused_by, 'pet');
     assert.equal(body.human_verified, true);
@@ -780,12 +799,10 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const body = writes()[0].body as {
-      data: { elimination_type: string; segments: unknown };
-    };
-    assert.equal(body.data.elimination_type, 'defecation');
+    const data = firstWriteData();
+    assert.equal(data.elimination_type, 'defecation');
     /* The old segments describe a different event; the server re-runs them. */
-    assert.equal(body.data.segments, null);
+    assert.equal(data.segments, null);
   });
 
   it('records straining without touching the segments', async () => {
@@ -799,11 +816,9 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const body = writes()[0].body as {
-      data: { straining: boolean; segments?: unknown };
-    };
-    assert.equal(body.data.straining, true);
-    assert.notEqual(body.data.segments, null);
+    const data = firstWriteData();
+    assert.equal(data.straining, true);
+    assert.notEqual(data.segments, null);
   });
 
   it('offers re-analysis only once the weight has actually changed', async () => {
@@ -826,7 +841,7 @@ describe('EventDetailsModal', () => {
        re-identify every later visit on the device. Defaulted on, because
        under-showing it silently corrupts what comes after. */
     const followUp = within(form).getByRole('checkbox', { name: reanalyze });
-    assert.equal((followUp as HTMLInputElement).checked, true);
+    assert.equal(isChecked(followUp), true);
   });
 
   it('never offers re-analysis for a cat or type edit', async () => {
@@ -868,14 +883,14 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     const weight = within(form).getByRole('spinbutton', { name: 'Cat weight' });
-    assert.equal((weight as HTMLInputElement).value, '4.54');
+    assert.equal(inputValue(weight), '4.54');
 
     /* Removing is one tap with no confirm, which is only honest while the tap
        is reversible — the reading is gone from the field immediately. */
     await user.click(
       within(form).getByRole('button', { name: 'Remove this weight' }),
     );
-    assert.equal((weight as HTMLInputElement).value, '');
+    assert.equal(inputValue(weight), '');
     assert.ok(
       within(form).getByRole('checkbox', { name: /Re-analyze later visits/ }),
     );
@@ -883,7 +898,7 @@ describe('EventDetailsModal', () => {
     await user.click(
       within(form).getByRole('button', { name: 'Restore 4.54 kg' }),
     );
-    assert.equal((weight as HTMLInputElement).value, '4.54');
+    assert.equal(inputValue(weight), '4.54');
     /* Back at the stored reading is back at rest: nothing will be rewritten,
        so nothing downstream is at stake either. */
     assert.equal(
@@ -926,7 +941,7 @@ describe('EventDetailsModal', () => {
     await user.click(
       within(form).getByRole('button', { name: 'Restore 4.54 kg' }),
     );
-    assert.equal((weight as HTMLInputElement).value, '4.54');
+    assert.equal(inputValue(weight), '4.54');
   });
 
   it('writes a note without touching anything else on the event', async () => {
