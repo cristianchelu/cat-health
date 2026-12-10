@@ -16,9 +16,8 @@ import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
 import { renderWithProviders } from '@/test/render.tsx';
 
-/* Only as deep as Phase 8 needs: the control row and what dirty means. The
-   chart and the bout drag are explicitly out of scope — `AGENTS.md` protects
-   that draft, and nothing in the sweep goes near it. */
+/* The control row and what dirty means; the chart and the bout drag are not
+   covered here. */
 
 const queryClients: QueryClient[] = [];
 const writes: { method?: string; url?: string; body: unknown }[] = [];

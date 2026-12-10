@@ -17,9 +17,7 @@ import { TooltipProvider } from '@/components/ui/Tooltip';
 import { renderWithProviders } from '@/test/render.tsx';
 
 /* The review queue: which visits are listed, how they are narrowed, and what
-   the URL remembers about that. Phase 8 moves the rows onto `CardListItem`
-   and the filters and pagination onto `Select` and `Button`; none of that may
-   change what a reviewer can pick out of the list or link to. */
+   the URL remembers about that. */
 
 const queryClients: QueryClient[] = [];
 const requests: { url?: string; params?: unknown }[] = [];
@@ -199,8 +197,7 @@ describe('AnnotationTab', () => {
     /* The maintenance event came back on the same page and is not a visit. */
     assert.equal(rows().length, 2);
     /* The count above the list is the server's total for the page query, not
-       the number of rows drawn — neither client-side filter feeds it. Recorded
-       as it stands; Phase 8 is not the commit that changes it. */
+       the number of rows drawn. */
     assert.ok(screen.getByText('3 events'));
   });
 

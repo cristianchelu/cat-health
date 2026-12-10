@@ -21,8 +21,6 @@ describe('MediaTile', () => {
       />,
     );
 
-    // The grids this replaced used a clickable <div>, so none of them could be
-    // reached from a keyboard at all.
     const tile = screen.getByRole('button', { name: 'A snapshot' });
     await userEvent.click(tile);
     tile.focus();

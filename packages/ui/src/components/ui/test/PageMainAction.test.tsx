@@ -74,9 +74,6 @@ async function renderShellWithFab() {
 
 describe('PageMainActionFab', () => {
   it('mounts in the shell layer rather than in the page', async () => {
-    // The regression it exists for: as the last element of the page it added
-    // its own height to the scroll, and on a page too short to scroll there was
-    // nothing for `position: sticky` to hold it against.
     pretendWidth(true);
     const fab = await renderShellWithFab();
 

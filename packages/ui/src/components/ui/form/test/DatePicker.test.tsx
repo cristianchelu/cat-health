@@ -11,10 +11,7 @@ afterEach(() => {
 
 describe('DatePicker', () => {
   it('shows a stored calendar date unshifted', async () => {
-    // Regression: the value used to be parsed with `new Date('2021-03-25')`,
-    // which is UTC midnight, then formatted in local time — so every user west
-    // of UTC saw 2021-03-24. Re-picking the displayed date then wrote a value
-    // that differed from the stored one, marking an untouched form dirty.
+    // A bare `new Date('2021-03-25')` is UTC midnight, the day before west of UTC.
     await renderWithProviders(
       <DatePicker aria-label="Birth date" value="2021-03-25" readOnly />,
     );

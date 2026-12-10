@@ -152,9 +152,8 @@ describe('useBackNavigation', () => {
   });
 
   it('pops instead of pushing the fallback, so leave cannot bounce back into the abandoned page', async () => {
-    // Provider → add-device wizard → abandon used to `navigate('/settings/devices')`,
-    // which left the wizard under Devices. Devices' history-aware back then
-    // returned to the wizard — a leave/back loop.
+    // Provider → add-device wizard → abandon: pushing the fallback would leave
+    // the wizard under Devices, whose history-aware back returns to it.
     const user = userEvent.setup();
     renderBack({
       fallback: { to: '/settings/devices', label: 'Devices' },
