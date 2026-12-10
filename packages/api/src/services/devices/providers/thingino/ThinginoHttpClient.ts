@@ -70,6 +70,7 @@ export class ThinginoHttpClient {
     if (!response.body) {
       throw new Error('Camera returned an empty body');
     }
+    // lib.dom's and @types/node's ReadableStream disagree on `closed`; at runtime they are one class.
     const nodeStream = Readable.fromWeb(
       response.body as import('node:stream/web').ReadableStream,
     );

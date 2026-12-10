@@ -469,6 +469,7 @@ export class SurePetClient {
       );
     }
 
+    // Bodies take the ported shapes in types.ts on trust; no schema validates them yet.
     return (await this.parseJson(response)) as T;
   }
 
