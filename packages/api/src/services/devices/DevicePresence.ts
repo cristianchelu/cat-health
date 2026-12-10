@@ -13,7 +13,10 @@ import type {
 /** Minimum interval between persisted `last_seen` bumps while status stays unchanged (activity-only). */
 const ACTIVITY_PERSIST_THROTTLE_MS = 60_000;
 
-/** Delay before emitting an offline connectivity event (anti-flap). */
+/**
+ * How long a drop must last before it is stored, since a link that reconnects
+ * within seconds lost nothing and would otherwise write two rows per blip.
+ */
 const OFFLINE_EVENT_DELAY_MS = 60_000;
 
 export interface DevicePresenceSnapshot {
@@ -34,6 +37,12 @@ interface PresenceEntry {
   lastSeenMs: number | null;
   /** Wall clock when we last wrote `last_seen` (or full row) for throttle; reset on transition persists. */
   lastActivityPersistedAt: number;
+}
+
+interface PendingOffline {
+  timer: ReturnType<typeof setTimeout>;
+  /** The state the stored history still ends on while the offline waits. */
+  previousStatus: DeviceStatus;
 }
 
 function normalizeStatus(value: DeviceStatus | null | undefined): DeviceStatus {
@@ -62,10 +71,7 @@ export class DevicePresence {
    * every report replaces the entry, so a timer stored there is orphaned by
    * the next one and can no longer be cancelled.
    */
-  private pendingOfflineTimers = new Map<
-    number,
-    ReturnType<typeof setTimeout>
-  >();
+  private pendingOffline = new Map<number, PendingOffline>();
   /**
    * Devices we deliberately stopped watching, held until `resume` because a
    * teardown reports offline more than once. Suppresses event emission only;
@@ -113,11 +119,12 @@ export class DevicePresence {
       lastActivityPersistedAt: prev?.lastActivityPersistedAt ?? 0,
     };
     this.entries.set(deviceId, entry);
-    this.clearPendingOfflineEvent(deviceId);
+    const recordedStatus =
+      this.clearPendingOfflineEvent(deviceId) ?? previousStatus;
     void this.persistImmediate(deviceId, entry);
 
-    if (previousStatus !== 'online') {
-      this.emitConnectivityTransition(deviceId, 'online', previousStatus, at);
+    if (recordedStatus !== 'online') {
+      this.emitConnectivityTransition(deviceId, 'online', recordedStatus, at);
     }
   }
 
@@ -135,8 +142,11 @@ export class DevicePresence {
     this.entries.set(deviceId, entry);
 
     if (statusChanged) {
-      this.clearPendingOfflineEvent(deviceId);
-      this.emitConnectivityTransition(deviceId, 'online', previousStatus, at);
+      const recordedStatus =
+        this.clearPendingOfflineEvent(deviceId) ?? previousStatus;
+      if (recordedStatus !== 'online') {
+        this.emitConnectivityTransition(deviceId, 'online', recordedStatus, at);
+      }
       void this.persistImmediate(deviceId, entry);
     } else {
       void this.maybeThrottlePersistActivity(deviceId, entry);
@@ -180,11 +190,12 @@ export class DevicePresence {
       lastActivityPersistedAt: prev?.lastActivityPersistedAt ?? 0,
     };
     this.entries.set(deviceId, entry);
-    this.clearPendingOfflineEvent(deviceId);
+    const recordedStatus =
+      this.clearPendingOfflineEvent(deviceId) ?? previousStatus;
     void this.persistImmediate(deviceId, entry);
 
-    if (previousStatus !== 'error') {
-      this.emitConnectivityTransition(deviceId, 'error', previousStatus, at);
+    if (recordedStatus !== 'error') {
+      this.emitConnectivityTransition(deviceId, 'error', recordedStatus, at);
     }
   }
 
@@ -248,14 +259,20 @@ export class DevicePresence {
     return snap;
   }
 
-  private clearPendingOfflineEvent(deviceId: number): void {
-    const timer = this.pendingOfflineTimers.get(deviceId);
-    if (timer === undefined) {
-      return;
+  /**
+   * Drops an offline that has not been stored yet and returns the state the
+   * stored history still ends on, so the report that cancelled it is compared
+   * against what was written rather than against a drop nobody recorded.
+   */
+  private clearPendingOfflineEvent(deviceId: number): DeviceStatus | undefined {
+    const pending = this.pendingOffline.get(deviceId);
+    if (pending === undefined) {
+      return undefined;
     }
 
-    clearTimeout(timer);
-    this.pendingOfflineTimers.delete(deviceId);
+    clearTimeout(pending.timer);
+    this.pendingOffline.delete(deviceId);
+    return pending.previousStatus;
   }
 
   private scheduleOfflineConnectivityEvent(
@@ -273,7 +290,7 @@ export class DevicePresence {
     const previous_state = toConnectivityPreviousState(previousStatus);
 
     const timer = setTimeout(() => {
-      this.pendingOfflineTimers.delete(deviceId);
+      this.pendingOffline.delete(deviceId);
       // Re-checked at fire time: a minute is long enough for the device to
       // have been switched off since.
       if (this.suppressed.has(deviceId)) return;
@@ -290,7 +307,7 @@ export class DevicePresence {
     }, OFFLINE_EVENT_DELAY_MS);
     // A pending event is no reason to keep a stopping process alive.
     timer.unref?.();
-    this.pendingOfflineTimers.set(deviceId, timer);
+    this.pendingOffline.set(deviceId, { timer, previousStatus });
   }
 
   private emitConnectivityTransition(
