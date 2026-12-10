@@ -47,7 +47,7 @@ async function reidentifyOneVisit(
   | 'skipped'
   | { petChanged: boolean; weightChanged: boolean; analysisChanged: boolean }
 > {
-  const existing = row.data as LitterboxUseEventData;
+  const existing = row.data;
   if (existing.type !== 'litterbox_use') {
     return 'skipped';
   }
@@ -149,11 +149,10 @@ async function reidentifyOneVisit(
     // child always carries that same pet on the same basis as its parent.
     const weightAttribution = attributionColumns('pet', newPetId, 'weight');
     if (weightChild) {
-      const oldData = weightChild.data as WeightMeasurementEventData;
-      if (
-        oldData.weight !== newWeightGrams ||
-        weightChild.pet_id !== newPetId
-      ) {
+      const { data: oldData } = weightChild;
+      const oldWeight =
+        oldData.type === 'weight_measurement' ? oldData.weight : null;
+      if (oldWeight !== newWeightGrams || weightChild.pet_id !== newPetId) {
         await db
           .updateTable('event')
           .set({ ...weightAttribution, data: weightData })
