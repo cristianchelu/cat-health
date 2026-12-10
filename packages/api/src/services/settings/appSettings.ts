@@ -49,6 +49,15 @@ const NUMBER_FORMATS = new Set<NumberFormatDTO>([
   'decimal_comma',
 ]);
 
+/** Whether a stored string is one of `members`, narrowing it to their type. */
+function isMember<T extends string>(
+  members: ReadonlySet<T>,
+  value: string,
+): value is T {
+  const anyString: ReadonlySet<string> = members;
+  return anyString.has(value);
+}
+
 export async function getAppSetting(
   db: Kysely<Database>,
   key: string,
@@ -108,8 +117,8 @@ export async function getLanguage(
   db: Kysely<Database>,
 ): Promise<SupportedLanguageDTO> {
   const raw = await getAppSetting(db, LANGUAGE_KEY);
-  if (raw != null && SUPPORTED_LANGUAGES.has(raw as SupportedLanguageDTO)) {
-    return raw as SupportedLanguageDTO;
+  if (raw != null && isMember(SUPPORTED_LANGUAGES, raw)) {
+    return raw;
   }
   return DEFAULT_LANGUAGE;
 }
@@ -166,8 +175,8 @@ export async function getTimeFormat(
   db: Kysely<Database>,
 ): Promise<TimeFormatDTO> {
   const raw = await getAppSetting(db, TIME_FORMAT_KEY);
-  if (raw != null && TIME_FORMATS.has(raw as TimeFormatDTO)) {
-    return raw as TimeFormatDTO;
+  if (raw != null && isMember(TIME_FORMATS, raw)) {
+    return raw;
   }
   return DEFAULT_TIME_FORMAT;
 }
@@ -186,8 +195,8 @@ export async function getDateFormat(
   db: Kysely<Database>,
 ): Promise<DateFormatDTO> {
   const raw = await getAppSetting(db, DATE_FORMAT_KEY);
-  if (raw != null && DATE_FORMATS.has(raw as DateFormatDTO)) {
-    return raw as DateFormatDTO;
+  if (raw != null && isMember(DATE_FORMATS, raw)) {
+    return raw;
   }
   return DEFAULT_DATE_FORMAT;
 }
@@ -206,8 +215,8 @@ export async function getFirstWeekday(
   db: Kysely<Database>,
 ): Promise<FirstWeekdayDTO> {
   const raw = await getAppSetting(db, FIRST_WEEKDAY_KEY);
-  if (raw != null && FIRST_WEEKDAYS.has(raw as FirstWeekdayDTO)) {
-    return raw as FirstWeekdayDTO;
+  if (raw != null && isMember(FIRST_WEEKDAYS, raw)) {
+    return raw;
   }
   return DEFAULT_FIRST_WEEKDAY;
 }
@@ -226,8 +235,8 @@ export async function getNumberFormat(
   db: Kysely<Database>,
 ): Promise<NumberFormatDTO> {
   const raw = await getAppSetting(db, NUMBER_FORMAT_KEY);
-  if (raw != null && NUMBER_FORMATS.has(raw as NumberFormatDTO)) {
-    return raw as NumberFormatDTO;
+  if (raw != null && isMember(NUMBER_FORMATS, raw)) {
+    return raw;
   }
   return DEFAULT_NUMBER_FORMAT;
 }

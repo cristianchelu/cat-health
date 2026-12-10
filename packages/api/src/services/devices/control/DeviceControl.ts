@@ -1,4 +1,4 @@
-import type { DeviceControlsDTO, SettingKey } from 'shared';
+import type { DeviceControlsDTO } from 'shared';
 
 import type {
   DeviceController,
@@ -76,11 +76,16 @@ export class DeviceControl {
     const { surface } = resolved;
 
     const settings = new Map(
-      surface.manifest().settings.map((setting) => [setting.key, setting]),
+      surface
+        .manifest()
+        .settings.map((setting): [string, typeof setting] => [
+          setting.key,
+          setting,
+        ]),
     );
     const commands: Extract<ControlCommand, { kind: 'setting' }>[] = [];
     for (const [key, value] of Object.entries(patch)) {
-      const descriptor = settings.get(key as SettingKey);
+      const descriptor = settings.get(key);
       if (!descriptor) {
         return {
           ok: false,
