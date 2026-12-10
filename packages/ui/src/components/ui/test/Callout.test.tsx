@@ -17,10 +17,7 @@ describe('Callout', () => {
     assert.equal(screen.getByRole('alert').textContent, 'Could not save');
   });
 
-  it('stays quiet for anything that is not an error', async () => {
-    // A warning, a confirmation or a note that interrupts a screen reader
-    // mid-task costs more than it tells; only the error tone is worth
-    // breaking into what someone is doing.
+  it('shows warnings, confirmations and notes without announcing them', async () => {
     await renderWithProviders(
       <>
         <Callout tone="warning" message="Heads up" />
@@ -35,22 +32,26 @@ describe('Callout', () => {
     assert.ok(screen.getByText('Worth knowing'));
   });
 
-  it('renders nothing without content, so callers can drop the guard', async () => {
+  it('renders nothing without content', async () => {
     const { container } = await renderWithProviders(<Callout message={null} />);
 
-    assert.equal(container.querySelector('.callout'), null);
+    assert.equal(container.firstChild, null);
   });
 
-  it('names the severity with a glyph, not the tint alone', async () => {
-    // Colour is the one signal a callout cannot rely on by itself.
+  it('draws a different glyph for each severity, hidden from assistive tech', async () => {
     const { container } = await renderWithProviders(
-      <Callout tone="warning" message="Unofficial API" />,
+      <>
+        <Callout tone="warning" message="Unofficial API" />
+        <Callout tone="info" message="Worth knowing" />
+      </>,
     );
 
-    const glyph = container.querySelector('.callout-icon');
-    assert.ok(glyph);
-    assert.equal(glyph.getAttribute('aria-hidden'), 'true');
-    assert.ok(glyph.querySelector('svg'));
+    const glyphs = [...container.querySelectorAll('svg')];
+    assert.equal(glyphs.length, 2);
+    assert.notEqual(glyphs[0].outerHTML, glyphs[1].outerHTML);
+    for (const glyph of glyphs) {
+      assert.ok(glyph.closest('[aria-hidden="true"]'));
+    }
   });
 
   it('holds the buttons that answer it', async () => {
@@ -65,12 +66,16 @@ describe('Callout', () => {
     assert.ok(screen.getByRole('button', { name: 'Fix…' }));
   });
 
-  it('is what FormError is', async () => {
-    await renderWithProviders(<FormError message="Name is required" />);
+  it('draws a FormError exactly as an error Callout', async () => {
+    await renderWithProviders(
+      <>
+        <FormError message="Name is required" />
+        <Callout tone="error" message="Name is required" />
+      </>,
+    );
 
-    const banner = screen.getByRole('alert');
-    assert.equal(banner.textContent, 'Name is required');
-    assert.ok(banner.classList.contains('callout'));
-    assert.ok(banner.classList.contains('error'));
+    const [formError, callout] = screen.getAllByRole('alert');
+    assert.equal(formError.textContent, 'Name is required');
+    assert.equal(formError.outerHTML, callout.outerHTML);
   });
 });
