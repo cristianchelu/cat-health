@@ -269,6 +269,37 @@ interface TransitionScope {
 }
 
 /**
+ * Each id's last event of the source's kinds before `before`, one row per id
+ * that has one. Every id is its own seek down the index, so a device's years
+ * of connectivity history are not read to find its latest word.
+ */
+function lastTransitionsBefore(
+  db: Kysely<Database>,
+  source: TransitionSource,
+  scope: TransitionScope,
+  before: Date,
+) {
+  return scope.ids
+    .map((id) =>
+      db
+        .selectFrom((eb) =>
+          eb
+            .selectFrom('event')
+            .select([sql<number>`${sql.ref(scope.column)}`.as('key'), 'data'])
+            .where(scope.column, '=', id)
+            .where('type', 'in', source.eventTypes)
+            .where('timestamp', '<', before)
+            .orderBy('timestamp', 'desc')
+            .orderBy('id', 'desc')
+            .limit(1)
+            .as('latest'),
+        )
+        .selectAll(),
+    )
+    .reduce((union, next) => union.unionAll(next));
+}
+
+/**
  * The transitions each id went through inside the range, in event order,
  * seeded with the state it was already in at `range.start` when that state
  * is one that opens an interval — a pet already away, a device already dark.
@@ -287,7 +318,9 @@ async function loadTransitions(
     return byId;
   }
 
-  const events = db
+  // `id` breaks timestamp ties: an `enabled` and the `online` it triggers can
+  // share a millisecond, and only in insertion order do they pair up.
+  const inRangeQuery = db
     .selectFrom('event')
     .select([
       sql<number>`${sql.ref(scope.column)}`.as('key'),
@@ -295,31 +328,20 @@ async function loadTransitions(
       'timestamp',
     ])
     .where(scope.column, 'in', scope.ids)
-    .where('type', 'in', source.eventTypes);
+    .where('type', 'in', source.eventTypes)
+    .where('timestamp', '>=', range.start)
+    .where('timestamp', '<=', range.end)
+    .orderBy('timestamp', 'asc')
+    .orderBy('id', 'asc');
 
-  // `id` breaks timestamp ties: an `enabled` and the `online` it triggers can
-  // share a millisecond, and only in insertion order do they pair up.
   const [prior, inRange] = await Promise.all([
-    events
-      .where('timestamp', '<', range.start)
-      .orderBy('timestamp', 'desc')
-      .orderBy('id', 'desc')
-      .execute(),
-    events
-      .where('timestamp', '>=', range.start)
-      .where('timestamp', '<=', range.end)
-      .orderBy('timestamp', 'asc')
-      .orderBy('id', 'asc')
-      .execute(),
+    lastTransitionsBefore(db, source, scope, range.start).execute(),
+    inRangeQuery.execute(),
   ]);
 
-  const seeded = new Set<number>();
   for (const row of prior) {
-    if (seeded.has(row.key)) continue;
     const state = source.stateOf(row.data);
-    if (state == null) continue;
-    seeded.add(row.key);
-    if (source.startStates.has(state)) {
+    if (state != null && source.startStates.has(state)) {
       byId.get(row.key)?.push({ timestamp: range.start, state });
     }
   }
