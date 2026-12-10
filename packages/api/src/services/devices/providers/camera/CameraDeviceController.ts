@@ -2,6 +2,15 @@ import type { DeviceStatus } from 'shared';
 import { requireWithSchema } from 'shared';
 import type { Camera, ProviderDeps, Device } from '../../types.ts';
 import { type Static, Type } from '@fastify/type-provider-typebox';
+import { readBodyWithin } from '../../../../helpers/boundedFetch.ts';
+
+/**
+ * Bounds on one snapshot request. The preview poller shares a single fetch
+ * per camera, so one that never finishes would freeze that camera's preview.
+ */
+const SNAPSHOT_TIMEOUT_MS = 15_000;
+/** Well above a 4K JPEG; a body past this is not a frame. */
+const SNAPSHOT_MAX_BYTES = 20_000_000;
 
 export const CameraConfigSchema = Type.Object({
   snapshotUrl: Type.String(),
@@ -77,13 +86,14 @@ export class CameraDeviceController implements Camera {
 
       const response = await fetch(this.config.snapshotUrl, {
         headers,
+        signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
       });
 
       if (!response.ok) {
         throw new Error(`Failed to fetch snapshot: ${response.statusText}`);
       }
 
-      const buffer = Buffer.from(await response.arrayBuffer());
+      const buffer = await readBodyWithin(response, SNAPSHOT_MAX_BYTES);
       if (this.deviceId !== 0) {
         this.deps.presence.recordActivity(this.deviceId);
       }
