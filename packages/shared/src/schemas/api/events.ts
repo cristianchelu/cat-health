@@ -237,12 +237,20 @@ export const DeleteEventResponseSchema = Type.Object({
 });
 export type DeleteEventResponseDTO = Static<typeof DeleteEventResponseSchema>;
 
+/**
+ * How many days a trend looks back. The series is built a day at a time, so
+ * the cap keeps one GET from allocating centuries of buckets.
+ */
+const TrendWindowDaysSchema = Type.Optional(
+  Type.Number({ minimum: 1, maximum: 3660 }),
+);
+
 // Weight trends
 export const WeightTrendParamsSchema = Type.Object({ petId: Type.Number() });
 export type WeightTrendParamsDTO = Static<typeof WeightTrendParamsSchema>;
 
 export const WeightTrendQuerySchema = Type.Object({
-  days: Type.Optional(Type.Number({ minimum: 1 })),
+  days: TrendWindowDaysSchema,
   timezone: Type.Optional(Type.String()),
 });
 export type WeightTrendQueryDTO = Static<typeof WeightTrendQuerySchema>;
@@ -283,7 +291,7 @@ export const WaterTrendParamsSchema = Type.Object({ petId: Type.Number() });
 export type WaterTrendParamsDTO = Static<typeof WaterTrendParamsSchema>;
 
 export const WaterTrendQuerySchema = Type.Object({
-  days: Type.Optional(Type.Number({ minimum: 1 })),
+  days: TrendWindowDaysSchema,
   timezone: Type.Optional(Type.String()),
 });
 export type WaterTrendQueryDTO = Static<typeof WaterTrendQuerySchema>;
@@ -306,7 +314,7 @@ export const FoodTrendParamsSchema = Type.Object({ petId: Type.Number() });
 export type FoodTrendParamsDTO = Static<typeof FoodTrendParamsSchema>;
 
 export const FoodTrendQuerySchema = Type.Object({
-  days: Type.Optional(Type.Number({ minimum: 1 })),
+  days: TrendWindowDaysSchema,
   timezone: Type.Optional(Type.String()),
 });
 export type FoodTrendQueryDTO = Static<typeof FoodTrendQuerySchema>;

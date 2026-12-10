@@ -325,4 +325,15 @@ describe('events API trends', () => {
       [132, 190, 190, 210],
     );
   });
+
+  for (const metric of ['water', 'food', 'weight']) {
+    it(`refuses a ${metric} trend window of centuries`, async () => {
+      const pet = await insertPet(ctx.db, { name: `Long ${metric} Cat` });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events/${metric}-trends/${pet.id}?days=100000`,
+      });
+      assert.equal(res.statusCode, 400);
+    });
+  }
 });
