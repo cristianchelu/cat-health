@@ -174,6 +174,15 @@ export interface DeviceController {
   controls?(): ControlSurface | undefined;
 }
 
+export function isRecordingSource(
+  controller: DeviceController,
+): controller is RecordingSource {
+  return (
+    'fetchRecording' in controller &&
+    typeof controller.fetchRecording === 'function'
+  );
+}
+
 export function isCamera(controller: DeviceController): controller is Camera {
   return (
     'getSnapshotBuffer' in controller &&

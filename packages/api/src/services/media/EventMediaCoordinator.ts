@@ -6,6 +6,7 @@ import type { EventType } from 'shared';
 import type { CameraView } from '../devices/cameraPreview/cameraView.ts';
 import {
   isCamera,
+  isRecordingSource,
   type DeviceDirectory,
   type RecordingSource,
 } from '../devices/types.ts';
@@ -22,6 +23,7 @@ import {
   takeCameraSnapshot,
   type SnapshotSchedule,
 } from './SnapshotCapture.ts';
+import { isRecord } from 'shared';
 
 /** How long a finished capture's frames wait for the event that claims them. */
 export const PENDING_TTL_MS = 5 * 60 * 1000;
@@ -36,9 +38,9 @@ interface TrackedCapture {
 }
 
 function getEventEndTime(event: DeviceEvent): Date {
-  const data = event.data as { duration?: number };
+  const { data } = event;
   const durationSeconds =
-    typeof data?.duration === 'number' ? data.duration : 120;
+    isRecord(data) && typeof data.duration === 'number' ? data.duration : 120;
   return new Date(event.timestamp.getTime() + durationSeconds * 1000);
 }
 
@@ -78,33 +80,18 @@ export class EventMediaCoordinator {
   }
 
   async initialize(): Promise<void> {
-    this.eventBus.subscribe(
-      'device.activity.start',
-      this.onActivityStartBound as (e: unknown) => void,
-    );
-    this.eventBus.subscribe(
-      'device.activity.end',
-      this.onActivityEndBound as (e: unknown) => void,
-    );
-    this.eventBus.subscribe(
-      'device.event',
-      this.onDeviceEventBound as (e: unknown) => void,
-    );
+    this.eventBus.subscribe('device.activity.start', this.onActivityStartBound);
+    this.eventBus.subscribe('device.activity.end', this.onActivityEndBound);
+    this.eventBus.subscribe('device.event', this.onDeviceEventBound);
   }
 
   async shutdown(): Promise<void> {
-    this.eventBus.removeListener(
+    this.eventBus.unsubscribe(
       'device.activity.start',
-      this.onActivityStartBound as (e: unknown) => void,
+      this.onActivityStartBound,
     );
-    this.eventBus.removeListener(
-      'device.activity.end',
-      this.onActivityEndBound as (e: unknown) => void,
-    );
-    this.eventBus.removeListener(
-      'device.event',
-      this.onDeviceEventBound as (e: unknown) => void,
-    );
+    this.eventBus.unsubscribe('device.activity.end', this.onActivityEndBound);
+    this.eventBus.unsubscribe('device.event', this.onDeviceEventBound);
     for (const id of this.recordingTimeouts) {
       clearTimeout(id);
     }
@@ -318,9 +305,9 @@ export class EventMediaCoordinator {
     const cameraController = await this.directory.instantiateController(
       link.cameraId,
     );
-    if (!cameraController || !('fetchRecording' in cameraController)) return;
+    if (!cameraController || !isRecordingSource(cameraController)) return;
 
-    const recordingSource = cameraController as RecordingSource;
+    const recordingSource = cameraController;
     const fetchDelay = (link.config?.fetchDelay ?? 0) * 1000;
     const startTime = timestamp;
     const endTime = getEventEndTime(event);
@@ -333,7 +320,7 @@ export class EventMediaCoordinator {
         eventId,
         startTime,
         endTime,
-        event.type as EventType,
+        event.type,
         transforms,
       ).catch((err) => {
         console.error('[EventMediaCoordinator] Recording fetch failed:', err);

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import type { EventType } from 'shared';
 
 export interface ActivityStartEvent {
   deviceId: number;
@@ -13,7 +14,7 @@ export interface ActivityEndEvent {
 export interface DeviceEvent {
   deviceId: number;
   eventId: number;
-  type: string;
+  type: EventType;
   data: unknown;
   timestamp: Date;
 }

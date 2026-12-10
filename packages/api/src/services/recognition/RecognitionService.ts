@@ -63,16 +63,13 @@ export class RecognitionService {
   }
 
   async initialize(): Promise<void> {
-    this.eventBus.subscribe(
-      'device.event.media_ready',
-      this.onMediaReadyBound as (e: unknown) => void,
-    );
+    this.eventBus.subscribe('device.event.media_ready', this.onMediaReadyBound);
   }
 
   async shutdown(): Promise<void> {
-    this.eventBus.removeListener(
+    this.eventBus.unsubscribe(
       'device.event.media_ready',
-      this.onMediaReadyBound as (e: unknown) => void,
+      this.onMediaReadyBound,
     );
   }
 
