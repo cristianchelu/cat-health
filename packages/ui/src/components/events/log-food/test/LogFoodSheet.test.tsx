@@ -193,10 +193,12 @@ async function renderSheet({
   return { ...view, foods };
 }
 
-function rowNamed(pattern: RegExp) {
-  return screen
+function rowNamed(pattern: RegExp): HTMLElement {
+  const row = screen
     .getAllByRole('button')
     .find((button) => pattern.test(button.textContent ?? ''));
+  assert.ok(row, `no row matches ${pattern}`);
+  return row;
 }
 
 describe('LogFoodSheet ladder', () => {
@@ -210,18 +212,18 @@ describe('LogFoodSheet ladder', () => {
     assert.ok(wet);
     // 5 wet + 1 drink, which counts as wet.
     assert.match(wet.textContent ?? '', /6/);
-    assert.match(rowNamed(/Dry food/)?.textContent ?? '', /2/);
+    assert.match(rowNamed(/Dry food/).textContent ?? '', /2/);
   });
 
   it('walks type to brand to food, and back up the same way', async () => {
     await renderSheet();
 
-    await userEvent.click(rowNamed(/Wet food/)!);
+    await userEvent.click(rowNamed(/Wet food/));
     assert.ok(rowNamed(/Royal Canin/));
     assert.ok(rowNamed(/Purina/));
     assert.match(screen.getByText(/Jazz ·/).textContent ?? '', /6 foods/);
 
-    await userEvent.click(rowNamed(/Royal Canin/)!);
+    await userEvent.click(rowNamed(/Royal Canin/));
     assert.ok(rowNamed(/Tuna in Gravy/));
     assert.ok(rowNamed(/Ageing 12\+/));
 
@@ -237,7 +239,7 @@ describe('LogFoodSheet ladder', () => {
 
     // Treats: one brand, so no brand rung — but the food is still shown and
     // still has to be chosen, which is also how you see it is not your tin.
-    await userEvent.click(rowNamed(/Treats/)!);
+    await userEvent.click(rowNamed(/Treats/));
     assert.equal(screen.queryByRole('slider'), null);
     const food = rowNamed(/Dreamies Chicken/);
     assert.ok(food);
@@ -271,7 +273,7 @@ describe('LogFoodSheet ladder', () => {
     assert.ok(rowNamed(/Tuna in Gravy/));
     assert.ok(rowNamed(/Sterilised 37/));
 
-    await userEvent.click(rowNamed(/Tuna in Gravy/)!);
+    await userEvent.click(rowNamed(/Tuna in Gravy/));
     assert.ok(screen.getByRole('slider'));
   });
 
@@ -301,8 +303,8 @@ describe('LogFoodSheet ladder', () => {
   it('falls back to the serving size for a food never logged before', async () => {
     await renderSheet();
 
-    await userEvent.click(rowNamed(/Treats/)!);
-    await userEvent.click(rowNamed(/Dreamies Chicken/)!);
+    await userEvent.click(rowNamed(/Treats/));
+    await userEvent.click(rowNamed(/Dreamies Chicken/));
     assert.equal(
       screen.getByRole('slider').getAttribute('aria-valuenow'),
       '85',
@@ -312,11 +314,12 @@ describe('LogFoodSheet ladder', () => {
   it('logs the chosen food and amount, then gets out of the way', async () => {
     let closed = 0;
     const { foods } = await renderSheet({ onClose: () => (closed += 1) });
-    const treat = foods.find((f) => f.food_type === 'treat')!;
+    const treat = foods.find((f) => f.food_type === 'treat');
+    assert.ok(treat);
     const posted = captureRequest();
 
-    await userEvent.click(rowNamed(/Treats/)!);
-    await userEvent.click(rowNamed(/Dreamies Chicken/)!);
+    await userEvent.click(rowNamed(/Treats/));
+    await userEvent.click(rowNamed(/Dreamies Chicken/));
     const slider = screen.getByRole('slider');
     slider.focus();
     await userEvent.keyboard('{ArrowLeft>5/}');
@@ -340,14 +343,15 @@ describe('LogFoodSheet ladder', () => {
     assert.equal(closed, 1);
   });
 
-  it('offers the scan action only where the browser can scan', async () => {
+  it('offers no scan action where the browser cannot scan', async () => {
     await renderSheet();
     assert.equal(
       screen.queryByRole('button', { name: 'Scan a barcode' }),
       null,
     );
+  });
 
-    cleanup();
+  it('offers the scan action where the browser can scan', async () => {
     await renderSheet({ scanSupported: true });
     assert.ok(screen.getByRole('button', { name: 'Scan a barcode' }));
   });
@@ -356,7 +360,7 @@ describe('LogFoodSheet ladder', () => {
     await renderSheet({ scanSupported: true });
 
     // Once a type is chosen, scanning would answer a question already answered.
-    await userEvent.click(rowNamed(/Wet food/)!);
+    await userEvent.click(rowNamed(/Wet food/));
     assert.equal(
       screen.queryByRole('button', { name: 'Scan a barcode' }),
       null,

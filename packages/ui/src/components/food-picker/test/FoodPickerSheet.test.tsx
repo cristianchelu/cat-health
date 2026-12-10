@@ -49,10 +49,12 @@ const FOODS = [
 
 const DRY_RC = FOODS[0];
 
-function rowNamed(pattern: RegExp) {
-  return screen
+function rowNamed(pattern: RegExp): HTMLElement {
+  const row = screen
     .getAllByRole('button')
     .find((button) => pattern.test(button.textContent ?? ''));
+  assert.ok(row, `no row matches ${pattern}`);
+  return row;
 }
 
 interface Options {
@@ -87,7 +89,6 @@ describe('FoodPickerSheet', () => {
     assert.ok(rowNamed(/Wet food/));
     assert.ok(rowNamed(/Dry food/));
     assert.ok(rowNamed(/Treats/));
-    // The ladder lost search in turn 8; this surface does not bring it back.
     assert.equal(screen.queryByRole('searchbox'), null);
   });
 
@@ -105,9 +106,9 @@ describe('FoodPickerSheet', () => {
     const picked: (number | null)[] = [];
     await renderSheet({ onPick: (id) => picked.push(id) });
 
-    await userEvent.click(rowNamed(/Dry food/)!);
-    await userEvent.click(rowNamed(/Royal Canin/)!);
-    await userEvent.click(rowNamed(/Sterilised 37/)!);
+    await userEvent.click(rowNamed(/Dry food/));
+    await userEvent.click(rowNamed(/Royal Canin/));
+    await userEvent.click(rowNamed(/Sterilised 37/));
 
     assert.deepEqual(picked, [DRY_RC.id]);
   });
@@ -117,10 +118,10 @@ describe('FoodPickerSheet', () => {
     await renderSheet({ onPick: (id) => picked.push(id) });
 
     // Treats: one brand, one food — the brand rung goes, the food stays.
-    await userEvent.click(rowNamed(/Treats/)!);
+    await userEvent.click(rowNamed(/Treats/));
     assert.deepEqual(picked, [], 'the sheet does not pick for you');
 
-    await userEvent.click(rowNamed(/Dreamies/)!);
+    await userEvent.click(rowNamed(/Dreamies/));
     assert.deepEqual(picked, [FOODS[8].id]);
   });
 
