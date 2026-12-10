@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 
 import { insertProviderAccount } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
@@ -81,14 +81,23 @@ describe('MqttAccountManager commands', () => {
     return manager;
   };
 
-  /** A message sent after the command, so hearing it shows the command was handled. */
+  const isMarker = (entry: Written) =>
+    entry.kind === 'action' && entry.key === 'marker';
+
+  /**
+   * A message sent after the command, so hearing it shows the command was
+   * handled. Waits for the marker itself, not for any write, and removes it
+   * so only the command's own writes remain in `written`.
+   */
   const settle = async (prefix: string) => {
-    const before = written.length;
     broker.publish(`${prefix}/hub/devices/99/actions/marker/run`, '');
-    await waitFor(() => written.length > before);
-    const marker = written.pop();
-    assert.equal(marker?.kind === 'action' && marker.key, 'marker');
+    await waitFor(() => written.some(isMarker));
+    written.splice(written.findIndex(isMarker), 1);
   };
+
+  beforeEach(() => {
+    written.length = 0;
+  });
 
   before(async () => {
     ctx = await createTestDb();
