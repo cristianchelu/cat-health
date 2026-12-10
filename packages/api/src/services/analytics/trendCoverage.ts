@@ -59,8 +59,7 @@ export function bucketsToUntrackedIntervals(
 
   const sorted = [...buckets].sort();
   const intervals: UntrackedInterval[] = [];
-  let currentStart: Date | null = null;
-  let currentEnd: Date | null = null;
+  let current: { start: Date; end: Date } | null = null;
 
   const bucketStart = (key: string): Date =>
     resolution === 'day'
@@ -74,28 +73,23 @@ export function bucketsToUntrackedIntervals(
     const start = bucketStart(key);
     const end = bucketEnd(start);
 
-    if (currentStart == null) {
-      currentStart = start;
-      currentEnd = end;
+    if (current && start.getTime() === current.end.getTime()) {
+      current.end = end;
       continue;
     }
-
-    if (start.getTime() === currentEnd!.getTime()) {
-      currentEnd = end;
-    } else {
+    if (current) {
       intervals.push({
-        start: currentStart.toISOString(),
-        end: currentEnd!.toISOString(),
+        start: current.start.toISOString(),
+        end: current.end.toISOString(),
       });
-      currentStart = start;
-      currentEnd = end;
     }
+    current = { start, end };
   }
 
-  if (currentStart != null && currentEnd != null) {
+  if (current) {
     intervals.push({
-      start: currentStart.toISOString(),
-      end: currentEnd.toISOString(),
+      start: current.start.toISOString(),
+      end: current.end.toISOString(),
     });
   }
 

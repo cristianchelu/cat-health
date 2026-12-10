@@ -383,17 +383,16 @@ function buildVisits(days: number): PlannedVisit[] {
   const visits: PlannedVisit[] = [];
 
   for (let dayIndex = 0; dayIndex < days; dayIndex++) {
-    const acute = isAcuteUtiDay(dayIndex, days);
+    const acuteDayOffset = utiAcuteDayOffset(dayIndex, days);
 
     visits.push(...buildNormalPetDay('healthy', dayIndex));
 
-    if (!acute) {
+    if (acuteDayOffset === null) {
       visits.push(...buildNormalPetDay('uti', dayIndex));
       continue;
     }
 
     const peeSlots = pickAnchors(dayIndex, 7);
-    const acuteDayOffset = utiAcuteDayOffset(dayIndex, days)!;
     const acutePees = peeSlots.map((slot, i) => ({
       slot,
       seed: dayIndex * 100 + i,
