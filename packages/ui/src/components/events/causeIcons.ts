@@ -1,4 +1,4 @@
-import { Bot, CloudDrizzle, PawPrint, User } from 'lucide-react';
+import { Bot, CloudDrizzle, Cog, PawPrint, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { EventCauseDTO } from 'shared';
 
@@ -9,6 +9,7 @@ export const CAUSE_ICONS: Record<
 > = {
   robot_vacuum: Bot,
   human: User,
+  device: Cog,
   other_animal: PawPrint,
   environment: CloudDrizzle,
 };

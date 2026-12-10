@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { NON_PET_CAUSES } from 'shared';
-
 import {
   buildRecognitionPrompt,
+  RECOGNIZER_SYSTEM_MESSAGE,
   resolveIdentification,
+  VISIBLE_CAUSES,
   watchedPets,
 } from '../identification.ts';
 
@@ -55,11 +55,20 @@ describe('resolveIdentification', () => {
   });
 
   it('reports the specific non-pet cause the model named', () => {
-    for (const cause of NON_PET_CAUSES) {
+    for (const cause of VISIBLE_CAUSES) {
       const result = resolveIdentification(cause, PETS);
       assert.equal(result.caused_by, cause);
       assert.equal(result.pet_id, null);
     }
+  });
+
+  it('does not take device from the model', () => {
+    const result = resolveIdentification('device', PETS);
+    assert.equal(result.caused_by, 'unknown');
+  });
+
+  it('does not offer device to the model', () => {
+    assert.doesNotMatch(RECOGNIZER_SYSTEM_MESSAGE, /\bdevice\b/);
   });
 
   it('reads a cause through punctuation and casing drift', () => {

@@ -19,6 +19,13 @@ import type {
 const RESIZE_SIZE = 256;
 
 /**
+ * The non-pet causes a snapshot can show. A device acting on its own leaves
+ * nothing in frame, and offering the word would invite the model to name the
+ * bowl or fountain it can always see.
+ */
+export const VISIBLE_CAUSES = NON_PET_CAUSES.filter((c) => c !== 'device');
+
+/**
  * The instruction that decides a verdict, kept out of `prompt_template` on
  * purpose: that field is per-device user config, so putting it here is what
  * reaches devices configured before a cause existed.
@@ -36,7 +43,7 @@ export const RECOGNIZER_SYSTEM_MESSAGE =
   'You are a pet identification assistant. Respond with ONLY one word. ' +
   'Reply with the pet name from the options provided if you recognise the animal. ' +
   'If you can clearly SEE what caused this instead of a pet, reply with one of: ' +
-  `${NON_PET_CAUSES.join(', ')}. ` +
+  `${VISIBLE_CAUSES.join(', ')}. ` +
   'Otherwise reply "unknown" — including when the scene is empty, when it shows ' +
   'only furniture or equipment such as a bowl, fountain or litter tray, or when ' +
   'an animal is present but you cannot say which pet it is. Do not guess.';
@@ -118,7 +125,7 @@ export function resolveIdentification(
   candidates: Array<{ id: number; name: string }>,
 ): PetIdentificationResult {
   const normalized = normalizeVerdict(rawResponse);
-  const cause = NON_PET_CAUSES.find((c) => c === normalized);
+  const cause = VISIBLE_CAUSES.find((c) => c === normalized);
   if (cause) {
     return {
       pet_id: null,

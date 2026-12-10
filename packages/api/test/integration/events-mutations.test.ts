@@ -598,6 +598,51 @@ describe('events API mutations', () => {
     assert.equal(patch.statusCode, 400);
   });
 
+  it('round-trips a food_served event caused by a device', async () => {
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/events',
+      payload: {
+        pet_id: null,
+        caused_by: 'device',
+        device_id: null,
+        parent_event_id: null,
+        human_verified: true,
+        data: { type: 'food_served', food_type: 'dry', amount: 12 },
+      },
+    });
+    assert.equal(create.statusCode, 200);
+    assert.equal(create.json().caused_by, 'device');
+    assert.equal(create.json().pet_id, null);
+
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/events/${create.json().id}`,
+    });
+    assert.equal(read.statusCode, 200);
+    assert.equal(read.json().caused_by, 'device');
+    assert.equal(read.json().pet_id, null);
+    assert.equal(read.json().data.type, 'food_served');
+  });
+
+  it('refuses a food_served event caused by a device that names a pet', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Scheduled Cat' });
+
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/events',
+      payload: {
+        pet_id: pet.id,
+        caused_by: 'device',
+        device_id: null,
+        parent_event_id: null,
+        human_verified: true,
+        data: { type: 'food_served', food_type: 'dry', amount: 12 },
+      },
+    });
+    assert.equal(create.statusCode, 400);
+  });
+
   it('accepts pet with no pet_id — a pet, but we cannot say which', async () => {
     const event = await insertLitterboxEvent(ctx.db, { pet_id: null });
 

@@ -535,6 +535,7 @@
     "cause_pet": "A pet",
     "cause_robot_vacuum": "Robot vacuum",
     "cause_human": "A person",
+    "cause_device": "A device",
     "cause_other_animal": "Another animal",
     "cause_environment": "Environment",
     "source_microchip": "Microchip",

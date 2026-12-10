@@ -42,12 +42,18 @@ export type LitterboxDeviceVerdict = LitterboxDeviceVerdictDTO;
  * it rather than what it wasn't — the robot vacuum knocking the fountain, a
  * person refilling a bowl. Only `pet` may carry a `pet_id`; a DB CHECK enforces
  * that and nothing else, so this list can grow without a migration.
+ *
+ * `device` is an appliance acting on its own: a feeder dispensing on its
+ * schedule, an automation firing. A person acting through the machine, pressing
+ * its button or "feed now" in an app, is `human`; when nobody can say which, it
+ * stays `unknown`.
  */
 export const EventCauseSchema = Type.Union([
   Type.Literal('unknown'),
   Type.Literal('pet'),
   Type.Literal('robot_vacuum'),
   Type.Literal('human'),
+  Type.Literal('device'),
   Type.Literal('other_animal'),
   Type.Literal('environment'),
 ]);
@@ -57,6 +63,7 @@ export type EventCauseDTO = Static<typeof EventCauseSchema>;
 export const NON_PET_CAUSES = [
   'robot_vacuum',
   'human',
+  'device',
   'other_animal',
   'environment',
 ] as const satisfies readonly EventCauseDTO[];
