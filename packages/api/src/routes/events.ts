@@ -55,6 +55,7 @@ import { checkTargetWrite } from '../services/nutrition/targetWriteGuard.ts';
 import type { EventCauseDTO, GetEventListItemDTO } from 'shared';
 import { parseStoredEventData } from '../database/types/storedEventData.ts';
 import {
+  EVENT_LIST_COLUMNS,
   eventDataFromDto,
   requireSerializedEventRow,
   serializeEventListRow,
@@ -247,7 +248,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         eventType,
       } = request.query;
 
-      let query = db.selectFrom('event').selectAll();
+      let query = db.selectFrom('event').select(EVENT_LIST_COLUMNS);
       let countQuery = db
         .selectFrom('event')
         .select(db.fn.count<number>('id').as('count'));

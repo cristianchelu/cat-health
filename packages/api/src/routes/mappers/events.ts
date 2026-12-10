@@ -1,12 +1,6 @@
-import type {
-  EventAttributionSourceDTO,
-  EventCauseDTO,
-  EventDataDTO,
-  GetEventDTO,
-  GetEventListItemDTO,
-  TimestampPrecision,
-} from 'shared';
+import type { EventDataDTO, GetEventDTO, GetEventListItemDTO } from 'shared';
 
+import type { Event } from '../../database/types/EventTable.ts';
 import type { EventData } from '../../domain/events.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 
@@ -28,31 +22,38 @@ export function eventDataFromDto(data: EventDataDTO): EventData {
   return data;
 }
 
-interface EventRow {
-  id: number;
-  parent_event_id: number | null;
-  pet_id: number | null;
-  caused_by: EventCauseDTO;
-  attributed_by: EventAttributionSourceDTO | null;
-  device_id: number | null;
-  timestamp: Date;
-  timestamp_precision: TimestampPrecision | null;
-  recorded_at: Date | null;
-  data: unknown;
-  raw_data: Buffer | null;
-  human_verified: boolean;
-  note: string | null;
-  note_updated_at: Date | null;
-}
+/**
+ * The columns a list item is built from. `serializeEventListRow` takes a row of
+ * exactly these, so reading one the list does not select fails to compile.
+ */
+export const EVENT_LIST_COLUMNS = [
+  'id',
+  'parent_event_id',
+  'pet_id',
+  'caused_by',
+  'attributed_by',
+  'device_id',
+  'timestamp',
+  'timestamp_precision',
+  'recorded_at',
+  'data',
+  'human_verified',
+  'note',
+  'note_updated_at',
+] as const satisfies readonly (keyof Event)[];
+
+type EventListRow = Pick<Event, (typeof EVENT_LIST_COLUMNS)[number]>;
+
+/** A list row plus the sensor blob, which only detail and mutation responses carry. */
+type EventRow = EventListRow & Pick<Event, 'raw_data'>;
 
 /**
  * DB row → list-item wire DTO; `null` when the stored `data` blob fails the
- * storage contract. Deliberately never touches `raw_data` — list payloads
- * exclude the sensor blob (and skip the Array.from byte expansion); detail
- * views fetch GET /events/:id for it.
+ * storage contract. Lists leave out the sensor blob; detail views fetch
+ * GET /events/:id for it.
  */
 export function serializeEventListRow(
-  row: EventRow,
+  row: EventListRow,
 ): GetEventListItemDTO | null {
   const data = parseStoredEventData(row.data);
   if (!data) return null;
