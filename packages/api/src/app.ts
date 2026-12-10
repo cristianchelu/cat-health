@@ -127,18 +127,6 @@ export async function buildApp({
     reply.code(403).send(refusal);
   });
 
-  fastify.addHook('onRequest', (req, _reply, done) => {
-    const ingressPath = req.headers['x-ingress-path'];
-    if (
-      typeof ingressPath === 'string' &&
-      ingressPath !== '/' &&
-      req.url?.startsWith(ingressPath)
-    ) {
-      req.raw.url = req.url.slice(ingressPath.length) || '/';
-    }
-    done();
-  });
-
   fastify.addHook('onRequest', (req, reply, done) => {
     if (
       READ_METHODS.has(req.method) ||
