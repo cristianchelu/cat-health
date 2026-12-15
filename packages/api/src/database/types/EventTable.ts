@@ -11,7 +11,7 @@ import type {
   EventCauseDTO,
   TimestampPrecision,
 } from 'shared';
-import type { EventData } from '../../domain/events.ts';
+import type { EventData, EventProviderData } from '../../domain/events.ts';
 
 export type EventTable<TData = EventData> = {
   id: Generated<number>;
@@ -46,6 +46,18 @@ export type EventTable<TData = EventData> = {
    */
   recorded_at: ColumnType<Date | null, Date, never>;
   data: TData;
+  /**
+   * The key the event's source gives the record it came from, unique per
+   * device; null on events nothing outside this app names. Written once, by
+   * the insert, as is `provider_data`.
+   */
+  external_id: ColumnType<string | null, string | null | undefined, never>;
+  /** How the source described the event, alongside `external_id`. */
+  provider_data: ColumnType<
+    EventProviderData | null,
+    EventProviderData | null | undefined,
+    never
+  >;
   raw_data: Buffer | null;
   human_verified: boolean;
   /**

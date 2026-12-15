@@ -3,28 +3,37 @@ import type { NewEvent } from '../../../../database/types/EventTable.ts';
 import type {
   FoodIntakeEventData,
   FoodServedEventData,
+  ProviderDataFor,
 } from '../../../../domain/events.ts';
 import type {
   NormalizedFeedingDatapoint,
   NormalizedServedDatapoint,
 } from './types.ts';
 import {
-  buildFeedingExternalKey,
+  buildFeedingExternalId,
   foodTypeFromId,
   inferFoodTypeFromDeviceControl,
   resolveLocalPetId,
 } from './extractFeedingEvents.ts';
 import { shouldIncludeBowlIndexOnProviderData } from './foodCompartments.ts';
 
+/** A timeline record as the event it becomes, with the identity it is stored under. */
+export type SurePetTimelineEvent<
+  TData extends FoodIntakeEventData | FoodServedEventData,
+> = NewEvent<TData> & {
+  external_id: string;
+  provider_data: ProviderDataFor<TData>;
+};
+
 export function mapFeedingDatapointToEvent(options: {
   datapoint: NormalizedFeedingDatapoint;
   localDeviceId: number;
   accountConfig: SurePetAccountConfig;
   deviceControl?: unknown;
-}): NewEvent<FoodIntakeEventData> {
+}): SurePetTimelineEvent<FoodIntakeEventData> {
   const { datapoint, localDeviceId, accountConfig, deviceControl } = options;
 
-  const external_key = buildFeedingExternalKey({
+  const external_id = buildFeedingExternalId({
     device_id: datapoint.device_id,
     tag_id: datapoint.tag_id,
     from: datapoint.from,
@@ -49,21 +58,21 @@ export function mapFeedingDatapointToEvent(options: {
       type: 'food_intake',
       food_type: inferFoodTypeFromDeviceControl(deviceControl),
       amount: Math.round(datapoint.amount_g),
-      provider_data: {
-        provider: 'surepet',
-        external_key,
-        tag_id: datapoint.tag_id,
-        device_id: datapoint.device_id,
-        pet_id: datapoint.pet_id,
-        duration_s: datapoint.duration_s,
-        timeline_entry_id: datapoint.timeline_entry_id,
-        ...(datapoint.weight_context != null
-          ? { weight_context: datapoint.weight_context }
-          : {}),
-        ...(includeBowlIndex && datapoint.bowl_index != null
-          ? { bowl_index: datapoint.bowl_index }
-          : {}),
-      },
+    },
+    external_id,
+    provider_data: {
+      provider: 'surepet',
+      tag_id: datapoint.tag_id,
+      device_id: datapoint.device_id,
+      pet_id: datapoint.pet_id,
+      duration_s: datapoint.duration_s,
+      timeline_entry_id: datapoint.timeline_entry_id,
+      ...(datapoint.weight_context != null
+        ? { weight_context: datapoint.weight_context }
+        : {}),
+      ...(includeBowlIndex && datapoint.bowl_index != null
+        ? { bowl_index: datapoint.bowl_index }
+        : {}),
     },
     raw_data: null,
     human_verified: true,
@@ -85,10 +94,10 @@ export function mapServedDatapointToEvent(options: {
   datapoint: NormalizedServedDatapoint;
   localDeviceId: number;
   deviceControl?: unknown;
-}): NewEvent<FoodServedEventData> {
+}): SurePetTimelineEvent<FoodServedEventData> {
   const { datapoint, localDeviceId, deviceControl } = options;
 
-  const external_key = buildFeedingExternalKey({
+  const external_id = buildFeedingExternalId({
     device_id: datapoint.device_id,
     from: datapoint.from,
     amount_g: datapoint.amount_g,
@@ -116,13 +125,13 @@ export function mapServedDatapointToEvent(options: {
             level_after: Math.round(datapoint.level_after_g),
           }
         : {}),
-      provider_data: {
-        provider: 'surepet',
-        external_key,
-        device_id: datapoint.device_id,
-        timeline_entry_id: datapoint.timeline_entry_id,
-        ...(includeBowlIndex ? { bowl_index: datapoint.bowl_index } : {}),
-      },
+    },
+    external_id,
+    provider_data: {
+      provider: 'surepet',
+      device_id: datapoint.device_id,
+      timeline_entry_id: datapoint.timeline_entry_id,
+      ...(includeBowlIndex ? { bowl_index: datapoint.bowl_index } : {}),
     },
     raw_data: null,
     human_verified: false,

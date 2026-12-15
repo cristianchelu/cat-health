@@ -234,7 +234,7 @@ export function expandTimelineWeightRecordToServed(
   return served;
 }
 
-export function buildFeedingExternalKey(input: {
+export function buildFeedingExternalId(input: {
   device_id?: number;
   tag_id?: number;
   from: Date;

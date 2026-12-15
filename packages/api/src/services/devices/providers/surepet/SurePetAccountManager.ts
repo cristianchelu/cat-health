@@ -12,7 +12,7 @@ import {
   type SurePetAccountConfig,
   type SurePetRuntimeState,
 } from 'shared';
-import { parseStoredEventData } from '../../../../database/types/storedEventData.ts';
+import { parseStoredEventProviderData } from '../../../../database/types/storedEventData.ts';
 import type {
   AccountManager,
   DeviceController,
@@ -27,7 +27,10 @@ import {
   foodCatalogTypeToIntakeType,
   resolveFoodIdForCompartment,
 } from '../../../food/enrichFoodIntake.ts';
-import { recordDeviceEvent } from '../../../events/recordDeviceEvent.ts';
+import {
+  findDeviceEventByExternalId,
+  recordExternalDeviceEvent,
+} from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
 import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
@@ -856,19 +859,6 @@ export class SurePetAccountManager implements AccountManager {
         deviceControl: controller?.getDeviceControl(),
       });
 
-      const providerData = event.data.provider_data;
-      const externalKey =
-        providerData?.provider === 'surepet'
-          ? providerData.external_key
-          : undefined;
-      if (!externalKey) continue;
-
-      const existing = await this.findEventByExternalKey(
-        localDevice.id,
-        externalKey,
-      );
-      if (existing) continue;
-
       const compartmentId = resolveSurePetFoodCompartmentId(
         controller?.getDeviceControl(),
         datapoint.bowl_index,
@@ -878,10 +868,12 @@ export class SurePetAccountManager implements AccountManager {
         compartmentId,
       );
 
-      await recordDeviceEvent(this.deps, {
+      await recordExternalDeviceEvent(this.deps, {
         deviceId: localDevice.id,
         timestamp: event.timestamp,
         data: foodId != null ? { ...event.data, food_id: foodId } : event.data,
+        external_id: event.external_id,
+        provider_data: event.provider_data,
         // A SureFeed has no motor. Every gram that appears in its bowl was put
         // there by a person, and the feeder says so itself with `USER_CLOSED`.
         //
@@ -893,27 +885,6 @@ export class SurePetAccountManager implements AccountManager {
         human_verified: event.human_verified,
       });
     }
-  }
-
-  private async findEventByExternalKey(
-    deviceId: number,
-    externalKey: string,
-  ): Promise<{ id: number; pet_id: number | null } | undefined> {
-    return await this.deps.db
-      .selectFrom('event')
-      .select(['id', 'pet_id'])
-      .where('device_id', '=', deviceId)
-      .where(
-        sql<string>`json_extract(data, '$.provider_data.external_key')`,
-        '=',
-        externalKey,
-      )
-      .where(
-        sql<string>`json_extract(data, '$.provider_data.provider')`,
-        '=',
-        'surepet',
-      )
-      .executeTakeFirst();
   }
 
   private parseDeviceConfig(config: unknown): Record<string, unknown> {
@@ -989,25 +960,6 @@ export class SurePetAccountManager implements AccountManager {
       }
     }
 
-    const providerData = event.data.provider_data;
-    const externalKey =
-      providerData?.provider === 'surepet'
-        ? providerData.external_key
-        : undefined;
-    if (!externalKey) return;
-
-    const existing = await this.findEventByExternalKey(
-      localDevice.id,
-      externalKey,
-    );
-
-    if (existing) {
-      if (existing.pet_id == null && event.pet_id != null) {
-        await this.assignPetIdToFeedingEvent(existing.id, event.pet_id);
-      }
-      return;
-    }
-
     // The feeder's own `context` decides this: only a recognised pet keeps the
     // chip read. An intruder is another animal, and a reading the hardware
     // distrusts stays unresolved for a human to settle.
@@ -1019,16 +971,26 @@ export class SurePetAccountManager implements AccountManager {
       cause === 'pet' ? 'microchip' : null,
     );
 
-    const resultId = await recordDeviceEvent(this.deps, {
+    const resultId = await recordExternalDeviceEvent(this.deps, {
       deviceId: localDevice.id,
       timestamp: event.timestamp,
       data: event.data,
+      external_id: event.external_id,
+      provider_data: event.provider_data,
       pet_id: attribution.pet_id,
       caused_by: attribution.caused_by,
       attributed_by: attribution.attributed_by ?? undefined,
       raw_data: event.raw_data,
       human_verified: event.human_verified,
     });
+    if (resultId == null) {
+      await this.nameStoredMeal(
+        localDevice.id,
+        event.external_id,
+        event.pet_id,
+      );
+      return;
+    }
 
     const moistureMl = event.data.nutrients?.moisture_ml;
     if (moistureMl != null) {
@@ -1046,6 +1008,22 @@ export class SurePetAccountManager implements AccountManager {
         )
         .execute();
     }
+  }
+
+  /** A meal already stored under `externalId` takes the pet a later pass resolved. */
+  private async nameStoredMeal(
+    deviceId: number,
+    externalId: string,
+    petId: number | null | undefined,
+  ): Promise<void> {
+    if (petId == null) return;
+    const stored = await findDeviceEventByExternalId(
+      this.deps.db,
+      deviceId,
+      externalId,
+    );
+    if (stored == null || stored.pet_id != null) return;
+    await this.assignPetIdToFeedingEvent(stored.id, petId);
   }
 
   /**
@@ -1086,23 +1064,24 @@ export class SurePetAccountManager implements AccountManager {
 
     const events = await this.deps.db
       .selectFrom('event')
-      .select(['id', 'data'])
+      .select(['id', 'provider_data'])
       .where('pet_id', 'is', null)
       .where('caused_by', 'in', ['pet', 'unknown'])
       .where('type', '=', 'food_intake')
-      .where(
-        sql<string>`json_extract(data, '$.provider_data.provider')`,
-        '=',
-        'surepet',
+      .where('device_id', 'in', (eb) =>
+        eb
+          .selectFrom('device')
+          .select('id')
+          .where('provider_account_id', '=', this.accountId),
       )
+      .where('provider_data', 'is not', null)
       .execute();
 
     for (const row of events) {
-      const data = parseStoredEventData(
-        typeof row.data === 'string' ? JSON.parse(row.data) : row.data,
+      const providerData = parseStoredEventProviderData(
+        'food_intake',
+        row.provider_data,
       );
-      if (data?.type !== 'food_intake') continue;
-      const providerData = data.provider_data;
       if (providerData?.provider !== 'surepet') continue;
       // An intruder or a reading the feeder distrusts may still carry a tag;
       // it is not a chip read, so it never becomes one here. Rows without a

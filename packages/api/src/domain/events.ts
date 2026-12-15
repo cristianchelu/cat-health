@@ -7,6 +7,8 @@ import type {
   StoredDeviceEnablementSchema,
   StoredDeviceStatusCauseSchema,
   StoredEventDataSchema,
+  StoredEventProviderDataSchemas,
+  ProviderDescribedEventType,
   StoredFoodIntakeSchema,
   StoredFoodIntakeTargetSchema,
   StoredFoodServedSchema,
@@ -120,3 +122,18 @@ export type IntakeTargetEventData =
 export type WeightTargetEventData = Static<typeof StoredWeightTargetSchema>;
 
 export type EventData = Static<typeof StoredEventDataSchema>;
+
+/**
+ * How a device event's source described it, for events of `type` `T`; the
+ * `provider_data` column. Unparameterised, any event's.
+ */
+export type EventProviderData<
+  T extends ProviderDescribedEventType = ProviderDescribedEventType,
+> = Static<(typeof StoredEventProviderDataSchemas)[T]>;
+
+/** The `provider_data` an event carrying `D` may have. */
+export type ProviderDataFor<D extends EventData> = D extends {
+  type: infer T extends ProviderDescribedEventType;
+}
+  ? EventProviderData<T>
+  : never;

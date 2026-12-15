@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseFeederFoodCompartments, SurePetBowlType } from 'shared';
 import {
-  buildFeedingExternalKey,
+  buildFeedingExternalId,
   expandTimelineWeightRecordToDatapoints,
   resolveLocalPetId,
 } from '../extractFeedingEvents.ts';
@@ -108,7 +108,7 @@ describe('resolveLocalPetId', () => {
   });
 });
 
-describe('buildFeedingExternalKey', () => {
+describe('buildFeedingExternalId', () => {
   it('differs when bowl_index differs', () => {
     const base = {
       device_id: 1,
@@ -117,8 +117,8 @@ describe('buildFeedingExternalKey', () => {
       amount_g: 10,
       source_id: 'test',
     };
-    const key0 = buildFeedingExternalKey({ ...base, bowl_index: 0 });
-    const key1 = buildFeedingExternalKey({ ...base, bowl_index: 1 });
+    const key0 = buildFeedingExternalId({ ...base, bowl_index: 0 });
+    const key1 = buildFeedingExternalId({ ...base, bowl_index: 1 });
     assert.notEqual(key0, key1);
   });
 });

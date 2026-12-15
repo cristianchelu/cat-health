@@ -4,7 +4,10 @@ import { afterEach, describe, it } from 'node:test';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { DevicePresence } from '../../src/services/devices/DevicePresence.ts';
 import { MediaManager } from '../../src/services/media/MediaManager.ts';
-import { recordDeviceEvent } from '../../src/services/events/recordDeviceEvent.ts';
+import {
+  recordDeviceEvent,
+  recordExternalDeviceEvent,
+} from '../../src/services/events/recordDeviceEvent.ts';
 import { SurePetAccountManager } from '../../src/services/devices/providers/surepet/SurePetAccountManager.ts';
 import { WeightContext } from '../../src/services/devices/providers/surepet/constants.ts';
 import type {
@@ -53,6 +56,7 @@ interface ManagerInternals {
   ingestFeedingDatapoints(d: NormalizedFeedingDatapoint[]): Promise<unknown>;
   ingestServedDatapoints(d: NormalizedServedDatapoint[]): Promise<void>;
   backfillSurePetFeedingEventPetIds(): Promise<void>;
+  reloadPetLinksFromDb(): Promise<void>;
 }
 
 function meal(
@@ -71,6 +75,17 @@ function meal(
     ...overrides,
   };
 }
+
+const SERVING: NormalizedServedDatapoint = {
+  from: new Date('2026-09-20T07:00:00Z'),
+  amount_g: 63,
+  device_id: CLOUD_DEVICE_ID,
+  bowl_index: 0,
+  level_before_g: 0,
+  level_after_g: 63,
+  timeline_entry_id: 999,
+  source_id: 'timeline-served:999:1',
+};
 
 /**
  * The event table's CHECK allows a `pet_id` only beside `caused_by = 'pet'`.
@@ -217,22 +232,66 @@ describe('SurePet attribution', () => {
   it('records a serving as a person’s doing', async () => {
     const { internals, rows } = await setup({ linked: true });
 
-    await internals.ingestServedDatapoints([
-      {
-        from: new Date('2026-09-20T07:00:00Z'),
-        amount_g: 63,
-        device_id: CLOUD_DEVICE_ID,
-        bowl_index: 0,
-        level_before_g: 0,
-        level_after_g: 63,
-        timeline_entry_id: 999,
-        source_id: 'timeline-served:999:1',
-      },
-    ]);
+    await internals.ingestServedDatapoints([SERVING]);
 
     const [row] = await rows();
     assert.equal(row?.caused_by, 'human');
     assert.equal(row?.pet_id, null);
     assert.equal(row?.attributed_by, null);
+  });
+
+  it('names the pet when a stored meal is seen again once its tag is linked', async () => {
+    const { pet, internals, linkTag, rows } = await setup({ linked: false });
+    await internals.ingestFeedingDatapoints([meal()]);
+
+    await linkTag();
+    await internals.reloadPetLinksFromDb();
+    await internals.ingestFeedingDatapoints([meal()]);
+
+    const [row, ...rest] = await rows();
+    assert.equal(rest.length, 0);
+    assert.equal(row?.pet_id, pet.id);
+    assert.equal(row?.attributed_by, 'microchip');
+  });
+
+  it('stores a serving seen twice once', async () => {
+    const { internals, rows } = await setup({ linked: true });
+
+    await internals.ingestServedDatapoints([SERVING]);
+    await internals.ingestServedDatapoints([SERVING]);
+
+    assert.equal((await rows()).length, 1);
+  });
+
+  it('leaves another account’s meals to that account', async () => {
+    const { ctx, internals } = await setup({ linked: true });
+    const other = await insertProviderAccount(ctx.db, { provider: 'surepet' });
+    const otherFeeder = await insertDevice(ctx.db, {
+      provider_account_id: other.id,
+      external_id: '50003',
+      type: 'feeder',
+    });
+    await recordExternalDeviceEvent(
+      { db: ctx.db, eventBus: new EventBus() },
+      {
+        deviceId: otherFeeder.id,
+        data: { type: 'food_intake', food_type: 'dry', amount: 5 },
+        external_id: 'other-account-meal',
+        provider_data: {
+          provider: 'surepet',
+          tag_id: TAG_ID,
+          weight_context: WeightContext.PET_CLOSED,
+        },
+      },
+    );
+
+    await internals.backfillSurePetFeedingEventPetIds();
+
+    const row = await ctx.db
+      .selectFrom('event')
+      .select('pet_id')
+      .where('device_id', '=', otherFeeder.id)
+      .executeTakeFirstOrThrow();
+    assert.equal(row.pet_id, null);
   });
 });

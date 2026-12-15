@@ -1,4 +1,8 @@
-import { type Static, Type } from '@fastify/type-provider-typebox';
+import {
+  type Static,
+  type TSchema,
+  Type,
+} from '@fastify/type-provider-typebox';
 import {
   ENERGY_MODEL_IDS,
   FOOD_PRESETS,
@@ -9,8 +13,9 @@ import {
 } from 'shared';
 
 /**
- * Persistence-owned contract for the event `data` JSON column, and the owner
- * of the domain payload types in `domain/events.ts`, which are its `Static`.
+ * Persistence-owned contract for the event `data` and `provider_data` JSON
+ * columns, and the owner of the domain types in `domain/events.ts`, which are
+ * their `Static`.
  *
  * Deliberately declared here rather than reusing the wire schemas in `shared`:
  * stored rows are a historical archive that only changes via migration, while
@@ -18,9 +23,9 @@ import {
  * between the two.
  */
 
-const StoredSurePetProviderDataSchema = Type.Object({
+/** SurePet's description of a meal its feeder weighed. */
+const StoredSurePetMealProviderDataSchema = Type.Object({
   provider: Type.Literal('surepet'),
-  external_key: Type.String(),
   tag_id: Type.Optional(Type.Number()),
   /** SurePet cloud device id */
   device_id: Type.Optional(Type.Number()),
@@ -30,12 +35,38 @@ const StoredSurePetProviderDataSchema = Type.Object({
   timeline_entry_id: Type.Optional(Type.Number()),
   /** SurePet hardware bowl index (0 | 1); not a compartment id. */
   bowl_index: Type.Optional(Type.Number()),
+  /**
+   * The weight record's `WeightContext`. Kept so a later pass can tell a chip
+   * read (`PET_CLOSED`) from an intruder or a dubious reading that happens to
+   * carry a tag id — only the first may ever be resolved to a pet.
+   */
   weight_context: Type.Optional(Type.Number()),
 });
 
-const StoredEventProviderDataSchema = Type.Union([
-  StoredSurePetProviderDataSchema,
-]);
+/** SurePet's description of food a person put in its feeder's bowl. */
+const StoredSurePetServingProviderDataSchema = Type.Object({
+  provider: Type.Literal('surepet'),
+  /** SurePet cloud device id */
+  device_id: Type.Optional(Type.Number()),
+  timeline_entry_id: Type.Optional(Type.Number()),
+  /** SurePet hardware bowl index (0 | 1); not a compartment id. */
+  bowl_index: Type.Optional(Type.Number()),
+});
+
+/**
+ * The event `provider_data` column, keyed by the event's `type`: each entry is
+ * the union, discriminated by `provider`, of how a source describes that kind
+ * of event. Its identity is the `external_id` column, so no shape carries a key.
+ */
+export const StoredEventProviderDataSchemas = {
+  food_intake: Type.Union([StoredSurePetMealProviderDataSchema]),
+  food_served: Type.Union([StoredSurePetServingProviderDataSchema]),
+} satisfies Partial<
+  Record<Static<typeof StoredEventDataSchema>['type'], TSchema>
+>;
+
+export type ProviderDescribedEventType =
+  keyof typeof StoredEventProviderDataSchemas;
 
 export const StoredWeightMeasurementSchema = Type.Object({
   type: Type.Literal('weight_measurement'),
@@ -139,7 +170,6 @@ export const StoredFoodIntakeSchema = Type.Object({
   food_type: StoredFoodTypeSchema,
   amount: Type.Number(),
   food_id: Type.Optional(Type.Number()),
-  provider_data: Type.Optional(StoredEventProviderDataSchema),
   /**
    * Computed nutrient totals for the intake, keyed by nutrient. Known keys:
    * `calories`, `moisture_ml`, `protein_g`, `fat_g`, `fiber_g`, `ash_g`,
@@ -159,7 +189,6 @@ export const StoredFoodServedSchema = Type.Object({
   level_before: Type.Optional(Type.Number()),
   /** Bowl level in grams immediately after the serving, when weighed. */
   level_after: Type.Optional(Type.Number()),
-  provider_data: Type.Optional(StoredEventProviderDataSchema),
 });
 
 export const StoredLitterboxMaintenanceSchema = Type.Object({
@@ -291,4 +320,17 @@ export function parseStoredEventData(
   value: unknown,
 ): Static<typeof StoredEventDataSchema> | null {
   return parseWithSchema(StoredEventDataSchema, value) ?? null;
+}
+
+/**
+ * Corruption canary for the event `provider_data` JSON column, checked against
+ * the shapes its row's `type` allows.
+ */
+export function parseStoredEventProviderData<
+  T extends ProviderDescribedEventType,
+>(
+  type: T,
+  value: unknown,
+): Static<(typeof StoredEventProviderDataSchemas)[T]> | null {
+  return parseWithSchema(StoredEventProviderDataSchemas[type], value) ?? null;
 }
