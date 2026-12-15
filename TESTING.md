@@ -52,6 +52,7 @@ Business / persistence rules stay on **API unit + `inject()` integration** — d
 
 - [`src/test/register.ts`](packages/ui/src/test/register.ts) — jsdom globals, jsdom `Event` constructors (override Node’s), CSS import stub
 - [`src/test/render.tsx`](packages/ui/src/test/render.tsx) — `renderWithProviders` (minimal i18n; optional `MemoryRouter`)
+- [`src/test/domSafeAssert.ts`](packages/ui/src/test/domSafeAssert.ts) — installed by `register.ts`; a failing `node:assert/strict` comparison on a DOM node reports a short markup preview instead of exhausting memory
 - Stay on `node:test` + `assert` — no Vitest/Jest
 
 Focused UI run:
