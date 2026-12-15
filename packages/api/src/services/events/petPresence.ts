@@ -47,11 +47,7 @@ export function toPreviousState(
  * One pet's latest presence event as of `at`: a single seek on
  * `idx_event_pet_type_timestamp`.
  */
-export function latestPresenceQuery(
-  db: Kysely<Database>,
-  petId: number,
-  at?: Date,
-) {
+function latestPresenceQuery(db: Kysely<Database>, petId: number, at?: Date) {
   let query = db
     .selectFrom('event')
     .select(['pet_id', 'data', 'timestamp'])

@@ -12,7 +12,7 @@ export interface DeviceWeighIn extends WeighIn {
  * Each pet's latest weigh-in at or before `at`, in one statement: a seek per
  * pet on `idx_event_pet_type_timestamp`.
  */
-export function latestWeighInsQuery(
+function latestWeighInsQuery(
   db: Kysely<Database>,
   petIds: readonly number[],
   at: Date,

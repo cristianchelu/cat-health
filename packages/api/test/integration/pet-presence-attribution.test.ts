@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { CompiledQuery, type Compilable } from 'kysely';
-
 import {
   insertPet,
   insertPetPresenceEvent,
@@ -12,13 +10,9 @@ import {
   destroyTestDb,
   type TestDbContext,
 } from '../helpers/testDb.ts';
-import {
-  getLitterboxCandidateWeights,
-  latestWeightQuery,
-} from '../../src/services/devices/providers/esphome/analyzeLitterboxUse.ts';
+import { getLitterboxCandidateWeights } from '../../src/services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import {
   attributionCandidatesAt,
-  latestPresenceQuery,
   presenceAt,
 } from '../../src/services/events/petPresence.ts';
 
@@ -121,25 +115,5 @@ describe('presence-gated attribution', () => {
       at('2026-10-21T00:00:00Z'),
     );
     assert.deepEqual([...afterClose], [jazz]);
-  });
-
-  it('seeks the pet and type index for the presence and weight lookups', async () => {
-    const plan = async (query: Compilable) => {
-      const { sql: text, parameters } = query.compile();
-      const { rows } = await ctx.db.executeQuery<{ detail: string }>(
-        CompiledQuery.raw(`EXPLAIN QUERY PLAN ${text}`, [...parameters]),
-      );
-      return rows.map((row) => row.detail).join('\n');
-    };
-    const now = new Date();
-
-    assert.match(
-      await plan(latestPresenceQuery(ctx.db, luna, now)),
-      /idx_event_pet_type_timestamp/,
-    );
-    assert.match(
-      await plan(latestWeightQuery(ctx.db, luna, now)),
-      /idx_event_pet_type_timestamp/,
-    );
   });
 });

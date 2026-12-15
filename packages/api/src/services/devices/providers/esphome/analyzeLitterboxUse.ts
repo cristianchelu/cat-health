@@ -48,18 +48,10 @@ export function mergeAnalyzerIntoLitterboxData(
 }
 
 /**
- * Each pet's latest weight strictly before `beforeTimestamp`. One seek per pet
- * on `idx_event_pet_type_timestamp`.
- */
-/**
  * One pet's latest weight event before `before`: a single seek on
  * `idx_event_pet_type_timestamp`.
  */
-export function latestWeightQuery(
-  db: Kysely<Database>,
-  petId: number,
-  before: Date,
-) {
+function latestWeightQuery(db: Kysely<Database>, petId: number, before: Date) {
   return db
     .selectFrom('event')
     .select(['pet_id', 'data'])
@@ -71,6 +63,10 @@ export function latestWeightQuery(
     .limit(1);
 }
 
+/**
+ * Each pet's latest weight strictly before `beforeTimestamp`. One seek per pet
+ * on `idx_event_pet_type_timestamp`.
+ */
 export async function getLatestPetWeightsGrams(
   db: Kysely<Database>,
   beforeTimestamp: Date,

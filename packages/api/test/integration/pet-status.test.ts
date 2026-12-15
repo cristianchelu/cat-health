@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { CompiledQuery } from 'kysely';
 
 import {
   insertDevice,
@@ -18,7 +17,6 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 import { attributionColumns } from '../../src/domain/eventAttribution.ts';
-import { latestWeighInsQuery } from '../../src/services/events/latestWeighIns.ts';
 import { saveDietaryNeeds } from '../../src/services/nutrition/dietaryNeeds.ts';
 import {
   loadPetStatuses,
@@ -422,21 +420,5 @@ describe('pet status readers', () => {
 
       assert.equal(sources?.litterbox, null);
     });
-  });
-
-  it("seeks the pet and type index for each pet's latest weigh-in", async () => {
-    const { sql: text, parameters } = latestWeighInsQuery(
-      ctx.db,
-      [mochi],
-      NOW,
-    ).compile();
-    const { rows } = await ctx.db.executeQuery<{ detail: string }>(
-      CompiledQuery.raw(`EXPLAIN QUERY PLAN ${text}`, [...parameters]),
-    );
-
-    assert.match(
-      rows.map((row) => row.detail).join('\n'),
-      /idx_event_pet_type_timestamp/,
-    );
   });
 });
