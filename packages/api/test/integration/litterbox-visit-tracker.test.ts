@@ -454,13 +454,63 @@ describe('LitterboxVisitTracker', () => {
     );
   });
 
-  it('leaves a short, eventless record alone', async () => {
+  it('records a lifted box as maintenance with its samples', async () => {
+    const { bytes, frame } = frameFor(
+      weights.map(() => -9300),
+      {
+        visit: null,
+        box: {
+          kind: 'lifted',
+          level: 4600,
+          added: 0,
+          box: 0,
+          zero_valid: false,
+          zero: 0,
+          absent: true,
+          scooped: false,
+        },
+      },
+    );
+    assert.equal(
+      await tracker.ingestFrame(frame, bytes),
+      'recorded_maintenance',
+    );
+
+    const [event] = await deviceEvents();
+    assert.deepEqual(event.data, {
+      type: 'litterbox_maintenance',
+      maintenance_type: 'lifted',
+    });
+    assert.equal(
+      decodeLitterboxRawData(event.raw_data)?.weights.length,
+      weights.length,
+    );
+  });
+
+  it('keeps a record too short to be a visit, unscored and unattributed', async () => {
     const { bytes, frame } = frameFor(weights.slice(0, 40), {
       visit: null,
       long_enough: false,
     });
-    assert.equal(await tracker.ingestFrame(frame, bytes), 'nothing_to_record');
-    assert.equal((await deviceEvents()).length, 0);
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_activity');
+
+    const [event] = await deviceEvents();
+    assert.equal(event.pet_id, null);
+    assert.equal(
+      event.data.type === 'litterbox_use' && event.data.elimination_type,
+      'no_elimination',
+    );
+    assert.equal(decodeLitterboxRawData(event.raw_data)?.weights.length, 40);
+  });
+
+  it('ignores a short record it has already stored', async () => {
+    const { bytes, frame } = frameFor(weights.slice(0, 40), {
+      visit: null,
+      long_enough: false,
+    });
+    await tracker.ingestFrame(frame, bytes);
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'duplicate');
+    assert.equal((await deviceEvents()).length, 1);
   });
 
   it('a continued record supplies the waste of the visit it continues', async () => {
@@ -489,13 +539,37 @@ describe('LitterboxVisitTracker', () => {
       'patched_continued',
     );
 
-    const events = await deviceEvents();
-    assert.equal(events.length, 1);
-    [visit] = events;
+    [visit] = await deviceEvents();
     assert.equal(
       visit.data.type === 'litterbox_use' && visit.data.elimination_weight,
       31,
     );
+  });
+
+  it('keeps the samples of a continued record beside the visit it patches', async () => {
+    const sitting = frameFor([...weights.slice(0, 150), CAT_G, CAT_G, CAT_G]);
+    await tracker.ingestFrame(sitting.frame, sitting.bytes);
+    const leaving = frameFor([CAT_G, CAT_G, 2000, 400, 31, 31, 31], {
+      id: VISIT_ID + 130,
+      ended: VISIT_ID + 145,
+      duration: 15,
+      continued: true,
+      visit: null,
+    });
+    await tracker.ingestFrame(leaving.frame, leaving.bytes);
+
+    const events = await deviceEvents();
+    assert.equal(events.length, 2);
+    assert.equal(events[1].pet_id, null);
+    assert.deepEqual(decodeLitterboxRawData(events[1].raw_data)?.weights, [
+      CAT_G,
+      CAT_G,
+      2000,
+      400,
+      31,
+      31,
+      31,
+    ]);
   });
 
   it('cancels native scoring only for the session the record covers', async () => {

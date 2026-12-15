@@ -40,6 +40,7 @@ const MAINTENANCE_LABEL_KEY: Record<
   deep_clean: 'events.litterbox_maintenance_deep_clean',
   litter_change: 'events.litterbox_maintenance_litter_change',
   litter_addition: 'events.litterbox_maintenance_litter_addition',
+  lifted: 'events.litterbox_maintenance_lifted',
 };
 
 const DeviceConnectivityEventRow: React.FC<EventComponentProps> = (props) => {

@@ -77,16 +77,17 @@ interface NativeSession {
 export type FrameOutcome =
   | 'recorded_visit'
   | 'recorded_maintenance'
+  | 'recorded_activity'
   | 'attached_to_existing'
   | 'patched_continued'
   | 'duplicate'
-  | 'nothing_to_record'
   | 'unusable';
 
 const MAINTENANCE_KINDS: Record<string, LitterboxMaintenanceEventTypeDTO> = {
   scoop: 'scoop',
   deep_clean: 'deep_clean',
   top_up: 'litter_addition',
+  lifted: 'lifted',
 };
 
 /**
@@ -245,10 +246,6 @@ export class LitterboxVisitTracker {
       return 'unusable';
     }
 
-    if (trailer.continued) {
-      return this.patchContinuedVisit(frame, startTime, log);
-    }
-
     const existing = await this.findEventNear(startTime, trailer.id);
     const lastWeightG = frame.weights[frame.weights.length - 1];
     const rawData = async () =>
@@ -260,6 +257,14 @@ export class LitterboxVisitTracker {
           frame: frameBytes,
         }),
       );
+    const keepUnscored = () =>
+      this.recordUnscored(frame, startTime, existing, rawData, log);
+
+    if (trailer.continued) {
+      const patched = await this.patchContinuedVisit(frame, startTime, log);
+      const kept = await keepUnscored();
+      return patched ? 'patched_continued' : kept;
+    }
 
     const maintenanceType = MAINTENANCE_KINDS[trailer.box.kind];
     if (maintenanceType) {
@@ -284,10 +289,7 @@ export class LitterboxVisitTracker {
       return 'recorded_maintenance';
     }
 
-    if (!trailer.visit) {
-      log(`nothing to record (${trailer.box.kind}, visit null)`);
-      return 'nothing_to_record';
-    }
+    if (!trailer.visit) return keepUnscored();
 
     const deviceVerdict = deviceVerdictOf(frame);
     if (existing) {
@@ -333,6 +335,43 @@ export class LitterboxVisitTracker {
   }
 
   /**
+   * Keeps a record that no visit or maintenance verdict claims, unscored and
+   * unattributed, so its samples are there to relabel or re-run later. The
+   * device scores no visit under 10 s (`long_enough`), so a brush, a paw or a
+   * box being set back arrives this way, as does the tail of a long sit.
+   */
+  private async recordUnscored(
+    frame: DecodedLitterboxVisitFrame,
+    startTime: Date,
+    existing: { id: number } | undefined,
+    rawData: () => Promise<Buffer>,
+    log: (message: string) => void,
+  ): Promise<'recorded_activity' | 'duplicate'> {
+    if (existing) {
+      log(`already recorded as event ${existing.id}`);
+      return 'duplicate';
+    }
+    await recordDeviceEvent(this.deps, {
+      deviceId: this.deviceId,
+      timestamp: startTime,
+      data: {
+        type: 'litterbox_use',
+        elimination_type: 'no_elimination',
+        elimination_weight: Math.round(
+          Math.max(0, frame.weights[frame.weights.length - 1]),
+        ),
+        duration: frame.trailer.duration,
+        sample_rate_hz: deriveLitterboxSampleRateHz(frame),
+        segments: null,
+      },
+      raw_data: await rawData(),
+      human_verified: false,
+    });
+    log(`recorded unscored activity (${frame.trailer.box.kind})`);
+    return 'recorded_activity';
+  }
+
+  /**
    * The device does not move its tare while a cat sits through its timeout,
    * so the continuing record's final weight is the waste of the whole
    * visit; it replaces the placeholder on the visit it continues.
@@ -341,7 +380,7 @@ export class LitterboxVisitTracker {
     frame: DecodedLitterboxVisitFrame,
     startTime: Date,
     log: (message: string) => void,
-  ): Promise<FrameOutcome> {
+  ): Promise<boolean> {
     const previous = await this.deps.db
       .selectFrom('event')
       .select(['id', 'data'])
@@ -358,7 +397,7 @@ export class LitterboxVisitTracker {
       .executeTakeFirst();
     if (!previous || previous.data.type !== 'litterbox_use') {
       log('continues a visit that was never recorded');
-      return 'nothing_to_record';
+      return false;
     }
     const lastWeightG = frame.weights[frame.weights.length - 1];
     const eliminationWeight = Math.round(Math.max(0, lastWeightG));
@@ -374,7 +413,7 @@ export class LitterboxVisitTracker {
       .where('id', '=', previous.id)
       .execute();
     log(`waste ${eliminationWeight} g patched onto event ${previous.id}`);
-    return 'patched_continued';
+    return true;
   }
 
   /**

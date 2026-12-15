@@ -169,6 +169,8 @@ export const LitterboxMaintenanceEventTypeSchema = Type.Union([
   Type.Literal('deep_clean'),
   Type.Literal('litter_change'),
   Type.Literal('litter_addition'),
+  /** The box or the whole monitor was picked up and set back. */
+  Type.Literal('lifted'),
 ]);
 export type LitterboxMaintenanceEventTypeDTO = Static<
   typeof LitterboxMaintenanceEventTypeSchema

@@ -198,6 +198,7 @@ export const StoredLitterboxMaintenanceSchema = Type.Object({
     Type.Literal('deep_clean'),
     Type.Literal('litter_change'),
     Type.Literal('litter_addition'),
+    Type.Literal('lifted'),
   ]),
   /** In grams, for `litter_change` and `litter_addition`. */
   litter_amount: Type.Optional(Type.Number()),
