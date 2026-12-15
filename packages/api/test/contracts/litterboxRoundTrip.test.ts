@@ -6,11 +6,34 @@ import {
   LITTERBOX_RAW_DATA_VERSION_2,
 } from 'shared';
 
+import { serializeEventRow } from '../../src/routes/mappers/events.ts';
 import { decodeLitterboxRawData } from '../../../ui/src/components/events/decodeLitterboxRawData.ts';
 
-/** Mirrors `serializeEventRow` — detail/mutation responses only; list rows omit `raw_data` entirely. */
-function serializeRawData(buffer: Uint8Array): number[] {
-  return Array.from(buffer);
+/** The `raw_data` a detail response carries for a stored visit holding `blob`. */
+function wireRawData(blob: Uint8Array): number[] | null {
+  const serialized = serializeEventRow({
+    id: 1,
+    parent_event_id: null,
+    pet_id: null,
+    caused_by: 'unknown',
+    attributed_by: null,
+    device_id: 1,
+    timestamp: new Date('2026-08-19T09:15:00.000Z'),
+    timestamp_precision: null,
+    recorded_at: null,
+    data: {
+      type: 'litterbox_use',
+      elimination_type: 'urination',
+      elimination_weight: 90,
+      duration: 90,
+    },
+    raw_data: Buffer.from(blob),
+    human_verified: false,
+    note: null,
+    note_updated_at: null,
+  });
+  assert.ok(serialized);
+  return serialized.raw_data;
 }
 
 describe('litterbox raw_data wire round-trip', () => {
@@ -30,7 +53,7 @@ describe('litterbox raw_data wire round-trip', () => {
       weights: [5000, 4975, 4940, 4905],
     });
 
-    const wire = serializeRawData(encoded);
+    const wire = wireRawData(encoded);
     const decoded = decodeLitterboxRawData(wire);
 
     assert.ok(decoded);
@@ -58,7 +81,7 @@ describe('litterbox raw_data wire round-trip', () => {
       sampleOffsetsMs: [0, 137, 274, 90_411],
     });
 
-    const wire = serializeRawData(encoded);
+    const wire = wireRawData(encoded);
     const decoded = decodeLitterboxRawData(wire);
 
     assert.ok(decoded);
