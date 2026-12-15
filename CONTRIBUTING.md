@@ -45,10 +45,11 @@ npm run test:unit              # unit tests only
 npm run test:integration       # API route + DB tests
 ```
 
-To run a single file or directory, pass a path to `node --test` (from `packages/api`):
+To run a single file or directory, pass a path to the package's `test:file` script. Like every test script it runs under the memory guard described in [TESTING.md](TESTING.md#commands):
 
 ```bash
-node --experimental-strip-types --test src/services/devices/providers/esphome/test/analyzerSmoke.test.ts
+npm run test:file -w api -- src/services/devices/providers/esphome/test/analyzerSmoke.test.ts
+npm run test:file -w ui -- src/test/domSafeAssert.test.tsx
 ```
 
 The ESPHome fixture harness is skipped unless you export local fixtures (`visits.csv`, `streams/`, `bouts.csv`). Those paths are gitignored and may contain household telemetry.

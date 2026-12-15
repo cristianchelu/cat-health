@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
-    "test:unit": "node --experimental-strip-types --test 'test/**/*.test.ts'"
+    "test:unit": "node ../../scripts/test-guard.mjs node --experimental-strip-types --test 'test/**/*.test.ts'"
   },
   "exports": {
     ".": "./src/index.ts"

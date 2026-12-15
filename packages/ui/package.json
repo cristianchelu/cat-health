@@ -14,7 +14,8 @@
     "icons": "node scripts/generate-icons.js",
     "typecheck": "tsc -b --force --noEmit",
     "test": "npm run test:unit",
-    "test:unit": "tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test --test-concurrency=4 'src/**/test/*.test.ts' 'src/**/test/*.test.tsx'"
+    "test:unit": "node ../../scripts/test-guard.mjs tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test --test-concurrency=4 'src/**/test/*.test.ts' 'src/**/test/*.test.tsx'",
+    "test:file": "node ../../scripts/test-guard.mjs tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.99.0",

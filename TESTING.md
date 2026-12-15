@@ -59,7 +59,7 @@ Focused UI run:
 ```bash
 # from packages/ui
 npm run test:unit
-tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test src/hooks/form/test/
+npm run test:file -- src/hooks/form/test/
 ```
 
 ## API integration harness
@@ -165,16 +165,18 @@ npm run test:unit         # unit tests only (all workspaces)
 npm run test:integration  # API integration tests only
 ```
 
-**Focused runs** — pass a file or directory to `node --test` instead of adding npm scripts:
+Every test script runs through [`scripts/test-guard.mjs`](scripts/test-guard.mjs), which stops the run when one test process passes `TEST_GUARD_PROCESS_MB` of memory or all of them pass `TEST_GUARD_TOTAL_MB`. Set `TEST_GUARD_VERBOSE=1` to print the peaks.
+
+**Focused runs** — pass a file, directory or glob to the package's `test:file` script, so it runs under the same guard; do not call `node --test` or `tsx --test` directly:
 
 ```bash
 # from packages/api
-node --experimental-strip-types --test src/services/devices/providers/esphome/test/analyzerSmoke.test.ts
-node --experimental-strip-types --test src/services/devices/providers/esphome/test/
-node --experimental-strip-types --test 'src/services/**/surepet/**'
+npm run test:file -- src/services/devices/providers/esphome/test/analyzerSmoke.test.ts
+npm run test:file -- src/services/devices/providers/esphome/test/
+npm run test:file -- 'src/services/**/surepet/**'
 
 # from packages/ui
-tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test src/hooks/form/test/
+npm run test:file -- src/hooks/form/test/
 ```
 
 **PR gate:** `npm run lint && npm run typecheck && npm run test`
