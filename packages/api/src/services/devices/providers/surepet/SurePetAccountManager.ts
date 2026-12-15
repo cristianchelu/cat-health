@@ -27,10 +27,7 @@ import {
   foodCatalogTypeToIntakeType,
   resolveFoodIdForCompartment,
 } from '../../../food/enrichFoodIntake.ts';
-import {
-  findDeviceEventByExternalId,
-  recordExternalDeviceEvent,
-} from '../../../events/recordDeviceEvent.ts';
+import { recordExternalDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
 import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
@@ -806,7 +803,6 @@ export class SurePetAccountManager implements AccountManager {
   private async ingestFeedingDatapoints(
     datapoints: NormalizedFeedingDatapoint[],
   ): Promise<{ ingestAttempts: number; skippedUnmapped: number }> {
-    await this.reloadPetLinksFromDb();
     const localDeviceMap = await this.buildLocalDeviceMap();
     let skippedUnmapped = 0;
     let ingestAttempts = 0;
@@ -983,14 +979,8 @@ export class SurePetAccountManager implements AccountManager {
       raw_data: event.raw_data,
       human_verified: event.human_verified,
     });
-    if (resultId == null) {
-      await this.nameStoredMeal(
-        localDevice.id,
-        event.external_id,
-        event.pet_id,
-      );
-      return;
-    }
+    // Already stored: `backfillSurePetFeedingEventPetIds` names it once its chip is matched.
+    if (resultId == null) return;
 
     const moistureMl = event.data.nutrients?.moisture_ml;
     if (moistureMl != null) {
@@ -1010,24 +1000,8 @@ export class SurePetAccountManager implements AccountManager {
     }
   }
 
-  /** A meal already stored under `externalId` takes the pet a later pass resolved. */
-  private async nameStoredMeal(
-    deviceId: number,
-    externalId: string,
-    petId: number | null | undefined,
-  ): Promise<void> {
-    if (petId == null) return;
-    const stored = await findDeviceEventByExternalId(
-      this.deps.db,
-      deviceId,
-      externalId,
-    );
-    if (stored == null || stored.pet_id != null) return;
-    await this.assignPetIdToFeedingEvent(stored.id, petId);
-  }
-
   /**
-   * Names the pet on a meal stored before its tag was linked.
+   * Names the pet on a meal stored before its chip was matched to a pet.
    *
    * Writes the whole attribution, not just `pet_id`: the CHECK allows a pet id
    * only beside `caused_by = 'pet'`, and a row stored as `unknown` would
@@ -1057,6 +1031,11 @@ export class SurePetAccountManager implements AccountManager {
       .execute();
   }
 
+  /**
+   * Names stored meals whose chip has since been matched to one of our pets.
+   * It runs on every start, and pet links only change through an account edit,
+   * which restarts the account, so it is the one place a stored meal is named.
+   */
   private async backfillSurePetFeedingEventPetIds(): Promise<void> {
     await this.reloadPetLinksFromDb();
     const links = this.config.pet_links ?? [];

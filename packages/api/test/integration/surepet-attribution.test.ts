@@ -231,6 +231,20 @@ describe('SurePet attribution', () => {
     assert.equal(row.pet_id, null);
   });
 
+  it('names the pet on a meal whose chip was already matched when it arrived', async () => {
+    const { pet, runManager, rows } = await setup({
+      linked: true,
+      timeline: [mealEntry(1000, WeightContext.PET_CLOSED)],
+    });
+
+    await runManager();
+
+    const [row] = await rows();
+    assert.equal(row?.pet_id, pet.id);
+    assert.equal(row?.caused_by, 'pet');
+    assert.equal(row?.attributed_by, 'microchip');
+  });
+
   it('names the pet on the next start once its tag is linked, writing the whole decision', async () => {
     const { pet, runManager, linkTag, rows } = await setup({
       linked: false,

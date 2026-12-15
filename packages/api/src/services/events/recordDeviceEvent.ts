@@ -90,20 +90,6 @@ export async function recordExternalDeviceEvent<D extends EventData>(
   return inserted.id;
 }
 
-/** The device's event stored for a source record, by `external_id`. */
-export async function findDeviceEventByExternalId(
-  db: Kysely<Database>,
-  deviceId: number,
-  externalId: string,
-): Promise<{ id: number; pet_id: number | null } | undefined> {
-  return await db
-    .selectFrom('event')
-    .select(['id', 'pet_id'])
-    .where('device_id', '=', deviceId)
-    .where('external_id', '=', externalId)
-    .executeTakeFirst();
-}
-
 function deviceEventRow(input: RecordDeviceEventInput): DeviceEventRow {
   // An explicit cause wins; without one a `pet_id` means `pet` and its absence
   // means nobody has decided yet. `attributionColumns` drops the `pet_id` on
