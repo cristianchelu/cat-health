@@ -122,7 +122,7 @@ The bar a senior reviewer holds every change to.
 
 **Names say what a thing is.** i18n keys and identifiers carry their role. Field labels are `*_label_*` and select options are `*_option_*`; never two keys under one prefix where some are labels and some are options.
 
-**Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test about a query (its plan, its SQL) runs the **real query builder**, exported for it, not a hand-copied string that keeps passing after the code changes.
+**Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test pins what a user or API consumer would notice, **never how the code is written** — [TESTING.md → Anti-patterns](TESTING.md#anti-patterns) owns the list, query plans and storage layout included.
 
 ### CSS Architecture
 

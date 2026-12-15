@@ -6,6 +6,8 @@ Agent-facing guide for how we test Pet Assistant: what to cover, where tests liv
 
 Test **behavior at meaningful boundaries**. Prefer confidence over line coverage — **no coverage targets, no tautological “code we wrote” tests**. Write a test only when it catches a regression a user (or API consumer) would feel, or locks a non-obvious contract. Prefer fewer sharp tests over many shallow ones.
 
+The check before writing one: name the regression it catches. If the only way it can fail is someone rewriting the code while the behavior stays the same, it is not a test.
+
 Tests must be fast and run on potato hardware (Raspberry Pi class hosts) with no external cloud dependencies in CI.
 
 ## Test pyramid
@@ -124,6 +126,7 @@ after(async () => {
 - Shared form draft/discard/leave guard? → UI hook/kit unit test (jsdom)
 - Duplicated algorithm API ↔ UI? → parity contract test; consider moving to `shared`
 - Page-level “click Save”? → skip (thin glue); extend API + kit tests instead
+- Performance change (an index, a query reshaped, fewer reads)? → no test for the speed. Keep or add behavior tests for what the change touches (totals, ordering, the edge rows), and put the measurement, before → after and on what data, in the commit message
 
 ### Naming
 
@@ -145,7 +148,8 @@ after(async () => {
 - Coverage % gates or coverage-motivated suites
 - Schema golden JSON fixtures
 - Real cloud calls in CI
-- Testing implementation details (internal call order, private helpers)
+- Testing implementation details: internal call order, private helpers, query plans or index names, generated SQL, which column a value is stored in, a constraint or schema accepting the shape it declares. Each fails only when the code is rewritten, never when behavior breaks, and driving it through `inject()` or recording the SQL a route ran does not change that
+- Exporting a private builder or helper so a test can call it with arguments the test made up
 - Rationale essays in test files — a paragraph arguing why the behavior is right, or restating a rule that already lives on the code under test. The `it(...)` name is the explanation; see [AGENTS.md → Code comments](AGENTS.md#code-comments)
 - Deleting a test alongside an unrelated change. Removing coverage is its own commit with its own reason, not a side effect
 - Parallel `Insert*Options` / fixture interfaces that duplicate Kysely `New*` or shared event types
