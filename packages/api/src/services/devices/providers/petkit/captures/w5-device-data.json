@@ -1,0 +1,83 @@
+{
+  "result": {
+    "id": 70306,
+    "mac": "00:00:5E:00:53:a2",
+    "sn": "FAKEW5000006",
+    "secret": "fake-secret",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "name": "Living room fountain",
+    "hardware": 1,
+    "firmware": 1.35,
+    "timezone": 1.0,
+    "locale": "Europe/Berlin",
+    "settings": {
+      "batterySleepTime": 0,
+      "batteryWorkingTime": 0,
+      "disturbConfig": 0,
+      "disturbMultiTime": [],
+      "lampRingBrightness": 120,
+      "lampRingSwitch": 1,
+      "lightConfig": 0,
+      "lightMultiTime": [],
+      "noDisturbingSwitch": 0,
+      "smartSleepTime": 3,
+      "smartWorkingTime": 3,
+      "manualLock": 0
+    },
+    "breakdownWarning": 0,
+    "electricity": {
+      "batteryPercent": 100,
+      "batteryVoltage": 4100,
+      "supplyVoltage": 5000
+    },
+    "expectedCleanWater": 0,
+    "expectedUseElectricity": 0.0,
+    "filterExpectedDays": 19,
+    "filterPercent": 64,
+    "filterWarning": 0,
+    "isNightNoDisturbing": 0,
+    "lackWarning": 0,
+    "lowBattery": 0,
+    "mode": 1,
+    "moduleStatus": 0,
+    "recordAutomaticAddWater": 0,
+    "syncTime": "",
+    "todayCleanWater": 0,
+    "todayPumpRunTime": 21600,
+    "todayUseElectricity": 0.0,
+    "updateAt": "2026-01-01T00:00:00.000Z",
+    "userId": "70001",
+    "waterPumpRunTime": 0,
+    "status": {
+      "detectStatus": 0,
+      "electricStatus": 1,
+      "powerStatus": 1,
+      "runStatus": 1,
+      "suspendStatus": 0
+    },
+    "firmwareDetails": [
+      {
+        "module": "",
+        "version": 0
+      }
+    ],
+    "signupAt": "",
+    "shareOpen": 0,
+    "autoUpgrade": 0,
+    "modelCode": 6,
+    "btMac": "00:00:5E:00:53:62",
+    "p2pType": 0,
+    "serviceStatus": 0,
+    "petDrinkTips": [],
+    "isPetDrinkTips": 0,
+    "wtTip": 0,
+    "cwtTip": 0,
+    "tempRange": [0],
+    "tooManyPets": 0,
+    "frequencyPetTip": 0,
+    "user": {
+      "id": 0,
+      "nick": ""
+    }
+  }
+}

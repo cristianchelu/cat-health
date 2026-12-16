@@ -1,0 +1,182 @@
+{
+  "result": {
+    "autoUpgrade": 0,
+    "btMac": "",
+    "cloudProduct": {
+      "chargeType": "",
+      "name": "",
+      "serviceId": 0,
+      "subscribe": 0,
+      "workIndate": 0,
+      "workTime": 0
+    },
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "desc": "",
+    "firmware": "733",
+    "firmwareDetails": [
+      {
+        "module": "",
+        "version": 0
+      }
+    ],
+    "hardware": 1,
+    "id": 70305,
+    "locale": "Europe/Berlin",
+    "mac": "00:00:5E:00:53:a1",
+    "modelCode": 0,
+    "multiConfig": false,
+    "multiFeedItem": {
+      "feedDailyList": [
+        {
+          "count": 0,
+          "items": [
+            {
+              "amount": 0,
+              "amount1": 0,
+              "amount2": 0,
+              "deviceId": 0,
+              "deviceType": 0,
+              "id": "",
+              "name": "",
+              "time": 0
+            }
+          ],
+          "repeats": 0,
+          "suspended": 0,
+          "totalAmount": 0,
+          "totalAmount1": 0,
+          "totalAmount2": 0
+        }
+      ],
+      "isExecuted": 0,
+      "userId": ""
+    },
+    "name": "Twin bowl feeder",
+    "p2pType": 0,
+    "secret": "fake-secret",
+    "serviceStatus": 0,
+    "settings": {
+      "attireId": 0,
+      "attireSwitch": 0,
+      "autoProduct": 0,
+      "bucketName1": "",
+      "bucketName2": "",
+      "camera": 0,
+      "cameraConfig": 0,
+      "cameraMultiNew": [
+        {
+          "enable": 0,
+          "rpt": "",
+          "time": [[0]]
+        }
+      ],
+      "conservation": 0,
+      "controlSettings": 0,
+      "desiccantNotify": 0,
+      "detectConfig": 0,
+      "detectInterval": 0,
+      "eatDetection": 0,
+      "eatNotify": 0,
+      "eatSensitivity": 0,
+      "eatVideo": 0,
+      "factor": 0,
+      "feedNotify": 0,
+      "feedPicture": 0,
+      "feedSound": 0,
+      "foodNotify": 0,
+      "foodWarn": 0,
+      "foodWarnRange": [0],
+      "highlight": 0,
+      "lightConfig": 0,
+      "lightMode": 0,
+      "lightMultiRange": [[0]],
+      "liveEncrypt": 0,
+      "lowBatteryNotify": 0,
+      "manualLock": 0,
+      "microphone": 0,
+      "moveDetection": 0,
+      "moveNotify": 0,
+      "moveSensitivity": 0,
+      "night": 0,
+      "numLimit": 0,
+      "petDetection": 0,
+      "petNotify": 0,
+      "petSensitivity": 0,
+      "preLive": 0,
+      "selectedSound": 0,
+      "shortest": 0,
+      "smartFrame": 0,
+      "soundEnable": 0,
+      "surplus": 0,
+      "surplusControl": 0,
+      "surplusStandard": 0,
+      "systemSoundEnable": 0,
+      "timeDisplay": 0,
+      "toneConfig": 0,
+      "toneMode": 0,
+      "toneMultiRange": [[0]],
+      "upload": 0,
+      "volume": 0
+    },
+    "shareOpen": 0,
+    "signupAt": "",
+    "sn": "FAKED4S00005",
+    "state": {
+      "batteryPower": 4,
+      "batteryStatus": 0,
+      "block": 0,
+      "bowl": 0,
+      "broadcast": {},
+      "cameraStatus": 0,
+      "charge": 0,
+      "conservationStatus": 0,
+      "desiccantLeftDays": 18,
+      "desiccantTime": 0,
+      "door": 0,
+      "eating": 0,
+      "errorCode": "",
+      "errorDetail": "",
+      "errorLevel": 0,
+      "errorMsg": "",
+      "feedState": {
+        "addAmountTotal": 0,
+        "addAmountTotal1": 0,
+        "addAmountTotal2": 0,
+        "eatAmountTotal": 0,
+        "eatAvg": 0,
+        "eatCount": 0,
+        "eatTimes": [0],
+        "feedTimes": {},
+        "planAmountTotal": 40,
+        "planAmountTotal1": 0,
+        "planAmountTotal2": 0,
+        "planRealAmountTotal": 0,
+        "planRealAmountTotal1": 0,
+        "planRealAmountTotal2": 0,
+        "realAmountTotal": 30,
+        "realAmountTotal1": 0,
+        "realAmountTotal2": 0,
+        "times": 0
+      },
+      "feeding": 0,
+      "food": 2,
+      "food1": 2,
+      "food2": 1,
+      "ota": 0,
+      "overall": 0,
+      "pim": 1,
+      "runtime": 0,
+      "weight": 0,
+      "wifi": {
+        "bssid": "",
+        "rsq": 0,
+        "ssid": ""
+      }
+    },
+    "timezone": 1.0,
+    "user": {
+      "id": 0,
+      "nick": ""
+    }
+  }
+}

@@ -144,6 +144,7 @@ export async function serveFakeCloud(
     }
 
     const request: FakeRequest = {
+      origin: `http://${req.headers.host ?? '127.0.0.1'}`,
       method: (req.method ?? 'GET').toUpperCase(),
       path: url.pathname,
       query: url.searchParams,

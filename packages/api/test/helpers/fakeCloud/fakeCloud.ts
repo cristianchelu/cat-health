@@ -13,6 +13,8 @@ export type Json = Record<string, unknown>;
 
 /** One request as a route sees it, whichever transport it came over. */
 export interface FakeRequest {
+  /** Scheme, host and port the request was sent to, for a reply that names the fake itself. */
+  origin: string;
   method: string;
   path: string;
   query: URLSearchParams;
@@ -104,6 +106,7 @@ export function createFakeCloud(
       input instanceof Request ? input.url : input.toString(),
     );
     const request: FakeRequest = {
+      origin: url.origin,
       method: (init?.method ?? 'GET').toUpperCase(),
       path: url.pathname,
       query: url.searchParams,

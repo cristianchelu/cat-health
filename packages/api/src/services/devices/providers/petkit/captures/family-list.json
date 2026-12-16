@@ -1,0 +1,76 @@
+{
+  "result": [
+    {
+      "groupId": 70100,
+      "name": "Fake home",
+      "owner": 70001,
+      "expired": false,
+      "deviceList": [
+        {
+          "createdAt": 1700000000,
+          "deviceId": 70301,
+          "deviceName": "Hallway litter box",
+          "deviceType": "t5",
+          "groupId": 70100,
+          "type": 921,
+          "typeCode": 0,
+          "uniqueId": "t5-70301"
+        },
+        {
+          "createdAt": 1700000000,
+          "deviceId": 70302,
+          "deviceName": "Bathroom litter box",
+          "deviceType": "t6",
+          "groupId": 70100,
+          "type": 922,
+          "typeCode": 0,
+          "uniqueId": "t6-70302"
+        },
+        {
+          "createdAt": 1700000000,
+          "deviceId": 70303,
+          "deviceName": "Kitchen feeder",
+          "deviceType": "d4h",
+          "groupId": 70100,
+          "type": 923,
+          "typeCode": 0,
+          "uniqueId": "d4h-70303"
+        },
+        {
+          "createdAt": 1700000000,
+          "deviceId": 70304,
+          "deviceName": "Dual feeder",
+          "deviceType": "d4sh",
+          "groupId": 70100,
+          "type": 924,
+          "typeCode": 0,
+          "uniqueId": "d4sh-70304"
+        },
+        {
+          "createdAt": 1700000000,
+          "deviceId": 70305,
+          "deviceName": "Twin bowl feeder",
+          "deviceType": "d4s",
+          "groupId": 70100,
+          "type": 925,
+          "typeCode": 0,
+          "uniqueId": "d4s-70305"
+        }
+      ],
+      "petList": [
+        {
+          "petId": 70201,
+          "petName": "Pixel",
+          "avatar": "https://example.com/pixel.jpg",
+          "createdAt": 1690000000
+        },
+        {
+          "petId": 70202,
+          "petName": "Biscuit",
+          "avatar": "https://example.com/biscuit.jpg",
+          "createdAt": 1690000100
+        }
+      ]
+    }
+  ]
+}

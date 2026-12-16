@@ -1,0 +1,24 @@
+{
+  "result": {
+    "list": [
+      {
+        "accountType": "1",
+        "gateway": "https://api.eu-pet.com/latest/",
+        "id": "DE",
+        "name": "Germany"
+      },
+      {
+        "accountType": "1",
+        "gateway": "https://api.eu-pet.com/latest/",
+        "id": "FR",
+        "name": "France"
+      },
+      {
+        "accountType": "1",
+        "gateway": "https://api.petkt.com/latest/",
+        "id": "US",
+        "name": "United States"
+      }
+    ]
+  }
+}

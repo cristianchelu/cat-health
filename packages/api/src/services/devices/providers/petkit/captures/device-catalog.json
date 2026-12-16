@@ -1,0 +1,62 @@
+{
+  "result": [
+    {
+      "devices": [
+        {
+          "deviceTypeId": 921,
+          "typeId": 921,
+          "category": "litter",
+          "labelName": "PUROBOT MAX PRO",
+          "labelUrl": "https://example.com/model.png",
+          "seqId": 0,
+          "typeCode": 0
+        },
+        {
+          "deviceTypeId": 922,
+          "typeId": 922,
+          "category": "litter",
+          "labelName": "PUROBOT ULTRA",
+          "labelUrl": "https://example.com/model.png",
+          "seqId": 1,
+          "typeCode": 0
+        },
+        {
+          "deviceTypeId": 923,
+          "typeId": 923,
+          "category": "feeder",
+          "labelName": "YUMSHARE SOLO",
+          "labelUrl": "https://example.com/model.png",
+          "seqId": 2,
+          "typeCode": 0
+        },
+        {
+          "deviceTypeId": 924,
+          "typeId": 924,
+          "category": "feeder",
+          "labelName": "YUMSHARE DUAL-HOPPER",
+          "labelUrl": "https://example.com/model.png",
+          "seqId": 3,
+          "typeCode": 0
+        },
+        {
+          "deviceTypeId": 925,
+          "typeId": 925,
+          "category": "feeder",
+          "labelName": "FRESH ELEMENT GEMINI",
+          "labelUrl": "https://example.com/model.png",
+          "seqId": 4,
+          "typeCode": 0
+        },
+        {
+          "deviceTypeId": 926,
+          "typeId": 926,
+          "category": "fountain",
+          "labelName": "EVERSWEET 3 PRO UVC",
+          "labelUrl": "https://example.com/model.png",
+          "seqId": 5,
+          "typeCode": 6
+        }
+      ]
+    }
+  ]
+}

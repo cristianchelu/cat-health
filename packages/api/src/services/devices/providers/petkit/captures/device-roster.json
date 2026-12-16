@@ -1,0 +1,60 @@
+{
+  "result": {
+    "devices": [
+      {
+        "type": "t5",
+        "id": 70301,
+        "createdAt": 1700000000,
+        "deviceTypeId": 921,
+        "typeCode": 0,
+        "deviceTypeAndId": "t5-70301",
+        "name": "Hallway litter box"
+      },
+      {
+        "type": "t6",
+        "id": 70302,
+        "createdAt": 1700000000,
+        "deviceTypeId": 922,
+        "typeCode": 0,
+        "deviceTypeAndId": "t6-70302",
+        "name": "Bathroom litter box"
+      },
+      {
+        "type": "d4h",
+        "id": 70303,
+        "createdAt": 1700000000,
+        "deviceTypeId": 923,
+        "typeCode": 0,
+        "deviceTypeAndId": "d4h-70303",
+        "name": "Kitchen feeder"
+      },
+      {
+        "type": "d4sh",
+        "id": 70304,
+        "createdAt": 1700000000,
+        "deviceTypeId": 924,
+        "typeCode": 0,
+        "deviceTypeAndId": "d4sh-70304",
+        "name": "Dual feeder"
+      },
+      {
+        "type": "d4s",
+        "id": 70305,
+        "createdAt": 1700000000,
+        "deviceTypeId": 925,
+        "typeCode": 0,
+        "deviceTypeAndId": "d4s-70305",
+        "name": "Twin bowl feeder"
+      },
+      {
+        "type": "w5",
+        "id": 70306,
+        "createdAt": 1700000000,
+        "deviceTypeId": 926,
+        "typeCode": 6,
+        "deviceTypeAndId": "w5-70306",
+        "name": "Living room fountain"
+      }
+    ]
+  }
+}

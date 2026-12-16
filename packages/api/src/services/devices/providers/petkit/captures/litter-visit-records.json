@@ -1,0 +1,17 @@
+{
+  "result": [
+    {
+      "eventId": "litter-event-1",
+      "deviceId": 501,
+      "petId": 88,
+      "petName": "Mochi",
+      "duration": 95,
+      "timestamp": 1721460000,
+      "content": {
+        "timeIn": 1721459905,
+        "timeOut": 1721460000,
+        "petWeight": 4300
+      }
+    }
+  ]
+}
