@@ -1,12 +1,11 @@
 .segment-meter {
   display: flex;
   gap: var(--space-2xs);
-  height: var(--space-xs);
+  height: var(--space-sm);
   width: 100%;
 
   &.sm {
-    gap: var(--space-3xs);
-    height: var(--space-2xs);
+    height: var(--space-xs);
     max-width: 4rem;
   }
 

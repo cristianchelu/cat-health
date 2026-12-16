@@ -5,11 +5,11 @@
   overflow: hidden;
 
   &.md {
-    height: var(--space-xs);
+    height: var(--space-sm);
   }
 
   &.sm {
-    height: var(--space-2xs);
+    height: var(--space-xs);
     max-width: 4rem;
   }
 
