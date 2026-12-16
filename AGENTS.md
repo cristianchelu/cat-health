@@ -124,6 +124,8 @@ The bar a senior reviewer holds every change to.
 
 **Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test pins what a user or API consumer would notice, **never how the code is written** — [TESTING.md → Anti-patterns](TESTING.md#anti-patterns) owns the list, query plans and storage layout included.
 
+**Test data is made up.** The repository is public, and a cloud id is enough to aim at someone's devices. **NEVER** put a real account's identifiers in a test, fixture or captured payload: pet, chip, household, device and user ids, serial numbers, MAC addresses, emails, tokens. Invent obviously fake ones (`70001`, `cat@example.com`) and rewrite a captured response before it is committed.
+
 ### CSS Architecture
 
 **IMPORTANT**: We prioritize native, semantic CSS with minimal inline styles. NO FUCKING TAILWIND.
