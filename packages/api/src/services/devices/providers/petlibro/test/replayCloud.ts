@@ -1,51 +1,47 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { getISODay, format } from 'date-fns';
 import { isRecord } from 'shared';
 
+import {
+  createFakeCloud,
+  jsonResponse,
+  objects,
+  readCapture,
+  type FakeRequest,
+  type FakeRoute,
+  type Json,
+} from '../../../../../../test/helpers/fakeCloud/fakeCloud.ts';
+import {
+  LiveStates,
+  shifted,
+  shiftToNow,
+} from '../../../../../../test/helpers/fakeCloud/replayState.ts';
 import { PetLibroCode } from '../constants.ts';
-import { petLibroCloud, type PetLibroHandler } from './petLibroFixtures.ts';
 
 /**
  * A PetLibro cloud that answers from the redacted community captures in
  * `../captures/`, for tests and for the dev server in
- * `src/scripts/fake-clouds/petlibro.ts`. Where a model has no capture of an
- * endpoint it borrows the nearest one; `../captures/README.md` lists which.
+ * `src/scripts/fake-clouds/petlibro.ts`, on the shared fake cloud. Where a
+ * model has no capture of an endpoint it borrows the nearest one;
+ * `../captures/README.md` lists which.
  */
-
-type Json = Record<string, unknown>;
 
 const CAPTURES = new URL('../captures/', import.meta.url);
 
 function capture(name: string): Json {
-  const json: unknown = JSON.parse(
-    readFileSync(new URL(name, CAPTURES), 'utf8'),
-  );
-  if (!isRecord(json)) throw new Error(`capture ${name} is not an object`);
-  return json;
-}
-
-function objects(value: unknown): Json[] {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
+  return readCapture(CAPTURES, name);
 }
 
 function dataObject(envelope: Json): Json {
   return isRecord(envelope.data) ? envelope.data : {};
 }
 
-function reply(envelope: Json): Response {
-  return new Response(JSON.stringify(envelope), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
 function ok(data: unknown): Response {
-  return reply({ code: PetLibroCode.OK, msg: null, data });
+  return jsonResponse({ code: PetLibroCode.OK, msg: null, data });
 }
 
 function refused(code: number, msg: string): Response {
-  return reply({ code, msg, data: null });
+  return jsonResponse({ code, msg, data: null });
 }
 
 /** What the cloud answers a request missing a field (upstream PR #328). */
@@ -74,8 +70,9 @@ interface ReplayDevice {
   dataRealInfo: Json | null;
   /** Flattened work records, each with a numeric `recordTime`. */
   workRecords: Json[];
-  online: boolean;
 }
+
+const RECORD_TIMES = ['recordTime', 'createTime'];
 
 /** A capture's payload under another device's serial, for a model that borrows it. */
 function asDevice(data: Json, sn: string): Json {
@@ -89,20 +86,17 @@ function replayedRecords(now: number): Json[] {
   const times = records.flatMap((record) =>
     typeof record.recordTime === 'number' ? [record.recordTime] : [],
   );
-  const shift = times.length > 0 ? now - Math.max(...times) : 0;
+  const shift = shiftToNow(times, now);
   return records.map((record) => moved(record, shift));
 }
 
+/** A record moved in time, with the app's formatted time written to match. */
 function moved(record: Json, shift: number): Json {
-  const shifted = { ...record };
-  for (const key of ['recordTime', 'createTime']) {
-    const value = record[key];
-    if (typeof value === 'number') shifted[key] = value + shift;
+  const out = shifted(record, RECORD_TIMES, shift);
+  if (typeof out.recordTime === 'number') {
+    out.formatRecordTime = format(out.recordTime, 'yyyy-MM-dd HH:mm');
   }
-  if (typeof shifted.recordTime === 'number') {
-    shifted.formatRecordTime = format(shifted.recordTime, 'yyyy-MM-dd HH:mm');
-  }
-  return shifted;
+  return out;
 }
 
 function household(now: number): Map<string, ReplayDevice> {
@@ -117,7 +111,6 @@ function household(now: number): Map<string, ReplayDevice> {
         realInfo: asDevice(cameraFeederInfo, REPLAY_FEEDER_SN),
         dataRealInfo: null,
         workRecords: replayedRecords(now),
-        online: true,
       },
     ],
     [
@@ -134,7 +127,6 @@ function household(now: number): Map<string, ReplayDevice> {
         realInfo: asDevice(cameraFeederInfo, REPLAY_VISION_FEEDER_SN),
         dataRealInfo: dataObject(capture('data-realinfo.plaf205.json')),
         workRecords: [],
-        online: true,
       },
     ],
     [
@@ -144,7 +136,6 @@ function household(now: number): Map<string, ReplayDevice> {
         realInfo: dataObject(capture('device-realinfo.plwf105.json')),
         dataRealInfo: null,
         workRecords: [],
-        online: true,
       },
     ],
     [
@@ -168,7 +159,6 @@ function household(now: number): Map<string, ReplayDevice> {
           capture('data-realinfo.pllb001.assembled.json'),
         ),
         workRecords: [],
-        online: true,
       },
     ],
   ];
@@ -216,9 +206,9 @@ function workRecordDays(device: ReplayDevice, body: Json): Json[] | null {
 }
 
 export interface PetLibroReplayCloud {
-  /** Per path, for `petLibroCloud` or the dev server. */
-  readonly handlers: Record<string, PetLibroHandler>;
-  /** A `fetch` serving `handlers`, for `mock.method(globalThis, 'fetch', …)`. */
+  /** The answer for one request, for the dev server. */
+  handle(request: FakeRequest): Response | undefined;
+  /** A `fetch` over the same routes, for `mock.method(globalThis, 'fetch', …)`. */
   readonly fetchImpl: typeof fetch;
   /** Serials of the devices the account lists. */
   readonly serials: readonly string[];
@@ -242,6 +232,17 @@ export function createPetLibroReplayCloud(
 ): PetLibroReplayCloud {
   const now = options.now ?? Date.now;
   const devices = household(now());
+  const live = new LiveStates(
+    [...devices].map(([sn, device]) => [
+      sn,
+      { ...device.realInfo, online: true },
+    ]),
+  );
+  const data = new LiveStates(
+    [...devices].flatMap(([sn, device]) =>
+      device.dataRealInfo ? [[sn, device.dataRealInfo] as const] : [],
+    ),
+  );
   const tokens = new Set<string>();
   let reshaped = false;
   let refusingLogin = false;
@@ -252,10 +253,12 @@ export function createPetLibroReplayCloud(
       .flatMap((device) => device.workRecords)
       .find((record) => record.type === DISPENSE_RECORD_TYPE) ?? {};
 
+  const online = (sn: string) => live.get(sn)?.online === true;
+
   /** Answers with `answer` for a token a login minted, else as an expired session. */
   const authed =
-    (answer: (body: Json) => Response): PetLibroHandler =>
-    (body, headers) => {
+    (answer: (body: Json) => Response) =>
+    ({ body, headers }: FakeRequest) => {
       const token = headers.get('token');
       if (!token || !tokens.has(token)) {
         return refused(PetLibroCode.NOT_YET_LOGIN, 'NOT_YET_LOGIN');
@@ -264,42 +267,71 @@ export function createPetLibroReplayCloud(
     };
 
   /** Answers for the device a request names. */
-  const forDevice = (answer: (device: ReplayDevice, body: Json) => Response) =>
+  const forDevice = (
+    answer: (sn: string, device: ReplayDevice, body: Json) => Response,
+  ) =>
     authed((body) => {
-      const device = devices.get(String(body.deviceSn ?? body.id));
+      const sn = String(body.deviceSn ?? body.id);
+      const device = devices.get(sn);
       if (!device) return refused(INVALID_REQUEST, 'Invalid request');
-      return answer(device, body);
+      return answer(sn, device, body);
     });
 
-  const handlers: Record<string, PetLibroHandler> = {
-    '/member/auth/login': () => {
-      if (refusingLogin) return reply(capture('login.illegal-password.json'));
-      const token = `replay-${randomUUID()}`;
-      tokens.add(token);
-      const login = capture('login.json');
-      return reply({ ...login, data: { ...dataObject(login), token } });
+  const routes: FakeRoute[] = [
+    {
+      path: '/member/auth/login',
+      answer: () => {
+        if (refusingLogin) {
+          return jsonResponse(capture('login.illegal-password.json'));
+        }
+        const token = `replay-${randomUUID()}`;
+        tokens.add(token);
+        const login = capture('login.json');
+        return jsonResponse({
+          ...login,
+          data: { ...dataObject(login), token },
+        });
+      },
     },
-    '/device/device/list': authed(() =>
-      ok(
-        [...devices.values()].map((device) => ({
-          ...device.listing,
-          online: device.online,
-        })),
+    {
+      path: '/device/device/list',
+      answer: authed(() =>
+        ok(
+          [...devices].map(([sn, device]) => ({
+            ...device.listing,
+            online: online(sn),
+          })),
+        ),
       ),
-    ),
-    '/device/device/realInfo': forDevice((device) =>
-      ok({ ...device.realInfo, online: device.online }),
-    ),
-    '/data/data/realInfo': forDevice((device) => ok(device.dataRealInfo)),
-    '/member/pet/list': authed(() => reply(capture('pet-list.json'))),
-    '/device/workRecord/list': forDevice((device, body) => {
-      const days = workRecordDays(device, body);
-      if (!days) return refused(INVALID_REQUEST, 'Invalid request');
-      if (reshaped) return ok({ list: days });
-      return ok(days);
-    }),
-  };
+    },
+    {
+      path: '/device/device/realInfo',
+      answer: forDevice((sn) => ok(live.get(sn))),
+    },
+    {
+      path: '/data/data/realInfo',
+      answer: forDevice((sn) => ok(data.get(sn) ?? null)),
+    },
+    {
+      path: '/member/pet/list',
+      answer: authed(() => jsonResponse(capture('pet-list.json'))),
+    },
+    {
+      path: '/device/workRecord/list',
+      answer: forDevice((_sn, device, body) => {
+        const days = workRecordDays(device, body);
+        if (!days) return refused(INVALID_REQUEST, 'Invalid request');
+        if (reshaped) return ok({ list: days });
+        return ok(days);
+      }),
+    },
+  ];
+  const cloud = createFakeCloud('PetLibro', routes);
 
+  const known = (sn: string) => {
+    if (!devices.has(sn)) throw new Error(`no replayed device ${sn}`);
+    return sn;
+  };
   const feeders = (sn?: string) =>
     [...devices].filter(
       ([deviceSn, device]) =>
@@ -307,8 +339,8 @@ export function createPetLibroReplayCloud(
     );
 
   return {
-    handlers,
-    fetchImpl: petLibroCloud(handlers).fetchImpl,
+    handle: cloud.handle,
+    fetchImpl: cloud.fetchImpl,
     serials: [...devices.keys()],
     dispense({ sn, portions = 1 } = {}) {
       const shift = now() - Number(template.recordTime);
@@ -323,20 +355,14 @@ export function createPetLibroReplayCloud(
         device.workRecords.push(moved(record, shift));
       }
     },
-    setOnline(sn, online) {
-      const device = devices.get(sn);
-      if (!device) throw new Error(`no replayed device ${sn}`);
-      device.online = online;
+    setOnline(sn, value) {
+      live.patch(known(sn), { online: value });
     },
     setRealInfo(sn, fields) {
-      const device = devices.get(sn);
-      if (!device) throw new Error(`no replayed device ${sn}`);
-      device.realInfo = { ...device.realInfo, ...fields };
+      live.patch(known(sn), fields);
     },
     setDataRealInfo(sn, fields) {
-      const device = devices.get(sn);
-      if (!device) throw new Error(`no replayed device ${sn}`);
-      device.dataRealInfo = { ...device.dataRealInfo, ...fields };
+      data.patch(known(sn), fields);
     },
     setReshaped(value) {
       reshaped = value;
@@ -352,7 +378,7 @@ export function createPetLibroReplayCloud(
         devices: [...devices].map(([sn, device]) => ({
           sn,
           productName: device.listing.productName,
-          online: device.online,
+          online: online(sn),
           workRecords: device.workRecords.length,
         })),
       };

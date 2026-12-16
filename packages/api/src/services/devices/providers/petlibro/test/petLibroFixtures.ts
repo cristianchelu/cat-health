@@ -1,4 +1,4 @@
-import { isRecord } from 'shared';
+import { createFakeCloud } from '../../../../../../test/helpers/fakeCloud/fakeCloud.ts';
 
 /**
  * Synthesized PetLibro payloads. Nobody here has an account, so these are
@@ -61,12 +61,6 @@ export function envelope(data: unknown, code = 0): Response {
   );
 }
 
-export interface SeenRequest {
-  path: string;
-  body: Record<string, unknown>;
-  headers: Headers;
-}
-
 /** Answers one request to a path, given its JSON body and headers. */
 export type PetLibroHandler = (
   body: Record<string, unknown>,
@@ -74,23 +68,16 @@ export type PetLibroHandler = (
 ) => Response;
 
 /**
- * A `fetch` that answers by path. A path without a handler fails the test
- * loudly instead of letting a request the test did not plan for through.
+ * A `fetch` that answers by path, on the shared fake cloud. A path without a
+ * handler fails the test loudly instead of letting a request the test did not
+ * plan for through.
  */
 export function petLibroCloud(handlers: Record<string, PetLibroHandler>) {
-  const seen: SeenRequest[] = [];
-  const fetchImpl = async (
-    input: string | URL | Request,
-    init?: RequestInit,
-  ): Promise<Response> => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    const raw = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
-    const body: Record<string, unknown> = isRecord(raw) ? raw : {};
-    const headers = new Headers(init?.headers);
-    seen.push({ path: url.pathname, body, headers });
-    const handler = handlers[url.pathname];
-    if (!handler) throw new Error(`unexpected PetLibro call ${url.pathname}`);
-    return handler(body, headers);
-  };
-  return { fetchImpl, seen };
+  return createFakeCloud(
+    'PetLibro',
+    Object.entries(handlers).map(([path, handler]) => ({
+      path,
+      answer: (request) => handler(request.body, request.headers),
+    })),
+  );
 }
