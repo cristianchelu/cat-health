@@ -40,10 +40,12 @@ import {
   filenameToEpoch,
   filesOverlappingWindow,
   joinListedFile,
-  parseRaptorSegmentSeconds,
+  isRaptorHourDirectory,
+  parseRaptorRecordingConfig,
   raptorDayDirectories,
+  raptorHourDirectories,
+  type RaptorRecordingConfig,
   recordingLayoutKind,
-  type RecordingLayoutKind,
 } from './thinginoLayout.ts';
 import { concatAndTrim, normalizeSegment } from './thinginoVideo.ts';
 import { StreamerHealth, parseStreamerRunning } from './thinginoStreamer.ts';
@@ -405,21 +407,35 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
 
       // Prudynt reports `duration`; Raptor reports only the motion-clip knob,
       // so its 24/7 rotation comes from the recorder's own config file.
+      const raptor =
+        kind === 'raptor-day'
+          ? await this.readRaptorRecordingConfig(layout.backendConfigPath)
+          : null;
       const duration = defaultClipDuration(
         kind,
         layout.durationSeconds,
-        kind === 'raptor-day'
-          ? await this.readRaptorSegmentSeconds(layout.backendConfigPath)
-          : null,
+        raptor?.segmentSeconds ?? null,
       );
-      const relevantFiles = await this.listOverlappingFiles(
-        kind,
-        layout.mount,
-        layout.hostname,
+      const listed = raptor
+        ? await this.listRaptorFiles(
+            layout.devicePath ?? '',
+            options.startTime,
+            options.endTime,
+            duration,
+            raptor.hourDirs,
+          )
+        : await this.listPrudyntFiles(
+            clipsRoot(layout.mount ?? '', layout.hostname),
+            options.startTime,
+            options.endTime,
+          );
+      const relevantFiles = filesOverlappingWindow(
+        listed,
         options.startTime,
         options.endTime,
         duration,
-        layout.devicePath,
+        BUFFER_SECONDS,
+        kind,
       );
       if (relevantFiles.length === 0) {
         throw new Error(
@@ -593,50 +609,72 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     return parseRuntimeRecording(payload);
   }
 
-  private async listOverlappingFiles(
-    kind: RecordingLayoutKind,
-    mount: string | null,
-    hostname: string,
+  private async listPrudyntFiles(
+    root: string,
+    start: Date,
+    end: Date,
+  ): Promise<string[]> {
+    const listed: string[] = [];
+    for (const dir of dayDirectories(root, start, end, BUFFER_SECONDS)) {
+      listed.push(...(await this.listDirectoryFiles(dir)));
+    }
+    return listed;
+  }
+
+  /**
+   * Segments under a Raptor record root, flat in the day directory or one
+   * level down in hour directories. An explicit `hour_dirs` picks one; without
+   * it the day listing decides, and a day upgraded mid-way holds both.
+   */
+  private async listRaptorFiles(
+    recordRoot: string,
     start: Date,
     end: Date,
     clipDurationSeconds: number,
-    recordRoot: string | null,
+    hourDirs: boolean | null,
   ): Promise<string[]> {
-    const dirs =
-      kind === 'raptor-day'
-        ? raptorDayDirectories(recordRoot ?? '', start, end, BUFFER_SECONDS)
-        : dayDirectories(
-            clipsRoot(mount ?? '', hostname),
-            start,
-            end,
-            BUFFER_SECONDS,
-          );
+    const lookback = BUFFER_SECONDS + clipDurationSeconds;
+    const hours = raptorHourDirectories(recordRoot, start, end, lookback);
     const listed: string[] = [];
-    for (const dir of dirs) {
-      listed.push(...(await this.listDirectoryFiles(dir)));
+    if (hourDirs === true) {
+      for (const hour of hours) {
+        listed.push(...(await this.listDirectoryFiles(hour)));
+      }
+      return listed;
     }
-    return filesOverlappingWindow(
-      listed,
-      start,
-      end,
-      clipDurationSeconds,
-      BUFFER_SECONDS,
-      kind,
-    );
+    for (const day of raptorDayDirectories(recordRoot, start, end, lookback)) {
+      const entries = await this.listDirectoryFiles(day);
+      listed.push(...entries.filter((entry) => !isRaptorHourDirectory(entry)));
+      if (hourDirs === false) continue;
+      const wanted = entries
+        .map((entry) => entry.replace(/\/+$/, ''))
+        .filter(
+          (entry) => isRaptorHourDirectory(entry) && hours.includes(entry),
+        )
+        .sort();
+      for (const hour of wanted) {
+        listed.push(...(await this.listDirectoryFiles(hour)));
+      }
+    }
+    return listed;
   }
 
-  /** A missing or unreadable recorder config just means "use the default". */
-  private async readRaptorSegmentSeconds(
+  /** A missing or unreadable recorder config just means "use the defaults". */
+  private async readRaptorRecordingConfig(
     configPath: string | null,
-  ): Promise<number | null> {
-    if (!configPath) return null;
+  ): Promise<RaptorRecordingConfig> {
+    const unknown: RaptorRecordingConfig = {
+      segmentSeconds: null,
+      hourDirs: null,
+    };
+    if (!configPath) return unknown;
     try {
       const buffer = await this.client.getBuffer(FILE_MANAGER_PATH, {
         dl: configPath,
       });
-      return parseRaptorSegmentSeconds(buffer.toString('utf8'));
+      return parseRaptorRecordingConfig(buffer.toString('utf8'));
     } catch {
-      return null;
+      return unknown;
     }
   }
 

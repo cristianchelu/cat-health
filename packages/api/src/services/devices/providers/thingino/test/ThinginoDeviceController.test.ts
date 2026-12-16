@@ -899,4 +899,128 @@ describe('ThinginoDeviceController', () => {
       await controller.disconnect();
     });
   });
+
+  describe('Raptor hour directories', () => {
+    const ROOT = '/mnt/mmcblk0p1/raptor';
+    const DAY = `${ROOT}/2026-09-07`;
+    const CONFIG_PATH = '/etc/raptor.conf';
+
+    // A front camera with a paired rear track (`_R`) and one-minute segments,
+    // laid out the way rmr writes hour directories.
+    const TREE: Record<string, string[]> = {
+      [DAY]: ['16', '17', 'clips'],
+      [`${DAY}/16`]: ['16-58-00.mp4', '16-59-00.mp4', '16-59-00_R.mp4'],
+      [`${DAY}/17`]: [
+        '17-00-00.mp4',
+        '17-00-00_R.mp4',
+        '17-01-00.mp4',
+        '17-02-00.mp4',
+      ],
+    };
+    const FLAT_TREE: Record<string, string[]> = {
+      [DAY]: ['16-59-00.mp4', '17-00-00.mp4', '17-01-00.mp4', '17', 'clips'],
+    };
+
+    function raptorCamera(
+      conf: string,
+      tree: Record<string, string[]>,
+    ): { client: ThinginoHttpClient; listed: string[]; fetched: string[] } {
+      const listed: string[] = [];
+      const fetched: string[] = [];
+      const client = new ThinginoHttpClient(
+        'http://camera.local',
+        'secret-token',
+        async (input) => {
+          const url = new URL(String(input));
+          if (url.pathname.endsWith('/device')) {
+            return jsonResponse({ hostname: 'catcam' });
+          }
+          if (url.pathname.endsWith('/config')) {
+            return jsonResponse({
+              storage: { device_path: ROOT, mount: '/mnt/mmcblk0p1' },
+              backend: { name: 'raptor', raw: { config_path: CONFIG_PATH } },
+            });
+          }
+          if (url.pathname.endsWith('/x/tool-file-manager.cgi')) {
+            const dl = url.searchParams.get('dl');
+            if (dl === CONFIG_PATH) return new Response(conf);
+            if (dl) {
+              fetched.push(dl);
+              return new Response('not really an mp4');
+            }
+            const dir = url.searchParams.get('cd') ?? '';
+            listed.push(dir);
+            const names = tree[dir];
+            if (!names) return new Response('', { status: 404 });
+            return jsonResponse({ entries: names.map((name) => ({ name })) });
+          }
+          throw new Error(`unexpected ${url.pathname}`);
+        },
+      );
+      return { client, listed, fetched };
+    }
+
+    // The segments are fake bytes, so stitching fails once every segment
+    // the window needs has been downloaded.
+    async function fetchWindow(client: ThinginoHttpClient): Promise<void> {
+      const controller = new ThinginoDeviceController(device, deps, client);
+      await controller
+        .fetchRecording({
+          startTime: new Date(2026, 8, 7, 17, 0, 30),
+          endTime: new Date(2026, 8, 7, 17, 1, 30),
+          eventType: 'litterbox_use',
+        })
+        .catch(() => {});
+    }
+
+    const ONE_MINUTE = '[recording]\nsegment_seconds = 60\n';
+
+    it('finds hour directories in the day when hour_dirs is not set', async () => {
+      const camera = raptorCamera(ONE_MINUTE, TREE);
+      await fetchWindow(camera.client);
+      assert.deepEqual(camera.listed, [DAY, `${DAY}/16`, `${DAY}/17`]);
+    });
+
+    it('stitches a window across an hour boundary from the main track', async () => {
+      const camera = raptorCamera(ONE_MINUTE, TREE);
+      await fetchWindow(camera.client);
+      assert.deepEqual(camera.fetched, [
+        `${DAY}/16/16-59-00.mp4`,
+        `${DAY}/17/17-00-00.mp4`,
+        `${DAY}/17/17-01-00.mp4`,
+      ]);
+    });
+
+    it('goes straight to the hour directories when hour_dirs = true', async () => {
+      const camera = raptorCamera(`${ONE_MINUTE}hour_dirs = true\n`, TREE);
+      await fetchWindow(camera.client);
+      assert.deepEqual(camera.listed, [`${DAY}/16`, `${DAY}/17`]);
+    });
+
+    it('reads the flat day alone when hour_dirs = false', async () => {
+      const camera = raptorCamera(
+        `${ONE_MINUTE}hour_dirs = false\n`,
+        FLAT_TREE,
+      );
+      await fetchWindow(camera.client);
+      assert.deepEqual(camera.listed, [DAY]);
+      assert.deepEqual(camera.fetched, [
+        `${DAY}/16-59-00.mp4`,
+        `${DAY}/17-00-00.mp4`,
+        `${DAY}/17-01-00.mp4`,
+      ]);
+    });
+
+    it('reads a flat day from a build that has no hour_dirs', async () => {
+      const camera = raptorCamera(ONE_MINUTE, {
+        [DAY]: ['16-59-00.mp4', '17-00-00.mp4', '17-01-00.mp4', 'clips'],
+      });
+      await fetchWindow(camera.client);
+      assert.deepEqual(camera.fetched, [
+        `${DAY}/16-59-00.mp4`,
+        `${DAY}/17-00-00.mp4`,
+        `${DAY}/17-01-00.mp4`,
+      ]);
+    });
+  });
 });

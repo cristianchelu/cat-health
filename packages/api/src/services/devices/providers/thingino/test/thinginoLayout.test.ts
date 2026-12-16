@@ -5,10 +5,12 @@ import {
   clipsRoot,
   dayDirectories,
   defaultClipDuration,
+  filenameToEpoch,
   filesOverlappingWindow,
   joinListedFile,
-  parseRaptorSegmentSeconds,
+  parseRaptorRecordingConfig,
   raptorDayDirectories,
+  raptorHourDirectories,
   raptorRecordRoot,
   recordingLayoutKind,
 } from '../thinginoLayout.ts';
@@ -162,33 +164,34 @@ describe('thinginoLayout', () => {
       '# segment_seconds = 0          # nonzero overrides segment_minutes',
       '# clip_length_sec = 60        # motion clip max duration',
     ].join('\n');
-    assert.equal(parseRaptorSegmentSeconds(stock), null);
+    assert.equal(parseRaptorRecordingConfig(stock).segmentSeconds, null);
     assert.equal(defaultClipDuration('raptor-day', null, null), 300);
 
     const tuned = stock.replace(
       '# segment_minutes = 5',
       'segment_minutes = 10',
     );
-    assert.equal(parseRaptorSegmentSeconds(tuned), 600);
+    assert.equal(parseRaptorRecordingConfig(tuned).segmentSeconds, 600);
     assert.equal(defaultClipDuration('raptor-day', 60, 600), 600);
 
     // segment_seconds wins when nonzero, and zero means "not set".
     assert.equal(
-      parseRaptorSegmentSeconds(
+      parseRaptorRecordingConfig(
         tuned.replace('# segment_seconds = 0', 'segment_seconds = 90'),
-      ),
+      ).segmentSeconds,
       90,
     );
     assert.equal(
-      parseRaptorSegmentSeconds(
+      parseRaptorRecordingConfig(
         tuned.replace('# segment_seconds = 0', 'segment_seconds = 0'),
-      ),
+      ).segmentSeconds,
       600,
     );
 
     // A segment_minutes under another section is not the recorder's.
     assert.equal(
-      parseRaptorSegmentSeconds('[timelapse]\nsegment_minutes = 30\n'),
+      parseRaptorRecordingConfig('[timelapse]\nsegment_minutes = 30\n')
+        .segmentSeconds,
       null,
     );
   });
@@ -207,5 +210,91 @@ describe('thinginoLayout', () => {
       filesOverlappingWindow(files, start, end, 60, 60, 'prudynt-day'),
       ['/mnt/mmcblk0p1/littercam/2026/09/07/17-01-50.mp4'],
     );
+  });
+
+  describe('Raptor hour directories', () => {
+    const root = '/mnt/mmcblk0p1/raptor';
+
+    it('reads hour_dirs when the config sets it', () => {
+      const conf = (line: string) => `[recording]\nenabled = true\n${line}\n`;
+      assert.equal(
+        parseRaptorRecordingConfig(conf('hour_dirs = true')).hourDirs,
+        true,
+      );
+      assert.equal(
+        parseRaptorRecordingConfig(conf('hour_dirs = false')).hourDirs,
+        false,
+      );
+      assert.equal(
+        parseRaptorRecordingConfig(conf('hour_dirs = off ; flat')).hourDirs,
+        false,
+      );
+    });
+
+    it('leaves hour_dirs undecided when the key is commented out or missing', () => {
+      assert.equal(
+        parseRaptorRecordingConfig('[recording]\n# hour_dirs = true\n')
+          .hourDirs,
+        null,
+      );
+      assert.equal(parseRaptorRecordingConfig('[recording]\n').hourDirs, null);
+    });
+
+    it('lists the hours a window reaches back into', () => {
+      const start = new Date(2026, 8, 7, 17, 0, 30);
+      const end = new Date(2026, 8, 7, 17, 1, 30);
+      assert.deepEqual(raptorHourDirectories(root, start, end, 120), [
+        `${root}/2026-09-07/16`,
+        `${root}/2026-09-07/17`,
+      ]);
+    });
+
+    it('lists hours across midnight', () => {
+      const start = new Date(2026, 8, 7, 23, 58, 0);
+      const end = new Date(2026, 8, 8, 0, 3, 0);
+      assert.deepEqual(raptorHourDirectories(root, start, end, 60), [
+        `${root}/2026-09-07/23`,
+        `${root}/2026-09-08/00`,
+      ]);
+    });
+
+    it('reads a segment time from an hour directory path', () => {
+      assert.equal(
+        filenameToEpoch(`${root}/2026-09-07/16/16-59-00.mp4`),
+        Math.floor(new Date(2026, 8, 7, 16, 59, 0).getTime() / 1000),
+      );
+    });
+
+    it('reads a segment time through a track tag', () => {
+      assert.equal(
+        filenameToEpoch(`${root}/2026-09-07/16/16-59-00_R.mp4`),
+        Math.floor(new Date(2026, 8, 7, 16, 59, 0).getTime() / 1000),
+      );
+    });
+
+    it('stitches the main track and leaves its paired track out', () => {
+      const files = [
+        `${root}/2026-09-07/16/16-59-00.mp4`,
+        `${root}/2026-09-07/16/16-59-00_R.mp4`,
+        `${root}/2026-09-07/17/17-00-00.mp4`,
+        `${root}/2026-09-07/17/17-00-00_R.mp4`,
+      ];
+      const start = new Date(2026, 8, 7, 16, 59, 30);
+      const end = new Date(2026, 8, 7, 17, 0, 30);
+      assert.deepEqual(
+        filesOverlappingWindow(files, start, end, 60, 0, 'raptor-day'),
+        [
+          `${root}/2026-09-07/16/16-59-00.mp4`,
+          `${root}/2026-09-07/17/17-00-00.mp4`,
+        ],
+      );
+    });
+
+    it('accepts the hour-directory filename pattern for a Raptor root', () => {
+      assert.equal(
+        recordingLayoutKind('%Y-%m-%d/%H/%H-%M-%S', root, 'raptor'),
+        'raptor-day',
+      );
+    });
   });
 });

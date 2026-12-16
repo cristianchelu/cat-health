@@ -7,9 +7,11 @@ export const BUFFER_SECONDS = 60;
 export const DEFAULT_CLIP_DURATION_SECONDS = 60;
 
 /**
- * Raptor writes two trees under the record root: the 24/7 recorder's
- * `YYYY-MM-DD/HH-MM-SS.mp4` day directories, which is what we read, and RMD's
- * motion clips in `clips/`, which we do not touch. The agent's `duration` is
+ * Raptor writes two trees under the record root: the 24/7 recorder's day
+ * directories, which is what we read, and RMD's motion clips in `clips/`,
+ * which we do not touch. A day holds its segments flat, `YYYY-MM-DD/HH-MM-SS.mp4`,
+ * or one level down in hour directories, `YYYY-MM-DD/HH/HH-MM-SS.mp4`, which
+ * is the default since rmr's `hour_dirs` (2026-11). The agent's `duration` is
  * `clip_length_sec` -- the motion-clip length -- so it says nothing about the
  * 24/7 segments, which rotate on `segment_minutes` (default 5).
  */
@@ -19,9 +21,11 @@ const PRUDYNT_FILENAME = /^%Y\/%m\/%d\/%H-%M-%S(?:\.mp4)?$/i;
 const PRUDYNT_DEVICE_PATH = /^(?:%hostname)?$/i;
 const PRUDYNT_PATH =
   /(?:^|\/)(\d{4})\/(\d{2})\/(\d{2})\/(\d{2})-(\d{2})-(\d{2})(?:\.mp4)?$/;
-const RAPTOR_FILENAME = /^%Y-%m-%d\/%H-%M-%S(?:\.mp4)?$/i;
+const RAPTOR_FILENAME = /^%Y-%m-%d\/(?:%H\/)?%H-%M-%S(?:\.mp4)?$/i;
+/** `_tag` names a further track recorded alongside, such as `_R` for a rear camera. */
 const RAPTOR_PATH =
-  /(?:^|\/)(\d{4})-(\d{2})-(\d{2})\/(\d{2})-(\d{2})-(\d{2})(?:\.mp4)?$/;
+  /(?:^|\/)(\d{4})-(\d{2})-(\d{2})\/(?:\d{2}\/)?(\d{2})-(\d{2})-(\d{2})(_[A-Za-z0-9]+)?(?:\.mp4)?$/;
+const HOUR_DIRECTORY = /(?:^|\/)\d{4}-\d{2}-\d{2}\/\d{2}\/?$/;
 
 /**
  * The two recording trees Thingino ships, named for the recorder that writes
@@ -112,6 +116,41 @@ export function raptorDayDirectories(
   );
 }
 
+/**
+ * The hour directories a visit can draw segments from, oldest first:
+ * `lookbackSeconds` before `start` through `end`, across a day boundary when
+ * the window crosses one.
+ */
+export function raptorHourDirectories(
+  recordRootPath: string,
+  start: Date,
+  end: Date,
+  lookbackSeconds: number,
+): string[] {
+  const root = raptorRecordRoot(recordRootPath);
+  const first = new Date(start.getTime() - lookbackSeconds * 1000);
+  first.setMinutes(0, 0, 0);
+  const dirs = new Set<string>();
+  for (let at = first.getTime(); at <= end.getTime(); at += 3_600_000) {
+    dirs.add(`${root}/${format(at, 'yyyy-MM-dd/HH')}`);
+  }
+  return [...dirs];
+}
+
+/** A listed day entry that is an hour directory rather than a segment. */
+export function isRaptorHourDirectory(listedPath: string): boolean {
+  return HOUR_DIRECTORY.test(listedPath);
+}
+
+/**
+ * A segment of a track recorded alongside the main one (`16-59-00_R.mp4`
+ * beside `16-59-00.mp4`). It covers the same time from another camera, so a
+ * clip is stitched from the main track alone.
+ */
+export function isRaptorSideTrack(filePath: string): boolean {
+  return filePath.match(RAPTOR_PATH)?.[7] !== undefined;
+}
+
 export function defaultClipDuration(
   kind: RecordingLayoutKind,
   reportedSeconds: number | null,
@@ -124,18 +163,33 @@ export function defaultClipDuration(
 }
 
 const RAPTOR_SECTION = /^\s*\[([^\]]+)\]/;
-const RAPTOR_SETTING = /^\s*([A-Za-z0-9_]+)\s*=\s*([^#]*)/;
+const RAPTOR_SETTING = /^\s*([A-Za-z0-9_]+)\s*=\s*([^#;]*)/;
+const RAPTOR_TRUE = new Set(['true', 'yes', 'on', '1']);
+const RAPTOR_FALSE = new Set(['false', 'no', 'off', '0']);
+
+export interface RaptorRecordingConfig {
+  segmentSeconds: number | null;
+  /**
+   * Null when the key is absent: rmr builds since 2026-11 then default to
+   * hour directories and older ones have no such setting, so only the day
+   * directory itself can say which layout it holds.
+   */
+  hourDirs: boolean | null;
+}
 
 /**
- * The `[recording]` segment length from `/etc/raptor.conf`, whose path the
- * agent advertises at `config.backend.raw.config_path`. `segment_seconds`
- * overrides `segment_minutes` when nonzero; a commented-out key means the
- * recorder falls back to its own default, so it reads as absent here.
+ * The `[recording]` settings cat-health reads from `/etc/raptor.conf`, whose
+ * path the agent advertises at `config.backend.raw.config_path`.
+ * `segment_seconds` overrides `segment_minutes` when nonzero; a commented-out
+ * key means the recorder falls back to its own default, so it reads as absent.
  */
-export function parseRaptorSegmentSeconds(conf: string): number | null {
+export function parseRaptorRecordingConfig(
+  conf: string,
+): RaptorRecordingConfig {
   let section = '';
   let minutes: number | null = null;
   let seconds: number | null = null;
+  let hourDirs: boolean | null = null;
   for (const line of conf.split('\n')) {
     const heading = line.match(RAPTOR_SECTION);
     if (heading) {
@@ -145,11 +199,24 @@ export function parseRaptorSegmentSeconds(conf: string): number | null {
     if (section !== 'recording' || /^\s*[#;]/.test(line)) continue;
     const setting = line.match(RAPTOR_SETTING);
     if (!setting) continue;
-    const value = Number(setting[2].trim());
+    const raw = setting[2].trim().toLowerCase();
+    if (setting[1] === 'hour_dirs') {
+      if (RAPTOR_TRUE.has(raw)) hourDirs = true;
+      if (RAPTOR_FALSE.has(raw)) hourDirs = false;
+      continue;
+    }
+    const value = Number(raw);
     if (!Number.isFinite(value)) continue;
     if (setting[1] === 'segment_minutes') minutes = value;
     if (setting[1] === 'segment_seconds') seconds = value;
   }
+  return { segmentSeconds: segmentSeconds(seconds, minutes), hourDirs };
+}
+
+function segmentSeconds(
+  seconds: number | null,
+  minutes: number | null,
+): number | null {
   if (seconds != null && seconds > 0) return seconds;
   if (minutes != null && minutes > 0) return minutes * 60;
   return null;
@@ -157,7 +224,7 @@ export function parseRaptorSegmentSeconds(conf: string): number | null {
 
 /**
  * Parses Prudynt `.../YYYY/MM/DD/HH-MM-SS.mp4` or Raptor
- * `.../YYYY-MM-DD/HH-MM-SS.mp4` in local time. 0 means "not a clip".
+ * `.../YYYY-MM-DD/[HH/]HH-MM-SS[_tag].mp4` in local time. 0 means "not a clip".
  */
 export function filenameToEpoch(filePath: string): number {
   const raptor = filePath.match(RAPTOR_PATH);
@@ -199,6 +266,7 @@ export function filesOverlappingWindow(
   const endEpoch = Math.floor(end.getTime() / 1000);
   const extendedStart = startEpoch - bufferSeconds;
   const dated = filePaths
+    .filter((filePath) => kind !== 'raptor-day' || !isRaptorSideTrack(filePath))
     .map((filePath) => ({ filePath, start: filenameToEpoch(filePath) }))
     .filter((row) => row.start !== 0)
     .sort((a, b) => a.start - b.start || a.filePath.localeCompare(b.filePath));
