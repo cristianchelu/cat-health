@@ -48,7 +48,7 @@ export function parseMqttHost(
   raw: string,
   defaultPort = ALIYUN_MQTT_TLS_PORT,
 ): MqttEndpoint {
-  let value = (raw ?? '').trim();
+  let value = raw.trim();
   if (!value) {
     throw new Error('Empty mqtt host');
   }

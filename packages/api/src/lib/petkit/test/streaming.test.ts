@@ -21,7 +21,7 @@ import {
 import {
   parseOfferSdpInfo,
   parseOfferToOrtc,
-  SdpParser,
+  parseSdp,
 } from '../streaming/agoraSdp.ts';
 import {
   AgoraWebSocketHandler,
@@ -306,7 +306,7 @@ describe('agoraRtm', () => {
 
 describe('agoraSdp', () => {
   it('parses offer SDP media, ICE, and candidates', () => {
-    const parsed = SdpParser.parse(SAMPLE_OFFER_SDP);
+    const parsed = parseSdp(SAMPLE_OFFER_SDP);
     assert.equal(parsed.media.length, 2);
     assert.equal(parsed.media[0]?.iceUfrag, 'ufrag');
     assert.equal(parsed.media[1]?.rtp[0]?.codec, 'H264');

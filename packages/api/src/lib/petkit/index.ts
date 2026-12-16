@@ -120,7 +120,7 @@ export {
 export {
   parseOfferSdpInfo,
   parseOfferToOrtc,
-  SdpParser,
+  parseSdp,
   type OfferSdpInfo,
 } from './streaming/agoraSdp.ts';
 export {

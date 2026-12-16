@@ -173,13 +173,12 @@ export class IotMqttListener {
     topicContains?: string;
   }): IotMqttMessageEvent[] {
     const limit = options?.limit ?? 1;
-    let messages = this.recentMessages;
-
-    if (options?.topicContains) {
-      messages = messages.filter((message) =>
-        message.topic.includes(options.topicContains!),
-      );
-    }
+    const topicContains = options?.topicContains;
+    const messages = topicContains
+      ? this.recentMessages.filter((message) =>
+          message.topic.includes(topicContains),
+        )
+      : this.recentMessages;
 
     if (limit <= 0) return [];
     return messages.slice(-limit);

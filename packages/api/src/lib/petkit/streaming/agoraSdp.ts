@@ -107,250 +107,243 @@ type OrtcCaps = {
   videoExtensions: Array<Record<string, unknown>>;
 };
 
-export class SdpParser {
-  static parse(sdp: string): ParsedSdp {
-    const parsed: ParsedSdp = { media: [] };
-    let currentMedia: ParsedSdpMedia | null = null;
+/** An SDP's session fields and media sections. */
+export function parseSdp(sdp: string): ParsedSdp {
+  const parsed: ParsedSdp = { media: [] };
+  let currentMedia: ParsedSdpMedia | null = null;
 
-    for (const line of sdp
-      .split(/\r?\n/)
-      .map((ln) => ln.trim())
-      .filter(Boolean)) {
-      if (!line.includes('=')) continue;
+  for (const line of sdp
+    .split(/\r?\n/)
+    .map((ln) => ln.trim())
+    .filter(Boolean)) {
+    if (!line.includes('=')) continue;
 
-      const eq = line.indexOf('=');
-      const lineType = line.slice(0, eq);
-      const value = line.slice(eq + 1);
+    const eq = line.indexOf('=');
+    const lineType = line.slice(0, eq);
+    const value = line.slice(eq + 1);
 
-      if (lineType === 'm') {
-        currentMedia = SdpParser.handleMedia(parsed, value);
-      } else if (lineType === 'a') {
-        SdpParser.handleAttribute(currentMedia, parsed, value);
-      } else {
-        SdpParser.handleBasicLine(parsed, lineType, value);
-      }
-    }
-
-    return parsed;
-  }
-
-  private static handleBasicLine(
-    target: ParsedSdp,
-    lineType: string,
-    value: string,
-  ): void {
-    if (lineType === 'v') {
-      target.version = value;
-      return;
-    }
-    if (lineType === 's') {
-      target.name = value;
-      return;
-    }
-    if (lineType === 'o') {
-      const [username, sessionId, sessionVersion, netType, ipVer, address] =
-        value.split(/\s+/);
-      if (
-        username != null &&
-        sessionId != null &&
-        sessionVersion != null &&
-        netType != null &&
-        ipVer != null &&
-        address != null
-      ) {
-        target.origin = {
-          username,
-          sessionId,
-          sessionVersion,
-          netType,
-          ipVer,
-          address,
-        };
-      }
+    if (lineType === 'm') {
+      currentMedia = handleMedia(parsed, value);
+    } else if (lineType === 'a') {
+      handleAttribute(currentMedia, parsed, value);
+    } else {
+      handleBasicLine(parsed, lineType, value);
     }
   }
 
-  private static handleMedia(parsed: ParsedSdp, value: string): ParsedSdpMedia {
-    const parts = value.split(/\s+/);
-    const media: ParsedSdpMedia = {
-      type: parts[0] ?? 'audio',
-      port: Number(parts[1] ?? 0),
-      protocol: parts[2] ?? '',
-      payloads: parts.slice(3).join(' '),
-      rtp: [],
-      fmtp: [],
-      rtcpFb: [],
-      ext: [],
-      fingerprints: [],
-      candidates: [],
-      attributes: {},
-    };
-    parsed.media.push(media);
-    return media;
+  return parsed;
+}
+
+function handleBasicLine(
+  target: ParsedSdp,
+  lineType: string,
+  value: string,
+): void {
+  if (lineType === 'v') {
+    target.version = value;
+    return;
   }
-
-  /**
-   * One `a=` line. `media` is the section the line sits in, or null before the
-   * first `m=` line, where it describes the whole session.
-   */
-  private static handleAttribute(
-    media: ParsedSdpMedia | null,
-    globalParsed: ParsedSdp,
-    lineValue: string,
-  ): void {
-    const colon = lineValue.indexOf(':');
-    const attr = colon === -1 ? lineValue : lineValue.slice(0, colon);
-    const val = colon === -1 ? undefined : lineValue.slice(colon + 1);
-    const holder = media ?? globalParsed;
-
+  if (lineType === 's') {
+    target.name = value;
+    return;
+  }
+  if (lineType === 'o') {
+    const [username, sessionId, sessionVersion, netType, ipVer, address] =
+      value.split(/\s+/);
     if (
-      attr === 'sendrecv' ||
-      attr === 'sendonly' ||
-      attr === 'recvonly' ||
-      attr === 'inactive'
+      username != null &&
+      sessionId != null &&
+      sessionVersion != null &&
+      netType != null &&
+      ipVer != null &&
+      address != null
     ) {
-      if (media) media.direction = attr;
-      return;
-    }
-
-    if (attr === 'extmap-allow-mixed') {
-      globalParsed.extmapAllowMixed = true;
-      return;
-    }
-
-    if (attr === 'ice-ufrag') {
-      holder.iceUfrag = val;
-      return;
-    }
-    if (attr === 'ice-pwd') {
-      holder.icePwd = val;
-      return;
-    }
-    if (attr === 'setup' || attr === 'mid' || attr === 'ice-options') {
-      if (media) SdpParser.setMediaLineAttribute(media, attr, val);
-      return;
-    }
-
-    if (attr === 'fingerprint' && val) {
-      const [hash, fingerprint] = val.split(/\s+/);
-      if (hash && fingerprint) {
-        const fp = { hash, fingerprint };
-        holder.fingerprints = [...(holder.fingerprints ?? []), fp];
-        holder.fingerprint = fp;
-      }
-      return;
-    }
-
-    if (media && val) SdpParser.handleMediaAttribute(media, attr, val);
-
-    if (attr === 'group' && val) {
-      const parts = val.split(/\s+/);
-      globalParsed.groups = globalParsed.groups ?? [];
-      globalParsed.groups.push({
-        type: parts[0] ?? '',
-        mids: parts.slice(1).join(' '),
-      });
-      return;
-    }
-
-    if (attr === 'msid-semantic' && val) {
-      const parts = val.split(/\s+/);
-      globalParsed.msidSemantic = {
-        semantic: parts[0] ?? '',
-        token: parts[1] ?? '',
+      target.origin = {
+        username,
+        sessionId,
+        sessionVersion,
+        netType,
+        ipVer,
+        address,
       };
     }
   }
+}
 
-  private static setMediaLineAttribute(
-    media: ParsedSdpMedia,
-    attr: 'setup' | 'mid' | 'ice-options',
-    val: string | undefined,
-  ): void {
-    if (attr === 'setup') media.setup = val;
-    else if (attr === 'mid') media.mid = val;
-    else media.iceOptions = val;
+function handleMedia(parsed: ParsedSdp, value: string): ParsedSdpMedia {
+  const parts = value.split(/\s+/);
+  const media: ParsedSdpMedia = {
+    type: parts[0] ?? 'audio',
+    port: Number(parts[1] ?? 0),
+    protocol: parts[2] ?? '',
+    payloads: parts.slice(3).join(' '),
+    rtp: [],
+    fmtp: [],
+    rtcpFb: [],
+    ext: [],
+    fingerprints: [],
+    candidates: [],
+    attributes: {},
+  };
+  parsed.media.push(media);
+  return media;
+}
+
+/**
+ * One `a=` line. `media` is the section the line sits in, or null before the
+ * first `m=` line, where it describes the whole session.
+ */
+function handleAttribute(
+  media: ParsedSdpMedia | null,
+  globalParsed: ParsedSdp,
+  lineValue: string,
+): void {
+  const colon = lineValue.indexOf(':');
+  const attr = colon === -1 ? lineValue : lineValue.slice(0, colon);
+  const val = colon === -1 ? undefined : lineValue.slice(colon + 1);
+  const holder = media ?? globalParsed;
+
+  if (
+    attr === 'sendrecv' ||
+    attr === 'sendonly' ||
+    attr === 'recvonly' ||
+    attr === 'inactive'
+  ) {
+    if (media) media.direction = attr;
+    return;
   }
 
-  /** The `a=` lines only a media section carries. */
-  private static handleMediaAttribute(
-    media: ParsedSdpMedia,
-    attr: string,
-    val: string,
-  ): void {
-    if (attr === 'rtpmap') {
-      const [payloadStr, rest = ''] = val.split(/\s+/, 2);
-      const mapParts = rest.split('/');
-      media.rtp.push({
-        payload: Number(payloadStr),
-        codec: mapParts[0] ?? '',
-        rate: mapParts[1] ? Number(mapParts[1]) : 90000,
-        encoding: mapParts[2] ?? null,
-      });
+  if (attr === 'extmap-allow-mixed') {
+    globalParsed.extmapAllowMixed = true;
+    return;
+  }
+
+  if (attr === 'ice-ufrag') {
+    holder.iceUfrag = val;
+    return;
+  }
+  if (attr === 'ice-pwd') {
+    holder.icePwd = val;
+    return;
+  }
+  if (attr === 'setup' || attr === 'mid' || attr === 'ice-options') {
+    if (media) setMediaLineAttribute(media, attr, val);
+    return;
+  }
+
+  if (attr === 'fingerprint' && val) {
+    const [hash, fingerprint] = val.split(/\s+/);
+    if (hash && fingerprint) {
+      const fp = { hash, fingerprint };
+      holder.fingerprints = [...(holder.fingerprints ?? []), fp];
+      holder.fingerprint = fp;
+    }
+    return;
+  }
+
+  if (media && val) handleMediaAttribute(media, attr, val);
+
+  if (attr === 'group' && val) {
+    const parts = val.split(/\s+/);
+    globalParsed.groups = globalParsed.groups ?? [];
+    globalParsed.groups.push({
+      type: parts[0] ?? '',
+      mids: parts.slice(1).join(' '),
+    });
+    return;
+  }
+
+  if (attr === 'msid-semantic' && val) {
+    const parts = val.split(/\s+/);
+    globalParsed.msidSemantic = {
+      semantic: parts[0] ?? '',
+      token: parts[1] ?? '',
+    };
+  }
+}
+
+function setMediaLineAttribute(
+  media: ParsedSdpMedia,
+  attr: 'setup' | 'mid' | 'ice-options',
+  val: string | undefined,
+): void {
+  if (attr === 'setup') media.setup = val;
+  else if (attr === 'mid') media.mid = val;
+  else media.iceOptions = val;
+}
+
+/** The `a=` lines only a media section carries. */
+function handleMediaAttribute(
+  media: ParsedSdpMedia,
+  attr: string,
+  val: string,
+): void {
+  if (attr === 'rtpmap') {
+    const [payloadStr, rest = ''] = val.split(/\s+/, 2);
+    const mapParts = rest.split('/');
+    media.rtp.push({
+      payload: Number(payloadStr),
+      codec: mapParts[0] ?? '',
+      rate: mapParts[1] ? Number(mapParts[1]) : 90000,
+      encoding: mapParts[2] ?? null,
+    });
+    return;
+  }
+
+  if (attr === 'fmtp') {
+    const space = val.indexOf(' ');
+    media.fmtp.push({
+      payload: Number(space === -1 ? val : val.slice(0, space)),
+      config: space === -1 ? '' : val.slice(space + 1),
+    });
+    return;
+  }
+
+  if (attr === 'rtcp-fb') {
+    const parts = val.split(/\s+/);
+    const payloadRaw = parts[0] ?? '';
+    const payload = payloadRaw === '*' ? payloadRaw : Number(payloadRaw);
+    media.rtcpFb.push({
+      payload,
+      type: parts[1] ?? '',
+      subtype: parts[2],
+    });
+    return;
+  }
+
+  if (attr === 'extmap') {
+    const [idWithDirection, uri] = val.split(/\s+/);
+    const [extId] = (idWithDirection ?? '').split('/', 1);
+    if (extId && uri) media.ext.push({ value: Number(extId), uri });
+    return;
+  }
+
+  if (attr === 'candidate') {
+    const parts = val.split(/\s+/);
+    const [foundation, component, protocol, priority, ip, port, , type] = parts;
+    if (foundation == null || protocol == null || ip == null || type == null) {
       return;
     }
-
-    if (attr === 'fmtp') {
-      const space = val.indexOf(' ');
-      media.fmtp.push({
-        payload: Number(space === -1 ? val : val.slice(0, space)),
-        config: space === -1 ? '' : val.slice(space + 1),
-      });
-      return;
+    const candidate: ParsedSdpCandidate = {
+      foundation,
+      component: Number(component),
+      protocol,
+      priority: Number(priority),
+      ip,
+      port: Number(port),
+      type,
+    };
+    const generation = parts[parts.indexOf('generation') + 1];
+    if (parts.includes('generation') && generation) {
+      candidate.generation = Number(generation);
     }
-
-    if (attr === 'rtcp-fb') {
-      const parts = val.split(/\s+/);
-      const payloadRaw = parts[0] ?? '';
-      const payload = payloadRaw === '*' ? payloadRaw : Number(payloadRaw);
-      media.rtcpFb.push({
-        payload,
-        type: parts[1] ?? '',
-        subtype: parts[2],
-      });
-      return;
-    }
-
-    if (attr === 'extmap') {
-      const [idWithDirection, uri] = val.split(/\s+/);
-      const [extId] = (idWithDirection ?? '').split('/', 1);
-      if (extId && uri) media.ext.push({ value: Number(extId), uri });
-      return;
-    }
-
-    if (attr === 'candidate') {
-      const parts = val.split(/\s+/);
-      const [foundation, component, protocol, priority, ip, port, , type] =
-        parts;
-      if (
-        foundation == null ||
-        protocol == null ||
-        ip == null ||
-        type == null
-      ) {
-        return;
-      }
-      const candidate: ParsedSdpCandidate = {
-        foundation,
-        component: Number(component),
-        protocol,
-        priority: Number(priority),
-        ip,
-        port: Number(port),
-        type,
-      };
-      const generation = parts[parts.indexOf('generation') + 1];
-      if (parts.includes('generation') && generation) {
-        candidate.generation = Number(generation);
-      }
-      media.candidates.push(candidate);
-    }
+    media.candidates.push(candidate);
   }
 }
 
 export function parseOfferSdpInfo(offerSdp: string): OfferSdpInfo | null {
   try {
-    const parsedSdp = SdpParser.parse(offerSdp);
+    const parsedSdp = parseSdp(offerSdp);
 
     let fingerprint = '';
     if (parsedSdp.fingerprint) {
@@ -454,7 +447,7 @@ function capsForDirection(
 export function parseOfferToOrtc(
   offerSdp: string,
 ): Record<string, unknown> | null {
-  const parsed = SdpParser.parse(offerSdp);
+  const parsed = parseSdp(offerSdp);
 
   let iceParameters: Record<string, unknown> = {};
   let dtlsParameters: Record<string, unknown> = {};

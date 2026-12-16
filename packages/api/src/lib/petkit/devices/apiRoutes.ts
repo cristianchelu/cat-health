@@ -32,58 +32,36 @@ export function buildDeviceDetailRequest(
   };
 }
 
+/**
+ * The route a feeder lists its day on. D4 and D4s list it as the app's home
+ * screen loads it, since feedStatistic carries only totals; Feeder and Feeder
+ * Mini have no getDeviceRecord route and spell the day list in lowercase.
+ */
+function feederRecordsSegment(deviceType: string): string {
+  switch (deviceType) {
+    case PetKitDeviceType.D4:
+    case PetKitDeviceType.D4S:
+      return PETKIT_API_PATHS.dailyFeed;
+    case PetKitDeviceType.FEEDER:
+    case PetKitDeviceType.FEEDER_MINI:
+      return PETKIT_API_PATHS.dailyFeed.toLowerCase();
+    case PetKitDeviceType.D3:
+      return PETKIT_API_PATHS.dailyFeedAndEat;
+    default:
+      return PETKIT_API_PATHS.deviceRecords;
+  }
+}
+
 export function buildFeederRecordsRequest(
   device: PetKitCloudDevice,
   day = formatRecordDay(),
 ): DeviceApiRequest {
-  const deviceType = device.deviceType.toLowerCase();
-
-  // D4 and D4s list their day as the app's home screen loads it; feedStatistic
-  // carries only totals.
-  if (
-    deviceType === PetKitDeviceType.D4 ||
-    deviceType === PetKitDeviceType.D4S
-  ) {
-    return {
-      method: 'POST',
-      path: deviceScopedPath(device, PETKIT_API_PATHS.dailyFeed),
-      params: {
-        days: day,
-        deviceId: device.deviceId,
-      },
-    };
-  }
-
-  // Feeder and Feeder Mini have no getDeviceRecord route, and spell the day
-  // list in lowercase.
-  if (
-    deviceType === PetKitDeviceType.FEEDER ||
-    deviceType === PetKitDeviceType.FEEDER_MINI
-  ) {
-    return {
-      method: 'POST',
-      path: deviceScopedPath(device, PETKIT_API_PATHS.dailyFeed.toLowerCase()),
-      params: {
-        days: day,
-        deviceId: device.deviceId,
-      },
-    };
-  }
-
-  if (deviceType === PetKitDeviceType.D3) {
-    return {
-      method: 'POST',
-      path: deviceScopedPath(device, PETKIT_API_PATHS.dailyFeedAndEat),
-      params: {
-        days: day,
-        deviceId: device.deviceId,
-      },
-    };
-  }
-
   return {
     method: 'POST',
-    path: deviceScopedPath(device, PETKIT_API_PATHS.deviceRecords),
+    path: deviceScopedPath(
+      device,
+      feederRecordsSegment(device.deviceType.toLowerCase()),
+    ),
     params: {
       days: day,
       deviceId: device.deviceId,
