@@ -6,6 +6,7 @@ import {
   PetLibroCloudPetSchema,
   PetLibroResponseEnvelopeSchema,
   PetLibroLoginResponseSchema,
+  PetLibroPetListResponseSchema,
   PetLibroDataRealInfoResponseSchema,
   PetLibroRealInfoResponseSchema,
   PetLibroWorkRecordDaySchema,
@@ -17,6 +18,10 @@ export const LoginResponseCheck = Compile(PetLibroLoginResponseSchema);
 /** A list payload; an absent one arrives as `null` and reads as empty. */
 export const ListResponseCheck = Compile(
   Type.Union([Type.Array(Type.Unknown()), Type.Null()]),
+);
+/** An absent pet list payload reads as no pets. */
+export const PetListResponseCheck = Compile(
+  Type.Union([PetLibroPetListResponseSchema, Type.Null()]),
 );
 /** An empty data `realInfo` payload reads as no ratio. */
 export const DataRealInfoResponseCheck = Compile(

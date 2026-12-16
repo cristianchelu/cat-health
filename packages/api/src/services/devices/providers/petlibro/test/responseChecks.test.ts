@@ -147,7 +147,10 @@ describe('PetLibro pet list', () => {
   it('skips a pet without an id and keeps the rest', async () => {
     const skipped: SkippedItem[] = [];
     answer('/member/pet/list', () =>
-      envelope([without(PET_LIST[0], 'id'), PET_LIST[1]]),
+      envelope({
+        petLimit: 11,
+        petList: [without(PET_LIST[0], 'id'), PET_LIST[1]],
+      }),
     );
 
     const pets = await client(skipped).listPets();
@@ -158,7 +161,7 @@ describe('PetLibro pet list', () => {
     );
     assert.deepEqual(
       skipped.map((item) => item.path),
-      ['/data/0'],
+      ['/data/petList/0'],
     );
   });
 });

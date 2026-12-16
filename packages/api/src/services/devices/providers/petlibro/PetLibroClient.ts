@@ -41,6 +41,7 @@ import {
   ListResponseCheck,
   DataRealInfoResponseCheck,
   LoginResponseCheck,
+  PetListResponseCheck,
   RealInfoResponseCheck,
   WorkRecordCheck,
   WorkRecordDayCheck,
@@ -205,11 +206,11 @@ export class PetLibroClient {
 
   async listPets(): Promise<PetLibroCloudPet[]> {
     const path = '/member/pet/list';
-    const data = await this.call(path, {}, ListResponseCheck);
+    const data = await this.call(path, {}, PetListResponseCheck);
     return keepValidItems(
       CloudPetCheck,
-      data ?? [],
-      '/data',
+      data?.petList ?? [],
+      '/data/petList',
       this.skipper(path),
     );
   }

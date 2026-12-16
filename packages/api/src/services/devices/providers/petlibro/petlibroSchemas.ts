@@ -71,6 +71,11 @@ export type PetLibroDataRealInfo = Static<
   typeof PetLibroDataRealInfoResponseSchema
 >;
 
+/** `POST /member/pet/list` wraps its pets in an object, beside the account's `petLimit`. */
+export const PetLibroPetListResponseSchema = Type.Object({
+  petList: Maybe(Type.Array(Type.Unknown())),
+});
+
 export const PetLibroCloudPetSchema = Type.Object({
   id: Type.Number(),
   name: Maybe(Type.String()),
