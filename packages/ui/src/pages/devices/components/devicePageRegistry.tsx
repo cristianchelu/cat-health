@@ -12,6 +12,8 @@ import { isOffline } from '@/lib/deviceSignalRanking';
 import { DeviceSignalsView } from './DeviceSignalsView';
 import { ESPHomeView } from './ESPHomeView';
 import { SureFeederView } from './SureFeederView';
+import { PetKitView } from './petkit/PetKitView';
+import { parsePetKitDeviceState } from './petkit/parsePetKitDeviceState';
 
 export interface DevicePageContext {
   device: GetDeviceResponseDTO;
@@ -92,6 +94,13 @@ const SureFeederDevicePage: DevicePageComponent = ({ device }) => {
   );
 };
 
+const PetKitDevicePage: DevicePageComponent = ({ device }) => {
+  const state = parsePetKitDeviceState(device.state);
+  return (
+    <PetKitView deviceId={device.id} deviceType={device.type} state={state} />
+  );
+};
+
 const devicePageRegistry: DevicePageRegistration[] = [
   {
     id: 'esphome-water-bowl-model',
@@ -121,6 +130,18 @@ const devicePageRegistry: DevicePageRegistration[] = [
     provider: 'surepet',
     type: 'feeder',
     component: SureFeederDevicePage,
+  },
+  {
+    id: 'petkit-litterbox',
+    provider: 'petkit',
+    type: 'litterbox',
+    component: PetKitDevicePage,
+  },
+  {
+    id: 'petkit-feeder',
+    provider: 'petkit',
+    type: 'feeder',
+    component: PetKitDevicePage,
   },
 ];
 

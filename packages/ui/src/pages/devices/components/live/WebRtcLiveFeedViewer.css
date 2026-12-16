@@ -1,0 +1,49 @@
+.webrtc-live-feed-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+
+  .webrtc-live-feed-viewer-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--color-surface-muted);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .webrtc-live-feed-viewer-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--color-surface-muted);
+  }
+
+  .webrtc-live-feed-viewer-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    pointer-events: none;
+
+    &.muted {
+      color: var(--color-text-muted);
+    }
+  }
+
+  .webrtc-live-feed-viewer-error {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-error);
+  }
+
+  .webrtc-live-feed-viewer-actions {
+    display: flex;
+    gap: var(--space-sm);
+  }
+}

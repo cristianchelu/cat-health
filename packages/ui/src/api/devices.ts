@@ -24,6 +24,9 @@ import type {
   PostDeviceTestIdentifyRequestDTO,
   PostDeviceTestIdentifyResponseDTO,
   ReidentifyLitterboxVisitsResponseDTO,
+  LiveFeedSessionDTO,
+  LiveFeedSignalRequestDTO,
+  LiveFeedSignalResponseDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -285,4 +288,32 @@ export async function reidentifyLitterboxVisits(
     { params: { after } },
   );
   return data;
+}
+
+export async function getLiveFeedSession(
+  deviceId: number,
+  signal?: AbortSignal,
+) {
+  const { data } = await apiClient.get<LiveFeedSessionDTO>(
+    `/devices/${deviceId}/live-feed`,
+    { signal },
+  );
+  return data;
+}
+
+export async function signalLiveFeed(
+  deviceId: number,
+  input: LiveFeedSignalRequestDTO,
+  signal?: AbortSignal,
+) {
+  const { data } = await apiClient.post<LiveFeedSignalResponseDTO>(
+    `/devices/${deviceId}/live-feed/signal`,
+    input,
+    { signal },
+  );
+  return data;
+}
+
+export async function stopLiveFeed(deviceId: number) {
+  await apiClient.delete(`/devices/${deviceId}/live-feed`);
 }

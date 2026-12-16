@@ -1,0 +1,27 @@
+.petkit-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  padding: var(--space-md) var(--space-sm);
+
+  .petkit-view-empty {
+    color: var(--color-text-muted);
+    margin: 0;
+  }
+
+  .petkit-view-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .petkit-view-panel {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+}

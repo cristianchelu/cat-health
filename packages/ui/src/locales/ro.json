@@ -1025,6 +1025,29 @@
       "unavailable": "Contul său este inaccesibil",
       "failed": "Contul său necesită atenție",
       "open_account": "Deschide contul"
+    },
+    "petkit": {
+      "no_state": "Nu există încă status. Datele apar după prima sincronizare cu cloud-ul.",
+      "section_status": "Status",
+      "section_live": "Live",
+      "section_diagnostics": "Diagnostic",
+      "occupancy": "Ocupare",
+      "occupied": "Ocupat",
+      "idle": "Inactiv",
+      "activity": "Activitate",
+      "active": "Activ",
+      "last_refreshed": "Ultima actualizare"
+    },
+    "live_feed": {
+      "start": "Pornește",
+      "stop": "Oprește",
+      "connecting": "Se conectează…",
+      "idle": "Flux live oprit",
+      "idle_initial": "Apasă Pornește pentru a vedea fluxul live",
+      "video_label": "Flux live de la cameră",
+      "error": "Nu s-a putut porni fluxul live",
+      "connection_lost": "Fluxul live s-a deconectat",
+      "unsupported_mode": "Acest dispozitiv nu suportă flux live WebRTC"
     }
   },
   "annotation": {

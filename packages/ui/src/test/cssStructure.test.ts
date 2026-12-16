@@ -31,6 +31,24 @@ const ROOT_OVERRIDES = new Map<string, string>([
     path.join('pages', 'devices', 'components', 'ESPHomeView.css'),
     'esphome-view',
   ],
+  [
+    path.join(
+      'pages',
+      'devices',
+      'components',
+      'live',
+      'WebRtcLiveFeedViewer.css',
+    ),
+    'webrtc-live-feed-viewer',
+  ],
+  [
+    path.join('pages', 'devices', 'components', 'petkit', 'PetKitStatus.css'),
+    'petkit-status',
+  ],
+  [
+    path.join('pages', 'devices', 'components', 'petkit', 'PetKitView.css'),
+    'petkit-view',
+  ],
 ]);
 
 /**

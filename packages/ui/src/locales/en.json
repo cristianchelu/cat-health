@@ -1097,6 +1097,29 @@
       "unavailable": "Its account is unreachable",
       "failed": "Its account needs attention",
       "open_account": "Open account"
+    },
+    "petkit": {
+      "no_state": "No status yet. Data appears after the first cloud sync.",
+      "section_status": "Status",
+      "section_live": "Live",
+      "section_diagnostics": "Diagnostics",
+      "occupancy": "Occupancy",
+      "occupied": "Occupied",
+      "idle": "Idle",
+      "activity": "Activity",
+      "active": "Active",
+      "last_refreshed": "Last updated"
+    },
+    "live_feed": {
+      "start": "Start",
+      "stop": "Stop",
+      "connecting": "Connecting…",
+      "idle": "Live feed stopped",
+      "idle_initial": "Press Start to view the live feed",
+      "video_label": "Live camera feed",
+      "error": "Could not start live feed",
+      "connection_lost": "Live feed disconnected",
+      "unsupported_mode": "This device does not support WebRTC live feed"
     }
   },
   "annotation": {
