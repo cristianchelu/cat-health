@@ -55,9 +55,9 @@ export interface AccountData {
   petList: Pet[];
 }
 
+/** The name the owner gave the device, as they wrote it; empty when unnamed. */
 function normalizeDeviceName(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) return 'unnamed_device';
-  return value.toLowerCase();
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 function normalizeLowerString(value: unknown): string {

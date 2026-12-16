@@ -1,4 +1,9 @@
-import { isRecord, parseWithSchema, PetKitAccountConfigSchema } from 'shared';
+import {
+  isRecord,
+  parseWithSchema,
+  PetKitAccountConfigSchema,
+  PetKitDeviceConfigSchema,
+} from 'shared';
 import type { ProviderCapabilities } from 'shared';
 import { createWeriftLiveFramePeer } from '../../../../lib/petkit/index.ts';
 import type {
@@ -27,6 +32,13 @@ export class PetKitProvider implements DeviceProvider {
     return new PetKitAccountManager(account, deps, {
       createLiveFramePeer: () => createWeriftLiveFramePeer(),
     });
+  }
+
+  /** The product name PetKit's catalog gave the device at discovery. */
+  deviceModel({ config }: { config: unknown }): string | null {
+    return (
+      parseWithSchema(PetKitDeviceConfigSchema, config)?.model_name ?? null
+    );
   }
 
   validateAccountConfig(config: unknown): boolean {

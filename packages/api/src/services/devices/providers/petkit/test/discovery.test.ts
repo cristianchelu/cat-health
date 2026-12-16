@@ -6,6 +6,7 @@ import {
   mapPetKitCloudDeviceToDiscovery,
   resolvePetKitModelName,
 } from '../discovery.ts';
+import { PetKitProvider } from '../PetKitProvider.ts';
 
 function cloudDevice(
   overrides: Partial<PetKitCloudDevice> & Pick<PetKitCloudDevice, 'deviceId'>,
@@ -102,5 +103,44 @@ describe('mapPetKitCloudDeviceToDiscovery', () => {
       },
     ]);
     assert.equal(row.modelName, 'Eversweet 3 Pro UVC');
+  });
+
+  const CATALOG = [
+    {
+      deviceTypeId: 12,
+      typeId: 0,
+      category: 'fountain',
+      labelName: 'Eversweet 3 Pro UVC',
+      labelUrl: '',
+      seqId: 0,
+      typeCode: 0,
+    },
+  ];
+
+  it('keeps the catalog model, so the device reports it once registered', () => {
+    const row = mapPetKitCloudDeviceToDiscovery(
+      cloudDevice({ deviceId: 3, deviceType: 'w5', type: 12, typeCode: 0 }),
+      CATALOG,
+    );
+
+    assert.equal(
+      new PetKitProvider().deviceModel({ config: row.config }),
+      'Eversweet 3 Pro UVC',
+    );
+  });
+
+  it('names an unnamed device after its model', () => {
+    const row = mapPetKitCloudDeviceToDiscovery(
+      cloudDevice({
+        deviceId: 3,
+        deviceType: 'w5',
+        deviceName: '',
+        type: 12,
+        typeCode: 0,
+      }),
+      CATALOG,
+    );
+
+    assert.equal(row.name, 'Eversweet 3 Pro UVC');
   });
 });

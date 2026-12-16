@@ -69,19 +69,22 @@ export function mapPetKitCloudDeviceToDiscovery(
   device: PetKitCloudDevice,
   catalog: readonly DeviceModelInfo[] = [],
 ): DiscoveredDevice {
+  const modelName = resolvePetKitModelName(device, catalog);
   const config = {
     device_type: device.deviceType,
+    ...(modelName ? { model_name: modelName } : {}),
     type: device.type,
     type_code: device.typeCode,
     group_id: device.groupId,
   };
-  const modelName = resolvePetKitModelName(device, catalog);
+  const name =
+    device.deviceName || modelName || device.deviceType.toUpperCase();
 
   const type = mapPetKitDeviceCategory(device.deviceType);
   if (!type) {
     return {
       externalId: String(device.deviceId),
-      name: device.deviceName,
+      name,
       ...(modelName ? { modelName } : {}),
       config,
       supported: false,
@@ -90,7 +93,7 @@ export function mapPetKitCloudDeviceToDiscovery(
 
   return {
     externalId: String(device.deviceId),
-    name: device.deviceName,
+    name,
     ...(modelName ? { modelName } : {}),
     type,
     config,

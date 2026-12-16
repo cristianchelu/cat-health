@@ -30,7 +30,7 @@ describe('readDeviceRoster', () => {
     assert.equal(devices.length, 1);
     assert.equal(devices[0]?.deviceId, 70008001);
     assert.equal(devices[0]?.deviceType, 'w5');
-    assert.equal(devices[0]?.deviceName, 'eversweet 3 pro');
+    assert.equal(devices[0]?.deviceName, 'Eversweet 3 Pro');
     assert.equal(devices[0]?.groupId, 1001);
   });
 
@@ -54,7 +54,7 @@ describe('readDeviceRoster', () => {
 
     assert.equal(devices.length, 1);
     assert.equal(devices[0]?.deviceType, 'w5');
-    assert.equal(devices[0]?.deviceName, 'fountain');
+    assert.equal(devices[0]?.deviceName, 'Fountain');
   });
 });
 

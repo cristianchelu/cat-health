@@ -40,6 +40,8 @@ export type PetKitRuntimeState = Static<typeof PetKitRuntimeStateSchema>;
 
 export const PetKitDeviceConfigSchema = Type.Object({
   device_type: Type.String(),
+  /** The product name PetKit's catalog gives the device, written at discovery. */
+  model_name: Type.Optional(Type.String()),
   type: Type.Optional(Type.Number()),
   type_code: Type.Optional(Type.Number()),
   group_id: Type.Optional(Type.Number()),
