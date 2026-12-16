@@ -57,7 +57,7 @@ export const DEVICE_SIGNAL_KEYS = {
 
   /** Water in a fountain's tank or bowl, in percent or the sensor's own steps. */
   WATER_LEVEL: 'water_level',
-  /** Food in a feeder's hopper or bowl, in percent or the sensor's own steps (Sufficient, Low, Empty). */
+  /** Food in a feeder's hopper or bowl, in percent or the sensor's own steps. */
   FEEDER_FILL: 'feeder_fill',
   /** Clean litter left in a litter box, as percent of a full load. Not the hopper that refills it. */
   LITTER_REMAINING: 'litter_remaining',
@@ -77,9 +77,8 @@ export const DEVICE_SIGNAL_KEYS = {
   /** A feeder's desiccant pack, which keeps dry food dry. */
   DESICCANT: 'desiccant',
   /**
-   * A replaceable liner inside a litter box's drum, which PETLIBRO sells as
-   * the Luma's "Replacement Litter Mat". Not a bin bag, which is often sold as
-   * a liner, and not the rug in front of the box.
+   * A replaceable liner inside a litter box's drum. Not a bin bag, which is
+   * often sold as a liner, and not a mat in front of the box.
    */
   DRUM_LINER: 'drum_liner',
   /** A full clean of the device, or a full litter change, on its recommended interval. */
@@ -152,17 +151,27 @@ interface ScoreRule {
  * Something done on a schedule: a part replaced, a clean, a water change.
  * Against its own cycle it is due at zero and warns in the last fifth, so a
  * 14-day desiccant and a 90-day filter warn at the same point in their
- * lives; in days left it warns `soonDays` ahead. `priority` is its urgency
- * once due, which orders it against the device's other signals.
+ * lives, and a 12-hour bowl cycle and a 5-day one share a curve. In days left
+ * it warns `soonDays` ahead; without `soonDays` only the cycle is scored.
+ * `priority` is its urgency once due, ordering it against the device's other
+ * signals.
  */
-const onSchedule = (priority: number, soonDays = 3): ScoreRule => ({
+const onSchedule = (priority: number, soonDays?: number): ScoreRule => ({
   direction: 'lower',
   now: 0,
   soon: 0.2,
   nowScore: priority,
   soonScore: priority - 30,
   calm: { base: priority - 50, slope: -(priority - 50) },
-  days: { now: 0, soon: soonDays, calm: { base: priority - 50, slope: -1 } },
+  ...(soonDays !== undefined
+    ? {
+        days: {
+          now: 0,
+          soon: soonDays,
+          calm: { base: priority - 50, slope: -1 },
+        },
+      }
+    : {}),
 });
 
 /**
@@ -210,7 +219,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 60,
     calm: { base: 40, slope: -0.3 },
   },
-  [DEVICE_SIGNAL_KEYS.FILTER_LIFE]: onSchedule(88),
+  [DEVICE_SIGNAL_KEYS.FILTER_LIFE]: onSchedule(88, 3),
   [DEVICE_SIGNAL_KEYS.FEEDER_FILL]: {
     direction: 'lower',
     now: 10,
@@ -262,22 +271,11 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 48,
     calm: { base: 28, slope: -0.28 },
   },
-  [DEVICE_SIGNAL_KEYS.DESICCANT]: onSchedule(74),
-  [DEVICE_SIGNAL_KEYS.DRUM_LINER]: onSchedule(72),
+  [DEVICE_SIGNAL_KEYS.DESICCANT]: onSchedule(74, 3),
+  [DEVICE_SIGNAL_KEYS.DRUM_LINER]: onSchedule(72, 3),
   [DEVICE_SIGNAL_KEYS.DEEP_CLEAN]: onSchedule(76, 2),
-  /*
-   * Severity is the fraction of the change interval still remaining, not a
-   * day count: a 12-hour bowl cycle and a 5-day fountain cycle share one
-   * urgency curve, and `soon` means the last fifth of whichever cycle.
-   */
-  [DEVICE_SIGNAL_KEYS.WATER_FRESHNESS]: {
-    direction: 'lower',
-    now: 0,
-    soon: 0.2,
-    nowScore: 75,
-    soonScore: 55,
-    calm: { base: 30, slope: -25 },
-  },
+  /* Only against its cycle: days left mean nothing without the interval. */
+  [DEVICE_SIGNAL_KEYS.WATER_FRESHNESS]: onSchedule(75),
 };
 
 export interface SignalScore {

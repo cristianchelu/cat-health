@@ -47,11 +47,9 @@ export function percentSignal(
 }
 
 /**
- * A countdown in days to something done on a schedule: a part to replace, a
- * clean, a water change. With the cycle length it draws a bar and is scored
- * on the fraction of its own cycle left, so a 14-day desiccant and a 90-day
- * filter warn at the same point in their lives. Without one it is scored on
- * days left, by keys whose score rule says how many days ahead to warn.
+ * A countdown in days to something done on a schedule. With the cycle length
+ * it draws a bar and carries the fraction of its cycle left; without one, the
+ * days left. `onSchedule` in shared scores either.
  */
 export function countdownSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
