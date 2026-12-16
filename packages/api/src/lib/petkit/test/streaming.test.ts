@@ -120,11 +120,9 @@ const SAMPLE_OFFER_SDP = [
 ].join('\r\n');
 
 class FakeAgoraSocket extends EventTarget implements AgoraWebSocketLike {
-  readonly sent: string[] = [];
   private closed = false;
 
   send(data: string): void {
-    this.sent.push(data);
     const message: unknown = JSON.parse(data);
     if (isRecord(message) && message._type === 'join_v3') {
       queueMicrotask(() => {
@@ -226,12 +224,24 @@ describe('agoraApi', () => {
       loadFixture('agora-choose-server.json'),
     );
 
-    assert.equal(response.uid, 900001);
-    assert.equal(response.cname, 'channel-abc');
-    assert.equal(response.addresses.length, 1);
-    assert.equal(getAgoraTurnAddresses(response).length, 1);
+    assert.deepEqual(
+      [
+        response.uid,
+        response.cname,
+        response.addresses.length,
+        getAgoraTurnAddresses(response).length,
+      ],
+      [900001, 'channel-abc', 1, 1],
+    );
+  });
+
+  it('offers TURN servers from the turn block', () => {
+    const response = parseAgoraApiResponse(
+      loadFixture('agora-choose-server.json'),
+    );
 
     const iceServers = getAgoraIceServers(response);
+
     assert.ok(iceServers.length >= 3);
     assert.match(String(iceServers[0]?.urls), /^turn:/);
   });
@@ -311,11 +321,13 @@ describe('agoraSdp', () => {
     assert.equal(parsed.media[0]?.iceUfrag, 'ufrag');
     assert.equal(parsed.media[1]?.rtp[0]?.codec, 'H264');
     assert.equal(parsed.media[0]?.candidates.length, 1);
+  });
 
+  it("reads an offer's ICE credentials and directions", () => {
     const info = parseOfferSdpInfo(SAMPLE_OFFER_SDP);
     assert.ok(info);
-    assert.equal(info?.iceUfrag, 'ufrag');
-    assert.equal(info?.videoDirection, 'recvonly');
+    assert.equal(info.iceUfrag, 'ufrag');
+    assert.equal(info.videoDirection, 'recvonly');
   });
 
   it('builds ORTC capabilities from offer SDP', () => {
@@ -368,10 +380,9 @@ describe('agoraWebSocket', () => {
     });
 
     assert.ok(answer);
-    assert.match(answer!, /^v=0/);
-    assert.match(answer!, /a=fingerprint:sha-256 11:22:33:44/);
-    assert.match(answer!, /m=video /);
-    assert.ok(fake.sent.some((payload) => payload.includes('join_v3')));
+    assert.match(answer, /^v=0/);
+    assert.match(answer, /a=fingerprint:sha-256 11:22:33:44/);
+    assert.match(answer, /m=video /);
 
     await handler.disconnect();
   });

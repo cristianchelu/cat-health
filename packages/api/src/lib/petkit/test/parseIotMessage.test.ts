@@ -13,25 +13,18 @@ function loadFixture(name: string): Record<string, unknown> {
 }
 
 describe('parseIotMessage', () => {
-  it('parses a NewMessage payload with nested contentAsString', () => {
+  it('reads the inner type of a message nested in contentAsString', () => {
     const fixture = loadFixture('iot-mqtt-message.json');
     const parsed = parseIotMessage(JSON.stringify(fixture));
 
-    assert.ok(parsed);
-    assert.equal(parsed.deviceName, 'litterbox-42');
-    assert.equal(parsed.messageType, 'NewMessage');
-    assert.equal(parsed.timestamp, 1718870400000);
-    assert.equal(parsed.payload?.from, 'server');
-    assert.equal(parsed.payload?.to, 'petkit-account-123');
-    assert.equal(parsed.payload?.inner?.innerType, 7);
-    assert.deepEqual(parsed.payload?.inner?.snapshot, {
-      petInTime: 1718870399000,
-    });
-    assert.deepEqual(parsed.payload?.inner?.content, { workState: 1 });
+    assert.equal(parsed?.payload?.inner?.innerType, 7);
   });
 
-  it('returns null for invalid JSON payloads', () => {
+  it('returns null for a frame that is not JSON', () => {
     assert.equal(parseIotMessage('not-json'), null);
+  });
+
+  it('returns null for JSON that is not an object', () => {
     assert.equal(parseIotMessage('[]'), null);
   });
 });

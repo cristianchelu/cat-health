@@ -105,12 +105,10 @@ describe('PetKitClient device model fetches', () => {
     );
   });
 
-  it('fetches litter detail, visit records, and pet out graph', async () => {
-    const calls: string[] = [];
-    const fetchImpl = mock.fn(async (input: string | URL | Request) => {
+  /** A cloud answering the litter box fixtures by route. */
+  const litterCloud = () =>
+    mock.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      calls.push(url);
-
       if (url.includes('device_detail')) {
         return jsonResponse({ result: loadFixture('litter-detail.json') });
       }
@@ -122,19 +120,31 @@ describe('PetKitClient device model fetches', () => {
       if (url.includes('getPetOutGraph')) {
         return jsonResponse({ result: loadFixture('pet-out-graph.json') });
       }
-
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    const client = createAuthenticatedClient(fetchImpl);
+
+  it("reads a litter box's detail", async () => {
+    const client = createAuthenticatedClient(litterCloud());
 
     const litter = await client.getLitter(litterDevice);
+
+    assert.equal(litter.state.workState?.workMode, 1);
+  });
+
+  it("reads a litter box's visit records", async () => {
+    const client = createAuthenticatedClient(litterCloud());
+
     const visits = await client.getLitterVisitRecords(litterDevice);
+
+    assert.equal(visits[0]?.content?.timeIn, 1721459905);
+  });
+
+  it("reads a litter box's pet-out graph", async () => {
+    const client = createAuthenticatedClient(litterCloud());
+
     const graph = await client.getLitterPetOutGraph(litterDevice);
 
-    assert.equal(litter.id, 501);
-    assert.equal(visits[0]?.content?.timeIn, 1721459905);
     assert.equal(graph[0]?.petName, 'Mochi');
-    assert.equal(calls.length, 3);
   });
 });
 

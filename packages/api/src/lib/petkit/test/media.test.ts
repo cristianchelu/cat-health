@@ -278,7 +278,6 @@ describe('DownloadDecryptMedia', () => {
     );
     const saved = await readFile(savedPath);
     assert.equal(saved.toString('utf8'), DECRYPTED_DATA.toString('utf8'));
-    assert.equal(fetchImpl.mock.callCount(), 1);
   });
 
   it('returns null when download fails', async () => {

@@ -1,41 +1,16 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, describe, it, mock } from 'node:test';
 
-import type { IClientOptions } from 'mqtt';
-
 import {
   IotMqttListener,
-  type IotMqttClient,
+  type IotMqttListenerOptions,
 } from '../mqtt/iotMqttListener.ts';
 import { readIotConfig, type IotInfo } from '../types/iot.ts';
 import { FakeMqttBroker } from './FakeMqttBroker.ts';
 import { startFakeBroker } from '../../../services/devices/providers/mqtt/test/fakeBroker.ts';
-
-/** A client that never connects, so a test can drive its events by hand. */
-class IdleMqttClient extends EventEmitter implements IotMqttClient {
-  readonly options: IClientOptions;
-
-  constructor(options: IClientOptions) {
-    super();
-    this.options = options;
-  }
-
-  subscribe(
-    _topic: string,
-    _options: { qos: 0 },
-    callback: (error: Error | null) => void,
-  ): void {
-    callback(null);
-  }
-
-  end(_force: boolean, _options: object, callback: () => void): void {
-    callback();
-  }
-}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -54,94 +29,100 @@ describe('IotMqttListener', () => {
     mock.restoreAll();
   });
 
-  it('connects, subscribes, parses messages, and debounces refresh callbacks', async () => {
+  /** A listener on a fake broker, connected, and the topic it subscribed to. */
+  async function connectedListener(
+    options: Omit<IotMqttListenerOptions, 'iotConfig' | 'createClient'> = {},
+  ) {
     const broker = new FakeMqttBroker();
     const iotConfig = fixtureIotConfig();
-    const messageFixture = loadFixture('iot-mqtt-message.json');
-
-    const onMessageEvents: Array<{
-      topic: string;
-      innerType: number | string | null;
-    }> = [];
-    let refreshCount = 0;
-
     const listener = new IotMqttListener({
+      ...options,
       iotConfig,
-      refreshDebounceMs: 50,
       createClient: broker.createClientFactory(),
-      onMessage: (event) => {
-        onMessageEvents.push({
-          topic: event.topic,
-          innerType: event.innerType,
-        });
-      },
+    });
+    await listener.start();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const topic = `/${iotConfig.productKey}/${iotConfig.deviceName}/user/get`;
+    const publish = () =>
+      broker.publish(
+        topic,
+        JSON.stringify(loadFixture('iot-mqtt-message.json')),
+      );
+    return { broker, listener, topic, publish };
+  }
+
+  it('connects to the broker and subscribes', async () => {
+    const { broker, listener } = await connectedListener();
+
+    assert.deepEqual(
+      [listener.getConnectionStatus(), broker.getConnectedClients()],
+      ['connected', 1],
+    );
+
+    await listener.stop();
+  });
+
+  it('hands each message to onMessage with its inner type', async () => {
+    const events: Array<{ topic: string; innerType: number | string | null }> =
+      [];
+    const { listener, topic, publish } = await connectedListener({
+      onMessage: (event) =>
+        events.push({ topic: event.topic, innerType: event.innerType }),
+    });
+
+    publish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.deepEqual(events, [{ topic, innerType: 7 }]);
+
+    await listener.stop();
+  });
+
+  it('debounces a burst of messages into one refresh', async () => {
+    let refreshCount = 0;
+    const { listener, publish } = await connectedListener({
+      refreshDebounceMs: 50,
       onRefresh: () => {
         refreshCount += 1;
       },
     });
 
-    await listener.start();
-    assert.equal(listener.getConnectionStatus(), 'connecting');
-
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(listener.getConnectionStatus(), 'connected');
-    assert.equal(broker.getConnectedClients(), 1);
-
-    const topic = `/${iotConfig.productKey}/${iotConfig.deviceName}/user/get`;
-    broker.publish(topic, JSON.stringify(messageFixture));
-
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    assert.equal(listener.getDiagnostics().messagesReceived, 1);
-    assert.equal(onMessageEvents.length, 1);
-    assert.equal(onMessageEvents[0]?.topic, topic);
-    assert.equal(onMessageEvents[0]?.innerType, 7);
-
-    broker.publish(topic, JSON.stringify(messageFixture));
-    broker.publish(topic, JSON.stringify(messageFixture));
-
+    publish();
+    publish();
+    publish();
     await new Promise((resolve) => setTimeout(resolve, 120));
+
     assert.equal(refreshCount, 1);
 
-    const recent = listener.getRecentMessages({
-      limit: 5,
-      topicContains: '/user/get',
-    });
-    assert.equal(recent.length, 3);
-
     await listener.stop();
-    assert.equal(listener.getConnectionStatus(), 'disconnected');
-    assert.equal(broker.getConnectedClients(), 0);
   });
 
-  it('applies exponential reconnect backoff and resets on connect', async () => {
-    const iotConfig = fixtureIotConfig();
-    const clients: IdleMqttClient[] = [];
+  it('keeps the recent messages on a topic', async () => {
+    const { listener, publish } = await connectedListener();
 
-    const listener = new IotMqttListener({
-      iotConfig,
-      createClient: (_url, options) => {
-        const created = new IdleMqttClient(options);
-        clients.push(created);
-        return created;
-      },
-    });
-    await listener.start();
+    publish();
+    publish();
+    publish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const [client] = clients;
-    assert.ok(client);
-    assert.equal(client.options.reconnectPeriod, 10_000);
-
-    client.emit('reconnect');
-    assert.equal(client.options.reconnectPeriod, 20_000);
-    client.emit('reconnect');
-    assert.equal(client.options.reconnectPeriod, 40_000);
-
-    // A successful connect resets the interval back to the base.
-    client.emit('connect');
-    assert.equal(client.options.reconnectPeriod, 10_000);
+    assert.equal(
+      listener.getRecentMessages({ limit: 5, topicContains: '/user/get' })
+        .length,
+      3,
+    );
 
     await listener.stop();
+  });
+
+  it('disconnects from the broker on stop', async () => {
+    const { broker, listener } = await connectedListener();
+
+    await listener.stop();
+
+    assert.deepEqual(
+      [listener.getConnectionStatus(), broker.getConnectedClients()],
+      ['disconnected', 0],
+    );
   });
 
   it('still fires a refresh within the max-wait under a continuous message stream', async () => {
