@@ -97,6 +97,56 @@ export {
 } from './media/helpers.ts';
 export { PetKitCloudMediaManager } from './media/MediaManager.ts';
 export {
+  AGORA_APP_ID,
+  AGORA_RESPONSE_FLAGS,
+  AGORA_SERVICE_IDS,
+} from './streaming/constants.ts';
+export {
+  chooseAgoraServer,
+  deriveAgoraPassword,
+  getAgoraGatewayAddresses,
+  getAgoraIceServers,
+  getAgoraTurnAddresses,
+  parseAgoraApiResponse,
+  toAgoraApResponse,
+  type AgoraEdgeAddress,
+  type AgoraIceServer,
+  type AgoraResponse,
+} from './streaming/agoraApi.ts';
+export {
+  AgoraRtmSignaling,
+  extractAgoraRtmCredentials,
+  type AgoraRtmCredentials,
+} from './streaming/agoraRtm.ts';
+export {
+  parseOfferSdpInfo,
+  parseOfferToOrtc,
+  SdpParser,
+  type OfferSdpInfo,
+} from './streaming/agoraSdp.ts';
+export {
+  AgoraWebSocketHandler,
+  type AgoraWebSocketConnect,
+  type AgoraWebSocketHandlerOptions,
+  type AgoraWebSocketLike,
+} from './streaming/agoraWebSocket.ts';
+export {
+  buildLiveFeedSession,
+  toLiveFeedSession,
+  type LiveFeedSession,
+} from './streaming/liveFeedSession.ts';
+export {
+  grabLiveJpeg,
+  type GrabLiveJpegOptions,
+  type LiveFrameIceServer,
+  type LiveFramePeer,
+  type LiveFrameSessionHandle,
+} from './streaming/liveFrameGrab.ts';
+export {
+  createWeriftLiveFramePeer,
+  type WeriftLiveFramePeerOptions,
+} from './streaming/weriftLiveFramePeer.ts';
+export {
   PETKIT_FEEDER_RECORD_TYPES,
   PetKitMediaType,
   PetKitRecordType,
