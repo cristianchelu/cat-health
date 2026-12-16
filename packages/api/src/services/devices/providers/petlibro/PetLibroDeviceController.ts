@@ -1,10 +1,12 @@
-import { parseWithSchema, type DeviceStatus } from 'shared';
+import { parseWithSchema, type DeviceSignal, type DeviceStatus } from 'shared';
 
 import type { Device, DeviceController, ProviderDeps } from '../../types.ts';
 import {
   PetLibroDeviceConfigSchema,
   type PetLibroDeviceConfig,
+  type PetLibroRealInfo,
 } from './petlibroSchemas.ts';
+import { petLibroSignals } from './petLibroSignals.ts';
 
 /**
  * A PetLibro device as the cloud last described it. It holds no connection of
@@ -15,6 +17,7 @@ export class PetLibroDeviceController implements DeviceController {
   private device: Device;
   private readonly deps: ProviderDeps;
   private status: DeviceStatus = 'unknown';
+  private info: PetLibroRealInfo = {};
 
   constructor(device: Device, deps: ProviderDeps) {
     this.device = device;
@@ -44,7 +47,7 @@ export class PetLibroDeviceController implements DeviceController {
     this.device = device;
   }
 
-  /** Reachability is the cloud's to say, in `applyOnline`. */
+  /** Reachability is the cloud's to say, in `applyRealInfo`. */
   async connect(): Promise<void> {}
 
   async disconnect(): Promise<void> {
@@ -63,11 +66,16 @@ export class PetLibroDeviceController implements DeviceController {
     };
   }
 
-  /** What `realInfo` said about the device; a reply without `online` says nothing. */
-  applyOnline(online: boolean | undefined): void {
-    if (online === undefined) return;
-    this.status = online ? 'online' : 'offline';
-    if (online) {
+  getSignals(): DeviceSignal[] {
+    return petLibroSignals(this.type, this.info);
+  }
+
+  /** What `realInfo` said about the device; a reply without `online` leaves reachability as it was. */
+  applyRealInfo(info: PetLibroRealInfo): void {
+    this.info = info;
+    if (info.online === undefined) return;
+    this.status = info.online ? 'online' : 'offline';
+    if (info.online) {
       this.deps.presence.reportOnline(this.deviceId);
     } else {
       this.deps.presence.reportOffline(this.deviceId);

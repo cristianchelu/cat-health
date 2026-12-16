@@ -58,8 +58,26 @@ export const PetLibroCloudDeviceSchema = Type.Object({
 });
 export type PetLibroCloudDevice = Static<typeof PetLibroCloudDeviceSchema>;
 
+/**
+ * `POST /device/device/realInfo`. Every reading is optional: one model's reply
+ * carries fields another's lacks, and `petLibroSignals` says which it reads
+ * for which kind of device.
+ */
 export const PetLibroRealInfoResponseSchema = Type.Object({
   online: Type.Optional(Type.Boolean()),
+  wifiRssi: Maybe(Type.Number()),
+  /** A feeder's hopper sensor: true while it holds more than a little food. */
+  surplusGrain: Maybe(Type.Boolean()),
+  remainingDesiccantDays: Maybe(Type.Number()),
+  changeDesiccantFrequency: Maybe(Type.Number()),
+  /** A fountain's tank, in percent. */
+  weightPercent: Maybe(Type.Number()),
+  remainingReplacementDays: Maybe(Type.Number()),
+  filterReplacementFrequency: Maybe(Type.Number()),
+  remainingCleaningDays: Maybe(Type.Number()),
+  machineCleaningFrequency: Maybe(Type.Number()),
+  /** A litter box's waste bin. */
+  rubbishFullState: Maybe(Type.Boolean()),
 });
 export type PetLibroRealInfo = Static<typeof PetLibroRealInfoResponseSchema>;
 

@@ -283,7 +283,7 @@ export class PetLibroAccountManager implements AccountManager {
   ): Promise<void> {
     const client = this.ensureClient();
     const info = await client.realInfo(controller.deviceSn);
-    controller.applyOnline(info.online);
+    controller.applyRealInfo(info);
 
     if (
       controller.type === 'feeder' &&
