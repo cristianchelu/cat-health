@@ -1,0 +1,25 @@
+{
+  "code": 0,
+  "msg": null,
+  "data": {
+    "deviceSn": "LB01FAKE00000004",
+    "online": true,
+    "lastOnlineTime": 1790934075566,
+    "hardwareVersion": "0.9",
+    "softwareVersion": "1.0.19",
+    "weight": 0.0,
+    "weightPercent": 0,
+    "weightState": "NORMAL",
+    "runningState": "IDLE",
+    "doorState": "CLOSE",
+    "doorErrorState": "NORMAL",
+    "rubbishFullState": false,
+    "rubbishInplaceState": true,
+    "garbageWarehouseState": "NORMAL",
+    "cleanState": "GOOD",
+    "batteryState": "low",
+    "deviceStoppedWorking": false,
+    "vacuumState": true,
+    "throwMode": "NORMAL"
+  }
+}

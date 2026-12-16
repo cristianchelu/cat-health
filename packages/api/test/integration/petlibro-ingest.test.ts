@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import {
   PETLIBRO_PASSWORD_MAX_LENGTH,
+  type DiscoveredDeviceDTO,
   type GetDeviceResponseDTO,
   type GetEventsResponseDTO,
 } from 'shared';
@@ -12,6 +13,11 @@ import {
   petLibroCloud,
   workRecordDay,
 } from '../../src/services/devices/providers/petlibro/test/petLibroFixtures.ts';
+import {
+  REPLAY_FEEDER_SN,
+  createPetLibroReplayCloud,
+} from '../../src/services/devices/providers/petlibro/test/replayCloud.ts';
+import { serveReplayCloud } from '../../src/services/devices/providers/petlibro/test/replayServer.ts';
 import type { IntegrationManager } from '../../src/services/devices/IntegrationManager.ts';
 import {
   insertDevice,
@@ -63,6 +69,7 @@ describe('PetLibro dispense ingest', () => {
   const setup = async (
     options: {
       token?: string;
+      sn?: string;
       product?: string;
       gramsPerPortion?: number | null;
     } = {},
@@ -77,7 +84,7 @@ describe('PetLibro dispense ingest', () => {
     });
     const device = await insertDevice(ctx.db, {
       provider_account_id: account.id,
-      external_id: FEEDER_SN,
+      external_id: options.sn ?? FEEDER_SN,
       type: 'feeder',
       config: {
         product_name: options.product ?? 'Granary Smart Feeder',
@@ -116,7 +123,17 @@ describe('PetLibro dispense ingest', () => {
       return res.json<GetDeviceResponseDTO>().status;
     };
 
-    return { account, food, manager, servings, deviceStatus };
+    /** What the account's discovery offers, as the registration wizard asks. */
+    const discovered = async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/devices/accounts/${account.id}/discover`,
+      });
+      assert.equal(res.statusCode, 200);
+      return res.json<DiscoveredDeviceDTO[]>();
+    };
+
+    return { account, food, manager, servings, deviceStatus, discovered };
   };
 
   it('stores each release as food served, in grams, against the hopper food', async () => {
@@ -330,12 +347,12 @@ describe('PetLibro dispense ingest', () => {
   });
 
   it('marks the account unavailable when a reply has an unexpected shape', async () => {
-    const cloud = petLibroCloud({
-      '/device/device/realInfo': () => envelope({ online: true }),
-      '/device/workRecord/list': () => envelope({ records: [] }),
-    });
+    const cloud = createPetLibroReplayCloud();
+    cloud.setReshaped(true);
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
-    const { account, manager, servings } = await setup({ token: 'stored' });
+    const { account, manager, servings } = await setup({
+      sn: REPLAY_FEEDER_SN,
+    });
 
     await manager.initializeAccount(account.id);
 
@@ -345,17 +362,87 @@ describe('PetLibro dispense ingest', () => {
     assert.equal((await servings()).length, 0);
   });
 
-  it('stops the account on rejected credentials', async () => {
-    const cloud = petLibroCloud({
-      '/member/auth/login': () => envelope(null, 1102),
-    });
+  it('stops the account when its token is revoked and the login refused', async () => {
+    const cloud = createPetLibroReplayCloud();
+    cloud.setRefusingLogin(true);
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
-    const { account, manager, servings } = await setup();
+    const { account, manager, servings } = await setup({
+      token: 'stored',
+      sn: REPLAY_FEEDER_SN,
+    });
 
     await manager.initializeAccount(account.id);
 
     assert.equal(manager.getAccountHealth(account.id)?.state, 'failed');
     assert.equal((await servings()).length, 0);
+  });
+
+  it('stores the captured dispense and a scripted one as food served', async () => {
+    const cloud = createPetLibroReplayCloud();
+    mock.method(globalThis, 'fetch', cloud.fetchImpl);
+    const { account, manager, servings } = await setup({
+      sn: REPLAY_FEEDER_SN,
+    });
+    await manager.initializeAccount(account.id);
+
+    cloud.dispense({ sn: REPLAY_FEEDER_SN, portions: 2 });
+    await manager.initializeAccount(account.id);
+
+    assert.deepEqual(
+      (await servings()).map(
+        (event) => event.data.type === 'food_served' && event.data.amount,
+      ),
+      [12, 24],
+    );
+  });
+
+  it('reports a feeder offline while the cloud says so, and online after', async () => {
+    const cloud = createPetLibroReplayCloud();
+    mock.method(globalThis, 'fetch', cloud.fetchImpl);
+    const { account, manager, deviceStatus } = await setup({
+      sn: REPLAY_FEEDER_SN,
+    });
+
+    cloud.setOnline(REPLAY_FEEDER_SN, false);
+    await manager.initializeAccount(account.id);
+    const whileOffline = await deviceStatus();
+    cloud.setOnline(REPLAY_FEEDER_SN, true);
+    await manager.initializeAccount(account.id);
+
+    assert.deepEqual(
+      [whileOffline, await deviceStatus()],
+      ['offline', 'online'],
+    );
+  });
+
+  it('discovers the devices and stores a dispense through the dev server', async () => {
+    const cloud = createPetLibroReplayCloud();
+    const server = await serveReplayCloud(cloud);
+    const previous = process.env.PETLIBRO_API_BASE_URL;
+    process.env.PETLIBRO_API_BASE_URL = server.url;
+    cleanups.push(async () => {
+      if (previous === undefined) delete process.env.PETLIBRO_API_BASE_URL;
+      else process.env.PETLIBRO_API_BASE_URL = previous;
+      await server.close();
+    });
+    const { account, manager, servings, discovered } = await setup({
+      sn: REPLAY_FEEDER_SN,
+    });
+    await manager.initializeAccount(account.id);
+
+    server.control('dispense', new URLSearchParams({ portions: '3' }));
+    await manager.initializeAccount(account.id);
+
+    assert.deepEqual(
+      (await discovered()).map((device) => device.externalId),
+      cloud.serials,
+    );
+    assert.deepEqual(
+      (await servings()).map(
+        (event) => event.data.type === 'food_served' && event.data.amount,
+      ),
+      [12, 36],
+    );
   });
 });
 

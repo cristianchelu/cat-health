@@ -1,0 +1,97 @@
+{
+  "code": 0,
+  "msg": null,
+  "data": [
+    {
+      "recordTime": "2024/11/25",
+      "dayOfWeek": 1,
+      "workRecords": [
+        {
+          "id": "00000000000000000000000000000001",
+          "productIdentifier": null,
+          "deviceSn": "AF0601FAKE000001",
+          "type": "DETECTION_EVENT",
+          "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
+          "expectGrainNum": null,
+          "actualGrainNum": null,
+          "electricQuantity": null,
+          "recordTime": 1732572449000,
+          "formatRecordTime": "2024-11-25 22:07",
+          "createTime": 1732572469147,
+          "alarmTag": false,
+          "content": "Pixel came to eat and ate for 01m06s.",
+          "totalMl": null,
+          "drinkTime": null
+        },
+        {
+          "id": "00000000000000000000000000000002",
+          "productIdentifier": null,
+          "deviceSn": "AF0601FAKE000001",
+          "type": "DETECTION_EVENT",
+          "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
+          "expectGrainNum": null,
+          "actualGrainNum": null,
+          "electricQuantity": null,
+          "recordTime": 1732572170000,
+          "formatRecordTime": "2024-11-25 22:02",
+          "createTime": 1732572189966,
+          "alarmTag": false,
+          "content": "Pixel came to eat and ate for 02m06s.",
+          "totalMl": null,
+          "drinkTime": null
+        },
+        {
+          "id": "00000000000000000000000000000003",
+          "productIdentifier": null,
+          "deviceSn": "AF0601FAKE000001",
+          "type": "GRAIN_OUTPUT_SUCCESS",
+          "eventType": "FEEDING_PLAN_SUCCESS",
+          "expectGrainNum": 1,
+          "actualGrainNum": 1,
+          "electricQuantity": null,
+          "recordTime": 1732572000000,
+          "formatRecordTime": "2024-11-25 22:00",
+          "createTime": 1732572120274,
+          "alarmTag": false,
+          "content": "Feeding schedule successful. {actualGrainNum}{actualGrainUnit} dispensed.",
+          "totalMl": null,
+          "drinkTime": null
+        },
+        {
+          "id": "00000000000000000000000000000004",
+          "productIdentifier": null,
+          "deviceSn": "AF0601FAKE000001",
+          "type": "DETECTION_EVENT",
+          "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
+          "expectGrainNum": null,
+          "actualGrainNum": null,
+          "electricQuantity": null,
+          "recordTime": 1732561903000,
+          "formatRecordTime": "2024-11-25 19:11",
+          "createTime": 1732561923550,
+          "alarmTag": false,
+          "content": "Pixel came to eat and ate for 14s.",
+          "totalMl": null,
+          "drinkTime": null
+        },
+        {
+          "id": "00000000000000000000000000000005",
+          "productIdentifier": null,
+          "deviceSn": "AF0601FAKE000001",
+          "type": "DETECTION_EVENT",
+          "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
+          "expectGrainNum": null,
+          "actualGrainNum": null,
+          "electricQuantity": null,
+          "recordTime": 1732558924000,
+          "formatRecordTime": "2024-11-25 18:22",
+          "createTime": 1732558943828,
+          "alarmTag": false,
+          "content": "Pixel came to eat and ate for 01m15s.",
+          "totalMl": null,
+          "drinkTime": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "msg": null,
+  "data": {
+    "bowlMode": "SINGLE_BOWL",
+    "remainingGrain": 16,
+    "maxFeedable": 3,
+    "portionToGramRatio": 8,
+    "autoFeedMaxWeight": 40
+  }
+}

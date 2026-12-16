@@ -66,13 +66,17 @@ export interface SeenRequest {
   headers: Headers;
 }
 
+/** Answers one request to a path, given its JSON body and headers. */
+export type PetLibroHandler = (
+  body: Record<string, unknown>,
+  headers: Headers,
+) => Response;
+
 /**
- * A `fetch` that answers by path. A handler returning `undefined` fails the
- * test loudly instead of letting a request the test did not plan for through.
+ * A `fetch` that answers by path. A path without a handler fails the test
+ * loudly instead of letting a request the test did not plan for through.
  */
-export function petLibroCloud(
-  handlers: Record<string, (body: Record<string, unknown>) => Response>,
-) {
+export function petLibroCloud(handlers: Record<string, PetLibroHandler>) {
   const seen: SeenRequest[] = [];
   const fetchImpl = async (
     input: string | URL | Request,
@@ -81,14 +85,11 @@ export function petLibroCloud(
     const url = new URL(input instanceof Request ? input.url : input);
     const raw = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
     const body: Record<string, unknown> = isRecord(raw) ? raw : {};
-    seen.push({
-      path: url.pathname,
-      body,
-      headers: new Headers(init?.headers),
-    });
+    const headers = new Headers(init?.headers);
+    seen.push({ path: url.pathname, body, headers });
     const handler = handlers[url.pathname];
     if (!handler) throw new Error(`unexpected PetLibro call ${url.pathname}`);
-    return handler(body);
+    return handler(body, headers);
   };
   return { fetchImpl, seen };
 }
