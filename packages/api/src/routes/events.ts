@@ -2,6 +2,7 @@ import type { ExpressionBuilder, Kysely } from 'kysely';
 import { differenceInDays } from 'date-fns';
 
 import {
+  POSITIVE_ATTRIBUTION_SOURCES,
   DeleteEventParamsSchema,
   DeleteEventResponseSchema,
   GetEventSchema,
@@ -135,6 +136,7 @@ function eventListQueries(
     offset = 0,
     includeChildren = false,
     human_reviewed,
+    pet_confirmed,
     eventType,
   } = filters;
 
@@ -172,6 +174,23 @@ function eventListQueries(
 
   if (human_reviewed !== undefined) {
     matching = matching.where('human_reviewed', '=', human_reviewed);
+  }
+
+  if (pet_confirmed !== undefined) {
+    // `isPetPositivelyIdentified` or reviewed. The null checks keep the
+    // negation two-valued, since `NULL IN (…)` is NULL.
+    const confirmed = (eb: ExpressionBuilder<Database, 'event'>) =>
+      eb.or([
+        eb.and([
+          eb('pet_id', 'is not', null),
+          eb('attributed_by', 'is not', null),
+          eb('attributed_by', 'in', POSITIVE_ATTRIBUTION_SOURCES),
+        ]),
+        eb('human_reviewed', '=', true),
+      ]);
+    matching = matching.where((eb) =>
+      pet_confirmed ? confirmed(eb) : eb.not(confirmed(eb)),
+    );
   }
 
   // Asking for a type gets that type; a plain list is of what happened.

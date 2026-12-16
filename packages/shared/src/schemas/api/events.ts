@@ -219,6 +219,8 @@ export const GetEventsQuerySchema = Type.Object({
   offset: Type.Optional(Type.Number({ minimum: 0 })),
   includeChildren: Type.Optional(Type.Boolean()),
   human_reviewed: Type.Optional(Type.Boolean()),
+  /** Whether the pet is known: positively identified or reviewed by a person. */
+  pet_confirmed: Type.Optional(Type.Boolean()),
   /** Filters on `data.type` — e.g. `food_intake` for the log flow's recents. */
   eventType: Type.Optional(EventTypeSchema),
 });

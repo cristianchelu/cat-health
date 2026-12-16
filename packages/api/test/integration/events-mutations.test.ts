@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { sql } from 'kysely';
 import type { FastifyInstance } from 'fastify';
+import type { GetEventsResponseDTO } from 'shared';
 
 import {
   insertFood,
@@ -510,6 +511,52 @@ describe('events API mutations', () => {
     const verifiedBody = verified.json();
     assert.equal(verifiedBody.total, 1);
     assert.equal(verifiedBody.data[0].data.elimination_weight, 11);
+  });
+
+  describe('filtering by a confirmed pet', () => {
+    let petId: number;
+
+    before(async () => {
+      petId = (await insertPet(ctx.db, { name: 'Confirmed Cat' })).id;
+      const visit = (
+        elimination_weight: number,
+        seed: Parameters<typeof insertLitterboxEvent>[1],
+      ) => insertLitterboxEvent(ctx.db, { ...seed, elimination_weight });
+      await visit(21, { pet_id: petId, attributed_by: 'microchip' });
+      await visit(22, { pet_id: petId, attributed_by: 'manual' });
+      await visit(23, {
+        pet_id: petId,
+        attributed_by: 'weight',
+        human_reviewed: true,
+      });
+      await visit(24, { pet_id: petId, attributed_by: 'weight' });
+      await visit(25, { pet_id: petId, attributed_by: 'recognizer' });
+      await visit(26, { pet_id: petId });
+    });
+
+    const weightsListed = async (confirmed: boolean) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events?pet_id=${petId}&pet_confirmed=${confirmed}`,
+      });
+      assert.equal(res.statusCode, 200);
+      return res
+        .json<GetEventsResponseDTO>()
+        .data.map((event) =>
+          event.data.type === 'litterbox_use'
+            ? event.data.elimination_weight
+            : undefined,
+        )
+        .sort();
+    };
+
+    it('lists chip reads, people naming the pet, and reviewed events', async () => {
+      assert.deepEqual(await weightsListed(true), [21, 22, 23]);
+    });
+
+    it('lists guesses nobody reviewed, unattributed ones included', async () => {
+      assert.deepEqual(await weightsListed(false), [24, 25, 26]);
+    });
   });
 
   it('reports the cause for attributed and unresolved events', async () => {
