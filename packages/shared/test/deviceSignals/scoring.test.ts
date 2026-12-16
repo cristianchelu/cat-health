@@ -152,25 +152,33 @@ describe('a part replaced on its own cycle', () => {
   });
 });
 
-describe('desiccant scoring (days left on the vendor countdown)', () => {
-  const desiccant = (value: number) =>
-    scoreDeviceSignal({
-      key: DEVICE_SIGNAL_KEYS.DESICCANT,
-      severity: { kind: 'days', value },
+describe('days left on a vendor countdown', () => {
+  const countdowns = [
+    { key: DEVICE_SIGNAL_KEYS.FILTER_LIFE, warnDays: 3 },
+    { key: DEVICE_SIGNAL_KEYS.DESICCANT, warnDays: 3 },
+    { key: DEVICE_SIGNAL_KEYS.DRUM_LINER, warnDays: 3 },
+    { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, warnDays: 2 },
+  ];
+
+  for (const { key, warnDays } of countdowns) {
+    describe(key, () => {
+      const left = (value: number) =>
+        scoreDeviceSignal({ key, severity: { kind: 'days', value } });
+
+      it(`is calm with more than ${warnDays} days left`, () => {
+        assert.equal(left(warnDays + 1).tone, 'calm');
+      });
+
+      it(`turns soon in the last ${warnDays} days`, () => {
+        assert.equal(left(warnDays).tone, 'soon');
+      });
+
+      it('turns now once due and while overdue', () => {
+        assert.equal(left(0).tone, 'now');
+        assert.equal(left(-58).tone, 'now');
+      });
     });
-
-  it('is calm with more than three days left', () => {
-    assert.equal(desiccant(10).tone, 'calm');
-  });
-
-  it('turns soon in the last three days', () => {
-    assert.equal(desiccant(3).tone, 'soon');
-  });
-
-  it('turns now once due and while overdue', () => {
-    assert.equal(desiccant(0).tone, 'now');
-    assert.equal(desiccant(-58).tone, 'now');
-  });
+  }
 });
 
 describe('stepped level scoring (the sensor’s own steps)', () => {
@@ -199,26 +207,6 @@ describe('stepped level scoring (the sensor’s own steps)', () => {
   });
 });
 
-describe('drum liner scoring (days left on the vendor countdown)', () => {
-  const liner = (value: number) =>
-    scoreDeviceSignal({
-      key: DEVICE_SIGNAL_KEYS.DRUM_LINER,
-      severity: { kind: 'days', value },
-    });
-
-  it('is calm with more than three days left', () => {
-    assert.equal(liner(20).tone, 'calm');
-  });
-
-  it('turns soon in the last three days', () => {
-    assert.equal(liner(2).tone, 'soon');
-  });
-
-  it('turns now once due', () => {
-    assert.equal(liner(0).tone, 'now');
-  });
-});
-
 describe('device and door faults', () => {
   const fault = (key: string, value: number) =>
     scoreDeviceSignal({ key, severity: { kind: 'flag', value } });
@@ -232,9 +220,14 @@ describe('device and door faults', () => {
   });
 
   it('ranks a stopped device above every other fault', () => {
-    assert.ok(
-      fault(DEVICE_SIGNAL_KEYS.DEVICE_FAULT, 1).urgency >
-        fault(DEVICE_SIGNAL_KEYS.PUMP_FAULT, 1).urgency,
-    );
+    const stopped = fault(DEVICE_SIGNAL_KEYS.DEVICE_FAULT, 1).urgency;
+    for (const key of [
+      DEVICE_SIGNAL_KEYS.PUMP_FAULT,
+      DEVICE_SIGNAL_KEYS.DOOR_FAULT,
+      DEVICE_SIGNAL_KEYS.BOWL_MISSING,
+      DEVICE_SIGNAL_KEYS.BIN_MISSING,
+    ]) {
+      assert.ok(stopped > fault(key, 1).urgency, key);
+    }
   });
 });

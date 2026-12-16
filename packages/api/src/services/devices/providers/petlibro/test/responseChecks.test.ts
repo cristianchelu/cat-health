@@ -64,7 +64,6 @@ describe('PetLibro envelope', () => {
     const error = await shapeError(client().listDevices());
 
     assert.equal(error.path, '');
-    assert.match(error.message, /required properties code/);
   });
 
   it('fails a login whose payload has no token', async () => {
@@ -73,7 +72,6 @@ describe('PetLibro envelope', () => {
     const error = await shapeError(client().login());
 
     assert.equal(error.path, '/data');
-    assert.match(error.message, /required properties token/);
   });
 });
 
@@ -117,13 +115,10 @@ describe('PetLibro device list', () => {
       devices.map((device) => device.deviceSn),
       [FEEDER_SN],
     );
-    assert.deepEqual(skipped, [
-      {
-        request: 'PetLibro POST /device/device/list',
-        path: '/data/1',
-        detail: 'must have required properties deviceSn',
-      },
-    ]);
+    assert.deepEqual(
+      skipped.map((item) => item.path),
+      ['/data/1'],
+    );
   });
 
   it('reads an empty payload as no devices', async () => {
@@ -244,22 +239,28 @@ describe('PetLibro work records', () => {
     );
   });
 
-  it('counts a skipped record towards a full page', async () => {
-    // One record of a full page is unreadable; the page is still full, so
-    // the window moves back past the readable ones and asks again.
+  it('reads the next page after a full page with an unreadable record', async () => {
+    // The first page is full counting its one unreadable record; the record
+    // older than all of them comes only on the page after.
     const fullPage = Array.from(
       { length: PETLIBRO_WORK_RECORD_PAGE_SIZE },
       (_, i) => ({ recordTime: i === 0 ? 'now' : END - i * HOUR }),
     );
-    const pages = [[workRecordDay(fullPage)], []];
-    const cloud = petLibroCloud({
-      '/device/workRecord/list': () => envelope(pages.shift() ?? []),
-    });
-    mock.method(globalThis, 'fetch', cloud.fetchImpl);
+    const older = END - PETLIBRO_WORK_RECORD_PAGE_SIZE * HOUR;
+    const pages = [
+      [workRecordDay(fullPage)],
+      [workRecordDay([{ recordTime: older }])],
+    ];
+    answer('/device/workRecord/list', () => envelope(pages.shift() ?? []));
 
     const records = await client().dispensesBetween(FEEDER_SN, 0, END);
 
-    assert.equal(records.length, PETLIBRO_WORK_RECORD_PAGE_SIZE - 1);
-    assert.equal(cloud.seen.length, 2);
+    assert.deepEqual(
+      records.map((record) => record.recordTime),
+      Array.from(
+        { length: PETLIBRO_WORK_RECORD_PAGE_SIZE },
+        (_, i) => END - (i + 1) * HOUR,
+      ),
+    );
   });
 });

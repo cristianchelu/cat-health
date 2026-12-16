@@ -3,12 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getISODay, format } from 'date-fns';
 import { isRecord } from 'shared';
 
-import {
-  PETLIBRO_DISPENSE_RECORD_TYPE,
-  PETLIBRO_PRODUCT_TYPES,
-  PetLibroCode,
-} from '../constants.ts';
-import { filesWorkRecords } from '../workRecords.ts';
+import { PetLibroCode } from '../constants.ts';
 import { petLibroCloud, type PetLibroHandler } from './petLibroFixtures.ts';
 
 /**
@@ -55,6 +50,15 @@ function refused(code: number, msg: string): Response {
 
 /** What the cloud answers a request missing a field (upstream PR #328). */
 const INVALID_REQUEST = 1002;
+
+/** The work record type of the captured PLAF301 dispense. */
+const DISPENSE_RECORD_TYPE = 'GRAIN_OUTPUT_SUCCESS';
+
+/** The household's feeders, both of which file work records for a dispense. */
+const FEEDERS_FILING_WORK_RECORDS: ReadonlySet<string> = new Set([
+  'One RFID Smart Feeder',
+  'Granary 2 Vision',
+]);
 
 export const REPLAY_FEEDER_SN = 'AF0601FAKE000001';
 export const REPLAY_VISION_FEEDER_SN = 'AF0001FAKE000002';
@@ -171,13 +175,11 @@ function household(now: number): Map<string, ReplayDevice> {
   return new Map(devices);
 }
 
-/** Whether a device files the dispense records the provider polls for. */
+/** Whether a device files a work record for each dispense. */
 function dispenses(device: ReplayDevice): boolean {
   const product = device.listing.productName;
   return (
-    typeof product === 'string' &&
-    PETLIBRO_PRODUCT_TYPES[product] === 'feeder' &&
-    filesWorkRecords(product)
+    typeof product === 'string' && FEEDERS_FILING_WORK_RECORDS.has(product)
   );
 }
 
@@ -248,7 +250,7 @@ export function createPetLibroReplayCloud(
   const template =
     [...devices.values()]
       .flatMap((device) => device.workRecords)
-      .find((record) => record.type === PETLIBRO_DISPENSE_RECORD_TYPE) ?? {};
+      .find((record) => record.type === DISPENSE_RECORD_TYPE) ?? {};
 
   /** Answers with `answer` for a token a login minted, else as an expired session. */
   const authed =

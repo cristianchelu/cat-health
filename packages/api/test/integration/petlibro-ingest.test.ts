@@ -290,23 +290,23 @@ describe('PetLibro dispense ingest', () => {
     );
   });
 
-  it('does not ask the wet food feeder for work records', async () => {
+  it('stores no servings from the wet food feeder', async () => {
     const cloud = petLibroCloud({
       '/device/device/realInfo': () => envelope({ online: true }),
+      '/device/workRecord/list': workRecordsByWindow([
+        { recordTime: Date.now() - MINUTE, actualGrainNum: 1 },
+      ]),
     });
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
-    const { account, manager, deviceStatus } = await setup({
+    const { account, manager, servings } = await setup({
       token: 'stored',
       product: 'Polar Wet Food Feeder',
     });
 
     await manager.initializeAccount(account.id);
 
-    assert.equal(await deviceStatus(), 'online');
-    assert.deepEqual(
-      cloud.seen.map((request) => request.path),
-      ['/device/device/realInfo'],
-    );
+    assert.equal(manager.getAccountHealth(account.id)?.state, 'ok');
+    assert.deepEqual(await servings(), []);
   });
 
   it('reports the device online from its live state', async () => {
@@ -415,7 +415,8 @@ describe('PetLibro dispense ingest', () => {
     );
   });
 
-  it('discovers the devices and stores a dispense through the dev server', async () => {
+  /** The replay cloud behind the dev server, with the account pointed at it. */
+  const devServer = async () => {
     const cloud = createPetLibroReplayCloud();
     const server = await serveReplayCloud(cloud);
     const previous = process.env.PETLIBRO_API_BASE_URL;
@@ -425,7 +426,25 @@ describe('PetLibro dispense ingest', () => {
       else process.env.PETLIBRO_API_BASE_URL = previous;
       await server.close();
     });
-    const { account, manager, servings, discovered } = await setup({
+    return { cloud, server };
+  };
+
+  it('discovers the replayed devices through the dev server', async () => {
+    const { cloud } = await devServer();
+    const { account, manager, discovered } = await setup({
+      sn: REPLAY_FEEDER_SN,
+    });
+    await manager.initializeAccount(account.id);
+
+    assert.deepEqual(
+      (await discovered()).map((device) => device.externalId),
+      cloud.serials,
+    );
+  });
+
+  it('stores a dispense scripted through the dev server', async () => {
+    const { server } = await devServer();
+    const { account, manager, servings } = await setup({
       sn: REPLAY_FEEDER_SN,
     });
     await manager.initializeAccount(account.id);
@@ -433,10 +452,6 @@ describe('PetLibro dispense ingest', () => {
     server.control('dispense', new URLSearchParams({ portions: '3' }));
     await manager.initializeAccount(account.id);
 
-    assert.deepEqual(
-      (await discovered()).map((device) => device.externalId),
-      cloud.serials,
-    );
     assert.deepEqual(
       (await servings()).map(
         (event) => event.data.type === 'food_served' && event.data.amount,

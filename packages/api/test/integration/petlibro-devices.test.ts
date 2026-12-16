@@ -278,7 +278,7 @@ describe('PetLibro devices', () => {
     });
   });
 
-  it('warns once the drum liner is due', async () => {
+  it('alarms once the drum liner is due', async () => {
     const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
       prepare: (cloud) =>
         cloud.setDataRealInfo(REPLAY_LITTER_BOX_SN, { remainingMatDays: 0 }),
