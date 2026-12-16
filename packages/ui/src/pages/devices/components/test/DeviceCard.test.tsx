@@ -224,7 +224,7 @@ describe('DeviceCard', () => {
     await renderCard({
       signals: [
         signal(DEVICE_SIGNAL_KEYS.PUMP_FAULT, {
-          value: { kind: 'fault', active: true },
+          value: { kind: 'flag', on: true },
           severity: { kind: 'flag', value: 1 },
         }),
       ],

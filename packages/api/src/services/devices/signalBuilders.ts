@@ -173,19 +173,22 @@ export function steppedLevelSignal(
   };
 }
 
-/** A fault, on or off. Its key names it, so it carries no word of its own. */
-export function faultSignal(
+/**
+ * Something on or off, such as a fault or a pet at the device. Its key names
+ * it, so it carries no word of its own; whether it alarms is the key's rule.
+ */
+export function flagSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
-  active: boolean,
+  on: boolean,
 ): DeviceSignal {
   return {
     key,
     label_key: labelKeyFor(key, labelKey),
-    value: { kind: 'fault', active },
+    value: { kind: 'flag', on },
     display: { kind: 'none' },
     icon,
     category,
-    severity: { kind: 'flag', value: active ? 1 : 0 },
+    severity: { kind: 'flag', value: on ? 1 : 0 },
   };
 }
 

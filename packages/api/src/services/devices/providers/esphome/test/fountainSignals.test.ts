@@ -116,7 +116,7 @@ describe('FountainController signals', () => {
 
       const missing = signal(controller, DEVICE_SIGNAL_KEYS.BOWL_MISSING);
       assert.ok(missing);
-      assert.deepEqual(missing.value, { kind: 'fault', active: true });
+      assert.deepEqual(missing.value, { kind: 'flag', on: true });
       assert.deepEqual(missing.severity, { kind: 'flag', value: 1 });
     });
 

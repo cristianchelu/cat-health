@@ -86,14 +86,10 @@ export const SignalValue: React.FC<SignalValueProps> = ({
     case 'text':
       return <>{t(value.key, value.params)}</>;
 
-    case 'fault':
+    case 'flag':
       return (
         <>
-          {t(
-            value.active
-              ? 'devices.signals.fault_states.active'
-              : 'devices.signals.fault_states.clear',
-          )}
+          {t(value.on ? 'devices.signals.flag.on' : 'devices.signals.flag.off')}
         </>
       );
   }

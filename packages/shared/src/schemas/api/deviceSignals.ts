@@ -53,9 +53,6 @@ export const SIGNAL_VALUE_WORDS = [
   'food_wet',
   'food_dry',
   'bowl',
-  'occupied',
-  'idle',
-  'active',
   'recording_on',
   'recording_idle',
   'recording_off',
@@ -117,10 +114,10 @@ export const SignalValueSchema = Type.Union([
     params: Type.Optional(Type.Record(Type.String(), Type.String())),
   }),
   /**
-   * Whether a fault is happening. The signal's key names the fault, so its
-   * value carries no word of its own.
+   * On or off: a fault happening, a pet at the device. The signal's key names
+   * what is on, so the value carries no word of its own.
    */
-  Type.Object({ kind: Type.Literal('fault'), active: Type.Boolean() }),
+  Type.Object({ kind: Type.Literal('flag'), on: Type.Boolean() }),
   /** Nothing to say — renders as an em dash. Offline devices use this. */
   Type.Object({ kind: Type.Literal('none') }),
 ]);

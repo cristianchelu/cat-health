@@ -70,10 +70,10 @@ export const DEVICE_SIGNAL_KEYS = {
 
   // What is happening at the device right now.
 
-  /** A pet is in the litter box right now. */
-  OCCUPANCY: 'occupancy',
-  /** A pet is eating at the feeder, or the feeder is dispensing, right now. */
-  FEEDER_ACTIVITY: 'feeder_activity',
+  /** A pet is at the device right now: in the litter box, or eating at the feeder. */
+  PET_PRESENT: 'pet_present',
+  /** The feeder's motor is putting food out right now. Not a pet eating. */
+  DISPENSING: 'dispensing',
 
   // Done on a schedule: countdowns in days, scored against the device's own cycle where it says what that is.
 

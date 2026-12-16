@@ -9,7 +9,7 @@ import {
   countdownSignal,
   percentSignal,
   signalStrengthSignal,
-  faultSignal,
+  flagSignal,
   statusSignal,
   steppedLevelSignal,
 } from '../../signalBuilders.ts';
@@ -145,20 +145,17 @@ function faultSignals(real: PetLibroRealInfo): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
   if (real.deviceStoppedWorking === true) {
     signals.push(
-      faultSignal(
-        { key: DEVICE_SIGNAL_KEYS.DEVICE_FAULT, icon: 'alert' },
-        true,
-      ),
+      flagSignal({ key: DEVICE_SIGNAL_KEYS.DEVICE_FAULT, icon: 'alert' }, true),
     );
   }
   if (real.rubbishInplaceState === false) {
     signals.push(
-      faultSignal({ key: DEVICE_SIGNAL_KEYS.BIN_MISSING, icon: 'alert' }, true),
+      flagSignal({ key: DEVICE_SIGNAL_KEYS.BIN_MISSING, icon: 'alert' }, true),
     );
   }
   if (real.barnDoorError === true) {
     signals.push(
-      faultSignal({ key: DEVICE_SIGNAL_KEYS.DOOR_FAULT, icon: 'alert' }, true),
+      flagSignal({ key: DEVICE_SIGNAL_KEYS.DOOR_FAULT, icon: 'alert' }, true),
     );
   }
   return signals;

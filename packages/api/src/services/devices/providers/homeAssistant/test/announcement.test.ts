@@ -398,13 +398,26 @@ describe('buildAnnouncement', () => {
   });
 
   it('announces a fault as a problem that is on while the fault is there', () => {
-    const pump = signal('pump_fault', { kind: 'fault', active: true });
+    const pump = signal('pump_fault', { kind: 'flag', on: true });
     const device = find(
       announce({ devices: [fountain({ signals: [pump] })] }),
       'cats_device_4',
     );
     assert.equal(device.config.components.pump_fault.device_class, 'problem');
     assert.equal(stateOf(device, 'cats/hub/devices/4/state').pump_fault, 'ON');
+  });
+
+  it('announces a pet at the device as occupancy', () => {
+    const pump = signal('pet_present', { kind: 'flag', on: true });
+    const device = find(
+      announce({ devices: [fountain({ signals: [pump] })] }),
+      'cats_device_4',
+    );
+    assert.equal(
+      device.config.components.pet_present.device_class,
+      'occupancy',
+    );
+    assert.equal(stateOf(device, 'cats/hub/devices/4/state').pet_present, 'ON');
   });
 
   it('counts what accumulates until the device is reset as an increasing total', () => {

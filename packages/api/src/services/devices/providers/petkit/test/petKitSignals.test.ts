@@ -85,49 +85,42 @@ function feederSignals(
   return controller.getSignals();
 }
 
-const occupancyOf = (signals: DeviceSignal[]) =>
-  signals.find((signal) => signal.key === DEVICE_SIGNAL_KEYS.OCCUPANCY);
+const flagOf = (signals: DeviceSignal[], key: string) =>
+  signals.find((signal) => signal.key === key)?.value;
 
-const activityOf = (signals: DeviceSignal[]) =>
-  signals.find((signal) => signal.key === DEVICE_SIGNAL_KEYS.FEEDER_ACTIVITY);
+const ON = { kind: 'flag', on: true };
+const OFF = { kind: 'flag', on: false };
 
 describe('PetKit device signals', () => {
-  it('reports litter occupancy from petInTime', () => {
-    const occupied = occupancyOf(litterSignals(1_718_870_399_000));
-    assert.ok(occupied);
-    assert.deepEqual(occupied.value, {
-      kind: 'text',
-      key: 'devices.signals.values.occupied',
-    });
-
-    const idle = occupancyOf(litterSignals(null));
-    assert.ok(idle);
-    assert.deepEqual(idle.value, {
-      kind: 'text',
-      key: 'devices.signals.values.idle',
-    });
+  it('says a pet is in the litter box while it has a time it went in', () => {
+    assert.deepEqual(
+      flagOf(litterSignals(1_718_870_399_000), DEVICE_SIGNAL_KEYS.PET_PRESENT),
+      ON,
+    );
   });
 
-  it('reports feeder activity from eating or feeding', () => {
-    const eating = activityOf(feederSignals(1, null));
-    assert.ok(eating);
-    assert.deepEqual(eating.value, {
-      kind: 'text',
-      key: 'devices.signals.values.active',
-    });
+  it('says no pet is in the litter box without one', () => {
+    assert.deepEqual(
+      flagOf(litterSignals(null), DEVICE_SIGNAL_KEYS.PET_PRESENT),
+      OFF,
+    );
+  });
 
-    const feeding = activityOf(feederSignals(null, 1));
-    assert.ok(feeding);
-    assert.deepEqual(feeding.value, {
-      kind: 'text',
-      key: 'devices.signals.values.active',
-    });
+  it('says a pet is at the feeder while it eats', () => {
+    assert.deepEqual(
+      flagOf(feederSignals(1, null), DEVICE_SIGNAL_KEYS.PET_PRESENT),
+      ON,
+    );
+  });
 
-    const idle = activityOf(feederSignals(null, null));
-    assert.ok(idle);
-    assert.deepEqual(idle.value, {
-      kind: 'text',
-      key: 'devices.signals.values.idle',
-    });
+  it('tells the feeder dispensing apart from a pet eating', () => {
+    const signals = feederSignals(null, 1);
+    assert.deepEqual(
+      [
+        flagOf(signals, DEVICE_SIGNAL_KEYS.PET_PRESENT),
+        flagOf(signals, DEVICE_SIGNAL_KEYS.DISPENSING),
+      ],
+      [OFF, ON],
+    );
   });
 });

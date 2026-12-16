@@ -1,6 +1,11 @@
 import type { EventBus } from '../../EventBus.ts';
 import type { ResolvedPet } from './ingest/resolvePetId.ts';
-import { resolvePetInTime } from './occupancy.ts';
+import {
+  isDispensing,
+  isPetEating,
+  isPetInBox,
+  resolvePetInTime,
+} from './occupancy.ts';
 
 export type ActivityKind = 'litter' | 'feeder';
 
@@ -23,23 +28,12 @@ interface OccupancySignals {
 // starts for the device.
 const MAX_SESSION_AGE_MS = 20 * 60 * 1000;
 
-function isPetInOccupied(petInTime: number | null | undefined): boolean {
-  return petInTime != null && petInTime > 0;
-}
-
 // PetKit visit timestamps are epoch seconds, but live state fields have been
 // observed as milliseconds too. Normalize to ms either way: 1e12 ms is year
 // 2001, so any realistic seconds value (~1.7e9) is below it and any realistic
 // ms value is above it.
 function toEpochMillis(value: number): number {
   return value >= 1_000_000_000_000 ? value : value * 1000;
-}
-
-function isFeederActive(
-  eating: number | null | undefined,
-  feeding: number | null | undefined,
-): boolean {
-  return eating === 1 || feeding === 1;
 }
 
 export class ActivityBridge {
@@ -76,8 +70,8 @@ export class ActivityBridge {
     this.expireStaleSession(deviceId);
     const previous = this.previousSignals.get(deviceId);
     const petInTime = resolvePetInTime(state);
-    const wasOccupied = isPetInOccupied(previous?.petInTime);
-    const isOccupied = isPetInOccupied(petInTime);
+    const wasOccupied = isPetInBox(previous?.petInTime);
+    const isOccupied = isPetInBox(petInTime);
 
     if (!wasOccupied && isOccupied) {
       this.startSession(deviceId, 'litter', petInTime ?? Date.now());
@@ -103,8 +97,9 @@ export class ActivityBridge {
     const previous = this.previousSignals.get(deviceId);
     const eating = state.eating ?? 0;
     const feeding = state.feeding ?? 0;
-    const wasActive = isFeederActive(previous?.eating, previous?.feeding);
-    const isActive = isFeederActive(eating, feeding);
+    const wasActive =
+      isPetEating(previous?.eating) || isDispensing(previous?.feeding);
+    const isActive = isPetEating(eating) || isDispensing(feeding);
 
     if (!wasActive && isActive) {
       this.startSession(deviceId, 'feeder', eating === 1 ? eating : feeding);

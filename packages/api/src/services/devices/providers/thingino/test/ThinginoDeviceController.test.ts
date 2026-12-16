@@ -692,8 +692,8 @@ describe('ThinginoDeviceController', () => {
 
       assert.equal(controller.getStatus(), 'online');
       assert.deepEqual(signal(controller, 'video_fault')?.value, {
-        kind: 'fault',
-        active: true,
+        kind: 'flag',
+        on: true,
       });
       await controller.disconnect();
     });
@@ -748,7 +748,7 @@ describe('ThinginoDeviceController', () => {
         () => controller.getSnapshotBuffer(),
         /video streamer is not running/,
       );
-      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'flag');
       await controller.disconnect();
     });
 
@@ -768,7 +768,7 @@ describe('ThinginoDeviceController', () => {
         await settle();
       }
 
-      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'flag');
       await controller.disconnect();
     });
 
@@ -785,7 +785,7 @@ describe('ThinginoDeviceController', () => {
         await settle();
       }
 
-      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'flag');
       await controller.disconnect();
     });
 
@@ -991,7 +991,7 @@ describe('ThinginoDeviceController', () => {
 
       await beats(t, 3 * 6, []);
 
-      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'flag');
       await controller.disconnect();
     });
 

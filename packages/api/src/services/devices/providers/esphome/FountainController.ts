@@ -17,7 +17,7 @@ import type { Camera, ProviderDeps, Device } from '../../types.ts';
 import {
   countdownSignal,
   percentSignal,
-  faultSignal,
+  flagSignal,
   unknownSignal,
 } from '../../signalBuilders.ts';
 import type { NewEvent } from '../../../../database/types/EventTable.ts';
@@ -543,7 +543,7 @@ export class FountainController
      * not news, and the firmware that can't tell omits the entity. */
     if (this.sensorBoolean(SENSORS.BOWL_MISSING) === true) {
       signals.push(
-        faultSignal(
+        flagSignal(
           { key: DEVICE_SIGNAL_KEYS.BOWL_MISSING, icon: 'alert' },
           true,
         ),
@@ -585,7 +585,7 @@ export class FountainController
     const pumpFault = this.sensorBoolean(SENSORS.PUMP_FAULT);
     if (pumpFault !== null) {
       signals.push(
-        faultSignal(
+        flagSignal(
           {
             key: DEVICE_SIGNAL_KEYS.PUMP_FAULT,
             icon: pumpFault ? 'alert' : 'check',

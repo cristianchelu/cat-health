@@ -877,8 +877,8 @@
       "water_freshness": "Prospețime apă",
       "filter_life": "Durată filtru",
       "feeder_fill": "Hrană",
-      "occupancy": "Prezență",
-      "feeder_activity": "Activitate",
+      "pet_present": "Animal prezent",
+      "dispensing": "Distribuie hrană",
       "last_refreshed": "Ultima actualizare",
       "battery": "Baterie",
       "signal_strength": "Semnal",
@@ -892,9 +892,9 @@
       "device_fault": "Defecțiune dispozitiv",
       "door_fault": "Defecțiune ușă",
       "video_fault": "Defecțiune video",
-      "fault_states": {
-        "active": "Da",
-        "clear": "Nu"
+      "flag": {
+        "on": "Da",
+        "off": "Nu"
       },
       "values": {
         "never_seen": "Niciodată văzut",
@@ -907,10 +907,7 @@
         "bin_full": "Coș plin",
         "bin_not_full": "Coșul nu e plin",
         "litter_sufficient": "Suficient",
-        "litter_low": "Puțin",
-        "occupied": "Ocupat",
-        "idle": "Inactiv",
-        "active": "Activ"
+        "litter_low": "Puțin"
       },
       "units": {
         "percent": "{{value}}%",

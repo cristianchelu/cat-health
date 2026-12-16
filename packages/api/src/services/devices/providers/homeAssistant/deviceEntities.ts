@@ -28,8 +28,8 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   water_freshness: 'Water freshness',
   filter_life: 'Filter life',
   feeder_fill: 'Food level',
-  occupancy: 'Occupancy',
-  feeder_activity: 'Feeder activity',
+  pet_present: 'Pet present',
+  dispensing: 'Dispensing',
   last_refreshed: 'Last refreshed',
   battery: 'Battery',
   signal_strength: 'Signal strength',
@@ -129,20 +129,28 @@ function numberClass(
   return {};
 }
 
+/** The Home Assistant class an on/off signal is shown as. */
+function binaryClass(meaning: SignalMeaning): string {
+  if (meaning.role === 'fault') return 'problem';
+  if (meaning.quantity === 'occupancy') return 'occupancy';
+  if (meaning.quantity === 'running') return 'running';
+  return 'power';
+}
+
 function signalReading(
   signal: DeviceSignal,
   meaning: SignalMeaning,
 ): Pick<HaEntity, 'platform' | 'config' | 'value'> | null {
   const { value } = signal;
   if (value.kind === 'none') return null;
-  if (meaning.role === 'fault') {
-    if (value.kind !== 'fault') return null;
+  if (value.kind === 'flag') {
     return {
       platform: 'binary_sensor',
-      config: { device_class: 'problem' },
-      value: value.active ? ON : OFF,
+      config: { device_class: binaryClass(meaning) },
+      value: value.on ? ON : OFF,
     };
   }
+  if (meaning.role === 'fault') return null;
   if (value.kind === 'timestamp') {
     return { platform: 'sensor', config: TIMESTAMP, value: value.value };
   }
@@ -179,7 +187,6 @@ function signalReading(
       value: rounded(value.value, value.decimals ?? DEFAULT_DECIMALS),
     };
   }
-  if (value.kind === 'fault') return null;
   return {
     platform: 'sensor',
     config: {},

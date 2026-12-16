@@ -247,7 +247,7 @@ describe('PetLibro devices', () => {
     });
 
     assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'bin_missing'), {
-      value: { kind: 'fault', active: true },
+      value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });
@@ -261,7 +261,7 @@ describe('PetLibro devices', () => {
     });
 
     assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'device_fault'), {
-      value: { kind: 'fault', active: true },
+      value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });
@@ -273,7 +273,7 @@ describe('PetLibro devices', () => {
     });
 
     assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'door_fault'), {
-      value: { kind: 'fault', active: true },
+      value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });

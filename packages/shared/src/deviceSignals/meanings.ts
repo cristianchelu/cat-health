@@ -7,8 +7,13 @@ import type { DeviceSignalKey } from '../schemas/api/deviceSignals.ts';
  */
 export type SignalAccumulation = 'level' | 'since_reset';
 
-/** What a number measures, where its value kind and unit do not say. */
-export type SignalQuantity = 'battery' | 'signal_strength' | 'count';
+/** What a number or an on/off value measures, where its kind and unit do not say. */
+export type SignalQuantity =
+  | 'battery'
+  | 'signal_strength'
+  | 'count'
+  | 'occupancy'
+  | 'running';
 
 /**
  * What a signal is, beyond the value it carries: a reading of the job the
@@ -35,8 +40,8 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   water_freshness: { role: 'reading', accumulation: 'level' },
   filter_life: { role: 'reading', accumulation: 'level' },
   feeder_fill: { role: 'reading', accumulation: 'level' },
-  occupancy: { role: 'reading' },
-  feeder_activity: { role: 'reading' },
+  pet_present: { role: 'reading', quantity: 'occupancy' },
+  dispensing: { role: 'reading', quantity: 'running' },
   last_refreshed: { role: 'reading' },
   battery: { role: 'hardware', accumulation: 'level', quantity: 'battery' },
   signal_strength: {

@@ -1029,8 +1029,8 @@
       "water_freshness": "Water freshness",
       "filter_life": "Filter life",
       "feeder_fill": "Food",
-      "occupancy": "Occupancy",
-      "feeder_activity": "Activity",
+      "pet_present": "Pet present",
+      "dispensing": "Dispensing",
       "last_refreshed": "Last updated",
       "battery": "Battery",
       "signal_strength": "Signal",
@@ -1044,18 +1044,15 @@
       "device_fault": "Device fault",
       "door_fault": "Door fault",
       "video_fault": "Video fault",
-      "fault_states": {
-        "active": "Yes",
-        "clear": "No"
+      "flag": {
+        "on": "Yes",
+        "off": "No"
       },
       "values": {
         "never_seen": "Never seen",
         "food_wet": "Wet",
         "food_dry": "Dry",
         "bowl": "Bowl",
-        "occupied": "Occupied",
-        "idle": "Idle",
-        "active": "Active",
         "recording_on": "Recording",
         "recording_idle": "Idle",
         "recording_off": "Off",

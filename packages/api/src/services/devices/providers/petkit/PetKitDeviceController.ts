@@ -19,7 +19,8 @@ import type {
   LiveStreamCapable,
   ProviderDeps,
 } from '../../types.ts';
-import { statusSignal, timestampSignal } from '../../signalBuilders.ts';
+import { flagSignal, timestampSignal } from '../../signalBuilders.ts';
+import { isDispensing, isPetEating, isPetInBox } from './occupancy.ts';
 import type { PetKitSnapshotCandidate } from './snapshotCandidate.ts';
 import type { PetKitLiveFeedDelegate } from './liveFeedDelegate.ts';
 import { getPetKitSnapshotBufferWithLiveFallback } from './liveSnapshot.ts';
@@ -92,35 +93,29 @@ export abstract class PetKitDeviceController<TState>
 
   getSignals(): DeviceSignal[] {
     const signals: DeviceSignal[] = [];
-    const occupied =
-      this.wireState.petInTime != null && this.wireState.petInTime !== 0;
-    const feederActive =
-      (this.wireState.eating != null && this.wireState.eating !== 0) ||
-      (this.wireState.feeding != null && this.wireState.feeding !== 0);
+    const { petInTime, eating, feeding } = this.wireState;
 
-    if (this.wireState.petInTime !== undefined) {
+    if (petInTime !== undefined) {
       signals.push(
-        statusSignal(
-          { key: DEVICE_SIGNAL_KEYS.OCCUPANCY, icon: 'litter' },
-          occupied
-            ? 'devices.signals.values.occupied'
-            : 'devices.signals.values.idle',
-          false,
+        flagSignal(
+          { key: DEVICE_SIGNAL_KEYS.PET_PRESENT, icon: 'litter' },
+          isPetInBox(petInTime),
         ),
       );
     }
-
-    if (
-      this.wireState.eating !== undefined ||
-      this.wireState.feeding !== undefined
-    ) {
+    if (eating !== undefined) {
       signals.push(
-        statusSignal(
-          { key: DEVICE_SIGNAL_KEYS.FEEDER_ACTIVITY, icon: 'food' },
-          feederActive
-            ? 'devices.signals.values.active'
-            : 'devices.signals.values.idle',
-          false,
+        flagSignal(
+          { key: DEVICE_SIGNAL_KEYS.PET_PRESENT, icon: 'food' },
+          isPetEating(eating),
+        ),
+      );
+    }
+    if (feeding !== undefined) {
+      signals.push(
+        flagSignal(
+          { key: DEVICE_SIGNAL_KEYS.DISPENSING, icon: 'food' },
+          isDispensing(feeding),
         ),
       );
     }

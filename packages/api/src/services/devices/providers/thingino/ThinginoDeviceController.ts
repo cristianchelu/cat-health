@@ -19,7 +19,7 @@ import type {
   RecordingSource,
 } from '../../types.ts';
 import {
-  faultSignal,
+  flagSignal,
   percentSignal,
   statusSignal,
   unknownSignal,
@@ -261,7 +261,7 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     const videoFault = this.streamer.faulted;
     const faults = videoFault
       ? [
-          faultSignal(
+          flagSignal(
             { key: DEVICE_SIGNAL_KEYS.VIDEO_FAULT, icon: 'alert' },
             true,
           ),
