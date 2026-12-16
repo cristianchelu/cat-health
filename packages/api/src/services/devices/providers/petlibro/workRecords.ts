@@ -3,6 +3,7 @@ import type { RecordExternalDeviceEventInput } from '../../../events/recordDevic
 import {
   PETLIBRO_DISPENSE_RECORD_TYPE,
   PETLIBRO_NOMINAL_GRAMS_PER_PORTION,
+  PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS,
   PETLIBRO_WORK_RECORD_BACKFILL_MS,
   PETLIBRO_WORK_RECORD_OVERLAP_MS,
 } from './constants.ts';
@@ -10,6 +11,14 @@ import type {
   PetLibroDeviceConfig,
   PetLibroWorkRecord,
 } from './petlibroSchemas.ts';
+
+/** Whether a feeder product files the work records its dispenses are read from. */
+export function filesWorkRecords(productName: string | undefined): boolean {
+  return (
+    productName == null ||
+    !PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS.has(productName)
+  );
+}
 
 /** One completed release from a feeder's hopper. */
 export interface PetLibroDispense {

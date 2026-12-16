@@ -23,7 +23,6 @@ import {
   PETLIBRO_DEFAULT_TIME_ZONE,
   PETLIBRO_POLL_INTERVAL_MS,
   PETLIBRO_PRODUCT_TYPES,
-  PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS,
   PETLIBRO_UNAVAILABLE_AFTER_FAILURES,
   petLibroApiHost,
 } from './constants.ts';
@@ -43,18 +42,11 @@ import {
 import {
   dispenseEvent,
   dispensesFromRecords,
+  filesWorkRecords,
   gramsPerPortion,
   workRecordWindow,
   type PetLibroDispense,
 } from './workRecords.ts';
-
-/** Whether a feeder files the work records its dispenses are read from. */
-function keepsWorkRecords(controller: PetLibroDeviceController): boolean {
-  const product = controller.config?.product_name;
-  return (
-    product == null || !PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS.has(product)
-  );
-}
 
 /** The single hopper every PetLibro dry feeder has, as compartments name it. */
 const HOPPER_COMPARTMENT_ID = 'default';
@@ -293,7 +285,10 @@ export class PetLibroAccountManager implements AccountManager {
     const info = await client.realInfo(controller.deviceSn);
     controller.applyOnline(info.online);
 
-    if (controller.type === 'feeder' && keepsWorkRecords(controller)) {
+    if (
+      controller.type === 'feeder' &&
+      filesWorkRecords(controller.config?.product_name)
+    ) {
       await this.syncDispenses(controller, client);
     }
   }
