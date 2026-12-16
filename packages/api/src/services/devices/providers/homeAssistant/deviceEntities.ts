@@ -38,6 +38,7 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   visits_since_clean: 'Visits since clean',
   storage: 'Storage',
   recording: 'Recording',
+  desiccant: 'Desiccant',
 };
 
 /** The Material Design icon each of the app's signal icons is drawn as. */

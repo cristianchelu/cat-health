@@ -47,6 +47,7 @@ export const DEVICE_SIGNAL_KEYS = {
   VISITS_SINCE_CLEAN: 'visits_since_clean',
   STORAGE: 'storage',
   RECORDING: 'recording',
+  DESICCANT: 'desiccant',
 } as const;
 
 /** Urgency of an informational signal. Backfills a slot, never alarms. */

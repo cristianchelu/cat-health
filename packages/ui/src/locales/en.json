@@ -1028,6 +1028,7 @@
       "litter_remaining": "Litter remaining",
       "deep_clean": "Deep clean",
       "visits_since_clean": "Visits since clean",
+      "desiccant": "Desiccant",
       "values": {
         "pump_ok": "Normal",
         "pump_error": "Fault",
@@ -1038,7 +1039,11 @@
         "bowl": "Bowl",
         "recording_on": "Recording",
         "recording_idle": "Idle",
-        "recording_off": "Off"
+        "recording_off": "Off",
+        "food_enough": "Enough",
+        "food_low": "Low",
+        "bin_full": "Bin full",
+        "bin_not_full": "Bin not full"
       },
       "units": {
         "percent": "{{value}}%",

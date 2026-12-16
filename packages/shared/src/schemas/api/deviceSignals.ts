@@ -59,6 +59,10 @@ export const SIGNAL_VALUE_WORDS = [
   'recording_on',
   'recording_idle',
   'recording_off',
+  'food_enough',
+  'food_low',
+  'bin_full',
+  'bin_not_full',
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 

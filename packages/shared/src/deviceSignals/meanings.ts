@@ -57,4 +57,5 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   },
   storage: { role: 'hardware', accumulation: 'level' },
   recording: { role: 'reading' },
+  desiccant: { role: 'reading', accumulation: 'level' },
 };

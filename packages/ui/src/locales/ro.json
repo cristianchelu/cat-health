@@ -876,6 +876,7 @@
       "litter_remaining": "Așternut rămas",
       "deep_clean": "Curățare completă",
       "visits_since_clean": "Vizite de la curățare",
+      "desiccant": "Desicant",
       "values": {
         "pump_ok": "Normal",
         "pump_error": "Defecțiune",
@@ -883,7 +884,11 @@
         "never_seen": "Niciodată văzut",
         "food_wet": "Umedă",
         "food_dry": "Uscată",
-        "bowl": "Bol"
+        "bowl": "Bol",
+        "food_enough": "Suficientă",
+        "food_low": "Puțină",
+        "bin_full": "Coș plin",
+        "bin_not_full": "Coșul nu e plin"
       },
       "units": {
         "percent": "{{value}}%",
