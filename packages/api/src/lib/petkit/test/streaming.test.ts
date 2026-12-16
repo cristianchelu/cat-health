@@ -6,6 +6,7 @@ import { describe, it, mock } from 'node:test';
 
 import { isRecord } from 'shared';
 
+import { ResponseShapeError } from '../../responseShape.ts';
 import {
   chooseAgoraServer,
   deriveAgoraPassword,
@@ -48,7 +49,7 @@ describe('agora edge credentials', () => {
             code: 0,
             uid,
             cert: 'ticket-1',
-            edges_services: [{ ip: '1.2.3.4', port: 8000 }],
+            edges_services: [{ ip: '192.0.2.4', port: 8000 }],
             // Server supplies an explicit username (detail['8']) but no
             // credential (detail['4']) — the credential must still be sha256(uid).
             detail: { '8': 'server-username' },
@@ -61,6 +62,25 @@ describe('agora edge credentials', () => {
     assert.ok(address);
     assert.equal(address.username, 'server-username');
     assert.equal(address.credentials, deriveAgoraPassword(String(uid)));
+  });
+
+  it('refuses a reply whose TURN credential is not text', () => {
+    assert.throws(
+      () =>
+        parseAgoraApiResponse({
+          response_body: [
+            {
+              buffer: {
+                code: 0,
+                uid: 778899,
+                edges_services: [{ ip: '192.0.2.7', port: 8000 }],
+                detail: { '4': { nested: true } },
+              },
+            },
+          ],
+        }),
+      ResponseShapeError,
+    );
   });
 });
 

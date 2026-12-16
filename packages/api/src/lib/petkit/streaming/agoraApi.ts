@@ -3,9 +3,11 @@
 import { createHash, randomInt } from 'node:crypto';
 
 import { requireShape } from '../../responseShape.ts';
+import type { LiveFrameIceServer } from './liveFrameGrab.ts';
 import {
-  AgoraChooseServerResponseCheck,
-  AgoraEdgeCheck,
+  ChooseServerResponseCheck,
+  DetailCheck,
+  EdgeCheck,
 } from './agoraSchemas.ts';
 import {
   AGORA_RESPONSE_FLAGS,
@@ -27,26 +29,6 @@ export interface AgoraEdgeAddress {
   fingerprint: string | null;
 }
 
-export interface AgoraIceServer {
-  urls: string | string[];
-  username?: string;
-  credential?: string;
-}
-
-export interface AgoraResponse {
-  code: number;
-  addresses: AgoraEdgeAddress[];
-  ticket: string;
-  uid: number;
-  cid: number;
-  cname: string;
-  serverTs: number;
-  detail: Record<string, unknown>;
-  flag: number;
-  opid: number;
-  responses: Map<number, AgoraResponseBlock>;
-}
-
 interface AgoraResponseBlock {
   code: number;
   addresses: AgoraEdgeAddress[];
@@ -56,6 +38,13 @@ interface AgoraResponseBlock {
   cname: string;
   detail: Record<string, unknown>;
   flag: number;
+}
+
+/** A choose-server reply: its primary block, and every block by flag. */
+export interface AgoraResponse extends AgoraResponseBlock {
+  serverTs: number;
+  opid: number;
+  responses: Map<number, AgoraResponseBlock>;
 }
 
 export function deriveAgoraPassword(uid: number | string): string {
@@ -75,32 +64,36 @@ function mergeObjects(
   return merged;
 }
 
+const CHOOSE_SERVER_REQUEST = 'Agora choose-server';
+
 function parseEdgeAddresses(
-  edgesServices: unknown,
+  edgesServices: readonly unknown[],
   detail: Record<string, unknown>,
+  detailPath: string,
+  uid: number,
   ticket: string,
 ): AgoraEdgeAddress[] {
-  if (!Array.isArray(edgesServices)) return [];
+  const fields = requireShape(
+    DetailCheck,
+    detail,
+    CHOOSE_SERVER_REQUEST,
+    detailPath,
+  );
 
-  let username = String(detail['8'] ?? '');
-  let credentials = String(detail['4'] ?? '');
-  const uid = Number(detail['uid'] ?? 0);
+  // The fallback username and the TURN credential both derive from the uid,
+  // never from a server-supplied username, so the credential stays valid when
+  // detail 8 differs from the uid.
+  const username = String(fields['8'] || uid);
+  const credentials = fields['4'] || deriveAgoraPassword(String(uid));
 
-  // Upstream derives BOTH the fallback username and the TURN credential from
-  // the uid — never from the (possibly server-supplied) username — so the
-  // credential stays valid when detail['8'] differs from the uid.
-  if (!username) username = String(uid);
-  if (!credentials) credentials = deriveAgoraPassword(String(uid));
-
-  const fingerprintStr = String(detail['19'] ?? '');
-  const fingerprints = fingerprintStr
+  const fingerprints = (fields['19'] ?? '')
     .split(';')
     .map((entry) => entry.trim())
     .filter(Boolean);
 
   return edgesServices
     .map((edge, index): AgoraEdgeAddress | null => {
-      if (!AgoraEdgeCheck.Check(edge)) return null;
+      if (!EdgeCheck.Check(edge)) return null;
       const ip = edge.ip;
       const port = Number(edge.port);
       if (!port) return null;
@@ -124,9 +117,9 @@ function parseEdgeAddresses(
  */
 export function parseAgoraApiResponse(value: unknown): AgoraResponse {
   const responseData = requireShape(
-    AgoraChooseServerResponseCheck,
+    ChooseServerResponseCheck,
     value,
-    'Agora choose-server',
+    CHOOSE_SERVER_REQUEST,
   );
   const responseBody = responseData.response_body ?? [];
   if (responseBody.length === 0) {
@@ -136,24 +129,29 @@ export function parseAgoraApiResponse(value: unknown): AgoraResponse {
   const detailBase = responseData.detail ?? {};
   const responsesByFlag = new Map<number, AgoraResponseBlock>();
 
-  for (const responseItem of responseBody) {
+  for (const [index, responseItem] of responseBody.entries()) {
     const buffer = responseItem.buffer ?? {};
     const code = Number(buffer.code ?? -1);
     if (code !== 0) continue;
 
     const flag = Number(buffer.flag ?? 0);
     const uid = Number(buffer.uid ?? 0);
-    const ticket = String(buffer.cert ?? '');
-    const edgesServices = buffer.edges_services;
+    const ticket = buffer.cert ?? '';
     const detail = mergeObjects(detailBase, buffer.detail ?? {}, { uid });
 
     responsesByFlag.set(flag, {
       code,
-      addresses: parseEdgeAddresses(edgesServices, detail, ticket),
+      addresses: parseEdgeAddresses(
+        buffer.edges_services ?? [],
+        detail,
+        `/response_body/${index}/buffer/detail`,
+        uid,
+        ticket,
+      ),
       ticket,
       uid,
       cid: Number(buffer.cid ?? 0),
-      cname: String(buffer.cname ?? ''),
+      cname: buffer.cname ?? '',
       detail,
       flag,
     });
@@ -178,10 +176,10 @@ export function parseAgoraApiResponse(value: unknown): AgoraResponse {
     uid: primary.uid,
     cid: primary.cid,
     cname: primary.cname,
-    serverTs: Number(responseData.enter_ts ?? Date.now()),
+    serverTs: responseData.enter_ts ?? Date.now(),
     detail: primary.detail,
     flag: primary.flag,
-    opid: Number(responseData.opid ?? 0),
+    opid: responseData.opid ?? 0,
     responses: responsesByFlag,
   };
 }
@@ -216,7 +214,7 @@ export function getAgoraIceServers(
     useAllTurnServers?: boolean;
     newTurnMode?: 1 | 2 | 3 | 4;
   },
-): AgoraIceServer[] {
+): LiveFrameIceServer[] {
   const turnAddresses = getAgoraTurnAddresses(response);
   const addresses =
     turnAddresses.length > 0 ? turnAddresses : response.addresses;
@@ -226,7 +224,7 @@ export function getAgoraIceServers(
     ? addresses
     : addresses.slice(0, 1);
   const newTurnMode = options?.newTurnMode ?? 4;
-  const servers: AgoraIceServer[] = [];
+  const servers: LiveFrameIceServer[] = [];
 
   for (const address of selected) {
     const username = address.username ?? undefined;
@@ -258,39 +256,27 @@ export function getAgoraIceServers(
   return servers;
 }
 
+/**
+ * The `ap_response` an edge join carries: the block for `flag` when the reply
+ * has one, else the primary block.
+ */
 export function toAgoraApResponse(
   response: AgoraResponse,
   flag?: number,
 ): Record<string, unknown> {
-  if (flag != null) {
-    const block = response.responses.get(flag);
-    if (block) {
-      return {
-        code: block.code,
-        server_ts: response.serverTs,
-        uid: block.uid,
-        cid: block.cid,
-        cname: block.cname,
-        detail: block.detail,
-        flag: block.flag,
-        opid: response.opid,
-        cert: block.ticket,
-        ticket: block.ticket,
-      };
-    }
-  }
-
+  const flagged = flag == null ? undefined : response.responses.get(flag);
+  const block = flagged ?? response;
   return {
-    code: response.code,
+    code: block.code,
     server_ts: response.serverTs,
-    uid: response.uid,
-    cid: response.cid,
-    cname: response.cname,
-    detail: response.detail,
-    flag: response.flag,
+    uid: block.uid,
+    cid: block.cid,
+    cname: block.cname,
+    detail: block.detail,
+    flag: block.flag,
     opid: response.opid,
-    cert: response.ticket,
-    ticket: response.ticket,
+    cert: block.ticket,
+    ticket: block.ticket,
   };
 }
 

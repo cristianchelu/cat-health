@@ -5,12 +5,10 @@ import {
   clearTimeout as clearTimeoutNode,
 } from 'node:timers';
 
-import { isRecord } from 'shared';
-
 import type { LiveFeed } from '../types/liveFeed.ts';
+import type { AgoraFetch } from './agoraApi.ts';
+import { SignalingResponseCheck } from './agoraSchemas.ts';
 import { AGORA_SIGNALING_DOMAINS, AGORA_SIGNALING_PATH } from './constants.ts';
-
-export type AgoraFetch = typeof fetch;
 
 const HEARTBEAT_INTERVAL_MS = 500;
 const AGORA_RTM_TIMEOUT_MS = 10_000;
@@ -34,9 +32,9 @@ export interface AgoraRtmCredentials {
 export function extractAgoraRtmCredentials(
   liveFeed: LiveFeed,
 ): AgoraRtmCredentials | null {
-  const appUserId = String(liveFeed.appRtmUserId ?? '').trim();
-  const deviceUserId = String(liveFeed.devRtmUserId ?? '').trim();
-  const token = String(liveFeed.rtmToken ?? '').trim();
+  const appUserId = liveFeed.appRtmUserId?.trim();
+  const deviceUserId = liveFeed.devRtmUserId?.trim();
+  const token = liveFeed.rtmToken?.trim();
 
   if (!appUserId || !deviceUserId || !token) {
     return null;
@@ -45,15 +43,19 @@ export function extractAgoraRtmCredentials(
   return { appUserId, deviceUserId, token };
 }
 
-/** The signaling reply's object, or an empty one when it is not a JSON object. */
-function readSignalingReply(text: string): Record<string, unknown> {
-  if (!text) return {};
+/** Whether a signaling reply says the message went out with one of `acceptedCodes`. */
+function isAcceptedReply(text: string, acceptedCodes: Set<string>): boolean {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(text);
-    return isRecord(parsed) ? parsed : {};
+    parsed = JSON.parse(text);
   } catch {
-    return {};
+    return false;
   }
+  if (!SignalingResponseCheck.Check(parsed)) return false;
+  return (
+    parsed.result?.toLowerCase() === 'success' &&
+    acceptedCodes.has(parsed.code?.toLowerCase() ?? '')
+  );
 }
 
 function buildSignalingUrl(options: {
@@ -130,12 +132,7 @@ async function sendAgoraRtmCommand(
       if (response.status === 404) continue;
       if (response.status !== 200) continue;
 
-      const responseText = await response.text();
-      const data = readSignalingReply(responseText);
-
-      const result = String(data.result ?? '').toLowerCase();
-      const code = String(data.code ?? '').toLowerCase();
-      if (result === 'success' && acceptedCodes.has(code)) {
+      if (isAcceptedReply(await response.text(), acceptedCodes)) {
         return {
           ok: true,
           preferredDomain: domain,

@@ -6,10 +6,12 @@ import {
   chooseAgoraServer,
   getAgoraGatewayAddresses,
   getAgoraIceServers,
+  toAgoraApResponse,
   type AgoraEdgeAddress,
   type AgoraFetch,
   type AgoraResponse,
 } from './agoraApi.ts';
+import type { LiveFrameIceServer } from './liveFrameGrab.ts';
 
 export interface LiveFeedSession {
   channelId: string;
@@ -18,14 +20,37 @@ export interface LiveFeedSession {
   rtcToken: string;
   rtmToken: string;
   uid: number;
-  iceServers: Array<{
-    urls: string | string[];
-    username?: string;
-    credential?: string;
-  }>;
+  iceServers: LiveFrameIceServer[];
   gatewayAddresses: AgoraEdgeAddress[];
   signalingAppId: string;
   apResponse: Record<string, unknown>;
+}
+
+/** A live feed with every field a session needs. */
+interface ReadyLiveFeed {
+  channelId: string;
+  rtcToken: string;
+  rtmToken: string;
+  appRtmUserId: string;
+  devRtmUserId: string;
+  uid: number;
+}
+
+/** The feed, or null when the cloud left out something a session needs. */
+function readyLiveFeed(liveFeed: LiveFeed): ReadyLiveFeed | null {
+  const { channelId, rtcToken, rtmToken, appRtmUserId, devRtmUserId, uid } =
+    liveFeed;
+  if (
+    !channelId ||
+    !rtcToken ||
+    !rtmToken ||
+    !appRtmUserId ||
+    !devRtmUserId ||
+    uid == null
+  ) {
+    return null;
+  }
+  return { channelId, rtcToken, rtmToken, appRtmUserId, devRtmUserId, uid };
 }
 
 export async function buildLiveFeedSession(
@@ -36,24 +61,16 @@ export async function buildLiveFeedSession(
     proxyServer?: string | null;
   },
 ): Promise<LiveFeedSession | null> {
-  if (
-    !liveFeed.channelId ||
-    !liveFeed.rtcToken ||
-    !liveFeed.rtmToken ||
-    !liveFeed.appRtmUserId ||
-    !liveFeed.devRtmUserId ||
-    liveFeed.uid == null
-  ) {
-    return null;
-  }
+  const ready = readyLiveFeed(liveFeed);
+  if (!ready) return null;
 
   const agoraResponse = await chooseAgoraServer(
     {
       appId: options?.appId ?? AGORA_APP_ID,
-      token: liveFeed.rtcToken,
-      channelName: liveFeed.channelId,
-      userId: liveFeed.uid,
-      stringUid: liveFeed.appRtmUserId,
+      token: ready.rtcToken,
+      channelName: ready.channelId,
+      userId: ready.uid,
+      stringUid: ready.appRtmUserId,
       proxyServer: options?.proxyServer,
     },
     options?.fetchImpl,
@@ -71,60 +88,26 @@ export function toLiveFeedSession(
   agoraResponse: AgoraResponse,
   appId = AGORA_APP_ID,
 ): LiveFeedSession | null {
-  if (
-    !liveFeed.channelId ||
-    !liveFeed.rtcToken ||
-    !liveFeed.rtmToken ||
-    !liveFeed.appRtmUserId ||
-    !liveFeed.devRtmUserId ||
-    liveFeed.uid == null
-  ) {
-    return null;
-  }
-
-  const gateway = agoraResponse.responses.get(
-    AGORA_RESPONSE_FLAGS.CHOOSE_SERVER,
-  );
-  const apResponse = gateway
-    ? {
-        code: gateway.code,
-        server_ts: agoraResponse.serverTs,
-        uid: gateway.uid,
-        cid: gateway.cid,
-        cname: gateway.cname,
-        detail: gateway.detail,
-        flag: gateway.flag,
-        opid: agoraResponse.opid,
-        cert: gateway.ticket,
-        ticket: gateway.ticket,
-      }
-    : {
-        code: agoraResponse.code,
-        server_ts: agoraResponse.serverTs,
-        uid: agoraResponse.uid,
-        cid: agoraResponse.cid,
-        cname: agoraResponse.cname,
-        detail: agoraResponse.detail,
-        flag: agoraResponse.flag,
-        opid: agoraResponse.opid,
-        cert: agoraResponse.ticket,
-        ticket: agoraResponse.ticket,
-      };
+  const ready = readyLiveFeed(liveFeed);
+  if (!ready) return null;
 
   const gatewayAddresses = getAgoraGatewayAddresses(agoraResponse);
   const addresses =
     gatewayAddresses.length > 0 ? gatewayAddresses : agoraResponse.addresses;
 
   return {
-    channelId: liveFeed.channelId,
-    participantId: liveFeed.appRtmUserId,
-    deviceParticipantId: liveFeed.devRtmUserId,
-    rtcToken: liveFeed.rtcToken,
-    rtmToken: liveFeed.rtmToken,
-    uid: liveFeed.uid,
+    channelId: ready.channelId,
+    participantId: ready.appRtmUserId,
+    deviceParticipantId: ready.devRtmUserId,
+    rtcToken: ready.rtcToken,
+    rtmToken: ready.rtmToken,
+    uid: ready.uid,
     iceServers: getAgoraIceServers(agoraResponse),
     gatewayAddresses: addresses,
     signalingAppId: appId,
-    apResponse,
+    apResponse: toAgoraApResponse(
+      agoraResponse,
+      AGORA_RESPONSE_FLAGS.CHOOSE_SERVER,
+    ),
   };
 }

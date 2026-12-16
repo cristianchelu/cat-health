@@ -2,7 +2,22 @@
 
 import { randomBytes } from 'node:crypto';
 
+import { isRecord } from 'shared';
+
+import { requireShape, type ResponseCheck } from '../../responseShape.ts';
 import type { AgoraEdgeAddress } from './agoraApi.ts';
+import {
+  AddVideoStreamMessageCheck,
+  AnswerMessageCheck,
+  JoinSuccessMessageCheck,
+  SocketMessageCheck,
+  UserOnlineMessageCheck,
+  type AgoraCandidate,
+  type AgoraCodec,
+  type AgoraExtension,
+  type AgoraOrtc,
+  type AgoraRtpCapabilities,
+} from './agoraSchemas.ts';
 import {
   parseOfferSdpInfo,
   parseOfferToOrtc,
@@ -46,23 +61,23 @@ type VideoStreamInfo = {
   cname?: string;
 };
 
-/** A message's JSON object, or null for one that is not a JSON object. */
-function readAgoraMessage(
-  event: MessageEvent | Event,
-): Record<string, unknown> | null {
+/** How socket messages are named in shape errors. */
+const SOCKET_MESSAGE = 'Agora edge socket message';
+
+/** A message's JSON, or undefined for a frame that is not JSON text. */
+function readAgoraMessage(event: MessageEvent | Event): unknown {
   const data = 'data' in event ? event.data : undefined;
-  if (typeof data !== 'string') return null;
+  if (typeof data !== 'string') return undefined;
   try {
-    const parsed: unknown = JSON.parse(data);
-    return isRecord(parsed) ? parsed : null;
+    return JSON.parse(data);
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-/** The objects in a list the server sent, leaving out anything else. */
-function recordsIn(value: unknown): Array<Record<string, unknown>> {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
+/** A message's `_message` as `check` types it, or a `ResponseShapeError`. */
+function messageBody<T>(check: ResponseCheck<T>, message: unknown): T {
+  return requireShape(check, message ?? {}, SOCKET_MESSAGE, '/_message');
 }
 
 async function defaultConnect(url: string): Promise<AgoraWebSocketLike> {
@@ -94,10 +109,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value != null && typeof value === 'object' && !Array.isArray(value);
-}
-
 export class AgoraWebSocketHandler {
   private websocket: AgoraWebSocketLike | null = null;
   private connectionState: 'DISCONNECTED' | 'CONNECTED' = 'DISCONNECTED';
@@ -120,7 +131,7 @@ export class AgoraWebSocketHandler {
   private subscribeRetryAbort: AbortController | null = null;
 
   private answerSdp: string | null = null;
-  private pendingAnswerOrtc: Record<string, unknown> | null = null;
+  private pendingAnswerOrtc: AgoraOrtc | null = null;
   private pendingOfferInfo: OfferSdpInfo | null = null;
   private rtcToken: string | null = null;
 
@@ -270,7 +281,7 @@ export class AgoraWebSocketHandler {
 
       const onMessage = (event: MessageEvent | Event) => {
         const response = readAgoraMessage(event);
-        if (!response) return;
+        if (response === undefined) return;
         // A message this code cannot follow is dropped rather than let reject
         // inside an event listener.
         void this.handleJoinMessage(
@@ -294,19 +305,20 @@ export class AgoraWebSocketHandler {
   }
 
   private async handleJoinMessage(
-    response: Record<string, unknown>,
+    raw: unknown,
     offerInfo: OfferSdpInfo,
     gatewayAddresses: AgoraEdgeAddress[],
     settle: (value: string | null) => void,
   ): Promise<void> {
-    const messageType = String(response._type ?? '');
+    const response = requireShape(SocketMessageCheck, raw, SOCKET_MESSAGE);
+    const messageType = response._type;
     if (messageType === 'answer') {
-      const answer = this.handleAnswer(response);
+      const answer = this.handleAnswer(response._message);
       if (answer) settle(answer);
       return;
     }
     if (messageType === 'on_add_video_stream') {
-      const answer = await this.handleAddVideoStream(response);
+      const answer = await this.handleAddVideoStream(response._message);
       if (answer) settle(answer);
       return;
     }
@@ -314,7 +326,7 @@ export class AgoraWebSocketHandler {
       return;
     }
     if (messageType === 'on_user_online') {
-      this.handleUserOnline(response);
+      this.handleUserOnline(response._message);
       return;
     }
     if (messageType === 'on_p2p_lost') {
@@ -326,7 +338,7 @@ export class AgoraWebSocketHandler {
 
     if (response._result === 'success') {
       const answer = await this.handleJoinSuccess(
-        response,
+        response._message,
         offerInfo,
         gatewayAddresses,
       );
@@ -341,7 +353,7 @@ export class AgoraWebSocketHandler {
     const onMessage = (event: MessageEvent | Event) => {
       if (signal.aborted) return;
       const response = readAgoraMessage(event);
-      if (!response) return;
+      if (response === undefined) return;
       // A message this code cannot follow is dropped rather than let reject
       // inside an event listener.
       void this.handleSessionMessage(response).catch(() => {});
@@ -360,14 +372,13 @@ export class AgoraWebSocketHandler {
     });
   }
 
-  private async handleSessionMessage(
-    response: Record<string, unknown>,
-  ): Promise<void> {
-    const messageType = String(response._type ?? '');
+  private async handleSessionMessage(raw: unknown): Promise<void> {
+    const response = requireShape(SocketMessageCheck, raw, SOCKET_MESSAGE);
+    const messageType = response._type;
     if (messageType === 'on_add_video_stream') {
-      await this.handleAddVideoStream(response);
+      await this.handleAddVideoStream(response._message);
     } else if (messageType === 'on_user_online') {
-      this.handleUserOnline(response);
+      this.handleUserOnline(response._message);
     } else if (messageType === 'on_p2p_lost') {
       void this.disconnect();
       this.fireConnectionLost();
@@ -409,25 +420,22 @@ export class AgoraWebSocketHandler {
   }
 
   private async handleJoinSuccess(
-    response: Record<string, unknown>,
+    message: unknown,
     offerInfo: OfferSdpInfo,
     gatewayAddresses: AgoraEdgeAddress[],
   ): Promise<string | null> {
-    const message = isRecord(response._message) ? response._message : {};
-    const ortc = isRecord(message.ortc) ? message.ortc : null;
+    const { ortc } = messageBody(JoinSuccessMessageCheck, message);
     if (!ortc) return null;
 
     await this.sendSetClientRole('host', 0);
     await this.registerExistingVideoStreams(message);
 
-    const dtlsParameters = isRecord(ortc.dtlsParameters)
-      ? ortc.dtlsParameters
-      : {};
-    const fingerprints = recordsIn(dtlsParameters.fingerprints);
+    const dtlsParameters = ortc.dtlsParameters ?? {};
+    const fingerprints = [...(dtlsParameters.fingerprints ?? [])];
 
     const seen = new Set(
       fingerprints
-        .map((item) => String(item.fingerprint ?? '').toLowerCase())
+        .map((item) => item.fingerprint.toLowerCase())
         .filter(Boolean),
     );
 
@@ -468,42 +476,32 @@ export class AgoraWebSocketHandler {
     return this.finalizePendingAnswer();
   }
 
-  private handleAnswer(response: Record<string, unknown>): string | null {
-    const message = isRecord(response._message) ? response._message : {};
-    const answerSdp = message.sdp;
-    if (typeof answerSdp === 'string' && answerSdp) {
-      this.answerSdp = answerSdp;
-      return answerSdp;
-    }
-    return null;
+  private handleAnswer(message: unknown): string | null {
+    const { sdp } = messageBody(AnswerMessageCheck, message);
+    if (!sdp) return null;
+    this.answerSdp = sdp;
+    return sdp;
   }
 
-  private handleUserOnline(response: Record<string, unknown>): void {
-    const message = isRecord(response._message) ? response._message : {};
-    if (typeof message.uid === 'number') {
-      this.onlineUsers.add(message.uid);
-    }
+  private handleUserOnline(message: unknown): void {
+    const { uid } = messageBody(UserOnlineMessageCheck, message);
+    this.onlineUsers.add(uid);
   }
 
-  private async handleAddVideoStream(
-    response: Record<string, unknown>,
-  ): Promise<string | null> {
-    const message = isRecord(response._message) ? response._message : {};
-    const uid = message.uid;
-    const ssrcId = message.ssrcId;
-    const rtxSsrcId = message.rtxSsrcId;
-    const cname = message.cname;
-    const isVideo = Boolean(message.video);
-
-    if (typeof uid !== 'number' || !isVideo) return null;
+  private async handleAddVideoStream(message: unknown): Promise<string | null> {
+    const { uid, video, ssrcId, rtxSsrcId, cname } = messageBody(
+      AddVideoStreamMessageCheck,
+      message,
+    );
+    if (!video) return null;
 
     this.videoStreams.set(uid, {
-      ssrcId: typeof ssrcId === 'number' ? ssrcId : undefined,
-      rtxSsrcId: typeof rtxSsrcId === 'number' ? rtxSsrcId : undefined,
-      cname: typeof cname === 'string' ? cname : undefined,
+      ssrcId: ssrcId ?? undefined,
+      rtxSsrcId: rtxSsrcId ?? undefined,
+      cname: cname ?? undefined,
     });
 
-    if (typeof ssrcId === 'number') {
+    if (ssrcId != null) {
       await this.subscribeVideoStream(uid, ssrcId);
       if (this.pendingAnswerOrtc != null && this.pendingOfferInfo != null) {
         return this.finalizePendingAnswer();
@@ -672,43 +670,34 @@ export class AgoraWebSocketHandler {
     };
   }
 
-  private selectRtpCapabilities(
-    ortc: Record<string, unknown>,
-  ): Record<string, unknown> {
-    const rtpCapabilities = isRecord(ortc.rtpCapabilities)
-      ? ortc.rtpCapabilities
-      : {};
+  private selectRtpCapabilities(ortc: AgoraOrtc): AgoraRtpCapabilities {
+    const rtpCapabilities = ortc.rtpCapabilities ?? {};
     return (
-      (isRecord(rtpCapabilities.sendrecv) ? rtpCapabilities.sendrecv : null) ??
-      (isRecord(rtpCapabilities.recv) ? rtpCapabilities.recv : null) ??
-      (isRecord(rtpCapabilities.send) ? rtpCapabilities.send : null) ??
+      rtpCapabilities.sendrecv ??
+      rtpCapabilities.recv ??
+      rtpCapabilities.send ??
       rtpCapabilities
     );
   }
 
-  private extractFingerprint(dtlsParameters: Record<string, unknown>): string {
-    const [primary] = recordsIn(dtlsParameters.fingerprints);
-    if (!primary) return '';
+  private extractFingerprint(
+    dtlsParameters: AgoraOrtc['dtlsParameters'],
+  ): string {
+    const [primary] = dtlsParameters?.fingerprints ?? [];
+    if (!primary?.fingerprint) return '';
 
-    const algorithm = String(
-      primary.hashFunction ?? primary.algorithm ?? 'sha-256',
-    );
-    const fingerprintValue = String(primary.fingerprint ?? '');
-    return fingerprintValue ? `${algorithm} ${fingerprintValue}` : '';
+    const algorithm = primary.hashFunction ?? primary.algorithm ?? 'sha-256';
+    return `${algorithm} ${primary.fingerprint}`;
   }
 
-  private buildCandidateLines(
-    candidates: Array<Record<string, unknown>>,
-  ): string[] {
+  private buildCandidateLines(candidates: AgoraCandidate[]): string[] {
     return candidates.map((candidate, index) => {
-      const foundation = String(candidate.foundation ?? `candidate${index}`);
-      const protocol = String(candidate.protocol ?? 'udp');
-      const priority = Number(candidate.priority ?? 2103266323);
-      const ip = String(candidate.ip ?? '');
-      const port = Number(candidate.port ?? 0);
-      const candidateType = String(candidate.type ?? 'host');
+      const foundation = candidate.foundation ?? `candidate${index}`;
+      const protocol = candidate.protocol ?? 'udp';
+      const priority = candidate.priority ?? 2103266323;
+      const candidateType = candidate.type ?? 'host';
 
-      let line = `a=candidate:${foundation} 1 ${protocol} ${priority} ${ip} ${port} typ ${candidateType}`;
+      let line = `a=candidate:${foundation} 1 ${protocol} ${priority} ${candidate.ip} ${candidate.port} typ ${candidateType}`;
       if (candidate.generation != null) {
         line += ` generation ${candidate.generation}`;
       }
@@ -756,13 +745,10 @@ export class AgoraWebSocketHandler {
   }
 
   private payloadTypesForMedia(
-    codecs: Array<Record<string, unknown>>,
+    codecs: AgoraCodec[],
     media: ParsedSdpMedia,
   ): string[] {
-    const payloadTypes = codecs
-      .map((codec) => codec.payloadType)
-      .filter((value) => value != null)
-      .map(String);
+    const payloadTypes = codecs.map((codec) => String(codec.payloadType));
     if (payloadTypes.length > 0) return payloadTypes;
     return media.payloads.split(/\s+/).filter(Boolean);
   }
@@ -789,33 +775,33 @@ export class AgoraWebSocketHandler {
   }
 
   private buildExtensionLines(
-    offerExtensions: Array<{ entry?: number; extensionName?: string }>,
-    answerExtensions: Array<Record<string, unknown>>,
+    offerExtensions: OfferSdpInfo['audioExtensions'],
+    answerExtensions: AgoraExtension[],
   ): string[] {
-    const offerExtMap = new Map(
-      offerExtensions
-        .filter((ext) => ext.extensionName != null && ext.entry != null)
-        .map((ext) => [ext.extensionName!, ext.entry!] as const),
-    );
+    const offerExtMap = new Map<string, number>();
+    for (const { extensionName, entry } of offerExtensions) {
+      if (extensionName != null && entry != null) {
+        offerExtMap.set(extensionName, entry);
+      }
+    }
 
     const lines: string[] = [];
-    for (const extension of answerExtensions) {
-      const extensionName = String(extension.extensionName ?? '');
+    for (const { extensionName } of answerExtensions) {
+      if (!extensionName) continue;
       const entry = offerExtMap.get(extensionName);
-      if (entry == null || !extensionName) continue;
+      if (entry == null) continue;
       lines.push(`a=extmap:${entry} ${extensionName}`);
     }
     return lines;
   }
 
-  private buildCodecLines(codecs: Array<Record<string, unknown>>): string[] {
+  private buildCodecLines(codecs: AgoraCodec[]): string[] {
     const codecLines: string[] = [];
     for (const codec of codecs) {
       const payloadType = codec.payloadType;
-      const rtpMap = isRecord(codec.rtpMap) ? codec.rtpMap : {};
-      const codecName = String(rtpMap.encodingName ?? '');
-      const clockRate = Number(rtpMap.clockRate ?? 90000);
-      const encodingParameters = rtpMap.encodingParameters;
+      const codecName = codec.rtpMap?.encodingName ?? '';
+      const clockRate = codec.rtpMap?.clockRate ?? 90000;
+      const encodingParameters = codec.rtpMap?.encodingParameters;
 
       if (encodingParameters) {
         codecLines.push(
@@ -825,8 +811,7 @@ export class AgoraWebSocketHandler {
         codecLines.push(`a=rtpmap:${payloadType} ${codecName}/${clockRate}`);
       }
 
-      const feedbacks = recordsIn(codec.rtcpFeedbacks);
-      for (const feedback of feedbacks) {
+      for (const feedback of codec.rtcpFeedbacks ?? []) {
         const feedbackType = feedback.type;
         const feedbackParameter = feedback.parameter;
         if (feedbackParameter) {
@@ -838,9 +823,7 @@ export class AgoraWebSocketHandler {
         }
       }
 
-      const fmtp = isRecord(codec.fmtp) ? codec.fmtp : {};
-      const parameters = isRecord(fmtp.parameters) ? fmtp.parameters : {};
-      const parameterEntries = Object.entries(parameters);
+      const parameterEntries = Object.entries(codec.fmtp?.parameters ?? {});
       if (parameterEntries.length > 0) {
         const parameterString = parameterEntries
           .map(([key, value]) => `${key}=${value}`)
@@ -878,7 +861,7 @@ export class AgoraWebSocketHandler {
   private buildMediaSectionLines(options: {
     media: ParsedSdpMedia;
     index: number;
-    caps: Record<string, unknown>;
+    caps: AgoraRtpCapabilities;
     offerInfo: OfferSdpInfo;
     iceUfrag: string;
     icePwd: string;
@@ -894,22 +877,12 @@ export class AgoraWebSocketHandler {
       answerDirection = 'inactive';
     }
 
+    const isAudio = mediaType === 'audio';
     const codecs =
-      (mediaType === 'audio'
-        ? (options.caps.audioCodecs as
-            | Array<Record<string, unknown>>
-            | undefined)
-        : (options.caps.videoCodecs as
-            | Array<Record<string, unknown>>
-            | undefined)) ?? [];
+      (isAudio ? options.caps.audioCodecs : options.caps.videoCodecs) ?? [];
     const answerExtensions =
-      (mediaType === 'audio'
-        ? (options.caps.audioExtensions as
-            | Array<Record<string, unknown>>
-            | undefined)
-        : (options.caps.videoExtensions as
-            | Array<Record<string, unknown>>
-            | undefined)) ?? [];
+      (isAudio ? options.caps.audioExtensions : options.caps.videoExtensions) ??
+      [];
     const offerExtensions =
       mediaType === 'audio'
         ? options.offerInfo.audioExtensions
@@ -939,19 +912,15 @@ export class AgoraWebSocketHandler {
   }
 
   private generateAnswerSdp(
-    ortc: Record<string, unknown>,
+    ortc: AgoraOrtc,
     offerInfo: OfferSdpInfo,
   ): string | null {
     try {
-      const iceParameters = isRecord(ortc.iceParameters)
-        ? ortc.iceParameters
-        : {};
+      const iceParameters = ortc.iceParameters;
       const caps = this.selectRtpCapabilities(ortc);
-      const iceUfrag = String(iceParameters.iceUfrag ?? '') || tokenHex(4);
-      const icePwd = String(iceParameters.icePwd ?? '') || tokenHex(16);
-      const fingerprint = this.extractFingerprint(
-        isRecord(ortc.dtlsParameters) ? ortc.dtlsParameters : {},
-      );
+      const iceUfrag = iceParameters?.iceUfrag || tokenHex(4);
+      const icePwd = iceParameters?.icePwd || tokenHex(16);
+      const fingerprint = this.extractFingerprint(ortc.dtlsParameters);
       if (!fingerprint) return null;
 
       const mediaSections = offerInfo.parsedSdp.media;
@@ -961,8 +930,9 @@ export class AgoraWebSocketHandler {
         this.bundleMids(offerInfo),
         offerInfo.extmapAllowMixed,
       );
-      const candidates = recordsIn(iceParameters.candidates);
-      const candidateLines = this.buildCandidateLines(candidates);
+      const candidateLines = this.buildCandidateLines(
+        iceParameters?.candidates ?? [],
+      );
       const primaryVideoStream = this.primaryVideoStream();
 
       mediaSections.forEach((media, index) => {

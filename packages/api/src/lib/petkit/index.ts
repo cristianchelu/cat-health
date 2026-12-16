@@ -110,7 +110,6 @@ export {
   parseAgoraApiResponse,
   toAgoraApResponse,
   type AgoraEdgeAddress,
-  type AgoraIceServer,
   type AgoraResponse,
 } from './streaming/agoraApi.ts';
 export {
