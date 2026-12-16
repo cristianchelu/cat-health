@@ -15,6 +15,8 @@ interface SegmentMeterProps extends Omit<
    */
   weights?: readonly number[];
   tone?: MeterTone;
+  /** `sm` is the short, thin track a card's meta line holds, as `Meter`'s is. */
+  size?: 'md' | 'sm';
   label?: string;
   valueText?: string;
 }
@@ -31,11 +33,21 @@ interface SegmentMeterProps extends Omit<
  */
 const SegmentMeter = React.forwardRef<HTMLDivElement, SegmentMeterProps>(
   (
-    { lit, of, weights, tone = 'calm', label, valueText, className, ...props },
+    {
+      lit,
+      of,
+      weights,
+      tone = 'calm',
+      size = 'md',
+      label,
+      valueText,
+      className,
+      ...props
+    },
     ref,
   ) => (
     <div
-      className={cn('segment-meter', 'tone', tone, className)}
+      className={cn('segment-meter', 'tone', tone, size, className)}
       ref={ref}
       role="meter"
       aria-valuenow={lit}

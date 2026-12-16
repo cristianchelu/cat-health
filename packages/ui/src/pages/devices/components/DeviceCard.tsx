@@ -11,6 +11,7 @@ import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import { AttentionIcon } from '@/components/ui/AttentionIcon';
 import { BatteryLevel } from '@/components/ui/BatteryLevel';
 import { Meter } from '@/components/ui/Meter';
+import { SegmentMeter } from '@/components/ui/SegmentMeter';
 import { SignalStrength } from '@/components/ui/SignalStrength';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SignalValue } from '@/components/devices/SignalValue';
@@ -186,27 +187,64 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
 const MetaSignalLine: React.FC<{ entry: RankedSignal }> = ({ entry }) => {
   const { t } = useTranslation();
   const { signal, tone } = entry;
-  const bar = signal.display.kind === 'bar' ? signal.display : null;
+  const label = t(signal.label_key);
 
   return (
     <div className={cn('device-card-meta-line', 'tone', tone)}>
       <span className="device-card-meta-icon" aria-hidden="true">
         {getSignalIcon(signal.icon)}
       </span>
-      <span className="device-card-meta-label">{t(signal.label_key)}</span>
-      {bar ? (
+      <span className="device-card-meta-label">{label}</span>
+      <MetaReading signal={signal} tone={tone} label={label} />
+    </div>
+  );
+};
+
+/**
+ * The bar and value of a meta line. A stepped level's word only restates its
+ * segments, so its meter stands alone and carries the word for a screen
+ * reader.
+ */
+const MetaReading: React.FC<{
+  signal: DeviceSignal;
+  tone: RankedSignal['tone'];
+  label: string;
+}> = ({ signal, tone, label }) => {
+  const { t } = useTranslation();
+  const { display, value } = signal;
+
+  if (display.kind === 'segments') {
+    return (
+      <SegmentMeter
+        lit={display.lit}
+        of={display.of}
+        weights={display.weights}
+        tone={tone}
+        size="sm"
+        label={label}
+        valueText={
+          value.kind === 'text' ? t(value.key, value.params) : undefined
+        }
+        className="device-card-meta-bar"
+      />
+    );
+  }
+
+  return (
+    <>
+      {display.kind === 'bar' ? (
         <Meter
-          value={bar.fill}
+          value={display.fill}
           tone={tone}
           size="sm"
-          label={t(signal.label_key)}
+          label={label}
           className="device-card-meta-bar"
         />
       ) : null}
       <span className="device-card-meta-value">
-        <SignalValue value={signal.value} />
+        <SignalValue value={value} />
       </span>
-    </div>
+    </>
   );
 };
 

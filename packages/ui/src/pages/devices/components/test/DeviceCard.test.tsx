@@ -176,6 +176,23 @@ describe('DeviceCard', () => {
     assert.ok(within(card()).getByRole('meter', { name: 'Water' }));
   });
 
+  it('draws a stepped level that lost the gauge as its meter, with no words beside it', async () => {
+    await renderCard({
+      signals: [
+        percent(DEVICE_SIGNAL_KEYS.WATER_LEVEL, 5),
+        signal(DEVICE_SIGNAL_KEYS.FEEDER_FILL, {
+          value: { kind: 'text', key: 'devices.signals.values.food_low' },
+          display: { kind: 'segments', lit: 2, of: 3, weights: [5, 20, 75] },
+          severity: { kind: 'step', value: 1 },
+        }),
+      ],
+    });
+
+    const food = within(card()).getByRole('meter', { name: 'Food' });
+    assert.equal(food.getAttribute('aria-valuetext'), 'Low');
+    assert.doesNotMatch(card().textContent ?? '', /Low/);
+  });
+
   it('says a reachable device has told us nothing yet, rather than showing an empty card', async () => {
     await renderCard({ signals: [] });
 
