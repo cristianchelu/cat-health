@@ -291,6 +291,18 @@ describe('DownloadDecryptMedia', () => {
     assert.equal(result, null);
   });
 
+  it('returns null when the file cannot be decrypted', async () => {
+    const fetchImpl = mock.fn(
+      async () => new Response(ENCRYPTED_DATA.subarray(0, 20), { status: 200 }),
+    );
+    const result = await downloadAndDecryptPetKitMedia(
+      'http://example.com/truncated.jpg',
+      AES_KEY,
+      fetchImpl,
+    );
+    assert.equal(result, null);
+  });
+
   it('aborts a hung media fetch once the timeout elapses', async () => {
     const fetchImpl: typeof fetch = (_url, init) =>
       new Promise<Response>((resolve, reject) => {
