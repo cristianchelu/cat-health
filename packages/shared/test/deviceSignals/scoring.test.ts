@@ -172,23 +172,23 @@ describe('stepped level scoring (the sensor’s own steps)', () => {
   });
 });
 
-describe('mat scoring (days left on the vendor countdown)', () => {
-  const mat = (value: number) =>
+describe('drum liner scoring (days left on the vendor countdown)', () => {
+  const liner = (value: number) =>
     scoreDeviceSignal({
-      key: DEVICE_SIGNAL_KEYS.MAT,
+      key: DEVICE_SIGNAL_KEYS.DRUM_LINER,
       severity: { kind: 'days', value },
     });
 
   it('is calm with more than three days left', () => {
-    assert.equal(mat(20).tone, 'calm');
+    assert.equal(liner(20).tone, 'calm');
   });
 
   it('turns soon in the last three days', () => {
-    assert.equal(mat(2).tone, 'soon');
+    assert.equal(liner(2).tone, 'soon');
   });
 
   it('turns now once due', () => {
-    assert.equal(mat(0).tone, 'now');
+    assert.equal(liner(0).tone, 'now');
   });
 });
 

@@ -48,7 +48,7 @@ export const DEVICE_SIGNAL_KEYS = {
   STORAGE: 'storage',
   RECORDING: 'recording',
   DESICCANT: 'desiccant',
-  MAT: 'mat',
+  DRUM_LINER: 'drum_liner',
   DEVICE_FAULT: 'device_fault',
   DOOR_FAULT: 'door_fault',
 } as const;
@@ -220,8 +220,8 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 44,
     calm: { base: 24, slope: -1 },
   },
-  /* The litter box's mat, on the vendor's countdown like the desiccant. */
-  [DEVICE_SIGNAL_KEYS.MAT]: {
+  /* The litter box's drum liner, on the vendor's countdown like the desiccant. */
+  [DEVICE_SIGNAL_KEYS.DRUM_LINER]: {
     direction: 'lower',
     now: 0,
     soon: 3,

@@ -180,7 +180,7 @@ function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
   if (data.remainingMatDays != null) {
     signals.push(
       daysRemainingSignal(
-        { key: DEVICE_SIGNAL_KEYS.MAT, icon: 'litter' },
+        { key: DEVICE_SIGNAL_KEYS.DRUM_LINER, icon: 'litter' },
         data.remainingMatDays,
       ),
     );

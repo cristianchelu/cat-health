@@ -215,7 +215,7 @@ describe('PetLibro devices', () => {
       },
       filter_life: { kind: 'days', value: 41 },
       deep_clean: { kind: 'days', value: 63 },
-      mat: { kind: 'days', value: 25 },
+      drum_liner: { kind: 'days', value: 25 },
       waste_since_scoop: {
         kind: 'text',
         key: 'devices.signals.values.bin_not_full',
@@ -278,13 +278,13 @@ describe('PetLibro devices', () => {
     });
   });
 
-  it('warns once the mat is due', async () => {
+  it('warns once the drum liner is due', async () => {
     const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
       prepare: (cloud) =>
         cloud.setDataRealInfo(REPLAY_LITTER_BOX_SN, { remainingMatDays: 0 }),
     });
 
-    assert.equal((await shown(REPLAY_LITTER_BOX_SN, 'mat')).tone, 'now');
+    assert.equal((await shown(REPLAY_LITTER_BOX_SN, 'drum_liner')).tone, 'now');
   });
 
   it('reports devices registered after the first poll as soon as registration returns', async () => {

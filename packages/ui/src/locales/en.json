@@ -1028,7 +1028,7 @@
       "deep_clean": "Deep clean",
       "visits_since_clean": "Visits since clean",
       "desiccant": "Desiccant",
-      "mat": "Mat",
+      "drum_liner": "Drum liner",
       "device_fault": "Device fault",
       "door_fault": "Door fault",
       "fault_states": {

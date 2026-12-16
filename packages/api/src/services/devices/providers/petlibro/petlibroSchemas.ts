@@ -88,10 +88,10 @@ export const PetLibroRealInfoResponseSchema = Type.Object({
 });
 export type PetLibroRealInfo = Static<typeof PetLibroRealInfoResponseSchema>;
 
-/** `POST /data/data/realInfo`: a feeder that weighs its portions names the ratio, a litter box its mat. */
+/** `POST /data/data/realInfo`: a feeder that weighs its portions names the ratio, a litter box its drum liner. */
 export const PetLibroDataRealInfoResponseSchema = Type.Object({
   portionToGramRatio: Maybe(Type.Number()),
-  /** A litter box's mat. */
+  /** A litter box's drum liner, which PETLIBRO calls its Litter Mat. */
   remainingMatDays: Maybe(Type.Number()),
 });
 export type PetLibroDataRealInfo = Static<
