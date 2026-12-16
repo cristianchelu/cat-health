@@ -1015,6 +1015,7 @@
       "last_seen": "Last seen",
       "pump_fault": "Pump fault",
       "bowl_missing": "Bowl missing",
+      "bin_missing": "Bin missing",
       "water_level": "Water",
       "water_freshness": "Water freshness",
       "filter_life": "Filter life",
@@ -1048,7 +1049,6 @@
         "food_empty": "Empty",
         "bin_full": "Bin full",
         "bin_not_full": "Bin not full",
-        "bin_removed": "Bin removed",
         "litter_sufficient": "Sufficient",
         "litter_low": "Low"
       },

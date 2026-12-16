@@ -42,6 +42,7 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   drum_liner: 'Drum liner',
   device_fault: 'Device fault',
   door_fault: 'Door fault',
+  bin_missing: 'Bin missing',
 };
 
 /** The Material Design icon each of the app's signal icons is drawn as. */

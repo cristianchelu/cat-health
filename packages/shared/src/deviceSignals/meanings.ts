@@ -57,4 +57,5 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   drum_liner: { role: 'reading', accumulation: 'level' },
   device_fault: { role: 'fault' },
   door_fault: { role: 'fault' },
+  bin_missing: { role: 'fault' },
 };

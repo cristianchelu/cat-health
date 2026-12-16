@@ -863,6 +863,7 @@
       "last_seen": "Văzut ultima dată",
       "pump_fault": "Defecțiune pompă",
       "bowl_missing": "Bol lipsă",
+      "bin_missing": "Coș lipsă",
       "water_level": "Apă",
       "water_freshness": "Prospețime apă",
       "filter_life": "Durată filtru",
@@ -893,7 +894,6 @@
         "food_empty": "Terminată",
         "bin_full": "Coș plin",
         "bin_not_full": "Coșul nu e plin",
-        "bin_removed": "Coș scos",
         "litter_sufficient": "Suficient",
         "litter_low": "Puțin"
       },

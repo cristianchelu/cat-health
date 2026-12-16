@@ -95,6 +95,8 @@ export const DEVICE_SIGNAL_KEYS = {
   DOOR_FAULT: 'door_fault',
   /** The bowl is off its scale, so the level it carries cannot be read. */
   BOWL_MISSING: 'bowl_missing',
+  /** A litter box's waste bin is out of its place, so waste has nowhere to go. */
+  BIN_MISSING: 'bin_missing',
 } as const;
 
 /** Urgency of an informational signal. Backfills a slot, never alarms. */
@@ -199,6 +201,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   /* Ranks above the level it explains: a bowl off the scale reports no level
    * at all, so this is the line that says why the gauge reads nothing. */
   [DEVICE_SIGNAL_KEYS.BOWL_MISSING]: fault(92),
+  [DEVICE_SIGNAL_KEYS.BIN_MISSING]: fault(92),
   [DEVICE_SIGNAL_KEYS.WATER_LEVEL]: {
     direction: 'lower',
     now: 10,

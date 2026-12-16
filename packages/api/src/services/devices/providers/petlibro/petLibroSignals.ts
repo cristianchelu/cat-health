@@ -123,17 +123,14 @@ function fountainSignals({ real }: PetLibroLiveState): DeviceSignal[] {
 }
 
 /**
- * The waste bin, which the box judges itself: out of its place, full, or
- * neither. A full bin is the waste reading at its threshold.
+ * The waste bin, which the box judges itself: full or not. A full bin is the
+ * waste reading at its threshold.
  */
 function wasteSignal(real: PetLibroRealInfo): DeviceSignal | undefined {
   const base: Parameters<typeof statusSignal>[0] = {
     key: DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
     icon: 'waste',
   };
-  if (real.rubbishInplaceState === false) {
-    return statusSignal(base, 'devices.signals.values.bin_removed', true);
-  }
   if (real.rubbishFullState == null) return undefined;
   const full = real.rubbishFullState;
   return statusSignal(
@@ -152,6 +149,11 @@ function faultSignals(real: PetLibroRealInfo): DeviceSignal[] {
         { key: DEVICE_SIGNAL_KEYS.DEVICE_FAULT, icon: 'alert' },
         true,
       ),
+    );
+  }
+  if (real.rubbishInplaceState === false) {
+    signals.push(
+      faultSignal({ key: DEVICE_SIGNAL_KEYS.BIN_MISSING, icon: 'alert' }, true),
     );
   }
   if (real.barnDoorError === true) {

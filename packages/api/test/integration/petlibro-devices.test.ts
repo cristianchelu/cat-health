@@ -246,8 +246,8 @@ describe('PetLibro devices', () => {
         }),
     });
 
-    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'waste_since_scoop'), {
-      value: { kind: 'text', key: 'devices.signals.values.bin_removed' },
+    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'bin_missing'), {
+      value: { kind: 'fault', active: true },
       tone: 'now',
     });
   });

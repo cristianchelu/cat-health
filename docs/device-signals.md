@@ -16,11 +16,12 @@ Pick the key for what the reading means to the owner, never for the vendor's wor
 | `water_level`       | PETLIBRO `weightPercent`; the ESPHome fountain's level sensor                                                  |
 | `feeder_fill`       | PETLIBRO `surplusGrain` and `grainOutletState`; SurePet's bowl fill                                            |
 | `litter_remaining`  | PETLIBRO `warehouseSurplusGrain`; the ESPHome litter box's litter weight                                       |
-| `waste_since_scoop` | PETLIBRO `rubbishFullState` and `rubbishInplaceState`; the ESPHome litter box's waste weight                   |
+| `waste_since_scoop` | PETLIBRO `rubbishFullState`; the ESPHome litter box's waste weight                                             |
 | `door_fault`        | PETLIBRO `barnDoorError`                                                                                       |
 | `device_fault`      | PETLIBRO `deviceStoppedWorking`                                                                                |
 | `pump_fault`        | the ESPHome fountain's pump fault sensor                                                                       |
 | `bowl_missing`      | the ESPHome fountain's bowl sensor                                                                             |
+| `bin_missing`       | PETLIBRO `rubbishInplaceState`                                                                                 |
 
 ## Words that mean different things
 
