@@ -884,8 +884,9 @@
         "food_wet": "Umedă",
         "food_dry": "Uscată",
         "bowl": "Bol",
-        "food_enough": "Suficientă",
+        "food_sufficient": "Suficientă",
         "food_low": "Puțină",
+        "food_empty": "Terminată",
         "bin_full": "Coș plin",
         "bin_not_full": "Coșul nu e plin"
       },

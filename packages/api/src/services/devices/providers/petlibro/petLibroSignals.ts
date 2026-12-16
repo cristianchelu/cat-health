@@ -5,32 +5,45 @@ import {
   percentSignal,
   signalStrengthSignal,
   statusSignal,
+  steppedLevelSignal,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 import type { PetLibroRealInfo } from './petlibroSchemas.ts';
 
 /**
- * The hopper sensor's two steps as a gauge. It says only whether food is low,
- * which the feeder-fill score rule, reading percentages, cannot rank; the
- * signal carries no severity rather than a percentage made up for it.
+ * The beams sit near the bottom: empty is the last few grams the chute beam
+ * still sees and low the band under the hopper's beam, so the track is not
+ * three thirds.
  */
-function foodSignal(enough: boolean): DeviceSignal {
-  return {
-    key: DEVICE_SIGNAL_KEYS.FEEDER_FILL,
-    label_key: `devices.signals.${DEVICE_SIGNAL_KEYS.FEEDER_FILL}`,
-    value: {
-      kind: 'text',
-      key: `devices.signals.values.${enough ? 'food_enough' : 'food_low'}`,
-    },
-    display: { kind: 'segments', lit: enough ? 2 : 1, of: 2 },
-    icon: 'food',
-    category: 'primary',
-  };
+const FOOD_STEP_WEIGHTS = [5, 20, 75];
+
+/**
+ * The hopper as its two beams place it: food at the hopper's beam is
+ * sufficient, food only in the chute is low, and none in the chute is empty.
+ * Undefined when the chute has food but the reply has no hopper beam to say
+ * how much.
+ */
+function foodStep(info: PetLibroRealInfo): 0 | 1 | 2 | undefined {
+  if (info.grainOutletState === false) return 0;
+  if (info.surplusGrain == null) return undefined;
+  return info.surplusGrain ? 2 : 1;
 }
+
+const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
 
 function feederSignals(info: PetLibroRealInfo): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
-  if (info.surplusGrain != null) signals.push(foodSignal(info.surplusGrain));
+  const step = foodStep(info);
+  if (step !== undefined) {
+    signals.push(
+      steppedLevelSignal(
+        { key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' },
+        step,
+        FOOD_STEP_WEIGHTS,
+        `devices.signals.values.${FOOD_WORDS[step]}`,
+      ),
+    );
+  }
   if (info.remainingDesiccantDays != null) {
     signals.push(
       daysRemainingSignal(

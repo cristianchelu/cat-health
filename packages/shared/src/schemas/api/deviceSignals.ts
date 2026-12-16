@@ -59,8 +59,9 @@ export const SIGNAL_VALUE_WORDS = [
   'recording_on',
   'recording_idle',
   'recording_off',
-  'food_enough',
+  'food_sufficient',
   'food_low',
+  'food_empty',
   'bin_full',
   'bin_not_full',
 ] as const;

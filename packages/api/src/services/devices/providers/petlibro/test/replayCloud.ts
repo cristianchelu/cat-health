@@ -217,6 +217,8 @@ export interface PetLibroReplayCloud {
   /** Files a completed dispense on one feeder, or on every one that files them. */
   dispense(options?: { sn?: string; portions?: number }): void;
   setOnline(sn: string, online: boolean): void;
+  /** Overrides fields of one device's `realInfo`, as a changed sensor would. */
+  setRealInfo(sn: string, fields: Json): void;
   /** Serves the work record days wrapped in an object, the way the pet list wraps its pets. */
   setReshaped(reshaped: boolean): void;
   /** Revokes every token and answers each login with the captured refusal. */
@@ -315,6 +317,11 @@ export function createPetLibroReplayCloud(
       const device = devices.get(sn);
       if (!device) throw new Error(`no replayed device ${sn}`);
       device.online = online;
+    },
+    setRealInfo(sn, fields) {
+      const device = devices.get(sn);
+      if (!device) throw new Error(`no replayed device ${sn}`);
+      device.realInfo = { ...device.realInfo, ...fields };
     },
     setReshaped(value) {
       reshaped = value;

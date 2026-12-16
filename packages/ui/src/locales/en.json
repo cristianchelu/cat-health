@@ -1039,8 +1039,9 @@
         "recording_on": "Recording",
         "recording_idle": "Idle",
         "recording_off": "Off",
-        "food_enough": "Enough",
+        "food_sufficient": "Sufficient",
         "food_low": "Low",
+        "food_empty": "Empty",
         "bin_full": "Bin full",
         "bin_not_full": "Bin not full"
       },

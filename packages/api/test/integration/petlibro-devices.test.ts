@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
-import type { DeviceType, GetDeviceResponseDTO } from 'shared';
+import {
+  scoreDeviceSignal,
+  type DeviceType,
+  type GetDeviceResponseDTO,
+} from 'shared';
 
 import {
   REPLAY_FEEDER_SN,
   REPLAY_FOUNTAIN_SN,
   REPLAY_LITTER_BOX_SN,
   createPetLibroReplayCloud,
+  type PetLibroReplayCloud,
 } from '../../src/services/devices/providers/petlibro/test/replayCloud.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
@@ -37,8 +42,19 @@ describe('PetLibro devices', () => {
     while (cleanups.length) await cleanups.pop()?.();
   });
 
-  const setup = async (registered: string[], latencyMs = 0) => {
+  const setup = async (
+    registered: string[],
+    {
+      latencyMs = 0,
+      prepare,
+    }: {
+      latencyMs?: number;
+      /** Changes the replayed cloud before the account's first poll. */
+      prepare?: (cloud: PetLibroReplayCloud) => void;
+    } = {},
+  ) => {
     const cloud = createPetLibroReplayCloud();
+    prepare?.(cloud);
     const answer: typeof fetch = async (input, init) => {
       await setTimeout(latencyMs);
       return cloud.fetchImpl(input, init);
@@ -89,6 +105,19 @@ describe('PetLibro devices', () => {
       );
     };
 
+    /** The feeder's food level, as the card words and colours it. */
+    const food = async (sn: string) => {
+      const id = ids.get(sn);
+      assert.ok(id);
+      const { signals } = await device(id);
+      const fill = signals?.find((signal) => signal.key === 'feeder_fill');
+      assert.ok(fill);
+      return {
+        value: fill.value,
+        tone: scoreDeviceSignal(fill).tone,
+      };
+    };
+
     /** Registers a replayed device the way the discovery step does. */
     const register = async (sn: string) => {
       const res = await app.inject({
@@ -106,7 +135,7 @@ describe('PetLibro devices', () => {
       return res.json<GetDeviceResponseDTO>().id;
     };
 
-    return { device, readings, register };
+    return { device, readings, food, register };
   };
 
   it("reads a fountain's water level, filter and cleaning countdowns from the cloud", async () => {
@@ -120,13 +149,43 @@ describe('PetLibro devices', () => {
     });
   });
 
-  it("reads whether a feeder's food is low and when its desiccant is due", async () => {
+  it("reads a feeder's food level and when its desiccant is due", async () => {
     const { readings } = await setup([REPLAY_FEEDER_SN]);
 
     assert.deepEqual(await readings(REPLAY_FEEDER_SN), {
-      feeder_fill: { kind: 'text', key: 'devices.signals.values.food_enough' },
+      feeder_fill: {
+        kind: 'text',
+        key: 'devices.signals.values.food_sufficient',
+      },
       desiccant: { kind: 'days', value: -58 },
       signal_strength: { kind: 'number', value: -53, unit: 'dBm' },
+    });
+  });
+
+  it('warns that food is low once only the chute holds food', async () => {
+    const { food } = await setup([REPLAY_FEEDER_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_FEEDER_SN, { surplusGrain: false }),
+    });
+
+    assert.deepEqual(await food(REPLAY_FEEDER_SN), {
+      value: { kind: 'text', key: 'devices.signals.values.food_low' },
+      tone: 'soon',
+    });
+  });
+
+  it('alarms that the feeder is empty once its chute holds no food', async () => {
+    const { food } = await setup([REPLAY_FEEDER_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_FEEDER_SN, {
+          surplusGrain: false,
+          grainOutletState: false,
+        }),
+    });
+
+    assert.deepEqual(await food(REPLAY_FEEDER_SN), {
+      value: { kind: 'text', key: 'devices.signals.values.food_empty' },
+      tone: 'now',
     });
   });
 
@@ -144,7 +203,7 @@ describe('PetLibro devices', () => {
   it('reports devices registered after the first poll as soon as registration returns', async () => {
     // Latency keeps the first registration's poll in flight while the
     // wizard's next POST arrives, as it is against the real cloud.
-    const { device, register } = await setup([], 20);
+    const { device, register } = await setup([], { latencyMs: 20 });
 
     const fountain = await register(REPLAY_FOUNTAIN_SN);
     const litterBox = await register(REPLAY_LITTER_BOX_SN);

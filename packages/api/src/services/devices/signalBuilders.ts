@@ -162,6 +162,34 @@ export function measureSignal(
   };
 }
 
+/**
+ * A level a sensor reports in steps, such as a hopper with a beam at its
+ * sufficient line and another in its chute. `step` counts up from empty (0)
+ * to `weights.length - 1`, one weight per step for the share of the track it
+ * stands for; the empty step keeps one segment lit, so its tone still shows.
+ */
+export function steppedLevelSignal(
+  { key, icon, labelKey, category = 'primary' }: SignalBase,
+  step: number,
+  weights: readonly number[],
+  valueKey: SignalTextKey,
+): DeviceSignal {
+  return {
+    key,
+    label_key: labelKeyFor(key, labelKey),
+    value: { kind: 'text', key: valueKey },
+    display: {
+      kind: 'segments',
+      lit: step + 1,
+      of: weights.length,
+      weights: [...weights],
+    },
+    icon,
+    category,
+    severity: { kind: 'step', value: step },
+  };
+}
+
 /** A state the device names rather than measures, such as pump flow. */
 export function statusSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
