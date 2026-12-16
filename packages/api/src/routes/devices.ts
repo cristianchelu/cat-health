@@ -304,6 +304,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
          every route answers the question rather than skipping it. */
       camera_link: null,
       recognition: null,
+      live_feed: false,
       created_at: new Date(device.created_at).toISOString(),
       updated_at: new Date(device.updated_at).toISOString(),
       last_seen: device.last_seen
@@ -317,6 +318,8 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     };
 
     const readStateAndControls = (controller: DeviceController) => {
+      mapped.live_feed =
+        isLiveStreamCapable(controller) && controller.hasLiveFeed();
       if (!includeState) return;
       if (controller.getState) {
         mapped.state = controller.getState();

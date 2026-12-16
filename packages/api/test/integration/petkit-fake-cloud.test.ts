@@ -69,15 +69,16 @@ describe('PetKit through the fake cloud', () => {
         config: { device_type: type },
       });
 
-    const status = async (deviceId: number) => {
+    const shown = async (deviceId: number) => {
       const res = await app.inject({
         method: 'GET',
         url: `/api/devices/${deviceId}`,
       });
-      return res.json<GetDeviceResponseDTO>().status;
+      return res.json<GetDeviceResponseDTO>();
     };
+    const status = async (deviceId: number) => (await shown(deviceId)).status;
 
-    return { app, account, manager, register, status };
+    return { app, account, manager, register, shown, status };
   };
 
   it('offers the camera litter boxes and feeders, and lists the others as unsupported', async () => {
@@ -116,5 +117,14 @@ describe('PetKit through the fake cloud', () => {
       [await status(litter.id), await status(feeder.id)],
       ['online', 'online'],
     );
+  });
+
+  it("offers a camera feeder's live feed", async () => {
+    const { account, manager, register, shown } = await setup();
+    const feeder = await register('d4h', 'feeder');
+
+    await manager.initializeAccount(account.id);
+
+    assert.equal((await shown(feeder.id)).live_feed, true);
   });
 });

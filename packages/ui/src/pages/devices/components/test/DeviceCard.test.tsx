@@ -57,6 +57,7 @@ function device(overrides: Partial<DeviceListItemDTO> = {}): DeviceListItemDTO {
     provider_account_id: 1,
     camera_link: null,
     recognition: null,
+    live_feed: false,
     provider: 'surepet',
     external_id: 'fountain-5',
     name: 'Kitchen fountain',

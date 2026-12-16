@@ -1103,19 +1103,8 @@
       "failed": "Its account needs attention",
       "open_account": "Open account"
     },
-    "petkit": {
-      "no_state": "No status yet. Data appears after the first cloud sync.",
-      "section_status": "Status",
-      "section_live": "Live",
-      "section_diagnostics": "Diagnostics",
-      "occupancy": "Occupancy",
-      "occupied": "Occupied",
-      "idle": "Idle",
-      "activity": "Activity",
-      "active": "Active",
-      "last_refreshed": "Last updated"
-    },
     "live_feed": {
+      "title": "Live",
       "start": "Start",
       "stop": "Stop",
       "connecting": "Connecting…",

@@ -267,6 +267,8 @@ export const GetDeviceResponseSchema = Type.Object({
    * that is exactly what happened, silently, for every device the list route
    * returned. Nullable makes the compiler ask every route what the answer is.
    */
+  /** Whether the device streams live video, which its Camera tab then offers. */
+  live_feed: Type.Boolean(),
   camera_link: Type.Union([DeviceCameraLinkSchema, Type.Null()]),
   /**
    * The recognition attachment this device is watched by, or `null` when it

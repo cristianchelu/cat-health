@@ -23,6 +23,7 @@ function device(overrides: Partial<DeviceListItemDTO>): DeviceListItemDTO {
     provider_account_id: 1,
     camera_link: null,
     recognition: null,
+    live_feed: false,
     provider: 'esphome',
     external_id: 'ext-1',
     name: 'Hall litterbox',

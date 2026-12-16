@@ -41,6 +41,8 @@ export type RecordingResult =
     };
 
 export interface LiveStreamCapable extends DeviceController {
+  /** Whether this device, as configured, has video to stream. */
+  hasLiveFeed(): boolean;
   getLiveFeedSession(): Promise<LiveFeedSessionDTO | null>;
   stopLiveFeed(): Promise<void>;
   exchangeLiveFeedSignal(
@@ -205,6 +207,8 @@ export function isLiveStreamCapable(
   controller: DeviceController,
 ): controller is LiveStreamCapable {
   return (
+    'hasLiveFeed' in controller &&
+    typeof controller.hasLiveFeed === 'function' &&
     'getLiveFeedSession' in controller &&
     typeof controller.getLiveFeedSession === 'function' &&
     'stopLiveFeed' in controller &&

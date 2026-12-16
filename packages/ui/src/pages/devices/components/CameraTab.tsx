@@ -17,6 +17,8 @@ import {
   type CameraTabViewProps,
 } from '@/components/devices/camera';
 import { useDraftForm } from '@/hooks/form';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { WebRtcLiveFeedViewer } from './live/WebRtcLiveFeedViewer';
 import {
   getProviderBrand,
   providerBrandLabel,
@@ -281,7 +283,19 @@ const CameraTab: React.FC<CameraTabProps> = ({ device, onDirtyChange }) => {
     disabled: isSaving,
   };
 
-  return <CameraTabView {...viewProps} />;
+  return (
+    <>
+      {device.live_feed ? (
+        <section aria-label={t('devices.live_feed.title')}>
+          <SectionHeader>{t('devices.live_feed.title')}</SectionHeader>
+          {/* Keyed so switching devices remounts the viewer instead of
+              carrying its phase and error from the previous device. */}
+          <WebRtcLiveFeedViewer key={device.id} deviceId={device.id} />
+        </section>
+      ) : null}
+      <CameraTabView {...viewProps} />
+    </>
+  );
 };
 
 export default CameraTab;

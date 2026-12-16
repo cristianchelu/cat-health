@@ -174,8 +174,12 @@ export abstract class PetKitDeviceController<TState>
     });
   }
 
+  hasLiveFeed(): boolean {
+    return this.wireState.hasCamera === true && this.liveFeedDelegate != null;
+  }
+
   async getLiveFeedSession(): Promise<LiveFeedSessionDTO | null> {
-    if (!this.wireState.hasCamera || !this.liveFeedDelegate) {
+    if (!this.hasLiveFeed() || !this.liveFeedDelegate) {
       return null;
     }
 

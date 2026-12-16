@@ -41,14 +41,6 @@ const ROOT_OVERRIDES = new Map<string, string>([
     ),
     'webrtc-live-feed-viewer',
   ],
-  [
-    path.join('pages', 'devices', 'components', 'petkit', 'PetKitStatus.css'),
-    'petkit-status',
-  ],
-  [
-    path.join('pages', 'devices', 'components', 'petkit', 'PetKitView.css'),
-    'petkit-view',
-  ],
 ]);
 
 /**

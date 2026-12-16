@@ -43,6 +43,7 @@ function device(signals: DeviceSignal[]): GetDeviceResponseDTO {
     provider_account_id: 1,
     camera_link: null,
     recognition: null,
+    live_feed: false,
     provider: 'petlibro',
     external_id: 'WF0101FAKE000003',
     name: 'Kitchen fountain',

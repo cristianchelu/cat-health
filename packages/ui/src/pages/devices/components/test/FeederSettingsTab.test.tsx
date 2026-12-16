@@ -81,6 +81,7 @@ function feeder(): GetDeviceResponseDTO {
     provider_account_id: 1,
     camera_link: null,
     recognition: null,
+    live_feed: false,
     provider: 'surepet',
     external_id: 'feeder-7',
     name: 'Kitchen feeder',

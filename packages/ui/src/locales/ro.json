@@ -1031,19 +1031,8 @@
       "failed": "Contul său necesită atenție",
       "open_account": "Deschide contul"
     },
-    "petkit": {
-      "no_state": "Nu există încă status. Datele apar după prima sincronizare cu cloud-ul.",
-      "section_status": "Status",
-      "section_live": "Live",
-      "section_diagnostics": "Diagnostic",
-      "occupancy": "Ocupare",
-      "occupied": "Ocupat",
-      "idle": "Inactiv",
-      "activity": "Activitate",
-      "active": "Activ",
-      "last_refreshed": "Ultima actualizare"
-    },
     "live_feed": {
+      "title": "În direct",
       "start": "Pornește",
       "stop": "Oprește",
       "connecting": "Se conectează…",

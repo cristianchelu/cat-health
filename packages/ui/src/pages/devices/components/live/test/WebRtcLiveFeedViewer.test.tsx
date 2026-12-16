@@ -442,7 +442,7 @@ describe('WebRtcLiveFeedViewer per-device state', () => {
       'devices.live_feed.error',
     );
 
-    // PetKitView keys the viewer by deviceId, so a device switch remounts it.
+    // The Camera tab keys the viewer by deviceId, so a device switch remounts it.
     view.rerender(<WebRtcLiveFeedViewer key="device-2" deviceId={2} />);
 
     assert.equal(screen.queryByRole('alert'), null, 'error must not persist');
