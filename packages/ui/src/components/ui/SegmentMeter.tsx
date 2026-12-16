@@ -61,7 +61,7 @@ const SegmentMeter = React.forwardRef<HTMLDivElement, SegmentMeterProps>(
         <span
           key={index}
           className={cn('segment', index < lit && 'lit')}
-          style={weights ? { flex: weights[index] ?? 1 } : undefined}
+          style={weights ? { flexGrow: weights[index] ?? 1 } : undefined}
           aria-hidden="true"
         />
       ))}

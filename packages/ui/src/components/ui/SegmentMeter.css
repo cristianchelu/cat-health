@@ -4,19 +4,22 @@
   height: var(--space-sm);
   width: 100%;
 
-  /* No segment is narrower than the bar is tall: a weighted sliver keeps
-     its share on a wide track, and stays readable on a short one. */
+  /* The weights share the track, and no segment is narrower than the bar is
+     tall, so the smallest is a circle rather than a speck. The meta line's
+     short track also gives each segment a small base, which keeps a low step
+     visibly wider than the empty one there. */
   &.sm {
     height: var(--space-xs);
     max-width: 4rem;
 
     .segment {
+      flex-basis: var(--space-2xs);
       min-width: var(--space-xs);
     }
   }
 
   .segment {
-    flex: 1;
+    flex: 1 1 0;
     min-width: var(--space-sm);
     border-radius: var(--radius-full);
     background-color: var(--color-surface-muted);
