@@ -26,7 +26,10 @@ const device: Device = {
   updated_at: 0,
 };
 
+const quietLogger = { warn() {}, info() {}, error() {} };
+
 const deps = {
+  logger: quietLogger,
   presence: {
     reportOnline() {},
     reportOffline() {},
@@ -373,7 +376,7 @@ describe('ThinginoDeviceController', () => {
       'secret-token',
       async (input) => {
         const url = new URL(String(input));
-        paths.push(url.pathname);
+        if (url.pathname.endsWith('.jpg')) paths.push(url.pathname);
         return new Response(Buffer.alloc(0), {
           status: 200,
           headers: { 'content-type': 'image/jpeg' },
@@ -585,5 +588,231 @@ describe('ThinginoDeviceController', () => {
       50,
     );
     await controller.disconnect();
+  });
+
+  describe('when the streamer stops while the agent still answers', () => {
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+    // What the agent reports once the streamer process has died: the recorder
+    // block keeps its last state, the streamer flags drop to false.
+    const STREAMER_DOWN = {
+      recording: { active: true, configured_autostart: true },
+      system: { streamer_running: false },
+      services: { streaming: { running: false, healthy: false } },
+    };
+    const STREAMER_UP = {
+      recording: { active: true, configured_autostart: true },
+      system: { streamer_running: true },
+      services: { streaming: { running: true, healthy: true } },
+    };
+
+    function emptyJpeg(): Response {
+      return new Response(Buffer.alloc(0), {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      });
+    }
+
+    function cameraClient(state: {
+      runtime: Record<string, unknown>;
+      snapshot: () => Response;
+    }): ThinginoHttpClient {
+      return new ThinginoHttpClient(
+        'http://camera.local',
+        'secret-token',
+        async (input) => {
+          const url = new URL(String(input));
+          if (url.pathname.endsWith('/device')) {
+            return jsonResponse({ hostname: 'littercam' });
+          }
+          if (url.pathname.endsWith('/runtime/all')) {
+            return runtimeAllResponse(state.runtime);
+          }
+          if (url.pathname.endsWith('.jpg')) return state.snapshot();
+          if (url.pathname.endsWith('/x/tool-file-manager.cgi')) {
+            return jsonResponse({ entries: [] });
+          }
+          return defaultAgentJson(url);
+        },
+      );
+    }
+
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 20; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    }
+
+    function signal(controller: ThinginoDeviceController, key: string) {
+      return controller.getSignals().find((s) => s.key === key);
+    }
+
+    it('stays online and raises a video fault', async () => {
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({ runtime: STREAMER_DOWN, snapshot: emptyJpeg }),
+      );
+      await controller.connect();
+
+      assert.equal(controller.getStatus(), 'online');
+      assert.deepEqual(signal(controller, 'video_fault')?.value, {
+        kind: 'fault',
+        active: true,
+      });
+      await controller.disconnect();
+    });
+
+    it('does not claim to be recording', async () => {
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({ runtime: STREAMER_DOWN, snapshot: emptyJpeg }),
+      );
+      await controller.connect();
+
+      assert.deepEqual(signal(controller, 'recording')?.value, {
+        kind: 'none',
+      });
+      await controller.disconnect();
+    });
+
+    it('raises no video fault while the streamer runs', async () => {
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_UP,
+          snapshot: () => new Response(JPEG),
+        }),
+      );
+      await controller.connect();
+
+      assert.equal(signal(controller, 'video_fault'), undefined);
+      await controller.disconnect();
+    });
+
+    it('checks the agent on an empty snapshot and names the cause after', async () => {
+      const state = { runtime: STREAMER_UP, snapshot: emptyJpeg };
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient(state),
+      );
+      await controller.connect();
+      state.runtime = STREAMER_DOWN;
+
+      await assert.rejects(
+        () => controller.getSnapshotBuffer(),
+        /Camera snapshot was empty/,
+      );
+      await settle();
+      await assert.rejects(
+        () => controller.getSnapshotBuffer(),
+        /video streamer is not running/,
+      );
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      await controller.disconnect();
+    });
+
+    it('notices the streamer stopping between quiet heartbeats', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const state = { runtime: STREAMER_UP, snapshot: emptyJpeg };
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient(state),
+      );
+      await controller.connect();
+      state.runtime = STREAMER_DOWN;
+
+      for (let i = 0; i < 6; i++) {
+        t.mock.timers.tick(10_000);
+        await settle();
+      }
+
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      await controller.disconnect();
+    });
+
+    it('treats a run of empty snapshots as a fault when the agent does not say', async () => {
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({ runtime: {}, snapshot: emptyJpeg }),
+      );
+      await controller.connect();
+
+      for (let i = 0; i < 3; i++) {
+        await controller.getSnapshotBuffer().catch(() => {});
+        await settle();
+      }
+
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      await controller.disconnect();
+    });
+
+    it('clears the fault when a frame arrives', async () => {
+      const state = { runtime: STREAMER_DOWN, snapshot: emptyJpeg };
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient(state),
+      );
+      await controller.connect();
+      state.snapshot = () => new Response(JPEG);
+
+      await controller.getSnapshotBuffer();
+
+      assert.equal(signal(controller, 'video_fault'), undefined);
+      await controller.disconnect();
+    });
+
+    it('logs the fault once, and once again when it clears', async () => {
+      const warned: string[] = [];
+      const informed: string[] = [];
+      const state = { runtime: STREAMER_DOWN, snapshot: emptyJpeg };
+      const controller = new ThinginoDeviceController(
+        device,
+        {
+          ...deps,
+          logger: {
+            warn: (line: string) => warned.push(line),
+            info: (line: string) => informed.push(line),
+          },
+        } as unknown as ProviderDeps,
+        cameraClient(state),
+      );
+      await controller.connect();
+      for (let i = 0; i < 5; i++) {
+        await controller.getSnapshotBuffer().catch(() => {});
+        await settle();
+      }
+      state.snapshot = () => new Response(JPEG);
+      await controller.getSnapshotBuffer();
+      await controller.getSnapshotBuffer();
+
+      assert.equal(warned.length, 1);
+      assert.equal(informed.length, 1);
+      await controller.disconnect();
+    });
+
+    it('says why a recording has no files', async () => {
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({ runtime: STREAMER_DOWN, snapshot: emptyJpeg }),
+      );
+
+      await assert.rejects(
+        () =>
+          controller.fetchRecording({
+            startTime: new Date(2026, 6, 18, 17, 20, 0),
+            endTime: new Date(2026, 6, 18, 17, 25, 0),
+            eventType: 'litterbox_use',
+          }),
+        /No recording files found.*video streamer is not running/,
+      );
+    });
   });
 });

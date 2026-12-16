@@ -337,33 +337,24 @@ export class EventMediaCoordinator {
     eventType: EventType,
     transforms: CameraView,
   ): Promise<void> {
-    try {
-      const result = await camera.fetchRecording({
-        startTime,
-        endTime,
-        eventType,
-        transforms,
-      });
+    const result = await camera.fetchRecording({
+      startTime,
+      endTime,
+      eventType,
+      transforms,
+    });
 
-      if (result.type === 'local') {
-        const media = await this.mediaManager.persistMedia(
-          result.pendingMedia.path,
-          {
-            metadata: result.pendingMedia.metadata,
-            mimeType: result.mimeType,
-          },
-        );
-        await this.mediaManager.linkMediaToEvent(
-          media.id,
-          eventId,
-          'recording',
-        );
-        await result.pendingMedia.cleanup().catch(() => {});
-      }
-      // Future: handle result.type === 'remote'
-    } catch (err) {
-      console.error('[EventMediaCoordinator] fetchRecording error:', err);
-      throw err;
+    if (result.type === 'local') {
+      const media = await this.mediaManager.persistMedia(
+        result.pendingMedia.path,
+        {
+          metadata: result.pendingMedia.metadata,
+          mimeType: result.mimeType,
+        },
+      );
+      await this.mediaManager.linkMediaToEvent(media.id, eventId, 'recording');
+      await result.pendingMedia.cleanup().catch(() => {});
     }
+    // Future: handle result.type === 'remote'
   }
 }

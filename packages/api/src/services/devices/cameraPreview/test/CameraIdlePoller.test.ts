@@ -115,4 +115,87 @@ describe('CameraIdlePoller', () => {
     await poller.tick(2000);
     assert.equal(remembered.length, 1);
   });
+
+  it('retries a failing camera on a doubling delay', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const fetched: number[] = [];
+    const poller = new CameraIdlePoller({
+      loadWatchers: async () => [watcher({ deviceId: 1, cameraId: 4 })],
+      fetchSnapshot: async (cameraId) => {
+        fetched.push(cameraId);
+        throw new Error('Camera snapshot was empty');
+      },
+      remember: () => {},
+    });
+
+    await poller.tick(0);
+    await poller.tick(2000);
+    await poller.tick(4000);
+    await poller.tick(5999);
+    assert.equal(fetched.length, 2);
+    await poller.tick(6000);
+    assert.equal(fetched.length, 3);
+  });
+
+  it('caps the retry delay at a minute', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const fetchedAt: number[] = [];
+    let now = 0;
+    const poller = new CameraIdlePoller({
+      loadWatchers: async () => [watcher({ deviceId: 1, cameraId: 4 })],
+      fetchSnapshot: async () => {
+        fetchedAt.push(now);
+        throw new Error('Camera snapshot was empty');
+      },
+      remember: () => {},
+    });
+
+    for (now = 0; now <= 300_000; now += 1000) await poller.tick(now);
+    const gaps = fetchedAt.slice(1).map((at, i) => at - fetchedAt[i]);
+    assert.deepEqual(gaps.slice(-2), [60_000, 60_000]);
+  });
+
+  it('logs a failure once until its reason changes', async (t) => {
+    const logged = t.mock.method(console, 'error', () => {});
+    let reason = 'Camera snapshot was empty';
+    const poller = new CameraIdlePoller({
+      loadWatchers: async () => [watcher({ deviceId: 1, cameraId: 4 })],
+      fetchSnapshot: async () => {
+        throw new Error(reason);
+      },
+      remember: () => {},
+    });
+
+    await poller.tick(0);
+    await poller.tick(2000);
+    await poller.tick(6000);
+    assert.equal(logged.mock.callCount(), 1);
+
+    reason = "Camera's video streamer is not running";
+    await poller.tick(14_000);
+    assert.equal(logged.mock.callCount(), 2);
+  });
+
+  it('returns to its poll interval once a frame arrives', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(console, 'info', () => {});
+    const fetched: number[] = [];
+    let failing = true;
+    const poller = new CameraIdlePoller({
+      loadWatchers: async () => [watcher({ deviceId: 1, cameraId: 4 })],
+      fetchSnapshot: async (cameraId) => {
+        fetched.push(cameraId);
+        if (failing) throw new Error('camera down');
+        return Buffer.from('ok');
+      },
+      remember: () => {},
+    });
+
+    await poller.tick(0);
+    await poller.tick(2000);
+    failing = false;
+    await poller.tick(6000);
+    await poller.tick(8000);
+    assert.equal(fetched.length, 4);
+  });
 });

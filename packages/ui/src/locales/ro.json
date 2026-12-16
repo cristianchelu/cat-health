@@ -880,6 +880,7 @@
       "drum_liner": "Folie tambur",
       "device_fault": "Defecțiune dispozitiv",
       "door_fault": "Defecțiune ușă",
+      "video_fault": "Defecțiune video",
       "fault_states": {
         "active": "Da",
         "clear": "Nu"

@@ -1032,6 +1032,7 @@
       "drum_liner": "Drum liner",
       "device_fault": "Device fault",
       "door_fault": "Door fault",
+      "video_fault": "Video fault",
       "fault_states": {
         "active": "Yes",
         "clear": "No"

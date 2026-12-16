@@ -19,6 +19,7 @@ import type {
   RecordingSource,
 } from '../../types.ts';
 import {
+  faultSignal,
   percentSignal,
   statusSignal,
   unknownSignal,
@@ -45,6 +46,7 @@ import {
   type RecordingLayoutKind,
 } from './thinginoLayout.ts';
 import { concatAndTrim, normalizeSegment } from './thinginoVideo.ts';
+import { StreamerHealth, parseStreamerRunning } from './thinginoStreamer.ts';
 
 const FILE_MANAGER_PATH = '/x/tool-file-manager.cgi';
 const RECORD_TOOL_PATH = '/x/tool-record.cgi';
@@ -53,6 +55,10 @@ const SNAPSHOT_PATHS = ['/x/ch0.jpg', '/x/dl0.jpg'] as const;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const HEARTBEAT_TIMEOUT_MS = 4_000;
 const HEARTBEAT_MISS_LIMIT = 2;
+/** `runtime/all` is re-read every this many quiet pings, about once a minute. */
+const RUNTIME_REFRESH_PINGS = 6;
+const EMPTY_SNAPSHOT = 'Camera snapshot was empty';
+const STREAMER_DOWN = "Camera's video streamer is not running";
 
 interface CachedStorage {
   recordingEnabled: boolean;
@@ -92,6 +98,10 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private heartbeatEnabled = false;
   private heartbeatBusy = false;
   private heartbeatMisses = 0;
+  private pingsSinceRuntime = 0;
+  private runtimeRefresh: Promise<void> | null = null;
+  private readonly streamer = new StreamerHealth();
+  private loggedVideoFault = false;
 
   constructor(device: Device, deps: ProviderDeps, client?: ThinginoHttpClient) {
     this.deps = deps;
@@ -199,8 +209,14 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
         if (this.deviceId !== 0) {
           this.deps.presence.reportOnline(this.deviceId);
         }
-      } else if (this.deviceId !== 0) {
-        this.deps.presence.recordActivity(this.deviceId);
+      } else {
+        if (this.deviceId !== 0) {
+          this.deps.presence.recordActivity(this.deviceId);
+        }
+        this.pingsSinceRuntime += 1;
+        if (this.pingsSinceRuntime >= RUNTIME_REFRESH_PINGS) {
+          await this.refreshRuntime().catch(() => {});
+        }
       }
     } catch {
       if (!this.heartbeatEnabled) return;
@@ -220,15 +236,28 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   }
 
   getSignals(): DeviceSignal[] {
+    const videoFault = this.streamer.faulted;
+    const faults = videoFault
+      ? [
+          faultSignal(
+            { key: DEVICE_SIGNAL_KEYS.VIDEO_FAULT, icon: 'alert' },
+            true,
+          ),
+        ]
+      : [];
     const storage = this.cachedStorage;
+    // The agent keeps reporting its last recorder state after the streamer
+    // dies, so a faulted camera's recording reads as unknown.
+    const unknownRecording = unknownSignal({
+      key: DEVICE_SIGNAL_KEYS.RECORDING,
+      icon: 'camera',
+      category: 'drawer',
+    });
     if (!storage) {
       return [
+        ...faults,
         unknownSignal({ key: DEVICE_SIGNAL_KEYS.STORAGE, icon: 'scale' }),
-        unknownSignal({
-          key: DEVICE_SIGNAL_KEYS.RECORDING,
-          icon: 'camera',
-          category: 'drawer',
-        }),
+        unknownRecording,
       ];
     }
 
@@ -246,29 +275,40 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
         : 'devices.signals.values.recording_off';
 
     return [
+      ...faults,
       usedPercent != null
         ? percentSignal(
             { key: DEVICE_SIGNAL_KEYS.STORAGE, icon: 'scale' },
             usedPercent,
           )
         : unknownSignal({ key: DEVICE_SIGNAL_KEYS.STORAGE, icon: 'scale' }),
-      statusSignal(
-        {
-          key: DEVICE_SIGNAL_KEYS.RECORDING,
-          icon: 'camera',
-          category: 'drawer',
-        },
-        recordingKey,
-        false,
-      ),
+      videoFault
+        ? unknownRecording
+        : statusSignal(
+            {
+              key: DEVICE_SIGNAL_KEYS.RECORDING,
+              icon: 'camera',
+              category: 'drawer',
+            },
+            recordingKey,
+            false,
+          ),
     ];
   }
 
   async getSnapshotBuffer(): Promise<Buffer> {
     const buffer = await this.getCgiSnapshotBuffer();
-    if (!isJpegBuffer(buffer)) {
-      throw new Error('Camera snapshot was empty');
+    if (!buffer) {
+      if (this.streamer.emptyFrame()) {
+        void this.refreshRuntime().catch(() => {});
+      }
+      this.noteVideoHealth();
+      throw new Error(
+        this.streamer.reportedDown ? STREAMER_DOWN : EMPTY_SNAPSHOT,
+      );
     }
+    this.streamer.frame();
+    this.noteVideoHealth();
     this.markReachable();
     if (this.deviceId !== 0) {
       this.deps.presence.recordActivity(this.deviceId);
@@ -277,25 +317,32 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     return buffer;
   }
 
-  private async getCgiSnapshotBuffer(): Promise<Buffer> {
-    let lastError: Error | null = null;
+  /**
+   * The first JPEG either path serves, or null when a path answered with no
+   * picture. A path that is missing or unavailable falls through to the next,
+   * and its error is thrown only when no path answered at all.
+   */
+  private async getCgiSnapshotBuffer(): Promise<Buffer | null> {
+    let unavailable: ThinginoHttpError | null = null;
+    let answeredEmpty = false;
     for (const snapshotPath of SNAPSHOT_PATHS) {
       try {
         const buffer = await this.client.getBuffer(snapshotPath);
         if (isJpegBuffer(buffer)) return buffer;
-        lastError = new Error('Camera snapshot was empty');
+        answeredEmpty = true;
       } catch (error) {
         if (
           error instanceof ThinginoHttpError &&
           (error.status === 404 || error.status === 503)
         ) {
-          lastError = error;
+          unavailable ??= error;
           continue;
         }
         throw error;
       }
     }
-    throw lastError ?? new Error('Camera snapshot was empty');
+    if (unavailable && !answeredEmpty) throw unavailable;
+    return null;
   }
 
   async fetchRecording(options: {
@@ -367,8 +414,11 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
         layout.devicePath,
       );
       if (relevantFiles.length === 0) {
+        await this.refreshRuntime().catch(() => {});
         throw new Error(
-          'No recording files found that overlap with the time range',
+          this.streamer.reportedDown
+            ? `No recording files found that overlap with the time range: ${STREAMER_DOWN}`
+            : 'No recording files found that overlap with the time range',
         );
       }
 
@@ -423,12 +473,57 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
       totalBytes: runtimeStorage.totalBytes,
     };
     this.cachedStorage = cached;
+    this.pingsSinceRuntime = 0;
+    this.streamer.report(fromAll.streamerRunning);
+    this.noteVideoHealth();
     this.status = 'online';
     this.markReachable();
     if (this.deviceId !== 0) {
       this.deps.presence.recordActivity(this.deviceId);
     }
     return cached;
+  }
+
+  /**
+   * Re-reads the agent's runtime report: storage use, recorder state and
+   * whether the streamer runs. Concurrent callers share one request.
+   */
+  private refreshRuntime(): Promise<void> {
+    this.runtimeRefresh ??= this.readRuntime().finally(() => {
+      this.runtimeRefresh = null;
+    });
+    return this.runtimeRefresh;
+  }
+
+  private async readRuntime(): Promise<void> {
+    this.pingsSinceRuntime = 0;
+    const fromAll = parseRuntimeAll(await this.agentSetting('runtime/all'));
+    if (this.cachedStorage) {
+      this.cachedStorage = {
+        ...this.cachedStorage,
+        ...(fromAll.storage ?? {}),
+        recorderActive:
+          fromAll.recording?.active ?? this.cachedStorage.recorderActive,
+      };
+    }
+    this.streamer.report(fromAll.streamerRunning);
+    this.noteVideoHealth();
+  }
+
+  /** Logs a change in video health once, not once per failed frame. */
+  private noteVideoHealth(): void {
+    const faulted = this.streamer.faulted;
+    if (faulted === this.loggedVideoFault) return;
+    this.loggedVideoFault = faulted;
+    if (faulted) {
+      this.deps.logger.warn(
+        `[Thingino] camera ${this.deviceId}: video streamer is not running; snapshots and recordings are unavailable`,
+      );
+    } else {
+      this.deps.logger.info(
+        `[Thingino] camera ${this.deviceId}: video streamer is running again`,
+      );
+    }
   }
 
   private async readRecordingLayout(): Promise<RecordingLayout> {
@@ -637,9 +732,13 @@ function parseAgentConfigStorage(
 function parseRuntimeAll(payload: unknown): {
   storage: { usedBytes: number | null; totalBytes: number | null } | null;
   recording: RuntimeRecording | null;
+  streamerRunning: boolean | null;
 } {
-  if (!isRecord(payload)) return { storage: null, recording: null };
+  if (!isRecord(payload)) {
+    return { storage: null, recording: null, streamerRunning: null };
+  }
   return {
+    streamerRunning: parseStreamerRunning(payload),
     storage:
       payload.storage === undefined
         ? null

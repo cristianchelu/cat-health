@@ -96,6 +96,11 @@ export const DEVICE_SIGNAL_KEYS = {
   BOWL_MISSING: 'bowl_missing',
   /** A litter box's waste bin is out of its place, so waste has nowhere to go. */
   BIN_MISSING: 'bin_missing',
+  /**
+   * A camera that still answers but produces no video: no live picture,
+   * snapshots or recordings. Not recording switched off, which is `recording`.
+   */
+  VIDEO_FAULT: 'video_fault',
 } as const;
 
 /** Urgency of an informational signal. Backfills a slot, never alarms. */
@@ -207,6 +212,9 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   [DEVICE_SIGNAL_KEYS.DEVICE_FAULT]: fault(96),
   [DEVICE_SIGNAL_KEYS.DOOR_FAULT]: fault(93),
   [DEVICE_SIGNAL_KEYS.PUMP_FAULT]: fault(95),
+  /* Video is the whole job of a camera, so this sits just under a device
+   * that says it stopped working. */
+  [DEVICE_SIGNAL_KEYS.VIDEO_FAULT]: fault(94),
   /* Ranks above the level it explains: a bowl off the scale reports no level
    * at all, so this is the line that says why the gauge reads nothing. */
   [DEVICE_SIGNAL_KEYS.BOWL_MISSING]: fault(92),
