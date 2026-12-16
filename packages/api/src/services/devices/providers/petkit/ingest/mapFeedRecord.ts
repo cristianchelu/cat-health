@@ -7,6 +7,7 @@ import type {
   FeederDispenseRecord,
   FeederEatRecord,
 } from '../../../../../lib/petkit/types/feeder.ts';
+import { fromPetKitEpoch } from '../epochTime.ts';
 import { dispenseExternalId, eatExternalId } from './externalId.ts';
 import type { PetKitRecordEvent } from './ingestDatapoint.ts';
 import {
@@ -14,10 +15,6 @@ import {
   resolvePetId,
   type ResolvedPet,
 } from './resolvePetId.ts';
-
-function toEventTimestamp(seconds: number): Date {
-  return new Date(seconds > 1_000_000_000_000 ? seconds : seconds * 1000);
-}
 
 /**
  * Eat record → `food_intake`. Consumption is grams if the device weighs it
@@ -41,7 +38,6 @@ export function mapFeedRecordToEvent(options: {
     config: accountConfig,
     identity: {
       cloudPetId: record.petId,
-      cloudPetName: null,
       petWeightGrams: null,
     },
     sessionPet,
@@ -60,7 +56,7 @@ export function mapFeedRecordToEvent(options: {
   return {
     pet_id: petId,
     deviceId: localDeviceId,
-    timestamp: toEventTimestamp(record.eatEndTime),
+    timestamp: fromPetKitEpoch(record.eatEndTime),
     data: {
       type: 'food_intake',
       food_type: 'unknown',
@@ -124,7 +120,7 @@ export function mapDispenseRecordToEvent(options: {
 
   return {
     deviceId: localDeviceId,
-    timestamp: toEventTimestamp(record.dispensedAt),
+    timestamp: fromPetKitEpoch(record.dispensedAt),
     caused_by: dispenseCause(record.src),
     data: {
       type: 'food_served',

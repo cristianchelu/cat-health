@@ -12,8 +12,10 @@ import type {
   LitterVisitRecord,
   PetOutGraphEntry,
 } from '../../../../lib/petkit/types/litter.ts';
+import type { EventData } from '../../../../domain/events.ts';
 import type { Device, ProviderDeps } from '../../types.ts';
-import type { ActivityBridge } from './ActivityBridge.ts';
+import type { ActivityBridge, ActivitySession } from './ActivityBridge.ts';
+import type { ResolvedPet } from './ingest/resolvePetId.ts';
 import type { LitterController } from './LitterController.ts';
 import type { FeederController } from './FeederController.ts';
 import {
@@ -29,7 +31,10 @@ import {
   mapLitterVisitRecordToEvent,
   mapPetOutGraphEntryToEvent,
 } from './ingest/mapLitterRecord.ts';
-import { ingestPetKitRecord } from './ingest/ingestDatapoint.ts';
+import {
+  ingestPetKitRecord,
+  type PetKitRecordEvent,
+} from './ingest/ingestDatapoint.ts';
 import {
   advanceCursorSeconds,
   isWithinCursorWindow,
@@ -44,6 +49,48 @@ import {
   isOpenLitterRecord,
   resolveSessionPet,
 } from './ingest/sessionIdentity.ts';
+
+/** The newest completion one batch of records saw, and its oldest failed one. */
+interface BatchProgress {
+  newest: number | null;
+  oldestFailed: number | null;
+}
+
+/** When a litter visit ended, or null while it is still open. */
+function litterCompletion(
+  record: LitterVisitRecord | PetOutGraphEntry,
+): number | null {
+  if (!isCompletedLitterRecord(record)) return null;
+  return record.content?.timeOut ?? null;
+}
+
+/** When a meal ended, or null while it is still open. */
+function mealCompletion(record: FeederEatRecord): number | null {
+  if (!isCompletedFeedRecord(record)) return null;
+  return record.eatEndTime;
+}
+
+/**
+ * When a dispense served food, or null when it did not: a meal skipped or
+ * still pending carries its planned time, which can be later today.
+ */
+function servingCompletion(record: FeederDispenseRecord): number | null {
+  if (record.outcome !== 'dispensed') return null;
+  return record.dispensedAt;
+}
+
+/**
+ * The pet of the device's open session, for that session's own record only,
+ * not for every other record that happens to be inside the lookback window.
+ */
+function openSessionPet<R>(
+  session: ActivitySession | undefined,
+  record: R,
+  isOpen: (record: R, session: ActivitySession) => boolean,
+): ResolvedPet | null {
+  if (!session || !isOpen(record, session)) return null;
+  return session.resolvedPet ?? null;
+}
 
 export interface PetKitIngestCoordinatorOptions {
   deps: ProviderDeps;
@@ -170,75 +217,42 @@ export class PetKitIngestCoordinator {
     const session = this.activityBridge.getSession(device.id);
     const litterSession = session?.kind === 'litter' ? session : undefined;
     const cursor = this.getSync()?.litter_cursors?.[device.external_id] ?? null;
-    let maxCursor = cursor;
-    let failedFloor: number | null = null;
+    const sessionPetOf = (record: LitterVisitRecord | PetOutGraphEntry) =>
+      openSessionPet(litterSession, record, isOpenLitterRecord);
 
     // The device's own records go first, so a visit the graph lists too is
     // stored from the record, and the graph's copy can only name its pet.
-    for (const record of visitRecords) {
-      if (!isCompletedLitterRecord(record)) continue;
-      const completion = record.content?.timeOut ?? null;
-      if (!isWithinCursorWindow(completion, cursor)) continue;
-      maxCursor = advanceCursorSeconds(maxCursor, completion);
+    const visits = await this.ingestBatch(device, cursor, {
+      what: 'litter visit',
+      records: visitRecords,
+      completion: litterCompletion,
+      toEvent: (record) =>
+        mapLitterVisitRecordToEvent({
+          record,
+          localDeviceId: device.id,
+          accountConfig: config,
+          sessionPet: sessionPetOf(record),
+          localPetWeights,
+        }),
+    });
+    const graphVisits = await this.ingestBatch(device, cursor, {
+      what: 'litter graph',
+      records: graph,
+      completion: litterCompletion,
+      toEvent: (record) =>
+        mapPetOutGraphEntryToEvent({
+          record,
+          localDeviceId: device.id,
+          accountConfig: config,
+          sessionPet: sessionPetOf(record),
+          localPetWeights,
+        }),
+    });
 
-      const event = mapLitterVisitRecordToEvent({
-        record,
-        localDeviceId: device.id,
-        accountConfig: config,
-        // The open-session pet identifies only the session's own record, not
-        // every other record that happens to be inside the lookback window.
-        sessionPet:
-          litterSession && isOpenLitterRecord(record, litterSession)
-            ? (litterSession.resolvedPet ?? null)
-            : null,
-        localPetWeights,
-      });
-      if (!event) continue;
-
-      await ingestPetKitRecord(this.deps, event).catch((error) => {
-        failedFloor = retreatCursorSeconds(failedFloor, completion);
-        this.deps.logger.error(
-          `PetKit litter visit ingest failed for device ${device.name}:`,
-          error,
-        );
-      });
-    }
-
-    for (const entry of graph) {
-      if (!isCompletedLitterRecord(entry)) continue;
-      const completion = entry.content?.timeOut ?? null;
-      if (!isWithinCursorWindow(completion, cursor)) continue;
-      maxCursor = advanceCursorSeconds(maxCursor, completion);
-
-      const event = mapPetOutGraphEntryToEvent({
-        record: entry,
-        localDeviceId: device.id,
-        accountConfig: config,
-        sessionPet:
-          litterSession && isOpenLitterRecord(entry, litterSession)
-            ? (litterSession.resolvedPet ?? null)
-            : null,
-        localPetWeights,
-      });
-      if (!event) continue;
-
-      await ingestPetKitRecord(this.deps, event).catch((error) => {
-        failedFloor = retreatCursorSeconds(failedFloor, completion);
-        this.deps.logger.error(
-          `PetKit litter ingest failed for device ${device.name}:`,
-          error,
-        );
-      });
-    }
-
-    // A failed ingest clamps the cursor to that record's completion time so
-    // the next refresh window still covers it (a record already stored is not stored again).
-    await this.advanceCursor(
-      'litter',
-      device.external_id,
-      cursor,
-      retreatCursorSeconds(maxCursor, failedFloor),
-    );
+    await this.advanceCursor('litter', device.external_id, cursor, [
+      visits,
+      graphVisits,
+    ]);
   }
 
   async ingestFeedRecords(
@@ -251,79 +265,93 @@ export class PetKitIngestCoordinator {
     const session = this.activityBridge.getSession(device.id);
     const feederSession = session?.kind === 'feeder' ? session : undefined;
     const cursor = this.getSync()?.feed_cursors?.[device.external_id] ?? null;
-    let maxCursor = cursor;
-    let failedFloor: number | null = null;
 
-    for (const record of records) {
-      if (!isCompletedFeedRecord(record)) continue;
-      const completion = record.eatEndTime ?? null;
-      if (!isWithinCursorWindow(completion, cursor)) continue;
-      maxCursor = advanceCursorSeconds(maxCursor, completion);
+    const meals = await this.ingestBatch(device, cursor, {
+      what: 'feed',
+      records,
+      completion: mealCompletion,
+      toEvent: (record) =>
+        mapFeedRecordToEvent({
+          record,
+          localDeviceId: device.id,
+          accountConfig: config,
+          sessionPet: openSessionPet(feederSession, record, isOpenFeedRecord),
+          localPetWeights,
+        }),
+    });
+    // Dispenses come from the same records payload, so they share the feed cursor.
+    const servings = await this.ingestBatch(device, cursor, {
+      what: 'dispense',
+      records: dispenseRecords,
+      completion: servingCompletion,
+      toEvent: (record) =>
+        mapDispenseRecordToEvent({ record, localDeviceId: device.id }),
+    });
 
-      const event = mapFeedRecordToEvent({
-        record,
-        localDeviceId: device.id,
-        accountConfig: config,
-        // The open-session pet identifies only the session's own record, not
-        // every other record that happens to be inside the lookback window.
-        sessionPet:
-          feederSession && isOpenFeedRecord(record, feederSession)
-            ? (feederSession.resolvedPet ?? null)
-            : null,
-        localPetWeights,
-      });
-      if (!event) continue;
-
-      await ingestPetKitRecord(this.deps, event).catch((error) => {
-        failedFloor = retreatCursorSeconds(failedFloor, completion);
-        this.deps.logger.error(
-          `PetKit feed ingest failed for device ${device.name}:`,
-          error,
-        );
-      });
-    }
-
-    // Dispense events share the feed cursor: they come from the same records
-    // payload and complete at `dispensedAt`. Only a
-    // serving moves the cursor, because a meal skipped or still pending carries
-    // its planned time, which can be later today.
-    for (const record of dispenseRecords) {
-      const event = mapDispenseRecordToEvent({
-        record,
-        localDeviceId: device.id,
-      });
-      if (!event) continue;
-
-      const completion = record.dispensedAt;
-      if (!isWithinCursorWindow(completion, cursor)) continue;
-      maxCursor = advanceCursorSeconds(maxCursor, completion);
-
-      await ingestPetKitRecord(this.deps, event).catch((error) => {
-        failedFloor = retreatCursorSeconds(failedFloor, completion);
-        this.deps.logger.error(
-          `PetKit dispense ingest failed for device ${device.name}:`,
-          error,
-        );
-      });
-    }
-
-    // A failed ingest clamps the cursor to that record's completion time so
-    // the next refresh window still covers it (a record already stored is not stored again).
-    await this.advanceCursor(
-      'feed',
-      device.external_id,
-      cursor,
-      retreatCursorSeconds(maxCursor, failedFloor),
-    );
+    await this.advanceCursor('feed', device.external_id, cursor, [
+      meals,
+      servings,
+    ]);
   }
 
-  /** Persist a per-device cursor only when it actually advanced. */
+  /**
+   * Stores each completed record inside the cursor's window, and reports the
+   * newest completion it saw and the oldest whose ingest failed.
+   */
+  private async ingestBatch<R, D extends EventData>(
+    device: Device,
+    cursor: number | null,
+    batch: {
+      what: string;
+      records: readonly R[];
+      completion: (record: R) => number | null;
+      toEvent: (record: R) => PetKitRecordEvent<D> | null;
+    },
+  ): Promise<BatchProgress> {
+    const progress: BatchProgress = { newest: null, oldestFailed: null };
+
+    for (const record of batch.records) {
+      const completion = batch.completion(record);
+      if (!isWithinCursorWindow(completion, cursor)) continue;
+      progress.newest = advanceCursorSeconds(progress.newest, completion);
+
+      const event = batch.toEvent(record);
+      if (!event) continue;
+
+      await ingestPetKitRecord(this.deps, event).catch((error) => {
+        progress.oldestFailed = retreatCursorSeconds(
+          progress.oldestFailed,
+          completion,
+        );
+        this.deps.logger.error(
+          `PetKit ${batch.what} ingest failed for device ${device.name}:`,
+          error,
+        );
+      });
+    }
+
+    return progress;
+  }
+
+  /**
+   * Persists a per-device cursor only when it advanced. A failed ingest clamps
+   * it to that record's completion time, so the next refresh window still
+   * covers the record; one already stored is not stored again.
+   */
   private async advanceCursor(
     kind: 'litter' | 'feed',
     externalId: string,
     previous: number | null,
-    next: number | null,
+    batches: BatchProgress[],
   ): Promise<void> {
+    let newest = previous;
+    let oldestFailed: number | null = null;
+    for (const batch of batches) {
+      newest = advanceCursorSeconds(newest, batch.newest);
+      oldestFailed = retreatCursorSeconds(oldestFailed, batch.oldestFailed);
+    }
+
+    const next = retreatCursorSeconds(newest, oldestFailed);
     if (next == null || (previous != null && next <= previous)) return;
     await this.persistCursor(kind, externalId, next);
   }

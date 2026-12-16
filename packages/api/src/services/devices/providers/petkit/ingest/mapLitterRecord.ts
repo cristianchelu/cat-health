@@ -4,6 +4,7 @@ import type {
   LitterVisitRecord,
   PetOutGraphEntry,
 } from '../../../../../lib/petkit/types/litter.ts';
+import { fromPetKitEpoch } from '../epochTime.ts';
 import { litterExternalId } from './externalId.ts';
 import type { PetKitRecordEvent } from './ingestDatapoint.ts';
 import {
@@ -40,8 +41,7 @@ function resolveLitterTimestamp(
   timeIn: number | null,
   fallbackSeconds: number | null,
 ): Date {
-  const seconds = timeOut ?? timeIn ?? fallbackSeconds ?? 0;
-  return new Date(seconds > 1_000_000_000_000 ? seconds : seconds * 1000);
+  return fromPetKitEpoch(timeOut ?? timeIn ?? fallbackSeconds ?? 0);
 }
 
 function mapLitterDatapointToEvent(options: {
@@ -63,7 +63,6 @@ function mapLitterDatapointToEvent(options: {
     config: accountConfig,
     identity: {
       cloudPetId: record.petId,
-      cloudPetName: record.petName,
       petWeightGrams: record.content?.petWeight ?? null,
     },
     sessionPet,
@@ -85,10 +84,8 @@ function mapLitterDatapointToEvent(options: {
     external_id: litterExternalId(timeIn),
     provider_data: {
       provider: 'petkit',
-      record: source.list,
       cloud_event_id: record.eventId ?? undefined,
       cloud_pet_id: record.petId ?? undefined,
-      cloud_pet_name: record.petName ?? undefined,
     },
     ...(identification
       ? { attributed_by: PETKIT_ATTRIBUTION_SOURCE[identification] }

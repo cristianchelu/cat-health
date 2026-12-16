@@ -1,4 +1,5 @@
 import type { EventBus } from '../../EventBus.ts';
+import { fromPetKitEpoch } from './epochTime.ts';
 import type { ResolvedPet } from './ingest/resolvePetId.ts';
 import {
   isDispensing,
@@ -13,7 +14,6 @@ export interface ActivitySession {
   deviceId: number;
   kind: ActivityKind;
   startedAt: Date;
-  signalValue: number;
   resolvedPet?: ResolvedPet | null;
 }
 
@@ -27,14 +27,6 @@ interface OccupancySignals {
 // (e.g. a missed/dropped refresh), so a stuck session can't block all future
 // starts for the device.
 const MAX_SESSION_AGE_MS = 20 * 60 * 1000;
-
-// PetKit visit timestamps are epoch seconds, but live state fields have been
-// observed as milliseconds too. Normalize to ms either way: 1e12 ms is year
-// 2001, so any realistic seconds value (~1.7e9) is below it and any realistic
-// ms value is above it.
-function toEpochMillis(value: number): number {
-  return value >= 1_000_000_000_000 ? value : value * 1000;
-}
 
 export class ActivityBridge {
   private readonly sessions = new Map<number, ActivitySession>();
@@ -74,7 +66,11 @@ export class ActivityBridge {
     const isOccupied = isPetInBox(petInTime);
 
     if (!wasOccupied && isOccupied) {
-      this.startSession(deviceId, 'litter', petInTime ?? Date.now());
+      this.startSession(
+        deviceId,
+        'litter',
+        fromPetKitEpoch(petInTime ?? Date.now()),
+      );
     } else if (wasOccupied && !isOccupied) {
       this.endSession(deviceId);
     }
@@ -102,7 +98,7 @@ export class ActivityBridge {
     const isActive = isPetEating(eating) || isDispensing(feeding);
 
     if (!wasActive && isActive) {
-      this.startSession(deviceId, 'feeder', eating === 1 ? eating : feeding);
+      this.startSession(deviceId, 'feeder', new Date());
     } else if (wasActive && !isActive) {
       this.endSession(deviceId);
     }
@@ -117,21 +113,11 @@ export class ActivityBridge {
   private startSession(
     deviceId: number,
     kind: ActivityKind,
-    signalValue: number,
+    startedAt: Date,
   ): void {
     if (this.sessions.has(deviceId)) return;
 
-    const startedAt =
-      kind === 'litter' && signalValue > 0
-        ? new Date(toEpochMillis(signalValue))
-        : new Date();
-
-    this.sessions.set(deviceId, {
-      deviceId,
-      kind,
-      startedAt,
-      signalValue,
-    });
+    this.sessions.set(deviceId, { deviceId, kind, startedAt });
 
     this.eventBus.publish('device.activity.start', {
       deviceId,

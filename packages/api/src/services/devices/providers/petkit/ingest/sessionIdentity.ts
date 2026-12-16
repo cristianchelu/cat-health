@@ -4,6 +4,7 @@ import type {
   LitterVisitRecord,
 } from '../../../../../lib/petkit/types/litter.ts';
 import type { ActivitySession } from '../ActivityBridge.ts';
+import { toEpochSeconds } from '../epochTime.ts';
 import {
   resolvePetId,
   type ResolvedPet,
@@ -11,28 +12,39 @@ import {
 } from './resolvePetId.ts';
 import type { PetKitAccountConfig } from 'shared';
 
-function toEpochSeconds(value: Date): number {
-  return Math.floor(value.getTime() / 1000);
-}
+/** How far a record's start may sit from its session's start. */
+const SESSION_START_WINDOW_SECONDS = 120;
 
 /**
- * Whether a litter record (graph entry or visit record) belongs to the given
+ * Whether a record that started and ended at these times belongs to the given
  * activity session: it started within the session-start window and did not end
  * before the session began.
  */
+function belongsToSession(
+  startSeconds: number | null | undefined,
+  endSeconds: number | null | undefined,
+  session: ActivitySession,
+): boolean {
+  if (startSeconds == null) return false;
+
+  const sessionStart = toEpochSeconds(session.startedAt);
+  if (Math.abs(startSeconds - sessionStart) > SESSION_START_WINDOW_SECONDS) {
+    return false;
+  }
+
+  return endSeconds == null || endSeconds >= sessionStart;
+}
+
+/** Whether a litter record (graph entry or visit record) belongs to the given activity session. */
 export function isOpenLitterRecord(
   entry: PetOutGraphEntry | LitterVisitRecord,
   session: ActivitySession,
 ): boolean {
-  const timeIn = entry.content?.timeIn;
-  const timeOut = entry.content?.timeOut;
-  if (timeIn == null) return false;
-
-  const sessionStart = toEpochSeconds(session.startedAt);
-  const withinStartWindow = Math.abs(timeIn - sessionStart) <= 120;
-  if (!withinStartWindow) return false;
-
-  return timeOut == null || timeOut >= sessionStart;
+  return belongsToSession(
+    entry.content?.timeIn,
+    entry.content?.timeOut,
+    session,
+  );
 }
 
 /** Whether a feed record belongs to the given activity session. */
@@ -40,13 +52,7 @@ export function isOpenFeedRecord(
   record: FeederEatRecord,
   session: ActivitySession,
 ): boolean {
-  if (record.eatStartTime == null) return false;
-
-  const sessionStart = toEpochSeconds(session.startedAt);
-  const withinStartWindow = Math.abs(record.eatStartTime - sessionStart) <= 120;
-  if (!withinStartWindow) return false;
-
-  return record.eatEndTime == null || record.eatEndTime >= sessionStart;
+  return belongsToSession(record.eatStartTime, record.eatEndTime, session);
 }
 
 export function findOpenLitterGraphEntry(
@@ -111,7 +117,6 @@ function sessionRecordPet(options: {
       config,
       identity: {
         cloudPetId: graphEntry.petId,
-        cloudPetName: graphEntry.petName,
         petWeightGrams: graphEntry.content?.petWeight ?? null,
       },
       localPetWeights,
@@ -122,7 +127,6 @@ function sessionRecordPet(options: {
       config,
       identity: {
         cloudPetId: feedRecord.petId,
-        cloudPetName: null,
         petWeightGrams: null,
       },
       localPetWeights,

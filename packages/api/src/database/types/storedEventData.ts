@@ -74,11 +74,8 @@ const StoredPetLibroServingProviderDataSchema = Type.Object({
 /** PetKit's description of a litter box visit. */
 const StoredPetKitLitterVisitProviderDataSchema = Type.Object({
   provider: Type.Literal('petkit'),
-  /** Which cloud list the visit came from: a visit record or the pet-out graph. */
-  record: Type.Union([Type.Literal('visit'), Type.Literal('graph')]),
   cloud_event_id: Type.Optional(Type.String()),
   cloud_pet_id: Type.Optional(Type.String()),
-  cloud_pet_name: Type.Optional(Type.String()),
 });
 
 /** PetKit's description of a meal its feeder saw. */

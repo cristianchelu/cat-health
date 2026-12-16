@@ -3,7 +3,6 @@ import { resolveLocalPetIdFromLinks } from '../../../petLinkResolution.ts';
 
 export interface PetKitPetIdentity {
   cloudPetId: string | null;
-  cloudPetName: string | null;
   petWeightGrams: number | null;
 }
 
@@ -21,22 +20,15 @@ export interface ResolvedPet {
   identification: PetKitIdentification;
 }
 
-const DEFAULT_WEIGHT_TOLERANCE_GRAMS = 150;
+const WEIGHT_TOLERANCE_GRAMS = 150;
 
 export function resolvePetId(options: {
   config: PetKitAccountConfig;
   identity: PetKitPetIdentity;
   sessionPet?: ResolvedPet | null;
   localPetWeights?: ReadonlyMap<number, number>;
-  weightToleranceGrams?: number;
 }): ResolvePetIdResult {
-  const {
-    config,
-    identity,
-    sessionPet,
-    localPetWeights,
-    weightToleranceGrams = DEFAULT_WEIGHT_TOLERANCE_GRAMS,
-  } = options;
+  const { config, identity, sessionPet, localPetWeights } = options;
 
   if (sessionPet) return sessionPet;
 
@@ -56,7 +48,8 @@ export function resolvePetId(options: {
     const matches: number[] = [];
     for (const [petId, weightGrams] of localPetWeights) {
       if (
-        Math.abs(weightGrams - identity.petWeightGrams) <= weightToleranceGrams
+        Math.abs(weightGrams - identity.petWeightGrams) <=
+        WEIGHT_TOLERANCE_GRAMS
       ) {
         matches.push(petId);
       }

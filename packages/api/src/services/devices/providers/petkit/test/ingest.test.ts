@@ -80,7 +80,6 @@ describe('resolvePetId', () => {
       config: accountConfig,
       identity: {
         cloudPetId: '88',
-        cloudPetName: 'Mochi',
         petWeightGrams: 4300,
       },
       sessionPet: { petId: 5, identification: 'weight' },
@@ -93,7 +92,6 @@ describe('resolvePetId', () => {
       config: accountConfig,
       identity: {
         cloudPetId: '88',
-        cloudPetName: 'Mochi',
         petWeightGrams: 4300,
       },
     });
@@ -104,7 +102,7 @@ describe('resolvePetId', () => {
   it('uses weight when links are missing and exactly one pet matches', () => {
     const result = resolvePetId({
       config: { username: 'user', password: 'pass' },
-      identity: { cloudPetId: null, cloudPetName: null, petWeightGrams: 4300 },
+      identity: { cloudPetId: null, petWeightGrams: 4300 },
       localPetWeights: new Map([
         [1, 3000],
         [2, 4280],
@@ -399,7 +397,6 @@ describe('sessionIdentity', () => {
       deviceId: 10,
       kind: 'litter',
       startedAt: new Date(1721459905 * 1000),
-      signalValue: 1721459905,
     };
 
     const openEntry = findOpenLitterGraphEntry(graph, session);
