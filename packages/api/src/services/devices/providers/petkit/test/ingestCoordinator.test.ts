@@ -226,6 +226,52 @@ describe('PetKit record ingest', () => {
     assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, h.petId);
   });
 
+  it('leaves a stored record a person reviewed without a pet', async () => {
+    const unnamed = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
+    await h.ctx.db
+      .updateTable('event')
+      .set({ human_verified: true })
+      .where('device_id', '=', h.device.id)
+      .execute();
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [{ ...unnamed, petId: CLOUD_PET_ID }],
+      [],
+      new Map(),
+    );
+
+    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, null);
+  });
+
+  it('leaves a stored record a person attributed without a pet', async () => {
+    const unnamed = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
+    await h.ctx.db
+      .updateTable('event')
+      .set({ attributed_by: 'manual' })
+      .where('device_id', '=', h.device.id)
+      .execute();
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [{ ...unnamed, petId: CLOUD_PET_ID }],
+      [],
+      new Map(),
+    );
+
+    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, null);
+  });
+
   it('stores a visit the records and the graph both list once, from the record', async () => {
     const record = visitRecord({
       eventId: 'v-1',

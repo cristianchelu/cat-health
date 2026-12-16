@@ -15,8 +15,8 @@ export type PetKitRecordEvent<D extends EventData> =
 
 /**
  * Stores a PetKit record once per device and key. A record already stored
- * whose pet the cloud has since named gets that pet, unless someone settled
- * the event as not a pet's.
+ * whose pet the cloud has since named gets that pet, unless a person has
+ * reviewed the event, chosen its pet, or settled it as not a pet's.
  */
 export async function ingestPetKitRecord<D extends EventData>(
   deps: ProviderDeps,
@@ -48,5 +48,12 @@ async function nameStoredRecord<D extends EventData>(
     )
     .where('pet_id', 'is', null)
     .where('caused_by', 'in', ['pet', 'unknown'])
+    .where('human_verified', '=', false)
+    .where((eb) =>
+      eb.or([
+        eb('attributed_by', 'is', null),
+        eb('attributed_by', '!=', 'manual'),
+      ]),
+    )
     .execute();
 }
