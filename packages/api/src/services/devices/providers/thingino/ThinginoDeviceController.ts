@@ -55,8 +55,16 @@ const SNAPSHOT_PATHS = ['/x/ch0.jpg', '/x/dl0.jpg'] as const;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const HEARTBEAT_TIMEOUT_MS = 4_000;
 const HEARTBEAT_MISS_LIMIT = 2;
-/** `runtime/all` is re-read every this many quiet pings, about once a minute. */
+/**
+ * Every aborted agent request leaves two files in the camera's RAM-backed
+ * /tmp, so a heartbeat makes exactly one request: `/device`, or `runtime/all`
+ * in its place about once a minute, after an empty snapshot and on every beat
+ * of a video fault, which also slows the beat.
+ */
 const RUNTIME_REFRESH_PINGS = 6;
+/** `runtime/all` is slower than `/device`, and aborting it is what leaks. */
+const RUNTIME_TIMEOUT_MS = 8_000;
+const VIDEO_FAULT_HEARTBEAT_MS = 30_000;
 const EMPTY_SNAPSHOT = 'Camera snapshot was empty';
 const STREAMER_DOWN = "Camera's video streamer is not running";
 
@@ -99,7 +107,7 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private heartbeatBusy = false;
   private heartbeatMisses = 0;
   private pingsSinceRuntime = 0;
-  private runtimeRefresh: Promise<void> | null = null;
+  private runtimeRequested = false;
   private readonly streamer = new StreamerHealth();
   private loggedVideoFault = false;
 
@@ -160,9 +168,12 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
 
   private scheduleHeartbeat(): void {
     this.clearHeartbeatTimer();
-    this.heartbeatTimer = setTimeout(() => {
-      void this.tickHeartbeat();
-    }, HEARTBEAT_INTERVAL_MS);
+    this.heartbeatTimer = setTimeout(
+      () => {
+        void this.tickHeartbeat();
+      },
+      this.streamer.faulted ? VIDEO_FAULT_HEARTBEAT_MS : HEARTBEAT_INTERVAL_MS,
+    );
   }
 
   private stopHeartbeat(): void {
@@ -192,11 +203,16 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private async pingCamera(): Promise<void> {
     this.heartbeatBusy = true;
     try {
-      await this.client.getJson(
-        this.client.agentPath('device'),
-        undefined,
-        HEARTBEAT_TIMEOUT_MS,
-      );
+      this.pingsSinceRuntime += 1;
+      if (this.runtimeDue()) {
+        await this.readRuntime();
+      } else {
+        await this.client.getJson(
+          this.client.agentPath('device'),
+          undefined,
+          HEARTBEAT_TIMEOUT_MS,
+        );
+      }
       if (!this.heartbeatEnabled) return;
       this.heartbeatMisses = 0;
       if (this.status !== 'online') {
@@ -209,14 +225,8 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
         if (this.deviceId !== 0) {
           this.deps.presence.reportOnline(this.deviceId);
         }
-      } else {
-        if (this.deviceId !== 0) {
-          this.deps.presence.recordActivity(this.deviceId);
-        }
-        this.pingsSinceRuntime += 1;
-        if (this.pingsSinceRuntime >= RUNTIME_REFRESH_PINGS) {
-          await this.refreshRuntime().catch(() => {});
-        }
+      } else if (this.deviceId !== 0) {
+        this.deps.presence.recordActivity(this.deviceId);
       }
     } catch {
       if (!this.heartbeatEnabled) return;
@@ -299,9 +309,7 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   async getSnapshotBuffer(): Promise<Buffer> {
     const buffer = await this.getCgiSnapshotBuffer();
     if (!buffer) {
-      if (this.streamer.emptyFrame()) {
-        void this.refreshRuntime().catch(() => {});
-      }
+      if (this.streamer.emptyFrame()) this.runtimeRequested = true;
       this.noteVideoHealth();
       throw new Error(
         this.streamer.reportedDown ? STREAMER_DOWN : EMPTY_SNAPSHOT,
@@ -414,7 +422,6 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
         layout.devicePath,
       );
       if (relevantFiles.length === 0) {
-        await this.refreshRuntime().catch(() => {});
         throw new Error(
           this.streamer.reportedDown
             ? `No recording files found that overlap with the time range: ${STREAMER_DOWN}`
@@ -474,6 +481,7 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     };
     this.cachedStorage = cached;
     this.pingsSinceRuntime = 0;
+    this.runtimeRequested = false;
     this.streamer.report(fromAll.streamerRunning);
     this.noteVideoHealth();
     this.status = 'online';
@@ -484,20 +492,21 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     return cached;
   }
 
-  /**
-   * Re-reads the agent's runtime report: storage use, recorder state and
-   * whether the streamer runs. Concurrent callers share one request.
-   */
-  private refreshRuntime(): Promise<void> {
-    this.runtimeRefresh ??= this.readRuntime().finally(() => {
-      this.runtimeRefresh = null;
-    });
-    return this.runtimeRefresh;
+  private runtimeDue(): boolean {
+    return (
+      this.streamer.faulted ||
+      this.runtimeRequested ||
+      this.pingsSinceRuntime >= RUNTIME_REFRESH_PINGS
+    );
   }
 
+  /** Re-reads storage use, recorder state and whether the streamer runs. */
   private async readRuntime(): Promise<void> {
+    const fromAll = parseRuntimeAll(
+      await this.agentSetting('runtime/all', RUNTIME_TIMEOUT_MS),
+    );
     this.pingsSinceRuntime = 0;
-    const fromAll = parseRuntimeAll(await this.agentSetting('runtime/all'));
+    this.runtimeRequested = false;
     if (this.cachedStorage) {
       this.cachedStorage = {
         ...this.cachedStorage,
@@ -694,10 +703,17 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     );
   }
 
-  private async agentSetting(subpath: string): Promise<unknown> {
+  private async agentSetting(
+    subpath: string,
+    timeoutMs?: number,
+  ): Promise<unknown> {
     const leaf = subpath.split('/').pop() ?? subpath;
     try {
-      const payload = await this.client.getJson(this.client.agentPath(subpath));
+      const payload = await this.client.getJson(
+        this.client.agentPath(subpath),
+        undefined,
+        timeoutMs,
+      );
       return unwrapAgentValue(payload, leaf);
     } catch (error) {
       if (error instanceof ThinginoHttpError && error.status === 404) {

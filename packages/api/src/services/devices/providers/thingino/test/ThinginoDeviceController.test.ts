@@ -616,12 +616,16 @@ describe('ThinginoDeviceController', () => {
     function cameraClient(state: {
       runtime: Record<string, unknown>;
       snapshot: () => Response;
+      agentRequests?: string[];
     }): ThinginoHttpClient {
       return new ThinginoHttpClient(
         'http://camera.local',
         'secret-token',
         async (input) => {
           const url = new URL(String(input));
+          if (url.pathname.startsWith('/x/agent.cgi/')) {
+            state.agentRequests?.push(url.pathname.split('/v1/')[1] ?? '');
+          }
           if (url.pathname.endsWith('/device')) {
             return jsonResponse({ hostname: 'littercam' });
           }
@@ -692,7 +696,8 @@ describe('ThinginoDeviceController', () => {
       await controller.disconnect();
     });
 
-    it('checks the agent on an empty snapshot and names the cause after', async () => {
+    it('reads the agent on the next heartbeat after an empty snapshot and names the cause', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
       const state = { runtime: STREAMER_UP, snapshot: emptyJpeg };
       const controller = new ThinginoDeviceController(
         device,
@@ -706,6 +711,7 @@ describe('ThinginoDeviceController', () => {
         () => controller.getSnapshotBuffer(),
         /Camera snapshot was empty/,
       );
+      t.mock.timers.tick(10_000);
       await settle();
       await assert.rejects(
         () => controller.getSnapshotBuffer(),
@@ -803,6 +809,7 @@ describe('ThinginoDeviceController', () => {
         deps,
         cameraClient({ runtime: STREAMER_DOWN, snapshot: emptyJpeg }),
       );
+      await controller.connect();
 
       await assert.rejects(
         () =>
@@ -813,6 +820,83 @@ describe('ThinginoDeviceController', () => {
           }),
         /No recording files found.*video streamer is not running/,
       );
+      await controller.disconnect();
+    });
+
+    it('makes one agent request per heartbeat', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const agentRequests: string[] = [];
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_UP,
+          snapshot: emptyJpeg,
+          agentRequests,
+        }),
+      );
+      await controller.connect();
+
+      const perBeat: string[][] = [];
+      for (let i = 0; i < 6; i++) {
+        agentRequests.length = 0;
+        t.mock.timers.tick(10_000);
+        await settle();
+        perBeat.push([...agentRequests]);
+      }
+
+      assert.deepEqual(perBeat, [
+        ['device'],
+        ['device'],
+        ['device'],
+        ['device'],
+        ['device'],
+        ['runtime/all'],
+      ]);
+      await controller.disconnect();
+    });
+
+    it('asks the agent only every 30 seconds while the video is faulted', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const agentRequests: string[] = [];
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_DOWN,
+          snapshot: emptyJpeg,
+          agentRequests,
+        }),
+      );
+      await controller.connect();
+      agentRequests.length = 0;
+
+      t.mock.timers.tick(29_000);
+      await settle();
+      assert.deepEqual(agentRequests, []);
+
+      t.mock.timers.tick(1_000);
+      await settle();
+      assert.deepEqual(agentRequests, ['runtime/all']);
+      await controller.disconnect();
+    });
+
+    it('clears the fault when the agent reports the streamer back', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const state = { runtime: STREAMER_DOWN, snapshot: emptyJpeg };
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient(state),
+      );
+      await controller.connect();
+      state.runtime = STREAMER_UP;
+
+      t.mock.timers.tick(30_000);
+      await settle();
+
+      assert.equal(signal(controller, 'video_fault'), undefined);
+      await controller.disconnect();
     });
   });
 });
