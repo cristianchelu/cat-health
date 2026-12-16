@@ -7,7 +7,7 @@ import {
 import { BowlPosition } from './constants.ts';
 import type { SurePetCloudDevice } from './types.ts';
 
-/** py-surepetcare `BowlTypeOptions` name → (bowl type, food types per slot). */
+/** Each bowl layout their app offers, with the food each of its slots holds. */
 const BOWL_TYPE_OPTIONS: Array<{
   name: string;
   bowlType: number;

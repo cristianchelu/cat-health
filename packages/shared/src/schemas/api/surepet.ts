@@ -1,7 +1,7 @@
 import { type Static, Type } from '@fastify/type-provider-typebox';
 import { ProviderPetLinkSchema } from './integrations.ts';
 
-/** SurePetcare device `product_id` values (py-surepetcare `ProductId`). */
+/** SurePet device `product_id` values; their app's `DeviceType`. */
 export const ProductId = {
   PET: 0,
   HUB: 1,
@@ -15,20 +15,14 @@ export const ProductId = {
 
 export type ProductIdValue = (typeof ProductId)[keyof typeof ProductId];
 
-/**
- * py-surepetcare `BowlType`, the feeder's bowl layout. Their own app only knows
- * `Single = 1` and `Half = 4`; `NOT_DETERMINED` is py-surepetcare's and has
- * never been observed on the wire here.
- */
+/** The feeder's bowl layout; their app's `DeviceFeederBowlType` (`Single`, `Half`). */
 export const SurePetBowlType = {
   LARGE: 1,
   TWO_SMALL: 4,
-  NOT_DETERMINED: 5,
 } as const;
 
-/** py-surepetcare `FoodType`, what a feeder bowl is set to hold. */
+/** What a feeder bowl is set to hold; their app's `FeederFoodType`. */
 export const SurePetFoodType = {
-  NOT_SET: 0,
   WET: 1,
   DRY: 2,
   BOTH: 3,

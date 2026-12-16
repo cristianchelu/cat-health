@@ -1,4 +1,4 @@
-/** SurePetcare cloud API constants (ported from py-surepetcare). */
+/** SurePet cloud API constants, read off their web app (bundle v4.1.16). */
 
 import type { RssiLadder } from '../../signalStrength.ts';
 
@@ -28,22 +28,10 @@ export const SUREPET_USER_AGENT =
   'pet-assistant https://github.com/cristianchelu/cat-health';
 
 /**
- * SurePetcare household timeline `type` ids (reverse-engineered; not official API docs).
- * @see https://github.com/DiniFarb/surepetcare — message events section
+ * The household timeline `type` ids the code reads, numbered as their app's
+ * `TimelineEventType` names them: 21 `WeightChanged`, 22 `Feeding`.
  */
 export const TimelineEventType = {
-  /** Pet used a flap/door (in, out, or looked through). Payload: `movements`, `pets`. */
-  PET_MOVEMENT: 0,
-  /** Device battery below threshold. Payload: `devices`. */
-  BATTERY_LOW: 1,
-  /** Pet tag linked to a device (e.g. feeder assignment). Payload: `pets`, `tags`, `devices`. */
-  TAG_ATTACHED: 2,
-  /** Device linked or registered to the household. Payload: `devices`; `data.device_id`. */
-  DEVICE_LINKED: 3,
-  /** Unknown door/flap movement. Payload: `movements`. */
-  UNKNOWN_DOOR_MOVEMENT: 7,
-  /** Pet-related household event (e.g. profile). Payload: `pets`. */
-  PET_PROFILE: 13,
   /**
    * Bowl filled by a person (not a pet meal). Payload: `weights`, `data.weight`.
    * The added grams are the POSITIVE `frames[].change`; `current_weight` is the
@@ -52,20 +40,6 @@ export const TimelineEventType = {
   BOWL_FILLED: 21,
   /** Pet finished eating from a feeder. Payload: `weights` (negative frame `change`), `pets`, `tags`. */
   PET_HAS_EATEN: 22,
-  /** Bowl target weights or food-type settings changed. Payload: `devices`; `data.target`, `data.food_type`. */
-  BOWL_SETTINGS_CHANGED: 23,
-  /** Feeder bowls tared / reset. Payload: `weights`; `data.tare_type`. */
-  FEEDER_RESET: 24,
-  /** Feeder training or lid mode transition. Payload: `devices`; `data.mode`, `data.last_mode`. */
-  FEEDER_MODE_CHANGED: 28,
-  /** Pet drank from a Felaqua. Payload: `weights`, `pets`. */
-  PET_DRANK: 29,
-  /** Felaqua refilled. Payload: `weights`, `devices`. */
-  FELAQUA_FILLED: 30,
-  /** Felaqua fresh-water reminder. Payload: `devices`. */
-  FELAQUA_WATER_REMINDER: 32,
-  /** Unidentified drinker at a Felaqua. Payload: `weights`, `devices`. */
-  FELAQUA_UNKNOWN_DRINKER: 34,
 } as const;
 
 /**
@@ -97,10 +71,7 @@ export const WeightContext = {
 export type WeightContextId =
   (typeof WeightContext)[keyof typeof WeightContext];
 
-/**
- * py-surepetcare `TareType` — which bowls a `FEEDER_RESET` zeroed.
- * Their app calls this `DeviceFeederTareType`.
- */
+/** Which bowls a tare zeroed; their app's `DeviceFeederTareType`. */
 export const FeederTareType = {
   UNKNOWN: 0,
   LEFT: 1,
@@ -133,7 +104,7 @@ export const TagRequestAction = {
  */
 export const SUREPET_PORTION_WORDING_TOLERANCE_G = 1;
 
-/** SurePetcare timeline consumption substance types (py-surepetcare `SubstanceType`). */
+/** What a timeline consumption entry measured; their app's `SubstanceType`. */
 export const SubstanceType = {
   WATER: 1,
   FOOD: 2,
@@ -142,20 +113,11 @@ export const SubstanceType = {
 export type SubstanceTypeId =
   (typeof SubstanceType)[keyof typeof SubstanceType];
 
-/** py-surepetcare `BowlPosition`. */
+/** Which half of a split bowl a status reading is for; `BOTH` is the single large bowl. */
 export const BowlPosition = {
   ONE: 0,
   TWO: 1,
   BOTH: 2,
-} as const;
-
-/** py-surepetcare `FeederTrainingMode`. */
-export const FeederTrainingMode = {
-  DISABLED: 0,
-  STEP_1: 1,
-  STEP_2: 2,
-  STEP_3: 3,
-  STEP_4: 4,
 } as const;
 
 /**
@@ -188,7 +150,7 @@ export const SUREPET_CONTROL_TIMEOUT_MS = 90_000;
  */
 export const SUREPET_LEARN_TIMEOUT_MS = 60_000;
 
-/** py-surepetcare `CloseDelay` — lid close delay in seconds. */
+/** Lid close delay in seconds; their app's `CloseDelays`. */
 export const CloseDelay = {
   FASTER: 0,
   NORMAL: 4,

@@ -6,7 +6,7 @@ The SurePet provider uses an **unofficial, reverse-engineered** HTTP API. It is 
 
 - Use at your own risk; cloud APIs may change without notice
 - Your Sure Petcare account credentials are stored locally in SQLite
-- API constants and event types were informed by community projects such as [DiniFarb/surepetcare](https://github.com/DiniFarb/surepetcare)
+- API routes, constants and event types were read off Sure Petcare's own web app (bundle v4.1.16)
 
 Do not use this integration if you are uncomfortable with unofficial cloud access.
 
