@@ -64,6 +64,8 @@ export interface PetKitClientOptions {
   timezone?: string;
   session?: SessionInfo | null;
   apiBaseUrl?: string;
+  /** Where the region lookup and login start; PetKit's passport host unless set. */
+  passportUrl?: string;
   fetchImpl?: typeof fetch;
   /** Told of each list item dropped for failing its check; the rest are read. */
   onItemSkipped?: (skipped: SkippedItem) => void;
@@ -74,6 +76,7 @@ export class PetKitClient {
   private readonly password: string;
   private region: string;
   private readonly timezone: string;
+  private readonly passportUrl: string;
   private session: SessionInfo | null;
   private readonly fetchImpl?: typeof fetch;
   private readonly onItemSkipped?: (skipped: SkippedItem) => void;
@@ -90,10 +93,11 @@ export class PetKitClient {
     this.region = (options.region ?? DEFAULT_REGION).trim().toLowerCase();
     this.timezone = (options.timezone ?? DEFAULT_TIMEZONE).trim();
     this.session = options.session ?? null;
+    this.passportUrl = options.passportUrl ?? PETKIT_BASE_URLS.passport;
     this.fetchImpl = options.fetchImpl;
     this.onItemSkipped = options.onItemSkipped;
     this.request = new PetKitRequest({
-      baseUrl: options.apiBaseUrl ?? PETKIT_BASE_URLS.passport,
+      baseUrl: options.apiBaseUrl ?? this.passportUrl,
       timezone: this.timezone,
       fetchImpl: this.fetchImpl,
     });
@@ -114,9 +118,10 @@ export class PetKitClient {
   static async fetchRegionServers(options?: {
     timezone?: string;
     fetchImpl?: typeof fetch;
+    passportUrl?: string;
   }): Promise<RegionServerGroup[]> {
     const request = new PetKitRequest({
-      baseUrl: PETKIT_BASE_URLS.passport,
+      baseUrl: options?.passportUrl ?? PETKIT_BASE_URLS.passport,
       timezone: options?.timezone ?? DEFAULT_TIMEZONE,
       fetchImpl: options?.fetchImpl,
     });
@@ -145,7 +150,7 @@ export class PetKitClient {
     // regional gateway. A client restored from a persisted session starts with
     // its regional api_base_url already set, so pin passport here — otherwise
     // this lookup hits {regionalGateway}/v1/regionservers and 404s on re-login.
-    this.request.baseUrl = PETKIT_BASE_URLS.passport;
+    this.request.baseUrl = this.passportUrl;
 
     const response = await this.request.request({
       method: 'GET',

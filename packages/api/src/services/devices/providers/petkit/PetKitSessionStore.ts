@@ -8,6 +8,7 @@ import type { SessionInfo } from '../../../../lib/petkit/types/session.ts';
 import type { SkippedItem } from '../../../../lib/responseShape.ts';
 import type { ProviderDeps } from '../../types.ts';
 import { parseAccountConfig, parseRuntimeState } from './accountState.ts';
+import { petKitPassportOverride } from './constants.ts';
 
 function buildRestoredSession(runtime: PetKitRuntimeState): SessionInfo | null {
   if (
@@ -86,6 +87,9 @@ export class PetKitSessionStore {
 
   async ensureClient(): Promise<PetKitClient> {
     if (!this.client) {
+      // A stored session names a gateway of the cloud it came from, so a
+      // redirected install logs in afresh rather than reach that gateway.
+      const passportUrl = petKitPassportOverride();
       this.client =
         this.clientOverride ??
         new PetKitClient({
@@ -93,8 +97,9 @@ export class PetKitSessionStore {
           password: this.config.password,
           region: this.runtime.region,
           timezone: this.runtime.timezone,
-          apiBaseUrl: this.runtime.api_base_url,
-          session: buildRestoredSession(this.runtime),
+          apiBaseUrl: passportUrl ? undefined : this.runtime.api_base_url,
+          session: passportUrl ? null : buildRestoredSession(this.runtime),
+          passportUrl,
           onItemSkipped: this.onItemSkipped,
         });
     }

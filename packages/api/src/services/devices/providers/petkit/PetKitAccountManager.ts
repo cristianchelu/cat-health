@@ -26,6 +26,7 @@ import {
   PETKIT_MQTT_REFRESH_DEBOUNCE_MS,
   PETKIT_STATE_POLL_INTERVAL_MS,
   PETKIT_STATE_POLL_INTERVAL_NO_MQTT_MS,
+  petKitPassportOverride,
 } from './constants.ts';
 import {
   parsePetKitDeviceConfig,
@@ -107,6 +108,12 @@ export class PetKitAccountManager implements AccountManager {
   }
 
   async initialize(): Promise<void> {
+    const passportUrl = petKitPassportOverride();
+    if (passportUrl) {
+      this.deps.logger.warn(
+        `PetKit account ${this.accountId} talks to ${passportUrl}, not the PetKit cloud`,
+      );
+    }
     await this.session.reloadPetLinksFromDb();
 
     const devices = await this.deps.db
