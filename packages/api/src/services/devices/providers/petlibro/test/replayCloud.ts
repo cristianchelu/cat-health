@@ -154,8 +154,15 @@ function household(now: number): Map<string, ReplayDevice> {
           productName: 'Luma Smart Litter Box',
           online: true,
         },
-        realInfo: dataObject(capture('device-realinfo.pllb001.json')),
-        dataRealInfo: null,
+        // The excerpt leaves out what the integration also reads; the
+        // assembled fields fill those in under it.
+        realInfo: {
+          ...dataObject(capture('device-realinfo.pllb001.assembled.json')),
+          ...dataObject(capture('device-realinfo.pllb001.json')),
+        },
+        dataRealInfo: dataObject(
+          capture('data-realinfo.pllb001.assembled.json'),
+        ),
         workRecords: [],
         online: true,
       },
@@ -219,6 +226,8 @@ export interface PetLibroReplayCloud {
   setOnline(sn: string, online: boolean): void;
   /** Overrides fields of one device's `realInfo`, as a changed sensor would. */
   setRealInfo(sn: string, fields: Json): void;
+  /** The same, for its `/data/data/realInfo`. */
+  setDataRealInfo(sn: string, fields: Json): void;
   /** Serves the work record days wrapped in an object, the way the pet list wraps its pets. */
   setReshaped(reshaped: boolean): void;
   /** Revokes every token and answers each login with the captured refusal. */
@@ -322,6 +331,11 @@ export function createPetLibroReplayCloud(
       const device = devices.get(sn);
       if (!device) throw new Error(`no replayed device ${sn}`);
       device.realInfo = { ...device.realInfo, ...fields };
+    },
+    setDataRealInfo(sn, fields) {
+      const device = devices.get(sn);
+      if (!device) throw new Error(`no replayed device ${sn}`);
+      device.dataRealInfo = { ...device.dataRealInfo, ...fields };
     },
     setReshaped(value) {
       reshaped = value;

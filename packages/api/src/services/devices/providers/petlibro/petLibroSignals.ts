@@ -1,4 +1,9 @@
-import { DEVICE_SIGNAL_KEYS, type DeviceSignal, type DeviceType } from 'shared';
+import {
+  DEVICE_SIGNAL_KEYS,
+  type DeviceSignal,
+  type DeviceType,
+  type SignalTextKey,
+} from 'shared';
 
 import {
   daysRemainingSignal,
@@ -8,7 +13,16 @@ import {
   steppedLevelSignal,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
-import type { PetLibroRealInfo } from './petlibroSchemas.ts';
+import type {
+  PetLibroDataRealInfo,
+  PetLibroRealInfo,
+} from './petlibroSchemas.ts';
+
+/** What the cloud says about a device: its `realInfo`, and its data-side `realInfo` where it is asked for. */
+export interface PetLibroLiveState {
+  real: PetLibroRealInfo;
+  data: PetLibroDataRealInfo;
+}
 
 /**
  * The beams sit near the bottom: empty is the last few grams the chute beam
@@ -31,77 +45,153 @@ function foodStep(info: PetLibroRealInfo): 0 | 1 | 2 | undefined {
 
 const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
 
-function feederSignals(info: PetLibroRealInfo): DeviceSignal[] {
+/** The litter box tells low from sufficient and nothing else, so its track has two even steps. */
+const LITTER_STEPS: Readonly<
+  Record<string, { step: 1 | 2; valueKey: SignalTextKey }>
+> = {
+  LOW: { step: 1, valueKey: 'devices.signals.values.litter_low' },
+  GOOD: { step: 2, valueKey: 'devices.signals.values.litter_sufficient' },
+};
+
+function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
-  const step = foodStep(info);
+  const step = foodStep(real);
   if (step !== undefined) {
     signals.push(
       steppedLevelSignal(
         { key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' },
-        step,
-        FOOD_STEP_WEIGHTS,
-        `devices.signals.values.${FOOD_WORDS[step]}`,
+        {
+          step,
+          weights: FOOD_STEP_WEIGHTS,
+          valueKey: `devices.signals.values.${FOOD_WORDS[step]}`,
+        },
       ),
     );
   }
-  if (info.remainingDesiccantDays != null) {
+  if (real.remainingDesiccantDays != null) {
     signals.push(
       daysRemainingSignal(
         { key: DEVICE_SIGNAL_KEYS.DESICCANT, icon: 'filter' },
-        info.remainingDesiccantDays,
-        info.changeDesiccantFrequency ?? undefined,
+        real.remainingDesiccantDays,
+        real.changeDesiccantFrequency ?? undefined,
       ),
     );
   }
   return signals;
 }
 
-function fountainSignals(info: PetLibroRealInfo): DeviceSignal[] {
+/** The filter and the machine clean, on the countdowns fountains and litter boxes both keep. */
+function upkeepSignals(real: PetLibroRealInfo): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
-  if (info.weightPercent != null) {
-    signals.push(
-      percentSignal(
-        { key: DEVICE_SIGNAL_KEYS.WATER_LEVEL, icon: 'water' },
-        Math.round(info.weightPercent),
-      ),
-    );
-  }
-  if (info.remainingReplacementDays != null) {
+  if (real.remainingReplacementDays != null) {
     signals.push(
       daysRemainingSignal(
         { key: DEVICE_SIGNAL_KEYS.FILTER_LIFE, icon: 'filter' },
-        info.remainingReplacementDays,
-        info.filterReplacementFrequency ?? undefined,
+        real.remainingReplacementDays,
+        real.filterReplacementFrequency ?? undefined,
       ),
     );
   }
-  if (info.remainingCleaningDays != null) {
+  if (real.remainingCleaningDays != null) {
     signals.push(
       daysRemainingSignal(
         { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
-        info.remainingCleaningDays,
-        info.machineCleaningFrequency ?? undefined,
+        real.remainingCleaningDays,
+        real.machineCleaningFrequency ?? undefined,
       ),
     );
   }
   return signals;
 }
 
-/** A full bin is the waste reading at its threshold, which the box decides itself. */
-function litterBoxSignals(info: PetLibroRealInfo): DeviceSignal[] {
-  if (info.rubbishFullState == null) return [];
-  const full = info.rubbishFullState;
-  return [
-    statusSignal(
-      { key: DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP, icon: 'waste' },
-      `devices.signals.values.${full ? 'bin_full' : 'bin_not_full'}`,
-      full,
-    ),
-  ];
+function fountainSignals({ real }: PetLibroLiveState): DeviceSignal[] {
+  const signals: DeviceSignal[] = [];
+  if (real.weightPercent != null) {
+    signals.push(
+      percentSignal(
+        { key: DEVICE_SIGNAL_KEYS.WATER_LEVEL, icon: 'water' },
+        Math.round(real.weightPercent),
+      ),
+    );
+  }
+  return [...signals, ...upkeepSignals(real)];
+}
+
+/**
+ * The waste bin, which the box judges itself: out of its place, full, or
+ * neither. A full bin is the waste reading at its threshold.
+ */
+function wasteSignal(real: PetLibroRealInfo): DeviceSignal | undefined {
+  const base: Parameters<typeof statusSignal>[0] = {
+    key: DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
+    icon: 'waste',
+  };
+  if (real.rubbishInplaceState === false) {
+    return statusSignal(base, 'devices.signals.values.bin_removed', true);
+  }
+  if (real.rubbishFullState == null) return undefined;
+  const full = real.rubbishFullState;
+  return statusSignal(
+    base,
+    `devices.signals.values.${full ? 'bin_full' : 'bin_not_full'}`,
+    full,
+  );
+}
+
+/** Faults earn a line only while the box reports them. */
+function faultSignals(real: PetLibroRealInfo): DeviceSignal[] {
+  const signals: DeviceSignal[] = [];
+  if (real.deviceStoppedWorking === true) {
+    signals.push(
+      statusSignal(
+        { key: DEVICE_SIGNAL_KEYS.DEVICE_FAULT, icon: 'alert' },
+        'devices.signals.values.stopped_working',
+        true,
+      ),
+    );
+  }
+  if (real.barnDoorError === true) {
+    signals.push(
+      statusSignal(
+        { key: DEVICE_SIGNAL_KEYS.DOOR_FAULT, icon: 'alert' },
+        'devices.signals.values.door_error',
+        true,
+      ),
+    );
+  }
+  return signals;
+}
+
+function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
+  const signals: DeviceSignal[] = [...faultSignals(real)];
+  const litter =
+    real.warehouseSurplusGrain != null
+      ? LITTER_STEPS[real.warehouseSurplusGrain]
+      : undefined;
+  if (litter) {
+    signals.push(
+      steppedLevelSignal(
+        { key: DEVICE_SIGNAL_KEYS.LITTER_REMAINING, icon: 'litter' },
+        { ...litter, weights: [1, 1], lowestStep: 1 },
+      ),
+    );
+  }
+  signals.push(...upkeepSignals(real));
+  if (data.remainingMatDays != null) {
+    signals.push(
+      daysRemainingSignal(
+        { key: DEVICE_SIGNAL_KEYS.MAT, icon: 'litter' },
+        data.remainingMatDays,
+      ),
+    );
+  }
+  const waste = wasteSignal(real);
+  if (waste) signals.push(waste);
+  return signals;
 }
 
 const SIGNALS_BY_TYPE: Partial<
-  Record<DeviceType, (info: PetLibroRealInfo) => DeviceSignal[]>
+  Record<DeviceType, (state: PetLibroLiveState) => DeviceSignal[]>
 > = {
   feeder: feederSignals,
   water_fountain: fountainSignals,
@@ -109,17 +199,17 @@ const SIGNALS_BY_TYPE: Partial<
 };
 
 /**
- * What `realInfo` says about a device, as generic signals. Each model's reply
+ * What the cloud says about a device, as generic signals. Each model's reply
  * also carries fields that belong to another kind (a fountain reports a
  * desiccant countdown), so the device's type picks which are read.
  */
 export function petLibroSignals(
   type: DeviceType,
-  info: PetLibroRealInfo,
+  state: PetLibroLiveState,
 ): DeviceSignal[] {
-  const signals = SIGNALS_BY_TYPE[type]?.(info) ?? [];
-  if (info.wifiRssi != null) {
-    signals.push(signalStrengthSignal(info.wifiRssi, WIFI_RSSI_LADDER));
+  const signals = SIGNALS_BY_TYPE[type]?.(state) ?? [];
+  if (state.real.wifiRssi != null) {
+    signals.push(signalStrengthSignal(state.real.wifiRssi, WIFI_RSSI_LADDER));
   }
   return signals;
 }

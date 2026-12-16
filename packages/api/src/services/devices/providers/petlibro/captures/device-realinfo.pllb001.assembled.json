@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "msg": null,
+  "data": {
+    "deviceSn": "LB01FAKE00000004",
+    "wifiRssi": -61,
+    "warehouseSurplusGrain": "GOOD",
+    "remainingReplacementDays": 41,
+    "filterReplacementFrequency": 90,
+    "remainingCleaningDays": 63,
+    "machineCleaningFrequency": 90,
+    "barnDoorError": false
+  }
+}

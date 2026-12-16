@@ -301,6 +301,13 @@ export class PetLibroAccountManager implements AccountManager {
     const info = await client.realInfo(controller.deviceSn);
     controller.applyRealInfo(info);
 
+    // A litter box keeps its mat countdown on the data side.
+    if (controller.type === 'litterbox') {
+      controller.applyDataRealInfo(
+        await client.dataRealInfo(controller.deviceSn),
+      );
+    }
+
     if (
       controller.type === 'feeder' &&
       filesWorkRecords(controller.config?.product_name)

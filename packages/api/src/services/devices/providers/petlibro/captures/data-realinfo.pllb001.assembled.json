@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "msg": null,
+  "data": {
+    "runningState": "IDLE",
+    "doorState": "CLOSE",
+    "filterState": "GOOD",
+    "matState": "GOOD",
+    "remainingMatDays": 25
+  }
+}

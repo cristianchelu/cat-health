@@ -164,15 +164,25 @@ export function measureSignal(
 
 /**
  * A level a sensor reports in steps, such as a hopper with a beam at its
- * sufficient line and another in its chute. `step` counts up from empty (0)
- * to `weights.length - 1`, one weight per step for the share of the track it
- * stands for; the empty step keeps one segment lit, so its tone still shows.
+ * sufficient line and another in its chute. Steps count up from empty (0);
+ * `weights` holds one share of the track per step the sensor can report,
+ * from `lowestStep` up, and the lowest keeps one segment lit so its tone
+ * still shows.
  */
 export function steppedLevelSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
-  step: number,
-  weights: readonly number[],
-  valueKey: SignalTextKey,
+  {
+    step,
+    weights,
+    valueKey,
+    lowestStep = 0,
+  }: {
+    step: number;
+    weights: readonly number[];
+    valueKey: SignalTextKey;
+    /** 1 for a sensor that tells low from sufficient but has no empty step. */
+    lowestStep?: number;
+  },
 ): DeviceSignal {
   return {
     key,
@@ -180,7 +190,7 @@ export function steppedLevelSignal(
     value: { kind: 'text', key: valueKey },
     display: {
       kind: 'segments',
-      lit: step + 1,
+      lit: step - lowestStep + 1,
       of: weights.length,
       weights: [...weights],
     },

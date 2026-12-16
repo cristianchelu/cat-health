@@ -105,16 +105,16 @@ describe('PetLibro devices', () => {
       );
     };
 
-    /** The feeder's food level, as the card words and colours it. */
-    const food = async (sn: string) => {
+    /** One signal of a device, as the card words and colours it. */
+    const shown = async (sn: string, key: string) => {
       const id = ids.get(sn);
       assert.ok(id);
       const { signals } = await device(id);
-      const fill = signals?.find((signal) => signal.key === 'feeder_fill');
-      assert.ok(fill);
+      const signal = signals?.find((candidate) => candidate.key === key);
+      assert.ok(signal, `no ${key} signal`);
       return {
-        value: fill.value,
-        tone: scoreDeviceSignal(fill).tone,
+        value: signal.value,
+        tone: scoreDeviceSignal(signal).tone,
       };
     };
 
@@ -142,7 +142,7 @@ describe('PetLibro devices', () => {
       return device(id);
     };
 
-    return { device, deviceOf, readings, food, register };
+    return { device, deviceOf, readings, shown, register };
   };
 
   it('names the model the cloud lists the device as', async () => {
@@ -179,19 +179,19 @@ describe('PetLibro devices', () => {
   });
 
   it('warns that food is low once only the chute holds food', async () => {
-    const { food } = await setup([REPLAY_FEEDER_SN], {
+    const { shown } = await setup([REPLAY_FEEDER_SN], {
       prepare: (cloud) =>
         cloud.setRealInfo(REPLAY_FEEDER_SN, { surplusGrain: false }),
     });
 
-    assert.deepEqual(await food(REPLAY_FEEDER_SN), {
+    assert.deepEqual(await shown(REPLAY_FEEDER_SN, 'feeder_fill'), {
       value: { kind: 'text', key: 'devices.signals.values.food_low' },
       tone: 'soon',
     });
   });
 
   it('alarms that the feeder is empty once its chute holds no food', async () => {
-    const { food } = await setup([REPLAY_FEEDER_SN], {
+    const { shown } = await setup([REPLAY_FEEDER_SN], {
       prepare: (cloud) =>
         cloud.setRealInfo(REPLAY_FEEDER_SN, {
           surplusGrain: false,
@@ -199,21 +199,92 @@ describe('PetLibro devices', () => {
         }),
     });
 
-    assert.deepEqual(await food(REPLAY_FEEDER_SN), {
+    assert.deepEqual(await shown(REPLAY_FEEDER_SN, 'feeder_fill'), {
       value: { kind: 'text', key: 'devices.signals.values.food_empty' },
       tone: 'now',
     });
   });
 
-  it("reads whether a litter box's waste bin is full", async () => {
+  it("reads a litter box's litter, consumables and waste bin", async () => {
     const { readings } = await setup([REPLAY_LITTER_BOX_SN]);
 
     assert.deepEqual(await readings(REPLAY_LITTER_BOX_SN), {
+      litter_remaining: {
+        kind: 'text',
+        key: 'devices.signals.values.litter_sufficient',
+      },
+      filter_life: { kind: 'days', value: 41 },
+      deep_clean: { kind: 'days', value: 63 },
+      mat: { kind: 'days', value: 25 },
       waste_since_scoop: {
         kind: 'text',
         key: 'devices.signals.values.bin_not_full',
       },
+      signal_strength: { kind: 'number', value: -61, unit: 'dBm' },
     });
+  });
+
+  it('warns that the litter is low once the box says so', async () => {
+    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
+          warehouseSurplusGrain: 'LOW',
+        }),
+    });
+
+    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'litter_remaining'), {
+      value: { kind: 'text', key: 'devices.signals.values.litter_low' },
+      tone: 'soon',
+    });
+  });
+
+  it('alarms when the waste bin is taken out', async () => {
+    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
+          rubbishInplaceState: false,
+        }),
+    });
+
+    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'waste_since_scoop'), {
+      value: { kind: 'text', key: 'devices.signals.values.bin_removed' },
+      tone: 'now',
+    });
+  });
+
+  it('alarms when the box says it stopped working', async () => {
+    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
+          deviceStoppedWorking: true,
+        }),
+    });
+
+    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'device_fault'), {
+      value: { kind: 'text', key: 'devices.signals.values.stopped_working' },
+      tone: 'now',
+    });
+  });
+
+  it('alarms when the box reports a door error', async () => {
+    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, { barnDoorError: true }),
+    });
+
+    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'door_fault'), {
+      value: { kind: 'text', key: 'devices.signals.values.door_error' },
+      tone: 'now',
+    });
+  });
+
+  it('warns once the mat is due', async () => {
+    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+      prepare: (cloud) =>
+        cloud.setDataRealInfo(REPLAY_LITTER_BOX_SN, { remainingMatDays: 0 }),
+    });
+
+    assert.equal((await shown(REPLAY_LITTER_BOX_SN, 'mat')).tone, 'now');
   });
 
   it('reports devices registered after the first poll as soon as registration returns', async () => {

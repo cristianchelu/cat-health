@@ -78,14 +78,21 @@ export const PetLibroRealInfoResponseSchema = Type.Object({
   filterReplacementFrequency: Maybe(Type.Number()),
   remainingCleaningDays: Maybe(Type.Number()),
   machineCleaningFrequency: Maybe(Type.Number()),
-  /** A litter box's waste bin. */
+  /** A litter box's waste bin: full, and in its place. */
   rubbishFullState: Maybe(Type.Boolean()),
+  rubbishInplaceState: Maybe(Type.Boolean()),
+  /** A litter box's litter, `GOOD` or `LOW`. */
+  warehouseSurplusGrain: Maybe(Type.String()),
+  deviceStoppedWorking: Maybe(Type.Boolean()),
+  barnDoorError: Maybe(Type.Boolean()),
 });
 export type PetLibroRealInfo = Static<typeof PetLibroRealInfoResponseSchema>;
 
-/** `POST /data/data/realInfo`; a feeder that weighs its portions names the ratio. */
+/** `POST /data/data/realInfo`: a feeder that weighs its portions names the ratio, a litter box its mat. */
 export const PetLibroDataRealInfoResponseSchema = Type.Object({
   portionToGramRatio: Maybe(Type.Number()),
+  /** A litter box's mat. */
+  remainingMatDays: Maybe(Type.Number()),
 });
 export type PetLibroDataRealInfo = Static<
   typeof PetLibroDataRealInfoResponseSchema
