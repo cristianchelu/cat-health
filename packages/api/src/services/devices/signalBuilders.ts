@@ -47,46 +47,20 @@ export function percentSignal(
 }
 
 /**
- * A countdown in days. `full` is the interval the bar is drawn against; without
- * it the signal still ranks but shows no gauge, since a days-left figure means
- * nothing as a fraction of an unknown whole.
+ * A countdown in days to something done on a schedule: a part to replace, a
+ * clean, a water change. With the cycle length it draws a bar and is scored
+ * on the fraction of its own cycle left, so a 14-day desiccant and a 90-day
+ * filter warn at the same point in their lives. Without one it is scored on
+ * days left, by keys whose score rule says how many days ahead to warn.
  */
-export function daysRemainingSignal(
-  { key, icon, labelKey, category = 'primary' }: SignalBase,
-  days: number,
-  full?: number,
-): DeviceSignal {
-  return {
-    key,
-    label_key: labelKeyFor(key, labelKey),
-    value: { kind: 'days', value: days },
-    display:
-      full && full > 0
-        ? { kind: 'bar', fill: clampFill(days / full) }
-        : { kind: 'none' },
-    icon,
-    category,
-    severity: { kind: 'days', value: days },
-  };
-}
-
-/**
- * A maintenance countdown scored against its own cycle length.
- *
- * Severity is the fraction of the interval still remaining rather than a day
- * count, so a 12-hour bowl cycle and a 5-day fountain cycle share one urgency
- * curve. Without a known interval the countdown still shows, but carries no
- * severity: an urgency band against an invented interval would alarm on a
- * guess.
- */
-export function intervalCountdownSignal(
+export function countdownSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
   daysRemaining: number,
-  intervalDays?: number,
+  cycleDays?: number,
 ): DeviceSignal {
   const fraction =
-    intervalDays !== undefined && intervalDays > 0
-      ? daysRemaining / intervalDays
+    cycleDays !== undefined && cycleDays > 0
+      ? daysRemaining / cycleDays
       : undefined;
   return {
     key,
@@ -99,7 +73,9 @@ export function intervalCountdownSignal(
     icon,
     category,
     severity:
-      fraction !== undefined ? { kind: 'ratio', value: fraction } : undefined,
+      fraction !== undefined
+        ? { kind: 'ratio', value: fraction }
+        : { kind: 'days', value: daysRemaining },
   };
 }
 

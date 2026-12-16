@@ -6,7 +6,7 @@ import {
 } from 'shared';
 
 import {
-  daysRemainingSignal,
+  countdownSignal,
   percentSignal,
   signalStrengthSignal,
   faultSignal,
@@ -75,7 +75,7 @@ function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
   }
   if (real.remainingDesiccantDays != null) {
     signals.push(
-      daysRemainingSignal(
+      countdownSignal(
         { key: DEVICE_SIGNAL_KEYS.DESICCANT, icon: 'filter' },
         real.remainingDesiccantDays,
         real.changeDesiccantFrequency ?? undefined,
@@ -90,7 +90,7 @@ function upkeepSignals(real: PetLibroRealInfo): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
   if (real.remainingReplacementDays != null) {
     signals.push(
-      daysRemainingSignal(
+      countdownSignal(
         { key: DEVICE_SIGNAL_KEYS.FILTER_LIFE, icon: 'filter' },
         real.remainingReplacementDays,
         real.filterReplacementFrequency ?? undefined,
@@ -99,7 +99,7 @@ function upkeepSignals(real: PetLibroRealInfo): DeviceSignal[] {
   }
   if (real.remainingCleaningDays != null) {
     signals.push(
-      daysRemainingSignal(
+      countdownSignal(
         { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
         real.remainingCleaningDays,
         real.machineCleaningFrequency ?? undefined,
@@ -179,7 +179,7 @@ function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
   signals.push(...upkeepSignals(real));
   if (data.remainingMatDays != null) {
     signals.push(
-      daysRemainingSignal(
+      countdownSignal(
         { key: DEVICE_SIGNAL_KEYS.DRUM_LINER, icon: 'litter' },
         data.remainingMatDays,
       ),

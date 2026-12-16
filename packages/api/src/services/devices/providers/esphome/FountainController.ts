@@ -15,8 +15,7 @@ import {
 } from 'shared';
 import type { Camera, ProviderDeps, Device } from '../../types.ts';
 import {
-  daysRemainingSignal,
-  intervalCountdownSignal,
+  countdownSignal,
   percentSignal,
   faultSignal,
   unknownSignal,
@@ -564,7 +563,7 @@ export class FountainController
     const freshness = readSchedule(contract.waterFreshness, reader, nowMs);
     if (freshness) {
       signals.push(
-        intervalCountdownSignal(
+        countdownSignal(
           { key: DEVICE_SIGNAL_KEYS.WATER_FRESHNESS, icon: 'drop' },
           freshness.daysRemaining,
           freshness.intervalDays,
@@ -575,7 +574,7 @@ export class FountainController
     const filter = readSchedule(contract.filterLife, reader, nowMs);
     if (filter) {
       signals.push(
-        daysRemainingSignal(
+        countdownSignal(
           { key: DEVICE_SIGNAL_KEYS.FILTER_LIFE, icon: 'filter' },
           Math.round(filter.daysRemaining),
           filter.intervalDays ?? this.config.filterIntervalDays,

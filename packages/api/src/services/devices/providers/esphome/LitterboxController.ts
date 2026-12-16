@@ -7,7 +7,7 @@ import {
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import type { ProviderDeps, Device } from '../../types.ts';
-import { daysRemainingSignal, measureSignal } from '../../signalBuilders.ts';
+import { countdownSignal, measureSignal } from '../../signalBuilders.ts';
 import {
   BaseESPHomeController,
   type ReconnectConfig,
@@ -225,7 +225,7 @@ export class LitterboxController extends BaseESPHomeController {
     );
     if (deepClean) {
       signals.push(
-        daysRemainingSignal(
+        countdownSignal(
           { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
           deepClean.daysRemaining,
           deepClean.intervalDays,

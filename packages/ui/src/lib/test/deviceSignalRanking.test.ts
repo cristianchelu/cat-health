@@ -91,7 +91,10 @@ describe('rankDeviceSignals', () => {
     /* Urgency alone would invert these: water freshness enters `now` at 75
      * while a nearly-empty-band `soon` can ramp to 79. */
     const slots = rankDeviceSignals([
-      days(DEVICE_SIGNAL_KEYS.WATER_FRESHNESS, 0),
+      signal(DEVICE_SIGNAL_KEYS.WATER_FRESHNESS, {
+        value: { kind: 'days', value: 0 },
+        severity: { kind: 'ratio', value: 0 },
+      }),
       percent(DEVICE_SIGNAL_KEYS.WATER_LEVEL, 11),
     ]);
 
@@ -331,11 +334,11 @@ describe('deviceSlotSignature', () => {
   it('keeps a held assignment showing the latest reading', () => {
     const held = rankDeviceSignals([
       percent(DEVICE_SIGNAL_KEYS.WATER_LEVEL, 80),
-      days(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 20),
+      days(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 40),
     ]);
     const projected = projectDeviceSlots(held, [
       percent(DEVICE_SIGNAL_KEYS.WATER_LEVEL, 77),
-      days(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 20),
+      days(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 40),
     ]);
 
     assert.equal(

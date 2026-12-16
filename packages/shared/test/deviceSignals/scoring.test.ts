@@ -125,6 +125,33 @@ describe('waste_since_scoop scoring (ratio against the scoop threshold)', () => 
   });
 });
 
+describe('a part replaced on its own cycle', () => {
+  const left = (
+    key:
+      | typeof DEVICE_SIGNAL_KEYS.FILTER_LIFE
+      | typeof DEVICE_SIGNAL_KEYS.DESICCANT,
+    days: number,
+    cycleDays: number,
+  ) =>
+    scoreDeviceSignal({
+      key,
+      severity: { kind: 'ratio', value: days / cycleDays },
+    });
+
+  it('warns in the last fifth of its cycle, however long the cycle is', () => {
+    assert.equal(left(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 30, 90).tone, 'calm');
+    assert.equal(left(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 15, 90).tone, 'soon');
+    assert.equal(left(DEVICE_SIGNAL_KEYS.DESICCANT, 2, 14).tone, 'soon');
+  });
+
+  it('ranks a due filter above a due desiccant', () => {
+    assert.ok(
+      left(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 0, 90).urgency >
+        left(DEVICE_SIGNAL_KEYS.DESICCANT, 0, 14).urgency,
+    );
+  });
+});
+
 describe('desiccant scoring (days left on the vendor countdown)', () => {
   const desiccant = (value: number) =>
     scoreDeviceSignal({

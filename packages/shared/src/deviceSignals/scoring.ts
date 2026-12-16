@@ -93,7 +93,43 @@ interface ScoreRule {
    * exactly the one that would raise a band.
    */
   presenceScore?: number;
+  /**
+   * Thresholds for a reading in days left, where the rule's own are fractions
+   * of a cycle. A countdown whose device does not say how long its cycle is
+   * still has a days figure, and this is how far ahead to warn about it. A
+   * days reading against a rule without it is not scored.
+   */
+  days?: Pick<ScoreRule, 'now' | 'soon' | 'calm'>;
 }
+
+/**
+ * Something done on a schedule: a part replaced, a clean, a water change.
+ * Against its own cycle it is due at zero and warns in the last fifth, so a
+ * 14-day desiccant and a 90-day filter warn at the same point in their
+ * lives; in days left it warns `soonDays` ahead. `priority` is its urgency
+ * once due, which orders it against the device's other signals.
+ */
+const onSchedule = (priority: number, soonDays = 3): ScoreRule => ({
+  direction: 'lower',
+  now: 0,
+  soon: 0.2,
+  nowScore: priority,
+  soonScore: priority - 30,
+  calm: { base: priority - 50, slope: -(priority - 50) },
+  days: { now: 0, soon: soonDays, calm: { base: priority - 50, slope: -1 } },
+});
+
+/**
+ * A fault: on or off, with no band between. `priority` orders faults among
+ * themselves, all of them above any reading.
+ */
+const fault = (priority: number): ScoreRule => ({
+  direction: 'higher',
+  now: 1,
+  nowScore: priority,
+  soonScore: priority,
+  calm: { base: 5, slope: 0 },
+});
 
 /**
  * A signal with no rule is a reading that never asks for attention. Storage is
@@ -113,36 +149,12 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   },
   /* A device that says it stopped working may be failing at everything
    * else too, so it outranks any one fault of its parts. */
-  [DEVICE_SIGNAL_KEYS.DEVICE_FAULT]: {
-    direction: 'higher',
-    now: 1,
-    nowScore: 96,
-    soonScore: 96,
-    calm: { base: 5, slope: 0 },
-  },
-  [DEVICE_SIGNAL_KEYS.DOOR_FAULT]: {
-    direction: 'higher',
-    now: 1,
-    nowScore: 93,
-    soonScore: 93,
-    calm: { base: 5, slope: 0 },
-  },
-  [DEVICE_SIGNAL_KEYS.PUMP_FAULT]: {
-    direction: 'higher',
-    now: 1,
-    nowScore: 95,
-    soonScore: 95,
-    calm: { base: 5, slope: 0 },
-  },
+  [DEVICE_SIGNAL_KEYS.DEVICE_FAULT]: fault(96),
+  [DEVICE_SIGNAL_KEYS.DOOR_FAULT]: fault(93),
+  [DEVICE_SIGNAL_KEYS.PUMP_FAULT]: fault(95),
   /* Ranks above the level it explains: a bowl off the scale reports no level
    * at all, so this is the line that says why the gauge reads nothing. */
-  [DEVICE_SIGNAL_KEYS.BOWL_MISSING]: {
-    direction: 'higher',
-    now: 1,
-    nowScore: 92,
-    soonScore: 92,
-    calm: { base: 5, slope: 0 },
-  },
+  [DEVICE_SIGNAL_KEYS.BOWL_MISSING]: fault(92),
   [DEVICE_SIGNAL_KEYS.WATER_LEVEL]: {
     direction: 'lower',
     now: 10,
@@ -151,14 +163,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 60,
     calm: { base: 40, slope: -0.3 },
   },
-  [DEVICE_SIGNAL_KEYS.FILTER_LIFE]: {
-    direction: 'lower',
-    now: 0,
-    soon: 3,
-    nowScore: 88,
-    soonScore: 58,
-    calm: { base: 30, slope: -1 },
-  },
+  [DEVICE_SIGNAL_KEYS.FILTER_LIFE]: onSchedule(88),
   [DEVICE_SIGNAL_KEYS.FEEDER_FILL]: {
     direction: 'lower',
     now: 10,
@@ -210,33 +215,9 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 48,
     calm: { base: 28, slope: -0.28 },
   },
-  /* A consumable on the vendor's own countdown, like the filter: due is the
-   * vendor's date, and the warning comes as many days ahead as the filter's. */
-  [DEVICE_SIGNAL_KEYS.DESICCANT]: {
-    direction: 'lower',
-    now: 0,
-    soon: 3,
-    nowScore: 74,
-    soonScore: 44,
-    calm: { base: 24, slope: -1 },
-  },
-  /* The litter box's drum liner, on the vendor's countdown like the desiccant. */
-  [DEVICE_SIGNAL_KEYS.DRUM_LINER]: {
-    direction: 'lower',
-    now: 0,
-    soon: 3,
-    nowScore: 72,
-    soonScore: 42,
-    calm: { base: 22, slope: -1 },
-  },
-  [DEVICE_SIGNAL_KEYS.DEEP_CLEAN]: {
-    direction: 'lower',
-    now: 0,
-    soon: 2,
-    nowScore: 76,
-    soonScore: 46,
-    calm: { base: 26, slope: -1 },
-  },
+  [DEVICE_SIGNAL_KEYS.DESICCANT]: onSchedule(74),
+  [DEVICE_SIGNAL_KEYS.DRUM_LINER]: onSchedule(72),
+  [DEVICE_SIGNAL_KEYS.DEEP_CLEAN]: onSchedule(76, 2),
   /*
    * Severity is the fraction of the change interval still remaining, not a
    * day count: a 12-hour bowl cycle and a 5-day fountain cycle share one
@@ -338,8 +319,12 @@ export function scoreDeviceSignal(signal: {
 
   if (severity.kind === 'step') return scoreStep(rule, severity.value);
 
+  const thresholds = severity.kind === 'days' ? rule.days : rule;
+  if (!thresholds) return BACKFILL;
+
   const { value } = severity;
-  const { direction, now, soon, nowScore, soonScore, calm } = rule;
+  const { direction, nowScore, soonScore } = rule;
+  const { now, soon, calm } = thresholds;
   const worseOrEqual = (threshold: number) =>
     direction === 'lower' ? value <= threshold : value >= threshold;
 
