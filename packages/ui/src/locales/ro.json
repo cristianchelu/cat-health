@@ -876,6 +876,9 @@
       "deep_clean": "Curățare completă",
       "visits_since_clean": "Vizite de la curățare",
       "desiccant": "Desicant",
+      "mat": "Covoraș",
+      "device_fault": "Dispozitiv",
+      "door_fault": "Ușă",
       "values": {
         "pump_ok": "Normal",
         "pump_error": "Defecțiune",
@@ -888,7 +891,12 @@
         "food_low": "Puțină",
         "food_empty": "Terminată",
         "bin_full": "Coș plin",
-        "bin_not_full": "Coșul nu e plin"
+        "bin_not_full": "Coșul nu e plin",
+        "bin_removed": "Coș scos",
+        "litter_sufficient": "Suficient",
+        "litter_low": "Puțin",
+        "stopped_working": "S-a oprit",
+        "door_error": "Eroare"
       },
       "units": {
         "percent": "{{value}}%",

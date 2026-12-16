@@ -39,6 +39,9 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   storage: 'Storage',
   recording: 'Recording',
   desiccant: 'Desiccant',
+  mat: 'Mat',
+  device_fault: 'Device fault',
+  door_fault: 'Door',
 };
 
 /** The Material Design icon each of the app's signal icons is drawn as. */

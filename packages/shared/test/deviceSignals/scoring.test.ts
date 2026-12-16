@@ -170,3 +170,43 @@ describe('stepped level scoring (the sensor’s own steps)', () => {
     assert.ok(fill(1).urgency > fill(2).urgency);
   });
 });
+
+describe('mat scoring (days left on the vendor countdown)', () => {
+  const mat = (value: number) =>
+    scoreDeviceSignal({
+      key: DEVICE_SIGNAL_KEYS.MAT,
+      severity: { kind: 'days', value },
+    });
+
+  it('is calm with more than three days left', () => {
+    assert.equal(mat(20).tone, 'calm');
+  });
+
+  it('turns soon in the last three days', () => {
+    assert.equal(mat(2).tone, 'soon');
+  });
+
+  it('turns now once due', () => {
+    assert.equal(mat(0).tone, 'now');
+  });
+});
+
+describe('device and door faults', () => {
+  const fault = (key: string, value: number) =>
+    scoreDeviceSignal({ key, severity: { kind: 'flag', value } });
+
+  it('turns now when the device says it stopped working', () => {
+    assert.equal(fault(DEVICE_SIGNAL_KEYS.DEVICE_FAULT, 1).tone, 'now');
+  });
+
+  it('turns now when the door reports an error', () => {
+    assert.equal(fault(DEVICE_SIGNAL_KEYS.DOOR_FAULT, 1).tone, 'now');
+  });
+
+  it('ranks a stopped device above every other fault', () => {
+    assert.ok(
+      fault(DEVICE_SIGNAL_KEYS.DEVICE_FAULT, 1).urgency >
+        fault(DEVICE_SIGNAL_KEYS.PUMP_FLOW, 1).urgency,
+    );
+  });
+});

@@ -58,4 +58,7 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   storage: { role: 'hardware', accumulation: 'level' },
   recording: { role: 'reading' },
   desiccant: { role: 'reading', accumulation: 'level' },
+  mat: { role: 'reading', accumulation: 'level' },
+  device_fault: { role: 'fault', present: 'stopped_working' },
+  door_fault: { role: 'fault', present: 'door_error' },
 };

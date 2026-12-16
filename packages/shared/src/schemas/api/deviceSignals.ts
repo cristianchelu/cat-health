@@ -64,6 +64,11 @@ export const SIGNAL_VALUE_WORDS = [
   'food_empty',
   'bin_full',
   'bin_not_full',
+  'bin_removed',
+  'litter_sufficient',
+  'litter_low',
+  'stopped_working',
+  'door_error',
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 

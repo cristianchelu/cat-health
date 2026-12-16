@@ -48,6 +48,9 @@ export const DEVICE_SIGNAL_KEYS = {
   STORAGE: 'storage',
   RECORDING: 'recording',
   DESICCANT: 'desiccant',
+  MAT: 'mat',
+  DEVICE_FAULT: 'device_fault',
+  DOOR_FAULT: 'door_fault',
 } as const;
 
 /** Urgency of an informational signal. Backfills a slot, never alarms. */
@@ -107,6 +110,22 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     nowScore: 100,
     soonScore: 70,
     calm: { base: 60, slope: 0 },
+  },
+  /* A device that says it stopped working may be failing at everything
+   * else too, so it outranks any one fault of its parts. */
+  [DEVICE_SIGNAL_KEYS.DEVICE_FAULT]: {
+    direction: 'higher',
+    now: 1,
+    nowScore: 96,
+    soonScore: 96,
+    calm: { base: 5, slope: 0 },
+  },
+  [DEVICE_SIGNAL_KEYS.DOOR_FAULT]: {
+    direction: 'higher',
+    now: 1,
+    nowScore: 93,
+    soonScore: 93,
+    calm: { base: 5, slope: 0 },
   },
   [DEVICE_SIGNAL_KEYS.PUMP_FLOW]: {
     direction: 'higher',
@@ -200,6 +219,15 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     nowScore: 74,
     soonScore: 44,
     calm: { base: 24, slope: -1 },
+  },
+  /* The litter box's mat, on the vendor's countdown like the desiccant. */
+  [DEVICE_SIGNAL_KEYS.MAT]: {
+    direction: 'lower',
+    now: 0,
+    soon: 3,
+    nowScore: 72,
+    soonScore: 42,
+    calm: { base: 22, slope: -1 },
   },
   [DEVICE_SIGNAL_KEYS.DEEP_CLEAN]: {
     direction: 'lower',

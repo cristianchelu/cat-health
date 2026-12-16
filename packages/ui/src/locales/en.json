@@ -1028,6 +1028,9 @@
       "deep_clean": "Deep clean",
       "visits_since_clean": "Visits since clean",
       "desiccant": "Desiccant",
+      "mat": "Mat",
+      "device_fault": "Device",
+      "door_fault": "Door",
       "values": {
         "pump_ok": "Normal",
         "pump_error": "Fault",
@@ -1043,7 +1046,12 @@
         "food_low": "Low",
         "food_empty": "Empty",
         "bin_full": "Bin full",
-        "bin_not_full": "Bin not full"
+        "bin_not_full": "Bin not full",
+        "bin_removed": "Bin removed",
+        "litter_sufficient": "Sufficient",
+        "litter_low": "Low",
+        "stopped_working": "Stopped working",
+        "door_error": "Error"
       },
       "units": {
         "percent": "{{value}}%",
