@@ -25,11 +25,10 @@ export interface PetLibroLiveState {
 }
 
 /**
- * The beams sit near the bottom: empty is the last few grams the chute beam
- * still sees and low the band under the hopper's beam, so the track is not
- * three thirds.
+ * Empty, low and sufficient as the device card draws them: a level's low
+ * steps are the last of it, so the track is not three thirds.
  */
-const FOOD_STEP_WEIGHTS = [5, 20, 75];
+const LEVEL_STEP_WEIGHTS = [5, 20, 75];
 
 /**
  * The hopper as its two beams place it: food at the hopper's beam is
@@ -45,7 +44,7 @@ function foodStep(info: PetLibroRealInfo): 0 | 1 | 2 | undefined {
 
 const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
 
-/** The litter box tells low from sufficient and nothing else, so its track has two even steps. */
+/** The litter box tells low from sufficient and never reports its empty step. */
 const LITTER_STEPS: Readonly<
   Record<string, { step: 1 | 2; valueKey: SignalTextKey }>
 > = {
@@ -62,7 +61,7 @@ function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
         { key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' },
         {
           step,
-          weights: FOOD_STEP_WEIGHTS,
+          weights: LEVEL_STEP_WEIGHTS,
           valueKey: `devices.signals.values.${FOOD_WORDS[step]}`,
         },
       ),
@@ -172,7 +171,7 @@ function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
     signals.push(
       steppedLevelSignal(
         { key: DEVICE_SIGNAL_KEYS.LITTER_REMAINING, icon: 'litter' },
-        { ...litter, weights: [1, 1], lowestStep: 1 },
+        { ...litter, weights: LEVEL_STEP_WEIGHTS },
       ),
     );
   }
