@@ -11,10 +11,7 @@ import {
   AppHeaderRow,
 } from '@/components/ui/AppHeader';
 import { StatusPill, type StatusPillVariant } from '@/components/ui/StatusPill';
-import {
-  getProviderBrand,
-  providerBrandLabel,
-} from '@/pages/settings/provider-wizard/flows/providerBrandRegistry.ts';
+import { deviceMakeAndModel } from '@/pages/settings/provider-wizard/flows/providerBrandRegistry.ts';
 import {
   coerceEpochDate,
   formatRelativeTimeAgo,
@@ -97,7 +94,7 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
             <span className="device-meta-type">{formatType(device.type)}</span>
             <span className="device-meta-separator">•</span>
             <span className="device-provider">
-              {providerBrandLabel(getProviderBrand(device.provider), t)}
+              {deviceMakeAndModel(device, t)}
             </span>
             {/* No separator before the pill — it is not a text item, and on a
                 phone the meta line wraps, which left a bullet dangling. */}

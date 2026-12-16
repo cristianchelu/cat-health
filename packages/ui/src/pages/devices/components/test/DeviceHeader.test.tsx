@@ -36,6 +36,7 @@ function device(
     account_health_state: null,
     last_seen: '2026-08-16T10:00:00.000Z',
     status: 'online',
+    model: null,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -61,6 +62,14 @@ function renderHeader(value: GetDeviceResponseDTO) {
 }
 
 describe('DeviceHeader status pill', () => {
+  it('names the maker and the model beside the device type', async () => {
+    await renderHeader(
+      device({ provider: 'petlibro', model: 'Dockstream Smart Fountain' }),
+    );
+
+    assert.ok(screen.getByText('PETLIBRO Dockstream Smart Fountain'));
+  });
+
   it('shows connectivity for a device that is switched on', async () => {
     await renderHeader(device());
 

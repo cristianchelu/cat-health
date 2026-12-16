@@ -34,6 +34,7 @@ function device(overrides: Partial<DeviceListItemDTO>): DeviceListItemDTO {
     account_health_state: null,
     last_seen: null,
     status: 'online',
+    model: null,
     signals: [],
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',

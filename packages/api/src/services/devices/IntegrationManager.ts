@@ -163,6 +163,13 @@ export class IntegrationManager
     return provider?.normalizeDeviceConfig?.(device) ?? device.config;
   }
 
+  deviceModel(
+    providerName: string,
+    device: { type: DeviceType; config: unknown },
+  ): string | null {
+    return this.providers.get(providerName)?.deviceModel?.(device) ?? null;
+  }
+
   async probeAccountConfig(providerName: string, config: unknown) {
     const provider = this.providers.get(providerName);
     if (!provider) {

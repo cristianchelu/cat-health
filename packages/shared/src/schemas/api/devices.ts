@@ -238,6 +238,8 @@ export const GetDeviceResponseSchema = Type.Object({
   ]),
   last_seen: Type.Union([Type.String(), Type.Null()]),
   status: Type.Union([DeviceStatusSchema, Type.Null()]),
+  /** The product as its maker names it, or `null` where the provider does not know. */
+  model: Type.Union([Type.String(), Type.Null()]),
   state: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   /**
    * Normalized device health, extracted by the provider. Vendor-neutral, so

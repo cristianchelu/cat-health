@@ -92,6 +92,7 @@ function feeder(): GetDeviceResponseDTO {
     account_health_state: null,
     last_seen: '2026-08-20T10:00:00.000Z',
     status: 'online',
+    model: null,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
     state: {

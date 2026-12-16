@@ -186,3 +186,12 @@ export function providerBrandLabel(brand: ProviderBrand, t: TFunction): string {
     ? t(brand.labelKey, { defaultValue: brand.label })
     : brand.label;
 }
+
+/** Maker and model, as a device's second line reads: the brand alone when the model is unknown. */
+export function deviceMakeAndModel(
+  device: { provider: string; model: string | null },
+  t: TFunction,
+): string {
+  const brand = providerBrandLabel(getProviderBrand(device.provider), t);
+  return device.model ? `${brand} ${device.model}` : brand;
+}

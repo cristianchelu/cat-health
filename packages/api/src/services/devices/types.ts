@@ -247,6 +247,8 @@ export interface DeviceProvider {
   normalizeAccountConfig?(
     config: Record<string, unknown>,
   ): Record<string, unknown>;
+  /** The product a registered device is, as its maker names it; omit when the config does not say. */
+  deviceModel?(device: { type: DeviceType; config: unknown }): string | null;
   /** The same as `normalizeAccountConfig`, for a device config of this provider. */
   normalizeDeviceConfig?(device: {
     type: DeviceType;
@@ -325,6 +327,11 @@ export interface DeviceIntegrationContext {
     providerName: string,
     device: { type: DeviceType; config: Record<string, unknown> },
   ): Record<string, unknown>;
+  /** See DeviceProvider.deviceModel; `null` when the provider has none. */
+  deviceModel(
+    providerName: string,
+    device: { type: DeviceType; config: unknown },
+  ): string | null;
   /** Rejects with the provider's reason when the remote refuses the config. */
   probeAccountConfig(providerName: string, config: unknown): Promise<void>;
   /** Runtime state to keep after a config edit. See DeviceProvider.reconcileRuntimeState. */

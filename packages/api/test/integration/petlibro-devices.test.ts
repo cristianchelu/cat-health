@@ -135,8 +135,24 @@ describe('PetLibro devices', () => {
       return res.json<GetDeviceResponseDTO>().id;
     };
 
-    return { device, readings, food, register };
+    /** The device as the API answers for it, by serial. */
+    const deviceOf = async (sn: string) => {
+      const id = ids.get(sn);
+      assert.ok(id);
+      return device(id);
+    };
+
+    return { device, deviceOf, readings, food, register };
   };
+
+  it('names the model the cloud lists the device as', async () => {
+    const { deviceOf } = await setup([REPLAY_FOUNTAIN_SN]);
+
+    assert.equal(
+      (await deviceOf(REPLAY_FOUNTAIN_SN)).model,
+      'Dockstream Smart Fountain',
+    );
+  });
 
   it("reads a fountain's water level, filter and cleaning countdowns from the cloud", async () => {
     const { readings } = await setup([REPLAY_FOUNTAIN_SN]);

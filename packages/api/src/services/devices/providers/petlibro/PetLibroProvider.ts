@@ -8,6 +8,7 @@ import type {
   ProviderAccount,
 } from '../../types.ts';
 import { PetLibroAccountManager } from './PetLibroAccountManager.ts';
+import { PetLibroDeviceConfigSchema } from './petlibroSchemas.ts';
 
 /** True when two configs name different PetLibro accounts. */
 function namesAnotherAccount(previous: unknown, next: unknown): boolean {
@@ -39,6 +40,13 @@ export class PetLibroProvider implements DeviceProvider {
 
   validateAccountConfig(config: unknown): boolean {
     return parseWithSchema(PetLibroAccountConfigSchema, config) !== undefined;
+  }
+
+  /** The product name the cloud listed the device under at discovery. */
+  deviceModel({ config }: { config: unknown }): string | null {
+    return (
+      parseWithSchema(PetLibroDeviceConfigSchema, config)?.product_name ?? null
+    );
   }
 
   /**

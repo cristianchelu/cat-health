@@ -296,6 +296,10 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         ? new Date(device.last_seen).toISOString()
         : null,
       status: device.status,
+      model: integrationManager.deviceModel(device.provider, {
+        type: device.type,
+        config,
+      }),
     };
 
     const readStateAndControls = (controller: DeviceController) => {

@@ -20,11 +20,7 @@ import { useDeviceSlots } from '@/hooks/useDeviceSlots';
 import { useHeldPrevious } from '@/hooks/useHeldPrevious';
 import type { RankedSignal } from '@/lib/deviceSignalRanking';
 import { signalStrengthText } from '@/lib/signalQuality';
-import { getDeviceModel } from './devicePageRegistry';
-import {
-  getProviderBrand,
-  providerBrandLabel,
-} from '@/pages/settings/provider-wizard/flows/providerBrandRegistry.ts';
+import { deviceMakeAndModel } from '@/pages/settings/provider-wizard/flows/providerBrandRegistry.ts';
 import { SignalGauge } from './SignalGauge';
 import { cn } from '@/lib/utils';
 import './DeviceCard.css';
@@ -69,9 +65,7 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
     device.signals,
   );
 
-  const model =
-    getDeviceModel(device) ??
-    providerBrandLabel(getProviderBrand(device.provider), t);
+  const model = deviceMakeAndModel(device, t);
 
   return (
     <Link

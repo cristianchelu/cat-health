@@ -68,6 +68,7 @@ function device(overrides: Partial<DeviceListItemDTO> = {}): DeviceListItemDTO {
     account_health_state: null,
     last_seen: '2026-08-20T10:00:00.000Z',
     status: 'online',
+    model: null,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -144,6 +145,15 @@ describe('DeviceCard', () => {
     /* Model, under the name — a fountain with no project name falls back to
        the brand, which is the only thing we can say about it. */
     assert.match(card().textContent ?? '', /Sure Petcare/);
+  });
+
+  it('names the maker and the model under the device name', async () => {
+    await renderCard({
+      provider: 'petlibro',
+      model: 'Dockstream Smart Fountain',
+    });
+
+    assert.ok(within(card()).getByText('PETLIBRO Dockstream Smart Fountain'));
   });
 
   it('says a reachable device is online', async () => {

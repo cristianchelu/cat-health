@@ -1,4 +1,5 @@
-import type { ProviderCapabilities } from 'shared';
+import { Type } from '@fastify/type-provider-typebox';
+import { parseWithSchema, type ProviderCapabilities } from 'shared';
 import type {
   DeviceProvider,
   ProviderAccount,
@@ -6,6 +7,9 @@ import type {
   AccountManager,
 } from '../../types.ts';
 import { ESPHomeAccountManager } from './ESPHomeAccountManager.ts';
+import { ESPHomeConfigSchema } from './BaseESPHomeController.ts';
+
+const ModelConfigSchema = Type.Pick(ESPHomeConfigSchema, ['projectName']);
 
 export class ESPHomeProvider implements DeviceProvider {
   readonly name = 'esphome';
@@ -22,6 +26,11 @@ export class ESPHomeProvider implements DeviceProvider {
     deps: ProviderDeps,
   ): AccountManager {
     return new ESPHomeAccountManager(account, deps);
+  }
+
+  /** The firmware's `Vendor.Product`, as it reported it on connect. */
+  deviceModel({ config }: { config: unknown }): string | null {
+    return parseWithSchema(ModelConfigSchema, config)?.projectName ?? null;
   }
 
   validateAccountConfig(config: unknown): boolean {
