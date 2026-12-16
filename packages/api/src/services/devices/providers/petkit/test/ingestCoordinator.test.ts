@@ -208,6 +208,27 @@ describe('PetKit record ingest', () => {
     ]);
   });
 
+  it("records the cat's weight under its visit", async () => {
+    const visit = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+
+    await h.coordinator.ingestLitterRecords(h.device, [visit], [], new Map());
+
+    const weights = await h.ctx.db
+      .selectFrom('event')
+      .select(['data', 'parent_event_id'])
+      .where('device_id', '=', h.device.id)
+      .where('type', '=', 'weight_measurement')
+      .execute();
+    assert.deepEqual(
+      weights.map((row) => [row.data, row.parent_event_id != null]),
+      [[{ type: 'weight_measurement', weight: 4200 }, true]],
+    );
+  });
+
   it('names the pet on a stored record once the cloud names it', async () => {
     const unnamed = graphEntry({
       eventId: 'g-1',

@@ -126,7 +126,19 @@ describe('mapLitterRecord', () => {
     assert.ok(event);
     assert.equal(event.pet_id, 2);
     assert.equal(event.data.type, 'litterbox_use');
-    assert.equal(event.data.elimination_weight, 4280);
+  });
+
+  it("keeps the cat's weight apart from what the visit left", () => {
+    const event = mapPetOutGraphEntryToEvent({
+      record: fixtureGraphEntry(),
+      localDeviceId: 10,
+      accountConfig,
+    });
+
+    assert.deepEqual(
+      [event?.data.elimination_weight, event?.cat_weight_grams],
+      [undefined, 4280],
+    );
   });
 
   it('maps visit record fixture to litterbox_use', () => {

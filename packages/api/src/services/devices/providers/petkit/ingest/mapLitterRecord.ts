@@ -77,9 +77,11 @@ function mapLitterDatapointToEvent(options: {
     data: {
       type: 'litterbox_use',
       elimination_type: 'unknown',
-      elimination_weight: record.content?.petWeight ?? 0,
       duration: resolveLitterDurationSeconds(record.duration, timeIn, timeOut),
     },
+    ...(record.content?.petWeight != null
+      ? { cat_weight_grams: record.content.petWeight }
+      : {}),
     external_id: litterExternalId(timeIn),
     provider_data: {
       provider: 'petkit',
