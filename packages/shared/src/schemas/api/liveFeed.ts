@@ -60,19 +60,21 @@ export const LiveFeedSessionSchema = Type.Union([
 ]);
 export type LiveFeedSessionDTO = Static<typeof LiveFeedSessionSchema>;
 
-export const LiveFeedSignalRequestSchema = Type.Object({
+export const GetLiveFeedResponseSchema = LiveFeedSessionSchema;
+
+export const PostLiveFeedSignalBodySchema = Type.Object({
   session_id: Type.String(),
   offer_sdp: Type.String(),
 });
-export type LiveFeedSignalRequestDTO = Static<
-  typeof LiveFeedSignalRequestSchema
+export type PostLiveFeedSignalBodyDTO = Static<
+  typeof PostLiveFeedSignalBodySchema
 >;
 
-export const LiveFeedSignalResponseSchema = Type.Object({
+export const PostLiveFeedSignalResponseSchema = Type.Object({
   answer_sdp: Type.String(),
 });
-export type LiveFeedSignalResponseDTO = Static<
-  typeof LiveFeedSignalResponseSchema
+export type PostLiveFeedSignalResponseDTO = Static<
+  typeof PostLiveFeedSignalResponseSchema
 >;
 
 export function isWebRtcLiveFeedSession(

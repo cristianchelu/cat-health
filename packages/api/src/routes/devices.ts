@@ -27,9 +27,9 @@ import {
   PatchDeviceRecognitionRequestSchema,
   PostDeviceTestIdentifyRequestSchema,
   PostDeviceTestIdentifyResponseSchema,
-  LiveFeedSessionSchema,
-  LiveFeedSignalRequestSchema,
-  LiveFeedSignalResponseSchema,
+  GetLiveFeedResponseSchema,
+  PostLiveFeedSignalBodySchema,
+  PostLiveFeedSignalResponseSchema,
   ReidentifyLitterboxVisitsQuerySchema,
   ReidentifyLitterboxVisitsResponseSchema,
   PatchDeviceSettingsRequestSchema,
@@ -124,7 +124,25 @@ const WriteFailureOrUnavailableSchema = Type.Union([
   Http503ServiceUnavailableSchema,
 ]);
 
-const LiveFeedStopResponseSchema = Type.Object({ ok: Type.Boolean() });
+const DeleteLiveFeedResponseSchema = Type.Object({ ok: Type.Boolean() });
+
+const NO_LIVE_FEED: Static<typeof Http404NotFoundSchema> = {
+  statusCode: 404,
+  error: 'Not Found',
+  message: 'Device does not support live feed',
+};
+
+const LIVE_FEED_NOT_STARTED: Static<typeof Http502BadGatewaySchema> = {
+  statusCode: 502,
+  error: 'Bad Gateway',
+  message: 'Failed to start live feed session',
+};
+
+const LIVE_FEED_SIGNAL_FAILED: Static<typeof Http502BadGatewaySchema> = {
+  statusCode: 502,
+  error: 'Bad Gateway',
+  message: 'Failed to exchange live feed signal',
+};
 
 /**
  * One answer for every route that needs a working controller, so a device the
@@ -204,14 +222,6 @@ function sendWriteFailure(
     error,
     message: failure.message ?? failure.reason,
     reason: failure.reason,
-  });
-}
-
-function liveFeedNotCapable(reply: FastifyReply, message: string) {
-  return reply.code(404).send({
-    statusCode: 404,
-    error: 'Not Found',
-    message,
   });
 }
 
@@ -1423,7 +1433,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         params: GetDeviceParamsSchema,
         response: {
-          '200': LiveFeedSessionSchema,
+          '200': GetLiveFeedResponseSchema,
           '400': Http400BadRequestSchema,
           '404': Http404NotFoundSchema,
           '502': Http502BadGatewaySchema,
@@ -1439,17 +1449,11 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { controller } = resolved;
 
       if (!isLiveStreamCapable(controller)) {
-        return liveFeedNotCapable(reply, 'Device does not support live feed');
+        return reply.code(404).send(NO_LIVE_FEED);
       }
 
       const session = await controller.getLiveFeedSession();
-      if (!session) {
-        return reply.code(502).send({
-          statusCode: 502,
-          error: 'Bad Gateway',
-          message: 'Failed to start live feed session',
-        });
-      }
+      if (!session) return reply.code(502).send(LIVE_FEED_NOT_STARTED);
 
       return session;
     },
@@ -1460,9 +1464,9 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       schema: {
         params: GetDeviceParamsSchema,
-        body: LiveFeedSignalRequestSchema,
+        body: PostLiveFeedSignalBodySchema,
         response: {
-          '200': LiveFeedSignalResponseSchema,
+          '200': PostLiveFeedSignalResponseSchema,
           '400': Http400BadRequestSchema,
           '404': Http404NotFoundSchema,
           '502': Http502BadGatewaySchema,
@@ -1478,20 +1482,11 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { controller } = resolved;
 
       if (!isLiveStreamCapable(controller)) {
-        return liveFeedNotCapable(
-          reply,
-          'Device does not support live feed signaling',
-        );
+        return reply.code(404).send(NO_LIVE_FEED);
       }
 
       const answer = await controller.exchangeLiveFeedSignal(request.body);
-      if (!answer) {
-        return reply.code(502).send({
-          statusCode: 502,
-          error: 'Bad Gateway',
-          message: 'Failed to exchange live feed signal',
-        });
-      }
+      if (!answer) return reply.code(502).send(LIVE_FEED_SIGNAL_FAILED);
 
       return answer;
     },
@@ -1503,7 +1498,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         params: GetDeviceParamsSchema,
         response: {
-          '200': LiveFeedStopResponseSchema,
+          '200': DeleteLiveFeedResponseSchema,
           '400': Http400BadRequestSchema,
           '404': Http404NotFoundSchema,
         },
@@ -1518,7 +1513,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { controller } = resolved;
 
       if (!isLiveStreamCapable(controller)) {
-        return liveFeedNotCapable(reply, 'Device does not support live feed');
+        return reply.code(404).send(NO_LIVE_FEED);
       }
 
       await controller.stopLiveFeed();

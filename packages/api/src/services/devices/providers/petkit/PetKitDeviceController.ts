@@ -8,8 +8,8 @@ import {
 } from 'shared';
 import type {
   LiveFeedSessionDTO,
-  LiveFeedSignalRequestDTO,
-  LiveFeedSignalResponseDTO,
+  PostLiveFeedSignalBodyDTO,
+  PostLiveFeedSignalResponseDTO,
   PetKitDeviceConfig,
 } from 'shared';
 import type {
@@ -192,8 +192,8 @@ export abstract class PetKitDeviceController<TState>
   }
 
   async exchangeLiveFeedSignal(
-    request: LiveFeedSignalRequestDTO,
-  ): Promise<LiveFeedSignalResponseDTO | null> {
+    request: PostLiveFeedSignalBodyDTO,
+  ): Promise<PostLiveFeedSignalResponseDTO | null> {
     if (!this.liveFeedDelegate) return null;
     return this.liveFeedDelegate.exchangeLiveFeedSignal(this.deviceId, request);
   }

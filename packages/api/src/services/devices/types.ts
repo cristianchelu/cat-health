@@ -7,8 +7,8 @@ import type {
   GetProviderRemotePetsResponseDTO,
   ProviderAccountHealthDTO,
   LiveFeedSessionDTO,
-  LiveFeedSignalRequestDTO,
-  LiveFeedSignalResponseDTO,
+  PostLiveFeedSignalBodyDTO,
+  PostLiveFeedSignalResponseDTO,
   ProviderCapabilities,
   ProviderCategory,
 } from 'shared';
@@ -46,8 +46,8 @@ export interface LiveStreamCapable extends DeviceController {
   getLiveFeedSession(): Promise<LiveFeedSessionDTO | null>;
   stopLiveFeed(): Promise<void>;
   exchangeLiveFeedSignal(
-    request: LiveFeedSignalRequestDTO,
-  ): Promise<LiveFeedSignalResponseDTO | null>;
+    request: PostLiveFeedSignalBodyDTO,
+  ): Promise<PostLiveFeedSignalResponseDTO | null>;
 }
 
 export interface RecordingSource extends DeviceController {

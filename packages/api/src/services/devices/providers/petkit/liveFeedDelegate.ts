@@ -1,7 +1,7 @@
 import type {
   LiveFeedSessionDTO,
-  LiveFeedSignalRequestDTO,
-  LiveFeedSignalResponseDTO,
+  PostLiveFeedSignalBodyDTO,
+  PostLiveFeedSignalResponseDTO,
 } from 'shared';
 import type { LiveFeedSession } from '../../../../lib/petkit/index.ts';
 
@@ -10,8 +10,8 @@ export interface PetKitLiveFeedDelegate {
   stopLiveFeed(deviceId: number): Promise<void>;
   exchangeLiveFeedSignal(
     deviceId: number,
-    request: LiveFeedSignalRequestDTO,
-  ): Promise<LiveFeedSignalResponseDTO | null>;
+    request: PostLiveFeedSignalBodyDTO,
+  ): Promise<PostLiveFeedSignalResponseDTO | null>;
   /**
    * Optional: grab one JPEG from a short-lived live WebRTC session.
    * Returns null when unsupported or unavailable (caller falls back to cloud).

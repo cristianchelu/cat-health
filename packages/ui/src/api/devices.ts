@@ -25,8 +25,8 @@ import type {
   PostDeviceTestIdentifyResponseDTO,
   ReidentifyLitterboxVisitsResponseDTO,
   LiveFeedSessionDTO,
-  LiveFeedSignalRequestDTO,
-  LiveFeedSignalResponseDTO,
+  PostLiveFeedSignalBodyDTO,
+  PostLiveFeedSignalResponseDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -303,10 +303,10 @@ export async function getLiveFeedSession(
 
 export async function signalLiveFeed(
   deviceId: number,
-  input: LiveFeedSignalRequestDTO,
+  input: PostLiveFeedSignalBodyDTO,
   signal?: AbortSignal,
 ) {
-  const { data } = await apiClient.post<LiveFeedSignalResponseDTO>(
+  const { data } = await apiClient.post<PostLiveFeedSignalResponseDTO>(
     `/devices/${deviceId}/live-feed/signal`,
     input,
     { signal },

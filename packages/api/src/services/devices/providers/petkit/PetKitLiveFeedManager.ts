@@ -1,7 +1,7 @@
 import type {
   LiveFeedSessionDTO,
-  LiveFeedSignalRequestDTO,
-  LiveFeedSignalResponseDTO,
+  PostLiveFeedSignalBodyDTO,
+  PostLiveFeedSignalResponseDTO,
 } from 'shared';
 import {
   AgoraRtmSignaling,
@@ -124,8 +124,8 @@ export class PetKitLiveFeedManager implements PetKitLiveFeedDelegate {
 
   async exchangeLiveFeedSignal(
     deviceId: number,
-    request: LiveFeedSignalRequestDTO,
-  ): Promise<LiveFeedSignalResponseDTO | null> {
+    request: PostLiveFeedSignalBodyDTO,
+  ): Promise<PostLiveFeedSignalResponseDTO | null> {
     const stored = this.liveFeedSessions.get(request.session_id);
     if (!stored || stored.deviceId !== deviceId) {
       return null;
