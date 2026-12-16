@@ -164,10 +164,9 @@ export class PetKitLiveFeedManager implements PetKitLiveFeedDelegate {
   }
 
   /**
-   * Short-lived live JPEG for activity-start snapshots. No-ops unless a
-   * `createLiveFramePeer` factory was injected (keeps potato hosts free of
-   * WebRTC decode until a real peer is wired). Skips when a UI live session
-   * is already open for the device.
+   * A live JPEG from a short WebRTC session, for a snapshot. Nothing unless a
+   * `createLiveFramePeer` factory was injected, which the provider does not
+   * do; skipped while a viewer's live session is open for the device.
    */
   async grabLiveFrame(deviceId: number): Promise<Buffer | null> {
     const createLiveFramePeer = this.deps.createLiveFramePeer;

@@ -5,7 +5,6 @@ import {
   PetKitDeviceConfigSchema,
 } from 'shared';
 import type { ProviderCapabilities } from 'shared';
-import { createWeriftLiveFramePeer } from '../../../../lib/petkit/index.ts';
 import type {
   AccountDeps,
   AccountManager,
@@ -29,9 +28,7 @@ export class PetKitProvider implements DeviceProvider {
     account: ProviderAccount,
     deps: AccountDeps,
   ): AccountManager {
-    return new PetKitAccountManager(account, deps, {
-      createLiveFramePeer: () => createWeriftLiveFramePeer(),
-    });
+    return new PetKitAccountManager(account, deps);
   }
 
   /** The product name PetKit's catalog gave the device at discovery. */

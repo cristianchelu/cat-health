@@ -44,8 +44,10 @@ export interface PetKitAccountManagerOptions {
   client?: PetKitClient;
   createMqttListener?: (options: IotMqttListenerOptions) => IotMqttListener;
   /**
-   * When set, activity-start snapshots can grab a live JPEG via a short-lived
-   * WebRTC session. Omit in production until a real peer (werift/go2rtc) lands.
+   * When set, snapshots try a live frame from a short WebRTC session before
+   * the cloud's image. The provider leaves it unset: on a small host, decoding
+   * video for every snapshot costs more than the image is worth, and live
+   * video is for the viewer someone opens.
    */
   createLiveFramePeer?: () => LiveFramePeer;
 }
