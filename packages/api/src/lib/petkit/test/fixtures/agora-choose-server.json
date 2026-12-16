@@ -1,0 +1,47 @@
+{
+  "enter_ts": 1721460000123,
+  "opid": 123456789012,
+  "detail": {},
+  "response_body": [
+    {
+      "buffer": {
+        "code": 0,
+        "flag": 4096,
+        "uid": 900001,
+        "cert": "gateway-ticket",
+        "cid": 42,
+        "cname": "channel-abc",
+        "edges_services": [
+          {
+            "ip": "47.94.123.45",
+            "port": 4700
+          }
+        ],
+        "detail": {
+          "8": "900001",
+          "4": "derived-password"
+        }
+      }
+    },
+    {
+      "buffer": {
+        "code": 0,
+        "flag": 4194310,
+        "uid": 900001,
+        "cert": "turn-ticket",
+        "cid": 42,
+        "cname": "channel-abc",
+        "edges_services": [
+          {
+            "ip": "47.94.99.10",
+            "port": 3478
+          }
+        ],
+        "detail": {
+          "8": "900001",
+          "4": "derived-password"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "deviceName": "litterbox-42",
+  "timestamp": 1718870400000,
+  "type": "NewMessage",
+  "payload": {
+    "contentAsString": "{\"type\":7,\"snapshot\":{\"petInTime\":1718870399000},\"content\":{\"workState\":1}}",
+    "from": { "username": "server" },
+    "to": { "username": "petkit-account-123" },
+    "time": 1718870400000,
+    "timestamp": 1718870400000
+  }
+}

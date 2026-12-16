@@ -1,0 +1,11 @@
+{
+  "result": {
+    "session": {
+      "id": "session-token-refreshed",
+      "userId": "user-42",
+      "expiresIn": 3600,
+      "region": "de",
+      "createdAt": "2026-07-20T11:00:00.000+0000"
+    }
+  }
+}

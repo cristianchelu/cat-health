@@ -1,0 +1,28 @@
+{
+  "result": [
+    {
+      "groupId": 1001,
+      "name": "Home",
+      "deviceList": [
+        {
+          "createdAt": 1700000000,
+          "deviceId": 501,
+          "deviceName": "Litter T5",
+          "deviceType": "t5",
+          "groupId": 1001,
+          "type": 7,
+          "typeCode": 0,
+          "uniqueId": "t5-501"
+        }
+      ],
+      "petList": [
+        {
+          "avatar": "https://example.com/cat.png",
+          "createdAt": 1690000000,
+          "petId": 88,
+          "petName": "Mochi"
+        }
+      ]
+    }
+  ]
+}

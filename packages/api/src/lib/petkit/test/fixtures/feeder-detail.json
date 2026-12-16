@@ -1,0 +1,15 @@
+{
+  "id": 900009999,
+  "name": "YumShare",
+  "sn": "20252220DA0000",
+  "hardware": 1,
+  "firmware": "733",
+  "state": {
+    "batteryPower": 4,
+    "cameraStatus": 1,
+    "eating": 0,
+    "feeding": 0,
+    "food1": 2,
+    "food2": 2
+  }
+}

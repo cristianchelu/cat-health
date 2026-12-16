@@ -1,4 +1,5 @@
 import net from 'node:net';
+import tls from 'node:tls';
 import mqttPacket, {
   type IConnectPacket,
   type ISubscribePacket,
@@ -9,6 +10,8 @@ export interface FakeBrokerOptions {
   answer: (packet: IConnectPacket) => number;
   /** Whether a QoS 1 PUBLISH gets its PUBACK; defaults to true. */
   acknowledge?: boolean;
+  /** Serve MQTT over TLS with this key and certificate instead of plain TCP. */
+  tls?: { key: string; cert: string };
 }
 
 export interface ReceivedPublish {
@@ -20,6 +23,7 @@ export interface ReceivedPublish {
 
 export interface FakeBroker {
   url: string;
+  port: number;
   /** Every CONNECT, will included. */
   connects: IConnectPacket[];
   /** Every PUBLISH a client sent, in arrival order. */
@@ -45,7 +49,7 @@ export async function startFakeBroker(
   const received: ReceivedPublish[] = [];
   const sockets = new Set<net.Socket>();
 
-  const server = net.createServer((socket) => {
+  const onConnection = (socket: net.Socket) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     const parser = mqttPacket.parser();
@@ -97,13 +101,22 @@ export async function startFakeBroker(
     });
     socket.on('data', (chunk) => parser.parse(chunk));
     socket.on('error', () => {});
-  });
+  };
+  const server = options.tls
+    ? tls.createServer(options.tls, onConnection)
+    : net.createServer(onConnection);
+  // A client that refuses the certificate drops the handshake; that is the test's business.
+  server.on('tlsClientError', () => {});
 
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address() as net.AddressInfo;
+  const address = server.address();
+  if (address == null || typeof address === 'string') {
+    throw new Error('the fake broker is not listening on a TCP port');
+  }
 
   return {
-    url: `mqtt://127.0.0.1:${address.port}`,
+    url: `${options.tls ? 'mqtts' : 'mqtt'}://127.0.0.1:${address.port}`,
+    port: address.port,
     connects,
     received,
     subscriptions,

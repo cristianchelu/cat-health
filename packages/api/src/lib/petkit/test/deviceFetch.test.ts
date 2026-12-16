@@ -1,0 +1,281 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, describe, it, mock } from 'node:test';
+
+import { PetKitClient } from '../client/PetKitClient.ts';
+import { ResponseShapeError, type SkippedItem } from '../../responseShape.ts';
+import type { PetKitCloudDevice } from '../types/device.ts';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function loadFixture(name: string): unknown {
+  return JSON.parse(readFileSync(join(__dirname, 'fixtures', name), 'utf8'));
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+const feederDevice: PetKitCloudDevice = {
+  createdAt: 1700000000,
+  deviceId: 900009999,
+  deviceName: 'yumshare',
+  deviceType: 'd4h',
+  groupId: 1,
+  type: 8,
+  typeCode: 0,
+  uniqueId: 'd4h-900009999',
+};
+
+const litterDevice: PetKitCloudDevice = {
+  createdAt: 1700000000,
+  deviceId: 501,
+  deviceName: 'litter t5',
+  deviceType: 't5',
+  groupId: 1,
+  type: 7,
+  typeCode: 0,
+  uniqueId: 't5-501',
+};
+
+function createAuthenticatedClient(
+  fetchImpl: typeof fetch,
+  onItemSkipped?: (skipped: SkippedItem) => void,
+): PetKitClient {
+  return new PetKitClient({
+    onItemSkipped,
+    username: 'cat@example.com',
+    password: 'secret',
+    region: 'de',
+    apiBaseUrl: 'https://api.eu-pet.com/latest/',
+    fetchImpl,
+    session: {
+      id: 'session-token-abc',
+      userId: 'user-42',
+      expiresIn: 86_400,
+      region: 'de',
+      createdAt: new Date().toISOString(),
+    },
+  });
+}
+
+describe('PetKitClient device model fetches', () => {
+  after(() => {
+    mock.restoreAll();
+  });
+
+  it('fetches and normalizes feeder detail', async () => {
+    const fetchImpl = mock.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      assert.match(url, /d4h\/device_detail/);
+      return jsonResponse({ result: loadFixture('feeder-detail.json') });
+    });
+    const client = createAuthenticatedClient(fetchImpl);
+
+    const feeder = await client.getFeeder(feederDevice);
+    assert.equal(feeder.name, 'YumShare');
+    assert.equal(feeder.state.feeding, 0);
+  });
+
+  it('reads eating windows and dispenses from the feeder records', async () => {
+    const fetchImpl = mock.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      assert.match(url, /d4h\/getDeviceRecord/);
+      return jsonResponse({ result: loadFixture('feeder-eat-records.json') });
+    });
+    const client = createAuthenticatedClient(fetchImpl);
+
+    const records = await client.getFeederRecords(feederDevice, '20260720');
+
+    assert.deepEqual(
+      records.eatRecords.map((record) => [record.petId, record.duration]),
+      [['88', 120]],
+    );
+    assert.deepEqual(
+      records.dispenseRecords.map((record) => [
+        record.dispensedAmount,
+        record.outcome,
+      ]),
+      [[9, 'dispensed']],
+    );
+  });
+
+  it('fetches litter detail, visit records, and pet out graph', async () => {
+    const calls: string[] = [];
+    const fetchImpl = mock.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+
+      if (url.includes('device_detail')) {
+        return jsonResponse({ result: loadFixture('litter-detail.json') });
+      }
+      if (url.includes('getDeviceRecordRelease')) {
+        return jsonResponse({
+          result: loadFixture('litter-visit-records.json'),
+        });
+      }
+      if (url.includes('getPetOutGraph')) {
+        return jsonResponse({ result: loadFixture('pet-out-graph.json') });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    const client = createAuthenticatedClient(fetchImpl);
+
+    const litter = await client.getLitter(litterDevice);
+    const visits = await client.getLitterVisitRecords(litterDevice);
+    const graph = await client.getLitterPetOutGraph(litterDevice);
+
+    assert.equal(litter.id, 501);
+    assert.equal(visits[0]?.content?.timeIn, 1721459905);
+    assert.equal(graph[0]?.petName, 'Mochi');
+    assert.equal(calls.length, 3);
+  });
+});
+
+describe('PetKitClient reply checks', () => {
+  /** A cloud answering every request with `result`. */
+  const answering = (result: unknown) =>
+    mock.fn(async () => jsonResponse({ result }));
+
+  it('refuses a litter box detail whose serial is no longer a string', async () => {
+    const client = createAuthenticatedClient(
+      answering({ id: 501, sn: 2025, hardware: 1 }),
+    );
+
+    await assert.rejects(client.getLitter(litterDevice), ResponseShapeError);
+  });
+
+  it('refuses a visit list that is neither a list nor wrapped in one', async () => {
+    const client = createAuthenticatedClient(answering('maintenance'));
+
+    await assert.rejects(
+      client.getLitterVisitRecords(litterDevice),
+      ResponseShapeError,
+    );
+  });
+
+  it('keeps the other visits when one record is malformed, and reports it', async () => {
+    const skipped: SkippedItem[] = [];
+    const client = createAuthenticatedClient(
+      answering([
+        { eventId: 'v1', content: { timeIn: 1, timeOut: 2 } },
+        { eventId: 'v2', content: { timeIn: 'soon', timeOut: 4 } },
+        { eventId: 'v3', content: { timeIn: 5, timeOut: 6 } },
+      ]),
+      (item) => skipped.push(item),
+    );
+
+    const visits = await client.getLitterVisitRecords(litterDevice);
+
+    assert.deepEqual(
+      visits.map((visit) => visit.eventId),
+      ['v1', 'v3'],
+    );
+    assert.deepEqual(
+      skipped.map((item) => item.path),
+      ['/1/content/timeIn'],
+    );
+  });
+
+  it('keeps the other dispenses when one feed record is malformed', async () => {
+    const client = createAuthenticatedClient(
+      answering({
+        feed: [
+          {
+            day: 20260720,
+            items: [
+              {
+                eventId: 'f1',
+                amount: 10,
+                completedAt: 1,
+                state: { realAmount: 9, result: 0 },
+              },
+              { eventId: 'f2', amount: 'ten', completedAt: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const records = await client.getFeederRecords(feederDevice);
+
+    assert.deepEqual(
+      records.dispenseRecords.map((record) => record.eventId),
+      ['f1'],
+    );
+  });
+
+  it('reads a record carrying fields and codes nothing here knows', async () => {
+    const client = createAuthenticatedClient(
+      answering({
+        list: [
+          {
+            eventId: 'g1',
+            enumEventType: 'something_new',
+            newField: { nested: true },
+            content: { timeIn: 1, timeOut: 2, mood: 'curious' },
+          },
+        ],
+      }),
+    );
+
+    const graph = await client.getLitterPetOutGraph(litterDevice);
+
+    assert.deepEqual(
+      graph.map((entry) => entry.eventId),
+      ['g1'],
+    );
+  });
+});
+
+describe('PetKitClient feed record routes', () => {
+  const feederOf = (deviceType: string): PetKitCloudDevice => ({
+    ...feederDevice,
+    deviceType,
+    uniqueId: `${deviceType}-${feederDevice.deviceId}`,
+  });
+
+  /** Answers the captured feeder records and keeps the one URL asked for. */
+  const recordingCloud = (asked: URL[]): typeof fetch =>
+    mock.fn(async (input: string | URL | Request) => {
+      asked.push(new URL(String(input)));
+      return jsonResponse({ result: loadFixture('feeder-eat-records.json') });
+    });
+
+  for (const [deviceType, route] of [
+    ['d4', 'd4/dailyFeeds'],
+    ['feeder', 'feeder/dailyfeeds'],
+    ['feedermini', 'feedermini/dailyfeeds'],
+  ]) {
+    it(`reads a ${deviceType}'s dispenses from ${route}`, async () => {
+      const asked: URL[] = [];
+      const client = createAuthenticatedClient(recordingCloud(asked));
+
+      const records = await client.getFeederRecords(
+        feederOf(deviceType),
+        '20260720',
+      );
+
+      const [url] = asked;
+      assert.ok(url);
+      assert.deepEqual(
+        [
+          url.pathname.endsWith(`/${route}`),
+          url.searchParams.get('days'),
+          url.searchParams.get('deviceId'),
+        ],
+        [true, '20260720', String(feederDevice.deviceId)],
+      );
+      assert.deepEqual(
+        records.dispenseRecords.map((record) => record.dispensedAmount),
+        [9],
+      );
+    });
+  }
+});

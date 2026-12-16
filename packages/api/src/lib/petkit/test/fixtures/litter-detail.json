@@ -1,0 +1,17 @@
+{
+  "id": 501,
+  "name": "Litter T5",
+  "sn": "2025T50001",
+  "hardware": 1,
+  "firmware": "120",
+  "state": {
+    "petInTime": 0,
+    "cameraStatus": 1,
+    "battery": 4,
+    "workState": {
+      "petInTime": 0,
+      "workMode": 1,
+      "workProcess": 0
+    }
+  }
+}

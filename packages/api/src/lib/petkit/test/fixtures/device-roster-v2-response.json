@@ -1,0 +1,16 @@
+{
+  "devices": [
+    {
+      "type": "w5",
+      "id": 100008812,
+      "createdAt": 1700000000,
+      "deviceTypeId": 12,
+      "typeCode": 0,
+      "deviceTypeAndId": "w5-100008812",
+      "name": "Eversweet 3 Pro"
+    }
+  ],
+  "w5": {
+    "enable": 1
+  }
+}

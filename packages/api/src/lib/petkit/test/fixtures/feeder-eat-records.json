@@ -1,0 +1,38 @@
+{
+  "eat": [
+    {
+      "day": 20260720,
+      "deviceId": 900009999,
+      "items": [
+        {
+          "eventId": "eat-event-1",
+          "deviceId": 900009999,
+          "petId": "88",
+          "eatStartTime": 1721462400,
+          "eatEndTime": 1721462520,
+          "duration": 120
+        }
+      ]
+    }
+  ],
+  "feed": [
+    {
+      "day": 20260720,
+      "deviceId": 900009999,
+      "items": [
+        {
+          "eventId": "feed-event-1",
+          "deviceId": 900009999,
+          "amount": 10,
+          "completedAt": 1721462000,
+          "src": 1,
+          "isExecuted": 1,
+          "state": {
+            "realAmount": 9,
+            "result": 0
+          }
+        }
+      ]
+    }
+  ]
+}

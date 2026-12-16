@@ -1,0 +1,8 @@
+{
+  "deviceName": "petkit-account-123",
+  "deviceSecret": "super-secret-device-key",
+  "productKey": "a1PetKitKey",
+  "mqttHost": "iot-as-mqtt.eu-central-1.aliyuncs.com:1883",
+  "regionId": "eu-central-1",
+  "iotPlatform": "ali"
+}
