@@ -40,7 +40,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'litterbox_use',
           elimination_type: 'urination',
@@ -54,7 +54,7 @@ describe('events API mutations', () => {
     const created = create.json();
     assert.equal(created.pet_id, pet.id);
     assert.equal(created.data.elimination_weight, 22);
-    assert.equal(created.human_verified, true);
+    assert.equal(created.human_reviewed, true);
   });
 
   it('creates food_intake with a moisture child event', async () => {
@@ -72,7 +72,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'food_intake',
           food_type: 'unknown',
@@ -86,7 +86,7 @@ describe('events API mutations', () => {
     const parent = create.json();
     assert.equal(parent.data.food_id, food.id);
     assert.equal(parent.data.nutrients.moisture_ml, 40);
-    assert.equal(parent.human_verified, true);
+    assert.equal(parent.human_reviewed, true);
 
     const detail = await app.inject({
       method: 'GET',
@@ -116,7 +116,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'food_intake',
           food_type: 'unknown',
@@ -134,7 +134,7 @@ describe('events API mutations', () => {
       url: `/api/events/${parent.id}`,
       payload: {
         data: { ...parent.data, amount: 25 },
-        human_verified: true,
+        human_reviewed: true,
       },
     });
     assert.equal(patch.statusCode, 200);
@@ -202,7 +202,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: false,
+        human_reviewed: false,
         data: {
           type: 'food_intake',
           food_type: 'unknown',
@@ -231,7 +231,7 @@ describe('events API mutations', () => {
     const verify = await app.inject({
       method: 'PATCH',
       url: `/api/events/${parent.id}`,
-      payload: { human_verified: true },
+      payload: { human_reviewed: true },
     });
     assert.equal(verify.statusCode, 200);
     assert.equal(verify.json().data.nutrients.calories, 45);
@@ -337,7 +337,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'food_intake',
           food_type: 'unknown',
@@ -386,7 +386,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'food_intake',
           food_type: 'unknown',
@@ -430,7 +430,7 @@ describe('events API mutations', () => {
         pet_id: pet.id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'food_intake',
           food_type: 'unknown',
@@ -460,20 +460,20 @@ describe('events API mutations', () => {
     assert.equal(detail.json().children.length, 0);
   });
 
-  it('patches human_verified and deletes an event', async () => {
+  it('patches human_reviewed and deletes an event', async () => {
     const pet = await insertPet(ctx.db, { name: 'Patch Cat' });
     const event = await insertLitterboxEvent(ctx.db, {
       pet_id: pet.id,
-      human_verified: false,
+      human_reviewed: false,
     });
 
     const patch = await app.inject({
       method: 'PATCH',
       url: `/api/events/${event.id}`,
-      payload: { human_verified: true },
+      payload: { human_reviewed: true },
     });
     assert.equal(patch.statusCode, 200);
-    assert.equal(patch.json().human_verified, true);
+    assert.equal(patch.json().human_reviewed, true);
 
     const del = await app.inject({
       method: 'DELETE',
@@ -489,22 +489,22 @@ describe('events API mutations', () => {
     assert.equal(missing.statusCode, 404);
   });
 
-  it('filters the event list by human_verified', async () => {
+  it('filters the event list by human_reviewed', async () => {
     const pet = await insertPet(ctx.db, { name: 'Filter Cat' });
     await insertLitterboxEvent(ctx.db, {
       pet_id: pet.id,
-      human_verified: true,
+      human_reviewed: true,
       elimination_weight: 11,
     });
     await insertLitterboxEvent(ctx.db, {
       pet_id: pet.id,
-      human_verified: false,
+      human_reviewed: false,
       elimination_weight: 12,
     });
 
     const verified = await app.inject({
       method: 'GET',
-      url: `/api/events?pet_id=${pet.id}&human_verified=true`,
+      url: `/api/events?pet_id=${pet.id}&human_reviewed=true`,
     });
     assert.equal(verified.statusCode, 200);
     const verifiedBody = verified.json();
@@ -562,11 +562,11 @@ describe('events API mutations', () => {
     const patch = await app.inject({
       method: 'PATCH',
       url: `/api/events/${event.id}`,
-      payload: { human_verified: true },
+      payload: { human_reviewed: true },
     });
     assert.equal(patch.statusCode, 200);
     assert.equal(patch.json().caused_by, 'human');
-    assert.equal(patch.json().human_verified, true);
+    assert.equal(patch.json().human_reviewed, true);
   });
 
   it('moves back to pet when a pet is assigned', async () => {
@@ -607,7 +607,7 @@ describe('events API mutations', () => {
         caused_by: 'device',
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: { type: 'food_served', food_type: 'dry', amount: 12 },
       },
     });
@@ -636,7 +636,7 @@ describe('events API mutations', () => {
         caused_by: 'device',
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: { type: 'food_served', food_type: 'dry', amount: 12 },
       },
     });
@@ -672,7 +672,7 @@ describe('events API mutations', () => {
     const patch = await app.inject({
       method: 'PATCH',
       url: `/api/events/${event.id}`,
-      payload: { human_verified: true },
+      payload: { human_reviewed: true },
     });
     assert.equal(patch.statusCode, 200);
     // 'pet' with no pet_id would claim we still know an animal did it.
@@ -780,10 +780,10 @@ describe('events API mutations', () => {
     const patched = await app.inject({
       method: 'PATCH',
       url: `/api/events/${event.id}`,
-      payload: { human_verified: true },
+      payload: { human_reviewed: true },
     });
 
-    assert.equal(patched.json().human_verified, true);
+    assert.equal(patched.json().human_reviewed, true);
     assert.equal(patched.json().note, 'Watch this one.');
   });
 

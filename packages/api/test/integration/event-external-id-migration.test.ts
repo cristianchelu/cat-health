@@ -47,7 +47,7 @@ describe('lifting device event identity out of data', () => {
     await down(ctx.db);
     const inserted = await sql<{ id: number }>`
       INSERT INTO event (
-        device_id, caused_by, timestamp, recorded_at, data, human_verified
+        device_id, caused_by, timestamp, recorded_at, data, human_reviewed
       )
       VALUES (
         ${deviceId}, 'unknown', '2026-09-20T08:00:00.000Z',

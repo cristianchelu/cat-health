@@ -193,15 +193,15 @@ export async function getDeviceEvents(
 
 export async function getDeviceAnnotationEvents(
   deviceId: number,
-  opts: { limit?: number; offset?: number; human_verified?: boolean } = {},
+  opts: { limit?: number; offset?: number; human_reviewed?: boolean } = {},
 ) {
   const params: Record<string, unknown> = {
     device_id: deviceId,
     limit: opts.limit ?? 100,
     offset: opts.offset ?? 0,
   };
-  if (opts.human_verified !== undefined) {
-    params.human_verified = opts.human_verified;
+  if (opts.human_reviewed !== undefined) {
+    params.human_reviewed = opts.human_reviewed;
   }
   const { data } = await apiClient.get<GetEventsResponseDTO>('/events', {
     params,

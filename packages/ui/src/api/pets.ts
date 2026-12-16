@@ -242,14 +242,14 @@ export async function getPetLitterboxTrends(
 }
 
 export async function getVerifiedEventMedia(deviceId: number, petId: number) {
-  // Fetch events filtered by device, pet, and human_verified
+  // Fetch events filtered by device, pet, and human_reviewed
   const { data: eventsResponse } = await apiClient.get<GetEventsResponseDTO>(
     '/events',
     {
       params: {
         device_id: deviceId,
         pet_id: petId,
-        human_verified: true,
+        human_reviewed: true,
         limit: 100,
       },
     },

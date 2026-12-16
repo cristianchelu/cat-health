@@ -17,7 +17,7 @@ export interface LitterboxVisitRow {
   id: number;
   timestamp: Date;
   device_id: number | null;
-  human_verified: boolean;
+  human_reviewed: boolean;
   data: LitterboxUseEventData;
 }
 
@@ -28,7 +28,7 @@ export interface LitterboxTrendEvent {
   id?: number;
   duration?: number;
   elimination_weight?: number;
-  human_verified?: boolean;
+  human_reviewed?: boolean;
   device_id?: number | null;
   bout_durations?: {
     urination?: number;
@@ -324,7 +324,7 @@ export function buildLitterboxTrendResult(input: {
       event.id = visit.id;
       event.duration = visit.data.duration;
       event.elimination_weight = visit.data.elimination_weight;
-      event.human_verified = visit.human_verified;
+      event.human_reviewed = visit.human_reviewed;
       event.device_id = visit.device_id;
       event.bout_durations = getBoutDurations(
         visit.data.segments,
@@ -413,7 +413,7 @@ export async function loadLitterboxTrends(
           id: event.id,
           timestamp: event.timestamp,
           device_id: event.device_id,
-          human_verified: event.human_verified,
+          human_reviewed: event.human_reviewed,
           data,
         },
       ];

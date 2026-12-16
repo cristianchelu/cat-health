@@ -78,7 +78,7 @@ const GUESSED_VISIT: GetEventListItemDTO = {
     elimination_type: 'urination',
     straining: false,
   },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 const MICROCHIP_MEAL: GetEventListItemDTO = {
@@ -94,7 +94,7 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   timestamp_precision: null,
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 const FOODS: GetFoodDTO[] = [

@@ -49,7 +49,7 @@ afterEach(() => {
 
 interface EventsParams {
   offset?: number;
-  human_verified?: boolean;
+  human_reviewed?: boolean;
 }
 
 const PETS: GetPetResponseDTO[] = [
@@ -99,7 +99,7 @@ function visit(
       elimination_weight: 30,
       duration: 40,
     },
-    human_verified: verified,
+    human_reviewed: verified,
   };
 }
 
@@ -119,7 +119,7 @@ const MAINTENANCE: GetEventListItemDTO = {
   timestamp_precision: null,
   recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' } as never,
-  human_verified: true,
+  human_reviewed: true,
 };
 
 const ALL = [VERIFIED, UNVERIFIED, MAINTENANCE];
@@ -127,9 +127,9 @@ const ALL = [VERIFIED, UNVERIFIED, MAINTENANCE];
 /** The server's answer, honouring the filter and offset the tab asked for. */
 function pageFor(params: EventsParams = {}) {
   const filtered =
-    params.human_verified === undefined
+    params.human_reviewed === undefined
       ? ALL
-      : ALL.filter((e) => e.human_verified === params.human_verified);
+      : ALL.filter((e) => e.human_reviewed === params.human_reviewed);
   const offset = params.offset ?? 0;
   return {
     data: offset > 0 ? [] : filtered,
@@ -231,7 +231,7 @@ describe('AnnotationTab', () => {
       assert.ok(
         requests.some(
           (r) =>
-            (r.params as EventsParams | undefined)?.human_verified === false,
+            (r.params as EventsParams | undefined)?.human_reviewed === false,
         ),
       ),
     );

@@ -33,7 +33,7 @@ export interface RecordDeviceEventInput {
    */
   attributed_by?: EventAttributionSourceDTO;
   raw_data?: Buffer | null;
-  human_verified?: boolean;
+  human_reviewed?: boolean;
 }
 
 export async function recordDeviceEvent(
@@ -108,7 +108,7 @@ function deviceEventRow(input: RecordDeviceEventInput): DeviceEventRow {
     recorded_at: new Date(),
     data: input.data,
     raw_data: input.raw_data ?? null,
-    human_verified: input.human_verified ?? false,
+    human_reviewed: input.human_reviewed ?? false,
   };
 }
 

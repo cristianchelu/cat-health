@@ -101,7 +101,7 @@ describe('event attachments', () => {
         pet_id: petId,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: { type: 'weight_measurement', weight: 4300 },
         attachments: [{ upload_id: uploadId, title: ' Weigh-in slip ' }],
       },

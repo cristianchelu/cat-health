@@ -2,11 +2,11 @@
  * StateAnalyzer fixture harness (Wave 3).
  *
  * Loads fixture exports (gitignored): visits.csv, streams/*.txt, bouts.csv.
- * Produce them with exportHumanVerifiedLitterboxFixtures.ts (--selection verified |
+ * Produce them with exportHumanReviewedLitterboxFixtures.ts (--selection verified |
  * annotated | any); see that script for column definitions.
  *
  * Baseline workflow (guard against silent regressions; optional, not committed):
- * 1. Export fixtures locally (gitignored): visits.csv, streams/, bouts.csv — see exportHumanVerifiedLitterboxFixtures.ts
+ * 1. Export fixtures locally (gitignored): visits.csv, streams/, bouts.csv — see exportHumanReviewedLitterboxFixtures.ts
  * 2. Run with fixtures: `node --experimental-strip-types --test src/services/devices/providers/esphome/test/analyzerHarness.test.ts` → writes test/metrics_latest.json
  * 3. When satisfied: copy metrics_latest.json to metrics_baseline.json locally (do not commit — may contain household telemetry)
  * 4. Future runs compare latest vs baseline; the test fails if elimination accuracy, cat accuracy,

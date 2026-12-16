@@ -271,7 +271,7 @@ export function useUpdateEvent(deviceId: number, currentDate: string) {
 
 export function useDeviceAnnotationEvents(
   deviceId: number,
-  opts: { limit?: number; offset?: number; human_verified?: boolean } = {},
+  opts: { limit?: number; offset?: number; human_reviewed?: boolean } = {},
 ) {
   return useQuery({
     queryKey: ['deviceAnnotationEvents', deviceId, opts],

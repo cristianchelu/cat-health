@@ -233,7 +233,7 @@ describe('pet status readers', () => {
           recorded_at: NOW,
           data: { type: 'water_intake', amount: 30, source: 'food' },
           raw_data: null,
-          human_verified: true,
+          human_reviewed: true,
         })
         .execute();
 
@@ -261,7 +261,7 @@ describe('pet status readers', () => {
           recorded_at: NOW,
           data: { type: 'water_intake', amount: 30, source: 'food' },
           raw_data: null,
-          human_verified: true,
+          human_reviewed: true,
         })
         .execute();
 
@@ -425,7 +425,7 @@ describe('pet status readers', () => {
           recorded_at: NOW,
           data: { type: 'water_intake', amount: 20 },
           raw_data: null,
-          human_verified: true,
+          human_reviewed: true,
         })
         .execute();
 

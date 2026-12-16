@@ -846,7 +846,7 @@ export class SurePetAccountManager implements AccountManager {
         // pet, and none of them describes a device reporting its own lid. A
         // claimed source would be less honest than an absent one.
         raw_data: event.raw_data,
-        human_verified: event.human_verified,
+        human_reviewed: event.human_reviewed,
       });
     }
   }
@@ -945,7 +945,7 @@ export class SurePetAccountManager implements AccountManager {
       caused_by: attribution.caused_by,
       attributed_by: attribution.attributed_by ?? undefined,
       raw_data: event.raw_data,
-      human_verified: event.human_verified,
+      human_reviewed: event.human_reviewed,
     });
     // Already stored: `backfillSurePetFeedingEventPetIds` names it once its chip is matched.
     if (resultId == null) return;

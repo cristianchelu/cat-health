@@ -48,7 +48,7 @@ export interface EventCorrectionInput {
   device_id: number | null;
   caused_by: EventCauseDTO;
   attributed_by: EventAttributionSourceDTO | null;
-  human_verified: boolean;
+  human_reviewed: boolean;
 }
 
 /** Whether this kind of event belongs to an animal at all. */
@@ -78,7 +78,7 @@ export function deriveEventCorrection(
     event.attributed_by != null && GUESS_SOURCES.includes(event.attributed_by);
 
   if (isGuess) {
-    return event.human_verified
+    return event.human_reviewed
       ? { kind: 'settled', how: 'verified' }
       : { kind: 'guess' };
   }

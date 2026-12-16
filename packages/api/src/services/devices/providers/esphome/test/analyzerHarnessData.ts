@@ -3,7 +3,7 @@
  *
  * The fixtures themselves (visits.csv, streams/*.txt, bouts.csv) are
  * gitignored household telemetry produced by
- * exportHumanVerifiedLitterboxFixtures.ts; see that script for column
+ * exportHumanReviewedLitterboxFixtures.ts; see that script for column
  * definitions.
  */
 

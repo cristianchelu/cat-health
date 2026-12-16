@@ -150,7 +150,7 @@ describe('events API list', () => {
           elimination_weight: 'bad',
         } as unknown as EventData,
         raw_data: null,
-        human_verified: false,
+        human_reviewed: false,
       })
       .execute();
 

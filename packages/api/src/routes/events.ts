@@ -134,7 +134,7 @@ function eventListQueries(
     limit = 100,
     offset = 0,
     includeChildren = false,
-    human_verified,
+    human_reviewed,
     eventType,
   } = filters;
 
@@ -170,8 +170,8 @@ function eventListQueries(
     matching = matching.where('device_id', '=', device_id);
   }
 
-  if (human_verified !== undefined) {
-    matching = matching.where('human_verified', '=', human_verified);
+  if (human_reviewed !== undefined) {
+    matching = matching.where('human_reviewed', '=', human_reviewed);
   }
 
   // Asking for a type gets that type; a plain list is of what happened.
@@ -453,7 +453,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         parent_event_id,
         timestamp: bodyTimestamp,
         timestamp_precision: bodyPrecision,
-        human_verified: bodyHumanVerified,
+        human_reviewed: bodyHumanReviewed,
         note,
         attachments = [],
       } = request.body;
@@ -493,8 +493,8 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const eventTimestamp =
         bodyTimestamp != null ? new Date(bodyTimestamp) : new Date();
-      const humanVerified =
-        bodyHumanVerified ??
+      const humanReviewed =
+        bodyHumanReviewed ??
         (storedEventData.type === 'food_intake'
           ? true
           : storedEventData.type === 'pet_presence'
@@ -530,7 +530,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
               timestamp_precision: timestampPrecision,
               data: storedEventData,
               raw_data: null,
-              human_verified: humanVerified,
+              human_reviewed: humanReviewed,
               ...(note ? { note, note_updated_at: new Date() } : {}),
             })
             .returningAll()
@@ -802,7 +802,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const {
         data: patchEventData,
-        human_verified,
+        human_reviewed,
         attributed_by,
         note,
         timestamp: patchTimestamp,
@@ -862,7 +862,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .updateTable('event')
           .set({
             ...fkRepair,
-            ...(human_verified !== undefined ? { human_verified } : {}),
+            ...(human_reviewed !== undefined ? { human_reviewed } : {}),
             ...(attributionUpdate ?? {}),
             ...(patchEventData !== undefined
               ? { data: eventDataFromDto(patchEventData) }

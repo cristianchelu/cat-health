@@ -93,7 +93,7 @@ async function failInsertsOf(ctx: TestDbContext, eventId: string) {
 async function storedEvents(h: Harness) {
   const rows = await h.ctx.db
     .selectFrom('event')
-    .select(['timestamp', 'pet_id', 'attributed_by', 'human_verified'])
+    .select(['timestamp', 'pet_id', 'attributed_by', 'human_reviewed'])
     .where('device_id', '=', h.device.id)
     .where('parent_event_id', 'is', null)
     .orderBy('timestamp')
@@ -102,7 +102,7 @@ async function storedEvents(h: Harness) {
     second: Math.round(row.timestamp.getTime() / 1000),
     petId: row.pet_id,
     attributedBy: row.attributed_by,
-    humanVerified: row.human_verified,
+    humanReviewed: row.human_reviewed,
   }));
 }
 
@@ -266,7 +266,7 @@ describe('PetKit record ingest', () => {
     await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
     await h.ctx.db
       .updateTable('event')
-      .set({ human_verified: true })
+      .set({ human_reviewed: true })
       .where('device_id', '=', h.device.id)
       .execute();
 
@@ -359,7 +359,7 @@ describe('PetKit record ingest', () => {
         second: T_BASE + 60,
         petId: h.petId,
         attributedBy: 'recognizer',
-        humanVerified: false,
+        humanReviewed: false,
       },
     ]);
   });

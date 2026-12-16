@@ -107,7 +107,7 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
         await apiClient.get<GetEventsResponseDTO>('/events', {
           params: {
             device_id: deviceId,
-            human_verified: true,
+            human_reviewed: true,
             limit: 100,
           },
         });

@@ -283,6 +283,6 @@ export function buildMoistureChildEventValues(options: {
       source: 'food',
     },
     raw_data: null,
-    human_verified: true,
+    human_reviewed: true,
   };
 }

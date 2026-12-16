@@ -23,7 +23,7 @@ function foodEvent(
     attributed_by: 'manual',
     device_id: null,
     timestamp,
-    human_verified: true,
+    human_reviewed: true,
     data: {
       type: 'food_intake',
       food_type: 'wet',
@@ -46,7 +46,7 @@ function otherEvent(timestamp: string): GetEventListItemDTO {
     attributed_by: null,
     device_id: null,
     timestamp,
-    human_verified: false,
+    human_reviewed: false,
     data: { type: 'water_intake', amount: 12 },
   };
 }

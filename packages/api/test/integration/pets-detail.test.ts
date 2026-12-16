@@ -220,7 +220,7 @@ describe('pets API detail', () => {
         pet_id: id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: {
           type: 'pet_presence',
           state: 'home',
@@ -238,7 +238,7 @@ describe('pets API detail', () => {
         pet_id: id,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: { type: 'pet_presence', state: 'home' },
       },
     });
@@ -279,7 +279,7 @@ describe('pets API detail', () => {
           pet_id: petId,
           device_id: null,
           parent_event_id: null,
-          human_verified: true,
+          human_reviewed: true,
           data: { type: 'water_intake', amount: 12 },
         },
       });

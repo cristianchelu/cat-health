@@ -310,7 +310,7 @@ describe('SurePet ingest against human decisions', () => {
         await patchEvent(meal.id, {
           pet_id: null,
           caused_by: 'unknown',
-          human_verified: true,
+          human_reviewed: true,
         });
 
         await h.start();

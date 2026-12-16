@@ -310,7 +310,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       nextPetId: string,
       nextElimType: LitterboxUseEliminationType,
       nextStraining: boolean,
-      humanVerified: boolean,
+      humanReviewed: boolean,
       nextExcluded: boolean,
     ) => {
       const eventData = eventDataRef.current;
@@ -333,7 +333,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
               excluded: nextExcluded,
             },
           },
-          human_verified: humanVerified,
+          human_reviewed: humanReviewed,
         },
       });
     },
@@ -348,7 +348,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
         petId,
         eliminationType,
         straining,
-        event.human_verified,
+        event.human_reviewed,
         excluded,
       );
       setDraftBaseline({
@@ -368,7 +368,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     petId,
     eliminationType,
     straining,
-    event.human_verified,
+    event.human_reviewed,
     excluded,
     t,
   ]);
@@ -404,7 +404,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
 
   const handleToggleVerified = async () => {
     if (isDirty) return;
-    const next = !event.human_verified;
+    const next = !event.human_reviewed;
     await flushSave(
       localBouts,
       petId,
@@ -441,7 +441,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
             type: 'litterbox_maintenance',
             maintenance_type: 'scoop',
           },
-          human_verified: true,
+          human_reviewed: true,
         },
       });
       setPendingConfirm(null);
@@ -684,7 +684,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
           petId,
           eliminationType,
           straining,
-          !event.human_verified,
+          !event.human_reviewed,
           excluded,
         );
       },
@@ -746,7 +746,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     toggleVideo,
     analysisResult,
     eliminationType,
-    event.human_verified,
+    event.human_reviewed,
     excluded,
     flushSave,
     isDirty,
@@ -930,19 +930,19 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
               </Button>
               <Button
                 type="button"
-                variant={event.human_verified ? 'primary' : 'secondary'}
+                variant={event.human_reviewed ? 'primary' : 'secondary'}
                 size="sm"
                 onClick={handleToggleVerified}
                 disabled={isDirty || isSaving}
                 icon
                 className="annotation-icon-action-btn"
                 aria-label={
-                  event.human_verified
+                  event.human_reviewed
                     ? t('annotation.verified')
                     : t('annotation.mark_verified')
                 }
                 title={
-                  event.human_verified
+                  event.human_reviewed
                     ? t('annotation.verified')
                     : t('annotation.mark_verified')
                 }

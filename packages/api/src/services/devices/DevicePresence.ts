@@ -342,7 +342,7 @@ export class DevicePresence {
         timestamp: new Date(at),
         data,
         pet_id: null,
-        human_verified: true,
+        human_reviewed: true,
       });
     } catch (err) {
       console.error(

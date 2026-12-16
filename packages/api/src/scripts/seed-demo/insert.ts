@@ -189,7 +189,7 @@ export async function runSeedDemo(
         recorded_at: new Date(),
         data: { type: 'weight_measurement', weight: checkIn.weightGrams },
         raw_data: null,
-        human_verified: false,
+        human_reviewed: false,
       })
       .execute();
     eventCounts.weight_measurement += 1;
@@ -223,7 +223,7 @@ export async function runSeedDemo(
         recorded_at: new Date(),
         data: generated.data,
         raw_data: generated.rawData,
-        human_verified: false,
+        human_reviewed: false,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
@@ -243,7 +243,7 @@ export async function runSeedDemo(
           weight: generated.detectedCatWeightGrams,
         },
         raw_data: null,
-        human_verified: false,
+        human_reviewed: false,
       })
       .execute();
     eventCounts.weight_measurement += 1;
@@ -262,7 +262,7 @@ export async function runSeedDemo(
         recorded_at: new Date(),
         data: { type: 'weight_measurement', weight: checkIn.weightGrams },
         raw_data: null,
-        human_verified: false,
+        human_reviewed: false,
       })
       .execute();
     eventCounts.weight_measurement += 1;
@@ -279,7 +279,7 @@ export async function runSeedDemo(
         recorded_at: new Date(),
         data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
         raw_data: null,
-        human_verified: false,
+        human_reviewed: false,
       })
       .execute();
     eventCounts.litterbox_maintenance += 1;
@@ -311,7 +311,7 @@ export async function runSeedDemo(
         recorded_at: new Date(),
         data: foodData,
         raw_data: null,
-        human_verified: true,
+        human_reviewed: true,
       })
       .returning([
         'id',
@@ -363,7 +363,7 @@ export async function runSeedDemo(
           source: 'drinking',
         },
         raw_data: null,
-        human_verified: false,
+        human_reviewed: false,
       })
       .execute();
     eventCounts.water_intake += 1;

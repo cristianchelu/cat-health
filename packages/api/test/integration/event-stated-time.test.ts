@@ -47,7 +47,7 @@ describe('stated event times', () => {
         pet_id: petId,
         device_id: null,
         parent_event_id: null,
-        human_verified: true,
+        human_reviewed: true,
         data: { type: 'weight_measurement', weight: 4200 },
         ...body,
       },

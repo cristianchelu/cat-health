@@ -147,7 +147,7 @@ export const StoredLitterboxBoutAnnotationSchema = Type.Object({
 
 export const StoredLitterboxAnnotationSchema = Type.Object({
   bouts: Type.Array(StoredLitterboxBoutAnnotationSchema),
-  /** When true, omit from human-verified export / training fixtures (bad data). */
+  /** When true, omit from human-reviewed export / training fixtures (bad data). */
   excluded: Type.Optional(Type.Boolean()),
 });
 

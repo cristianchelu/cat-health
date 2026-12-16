@@ -95,7 +95,7 @@ export function useLitterboxWeightEdit(
           eventId: weightChild.id,
           data: {
             data: { type: 'weight_measurement', weight: grams },
-            human_verified: true,
+            human_reviewed: true,
           },
         });
       } else {
@@ -105,7 +105,7 @@ export function useLitterboxWeightEdit(
           device_id: parentEvent.device_id,
           timestamp: parentEvent.timestamp,
           data: { type: 'weight_measurement', weight: grams },
-          human_verified: true,
+          human_reviewed: true,
         });
       }
 

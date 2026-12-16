@@ -156,16 +156,16 @@ describe('devices API litterbox reidentify', () => {
   /** A visit filed under the light cat whose trace weighs like the heavy one. */
   const insertMislabeledVisit = async (
     at: Date,
-    seed: { human_verified?: boolean } = {},
+    seed: { human_reviewed?: boolean } = {},
   ) => {
     const visit = await insertLitterboxEvent(ctx.db, {
       pet_id: lightPetId,
       device_id: deviceId,
       timestamp: at,
-      ...(seed.human_verified
+      ...(seed.human_reviewed
         ? { elimination_type: 'urination', elimination_weight: 18 }
         : { elimination_type: 'unknown' }),
-      human_verified: seed.human_verified ?? false,
+      human_reviewed: seed.human_reviewed ?? false,
       raw_data: visitBlob(at, 5200),
     });
     await insertWeightMeasurementEvent(ctx.db, {
@@ -213,10 +213,10 @@ describe('devices API litterbox reidentify', () => {
     assert.equal(reading.weight, 5200);
   });
 
-  it('reassigns a human-verified visit but keeps its analysis', async () => {
+  it('reassigns a human-reviewed visit but keeps its analysis', async () => {
     const visit = await insertMislabeledVisit(
       new Date('2026-05-01T14:00:00.000Z'),
-      { human_verified: true },
+      { human_reviewed: true },
     );
 
     await reidentify();
@@ -247,7 +247,7 @@ describe('devices API litterbox reidentify', () => {
   it('reports what it processed, updated and skipped', async () => {
     await insertMislabeledVisit(new Date('2026-05-01T12:00:00.000Z'));
     await insertMislabeledVisit(new Date('2026-05-01T14:00:00.000Z'), {
-      human_verified: true,
+      human_reviewed: true,
     });
     await insertLitterboxEvent(ctx.db, {
       pet_id: lightPetId,

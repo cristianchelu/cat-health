@@ -351,7 +351,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
   const handleVerify = () => {
     void updateEvent({
       eventId: displayEvent.id,
-      data: { human_verified: true },
+      data: { human_reviewed: true },
     }).catch(() => {
       // Nothing was recorded, so the band simply stays and can be answered
       // again — there is no half-verified state to explain.

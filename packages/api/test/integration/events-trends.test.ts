@@ -145,7 +145,7 @@ describe('events API trends', () => {
       elimination_type: 'defecation',
       elimination_weight: 35,
       duration: 90,
-      human_verified: true,
+      human_reviewed: true,
     });
     await insertLitterboxEvent(ctx.db, {
       pet_id: pet.id,
@@ -171,7 +171,7 @@ describe('events API trends', () => {
     assert.equal(day.events.length, 1);
     assert.equal(day.events[0].id, visit.id);
     assert.equal(day.events[0].elimination_weight, 35);
-    assert.equal(day.events[0].human_verified, true);
+    assert.equal(day.events[0].human_reviewed, true);
     assert.equal(day.events[0].type, 'defecation');
     assert.ok(day.summary);
     assert.equal(day.summary.defecationCount, 1);

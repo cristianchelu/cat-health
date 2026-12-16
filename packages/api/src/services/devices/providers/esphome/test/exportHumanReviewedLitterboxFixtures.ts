@@ -3,7 +3,7 @@
  * matching esp32-litterbox-visits-test-plan.md (streams/, visits.csv, bouts.csv).
  *
  * Run from packages/api:
- *   node --experimental-strip-types src/services/devices/providers/esphome/test/exportHumanVerifiedLitterboxFixtures.ts --out src/services/devices/providers/esphome/test
+ *   node --experimental-strip-types src/services/devices/providers/esphome/test/exportHumanReviewedLitterboxFixtures.ts --out src/services/devices/providers/esphome/test
  *
  * Options:
  *   --out <dir>     Output directory (default: ./test under this file's directory)
@@ -11,9 +11,9 @@
  *   --db <path>   SQLite file (default: SQLITE_PATH env or repo data/database.sqlite)
  *   --no-clean    Do not delete existing streams/*.txt (and legacy *.csv) before writing
  *   --selection verified|annotated|any
- *                 verified (default): human_verified litterbox_use rows only
+ *                 verified (default): human_reviewed litterbox_use rows only
  *                 annotated: rows with persisted data.annotation (may be unverified)
- *                 any: human_verified OR annotation present
+ *                 any: human_reviewed OR annotation present
  *
  * When annotation.bouts is non-empty, rows are written to bouts.csv and
  * bout_annotation_level=per_bout; otherwise bout_annotation_level=session_only.
@@ -160,7 +160,7 @@ async function exportFixtures(
   const events =
     selection === 'verified'
       ? await base
-          .where('human_verified', '=', true)
+          .where('human_reviewed', '=', true)
           .orderBy('timestamp', 'desc')
           .limit(limit)
           .execute()
@@ -171,8 +171,11 @@ async function exportFixtures(
             .limit(limit)
             .execute()
         : await base
-            .where(
-              sql<boolean>`(human_verified = 1 OR json_extract(data, '$.annotation') IS NOT NULL)`,
+            .where((eb) =>
+              eb.or([
+                eb('human_reviewed', '=', true),
+                eb(sql`json_extract(data, '$.annotation')`, 'is not', null),
+              ]),
             )
             .orderBy('timestamp', 'desc')
             .limit(limit)

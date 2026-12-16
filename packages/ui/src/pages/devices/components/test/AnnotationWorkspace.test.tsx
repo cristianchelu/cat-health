@@ -97,7 +97,7 @@ const VISIT: GetEventListItemDTO = {
     duration: 40,
     straining: false,
   },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 /** The detail fetch, which is where the weight signal comes from. */
@@ -209,7 +209,7 @@ describe('AnnotationWorkspace', () => {
     const body = writes[0].body as {
       pet_id: number;
       caused_by: string;
-      human_verified: boolean;
+      human_reviewed: boolean;
       data: {
         elimination_type: string;
         straining: boolean;
@@ -226,7 +226,7 @@ describe('AnnotationWorkspace', () => {
     assert.deepEqual(body.data.annotation.bouts, []);
     /* Saving an edit is not the same as saying a human reviewed it — that is
        the verify button's job. */
-    assert.equal(body.human_verified, false);
+    assert.equal(body.human_reviewed, false);
   });
 
   it('puts verifying and re-analyzing out of reach while there are unsaved edits', async () => {

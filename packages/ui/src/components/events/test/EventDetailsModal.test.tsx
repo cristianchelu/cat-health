@@ -140,7 +140,7 @@ const UNASSIGNED_WATER: GetEventListItemDTO = {
     duration: 18,
     excluded_amount: 5,
   },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 /** The scale guessed a cat: the one shape that gets the band. */
@@ -162,7 +162,7 @@ const GUESSED_VISIT: GetEventListItemDTO = {
     straining: false,
     segments: [{ state: 'occupied', start: 0, end: 3 }],
   },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 const STRAINING_VISIT: GetEventListItemDTO = {
@@ -201,7 +201,7 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   timestamp_precision: null,
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 /** You logged it, so nothing was guessed. */
@@ -216,14 +216,14 @@ const MANUAL_MEAL: GetEventListItemDTO = {
   timestamp_precision: null,
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'wet', amount: 85 },
-  human_verified: true,
+  human_reviewed: true,
 };
 
 /** Already answered: the band is gone, a pill says so. */
 const VERIFIED_VISIT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
   id: 15,
-  human_verified: true,
+  human_reviewed: true,
 };
 
 /** The analyzer split the draw: some counted, the rest was spill. */
@@ -246,7 +246,7 @@ const FILTERED_WATER: GetEventListItemDTO = {
     excluded_amount: 15,
     filtered: true,
   },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 /** Not about a cat at all: nothing to correct, so the menu is Delete alone. */
@@ -261,7 +261,7 @@ const SCOOP: GetEventListItemDTO = {
   timestamp_precision: null,
   recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
-  human_verified: false,
+  human_reviewed: false,
 };
 
 const ALL_EVENTS = [
@@ -496,7 +496,7 @@ describe('EventDetailsModal', () => {
     await waitFor(() => assert.equal(writes().length, 1));
     assert.equal(writes()[0].method?.toLowerCase(), 'patch');
     assert.equal(writes()[0].url, '/events/12');
-    assert.deepEqual(writes()[0].body, { human_verified: true });
+    assert.deepEqual(writes()[0].body, { human_reviewed: true });
   });
 
   it('asks nothing where the hardware knew', async () => {
@@ -537,7 +537,7 @@ describe('EventDetailsModal', () => {
     assert.equal(writes()[0].url, '/events/13');
     const body = firstWrite();
     assert.equal(firstWriteData().amount, 0);
-    assert.equal(body.human_verified, true);
+    assert.equal(body.human_reviewed, true);
     /* An untouched attribution is not a decision: restating it would stamp
        `attributed_by: 'manual'` over what the chip actually read. */
     assert.equal('pet_id' in body, false);
@@ -801,7 +801,7 @@ describe('EventDetailsModal', () => {
     const body = firstWrite();
     assert.equal(body.pet_id, 2);
     assert.equal(body.caused_by, 'pet');
-    assert.equal(body.human_verified, true);
+    assert.equal(body.human_reviewed, true);
   });
 
   it('drops the stale segments when the elimination type is corrected', async () => {
@@ -886,7 +886,7 @@ describe('EventDetailsModal', () => {
             attributed_by: 'weight' as const,
             device_id: 4,
             timestamp: GUESSED_VISIT.timestamp,
-            human_verified: false,
+            human_reviewed: false,
             raw_data: null,
             data: { type: 'weight_measurement' as const, weight: 4540 },
           },
@@ -936,7 +936,7 @@ describe('EventDetailsModal', () => {
             attributed_by: 'weight' as const,
             device_id: 4,
             timestamp: GUESSED_VISIT.timestamp,
-            human_verified: false,
+            human_reviewed: false,
             raw_data: null,
             data: { type: 'weight_measurement' as const, weight: 4540 },
           },

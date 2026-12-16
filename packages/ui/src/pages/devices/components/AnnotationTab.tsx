@@ -52,7 +52,7 @@ function getAnnotationStatus(
 ): 'excluded' | 'bout' | 'session' | 'none' {
   const d = event.data as { annotation?: LitterboxAnnotation };
   if (d.annotation?.excluded === true) return 'excluded';
-  if (!event.human_verified) return 'none';
+  if (!event.human_reviewed) return 'none';
   if (d.annotation?.bouts && d.annotation.bouts.length > 0) return 'bout';
   return 'session';
 }
@@ -347,12 +347,12 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
   );
 
   const queryOpts = React.useMemo(() => {
-    const opts: { limit: number; offset: number; human_verified?: boolean } = {
+    const opts: { limit: number; offset: number; human_reviewed?: boolean } = {
       limit: LIMIT,
       offset,
     };
-    if (verifiedFilter === 'verified') opts.human_verified = true;
-    if (verifiedFilter === 'unverified') opts.human_verified = false;
+    if (verifiedFilter === 'verified') opts.human_reviewed = true;
+    if (verifiedFilter === 'unverified') opts.human_reviewed = false;
     return opts;
   }, [verifiedFilter, offset]);
 

@@ -163,8 +163,8 @@ export function resolveIdentification(
  * in flight, which is a wide window — seconds of network round-trip.
  *
  * Resolved is resolved, whoever resolved it. This deliberately does not consult
- * `human_verified`, which tracks whether a human touched the event at all — a
- * different question from whether its attribution is settled.
+ * `human_reviewed`, which says a person checked the whole event — a different
+ * question from whether its attribution is settled.
  */
 export async function recordIdentification(
   db: Kysely<Database>,

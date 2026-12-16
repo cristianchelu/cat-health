@@ -3,7 +3,7 @@
  * (~6.6–7.3Hz) and match the hz=10 benchmark baseline?
  *
  * Sweeps, against the local gitignored fixture set (visits.csv, streams/,
- * bouts.csv — see exportHumanVerifiedLitterboxFixtures.ts):
+ * bouts.csv — see exportHumanReviewedLitterboxFixtures.ts):
  *  - urination/defecation variance threshold (T)
  *  - minEliminationSeconds (the eliminating→occupied demotion window)
  *  - rmsWindowSamples: nominal-1s (`round(hz)`) vs the baseline's 10 samples

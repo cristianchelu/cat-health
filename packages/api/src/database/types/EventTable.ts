@@ -59,7 +59,7 @@ export type EventTable<TData = EventData> = {
     never
   >;
   raw_data: Buffer | null;
-  human_verified: boolean;
+  human_reviewed: boolean;
   /**
    * The owner's free-text note about this event, or null when none was left.
    * One per event — re-editing overwrites, clearing drops back to null.

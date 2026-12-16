@@ -67,7 +67,7 @@ async function recordCatWeight(
       recorded_at: new Date(),
       data: { type: 'weight_measurement', weight: Math.round(grams) },
       raw_data: null,
-      human_verified: false,
+      human_reviewed: false,
     })
     .execute();
 }
@@ -92,7 +92,7 @@ async function nameStoredRecord<D extends EventData>(
     )
     .where('pet_id', 'is', null)
     .where('caused_by', 'in', ['pet', 'unknown'])
-    .where('human_verified', '=', false)
+    .where('human_reviewed', '=', false)
     .where((eb) =>
       eb.or([
         eb('attributed_by', 'is', null),

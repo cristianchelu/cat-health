@@ -114,7 +114,7 @@ function intake(
     attributed_by: 'manual',
     device_id: null,
     timestamp,
-    human_verified: true,
+    human_reviewed: true,
     data: { type: 'food_intake', food_type: 'wet', amount, food_id: foodId },
   };
 }
@@ -332,7 +332,7 @@ describe('LogFoodSheet ladder', () => {
       parent_event_id: null,
       pet_id: 1,
       device_id: null,
-      human_verified: true,
+      human_reviewed: true,
       data: {
         type: 'food_intake',
         food_type: 'treat',

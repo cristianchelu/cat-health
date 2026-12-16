@@ -35,7 +35,7 @@ function switchEvent(
     timestamp_precision: null,
     recorded_at: null,
     data,
-    human_verified: true,
+    human_reviewed: true,
     note: null,
     note_updated_at: null,
   };

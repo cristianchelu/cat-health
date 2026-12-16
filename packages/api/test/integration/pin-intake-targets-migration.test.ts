@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
 import { up } from '../../src/database/migrations/202611101400_pin_intake_targets.ts';
+import * as reviewedMigration from '../../src/database/migrations/202612161200_event_human_reviewed.ts';
 import { insertPet } from '../helpers/fixtures.ts';
 import {
   createTestDb,
@@ -13,6 +14,14 @@ describe('pinning pets to the default plan', () => {
   let ctx: TestDbContext;
   let unpinnedPetId: number;
   let petWithFoodTargetId: number;
+
+  // The migration writes the column under its old name, so the later rename
+  // is stepped back around each rerun.
+  const rerun = async () => {
+    await reviewedMigration.down(ctx.db);
+    await up(ctx.db);
+    await reviewedMigration.up(ctx.db);
+  };
 
   // `createTestDb` has already run the migration on an empty database, so
   // these pets stand for the ones that existed before it.
@@ -39,10 +48,10 @@ describe('pinning pets to the default plan', () => {
           setting: { target: 200, tolerance: 10 },
         },
         raw_data: null,
-        human_verified: true,
+        human_reviewed: true,
       })
       .execute();
-    await up(ctx.db);
+    await rerun();
   });
 
   after(async () => {
@@ -110,7 +119,7 @@ describe('pinning pets to the default plan', () => {
   });
 
   it('adds nothing when it runs again', async () => {
-    await up(ctx.db);
+    await rerun();
     assert.equal((await targetsOf(unpinnedPetId)).length, 2);
   });
 });

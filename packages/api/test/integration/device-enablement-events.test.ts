@@ -258,7 +258,7 @@ describe('coverage of a switched-off device', () => {
         recorded_at: new Date(),
         data: data as never,
         raw_data: null,
-        human_verified: true,
+        human_reviewed: true,
       })
       .execute();
   }

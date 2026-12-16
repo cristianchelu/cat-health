@@ -37,7 +37,7 @@ export const EVENT_LIST_COLUMNS = [
   'timestamp_precision',
   'recorded_at',
   'data',
-  'human_verified',
+  'human_reviewed',
   'note',
   'note_updated_at',
 ] as const satisfies readonly (keyof Event)[];
@@ -69,7 +69,7 @@ export function serializeEventListRow(
     timestamp_precision: row.timestamp_precision,
     recorded_at: row.recorded_at?.toISOString() ?? null,
     data: eventDataToDto(data),
-    human_verified: row.human_verified,
+    human_reviewed: row.human_reviewed,
     note: row.note,
     note_updated_at: row.note_updated_at?.toISOString() ?? null,
   };

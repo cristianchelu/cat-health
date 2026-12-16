@@ -107,7 +107,7 @@ const TimelineEventShell = React.forwardRef<
               </Timeline.ValueGroup>
             )}
             <Timeline.TitleGroup>
-              {event.human_verified && (verifiedMark ?? <EventVerified />)}
+              {event.human_reviewed && (verifiedMark ?? <EventVerified />)}
               <Timeline.Title>{title}</Timeline.Title>
             </Timeline.TitleGroup>
           </Timeline.Header>

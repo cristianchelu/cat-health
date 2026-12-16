@@ -280,7 +280,7 @@ function targetEvent(
     recorded_at: now,
     data,
     raw_data: null,
-    human_verified: byOwner,
+    human_reviewed: byOwner,
   };
 }
 

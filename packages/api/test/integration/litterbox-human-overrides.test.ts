@@ -137,7 +137,7 @@ describe('litterbox paths against human decisions', () => {
         const visit = await insertLitterboxEvent(ctx.db, {
           pet_id: lightId,
           attributed_by: 'manual',
-          human_verified: true,
+          human_reviewed: true,
           device_id: deviceId,
           timestamp: VISIT_AT,
           raw_data: heavyTrace(),
@@ -171,7 +171,7 @@ describe('litterbox paths against human decisions', () => {
       // The weight editor's save, exactly as it sends it.
       await send('PATCH', `/api/events/${reading.id}`, {
         data: { type: 'weight_measurement', weight: 5000 },
-        human_verified: true,
+        human_reviewed: true,
       });
 
       await reidentify();
@@ -243,7 +243,7 @@ describe('litterbox paths against human decisions', () => {
         if (stored.data.type !== 'litterbox_use') return;
         await send('PATCH', `/api/events/${visit.id}`, {
           data: { ...stored.data, elimination_weight: 25 },
-          human_verified: true,
+          human_reviewed: true,
         });
 
         const leaving = frameFor([CAT_G, CAT_G, 2000, 400, 31, 31, 31], {
@@ -279,7 +279,7 @@ describe('litterbox paths against human decisions', () => {
         await send('PATCH', `/api/events/${visit.id}`, {
           pet_id: null,
           caused_by: 'unknown',
-          human_verified: true,
+          human_reviewed: true,
         });
 
         await recordIdentification(ctx.db, visit.id, {

@@ -48,7 +48,7 @@ type LitterboxEventSeed = {
   attributed_by?: EventAttributionSourceDTO;
   device_id?: number | null;
   timestamp?: Date;
-  human_verified?: boolean;
+  human_reviewed?: boolean;
   raw_data?: Buffer | null;
 } & Partial<
   Pick<
@@ -70,7 +70,7 @@ type FoodIntakeEventSeed = {
   attributed_by?: EventAttributionSourceDTO;
   device_id?: number | null;
   timestamp?: Date;
-  human_verified?: boolean;
+  human_reviewed?: boolean;
 } & Pick<FoodIntakeEventData, 'amount' | 'food_type' | 'food_id' | 'nutrients'>;
 
 type WeightMeasurementEventSeed = {
@@ -86,7 +86,7 @@ type PetPresenceEventSeed = {
   pet_id: number;
   attributed_by?: EventAttributionSourceDTO;
   timestamp?: Date;
-  human_verified?: boolean;
+  human_reviewed?: boolean;
 } & Pick<PetPresenceEventData, 'state' | 'previous_state' | 'context'>;
 
 type DeviceSeed = Partial<
@@ -169,7 +169,7 @@ export async function insertLitterboxEvent(
       recorded_at: new Date(),
       data: data satisfies EventData,
       raw_data: seed.raw_data ?? null,
-      human_verified: seed.human_verified ?? false,
+      human_reviewed: seed.human_reviewed ?? false,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -194,7 +194,7 @@ export async function insertWaterIntakeEvent(
       recorded_at: new Date(),
       data: data satisfies EventData,
       raw_data: seed.raw_data ?? null,
-      human_verified: false,
+      human_reviewed: false,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -290,7 +290,7 @@ export async function insertFoodIntakeEvent(
       recorded_at: new Date(),
       data: data satisfies EventData,
       raw_data: null,
-      human_verified: seed.human_verified ?? false,
+      human_reviewed: seed.human_reviewed ?? false,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -313,7 +313,7 @@ export async function insertWeightMeasurementEvent(
         weight: seed.weight,
       } satisfies EventData,
       raw_data: null,
-      human_verified: false,
+      human_reviewed: false,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -340,7 +340,7 @@ export async function insertPetPresenceEvent(
       recorded_at: new Date(),
       data: data satisfies EventData,
       raw_data: null,
-      human_verified: seed.human_verified ?? true,
+      human_reviewed: seed.human_reviewed ?? true,
     })
     .returningAll()
     .executeTakeFirstOrThrow();

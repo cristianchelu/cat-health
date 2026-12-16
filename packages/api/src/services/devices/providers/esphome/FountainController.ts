@@ -236,7 +236,7 @@ export class FountainController
             },
             timestamp: date,
             recorded_at: new Date(),
-            human_verified: false,
+            human_reviewed: false,
             pet_id: null,
             device_id: this.deviceId,
             raw_data: null,
@@ -404,7 +404,7 @@ export class FountainController
         data: eventData,
         pet_id: event.pet_id,
         raw_data: event.raw_data,
-        human_verified: event.human_verified,
+        human_reviewed: event.human_reviewed,
       });
       console.log('Drink event inserted into DB.');
     } catch (err) {

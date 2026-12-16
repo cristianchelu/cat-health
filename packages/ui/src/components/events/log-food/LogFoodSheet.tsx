@@ -141,7 +141,7 @@ const LogFoodSheet: React.FC<LogFoodSheetProps> = ({
       parent_event_id: null,
       pet_id: petId,
       device_id: null,
-      human_verified: true,
+      human_reviewed: true,
       data: {
         type: 'food_intake',
         food_type: intakeFoodType(food),

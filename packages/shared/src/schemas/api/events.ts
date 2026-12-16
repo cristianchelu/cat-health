@@ -72,7 +72,7 @@ export const NON_PET_CAUSES = [
  * How the cause was established, in rough order of trust: an RFID chip is not a
  * guess, a weight plateau is. Null when nothing has decided yet.
  *
- * This is the axis `human_verified` currently half-covers. `manual` is the
+ * This is the axis `human_reviewed` currently half-covers. `manual` is the
  * honest version of "a human decided this", uncoupled from "a human edited some
  * other field on this event".
  */
@@ -100,7 +100,7 @@ const GetEventFieldsSchema = Type.Object({
   recorded_at: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   data: EventDataSchema,
   raw_data: Type.Union([Type.Null(), Type.Array(Type.Number())]),
-  human_verified: Type.Boolean(),
+  human_reviewed: Type.Boolean(),
   /**
    * The owner's free-text note, or null. The one field on an event surface
    * that is neither measured nor guessed, so it is edited in place rather
@@ -192,7 +192,7 @@ export const PatchEventRequestSchema = Type.Object({
   timestamp_precision: Type.Optional(
     Type.Union([TimestampPrecisionSchema, Type.Null()]),
   ),
-  human_verified: Type.Optional(Type.Boolean()),
+  human_reviewed: Type.Optional(Type.Boolean()),
   /**
    * Write or clear the note. An empty string clears it, same as `null` — the
    * UI's "delete everything you typed and save" is the same intent as the
@@ -219,7 +219,7 @@ export const GetEventsQuerySchema = Type.Object({
   limit: Type.Optional(Type.Number({ minimum: 1, maximum: 5000 })),
   offset: Type.Optional(Type.Number({ minimum: 0 })),
   includeChildren: Type.Optional(Type.Boolean()),
-  human_verified: Type.Optional(Type.Boolean()),
+  human_reviewed: Type.Optional(Type.Boolean()),
   /** Filters on `data.type` — e.g. `food_intake` for the log flow's recents. */
   eventType: Type.Optional(EventTypeSchema),
 });
@@ -343,7 +343,7 @@ const LitterboxTrendEventSchema = Type.Object({
   id: Type.Optional(Type.Number()),
   duration: Type.Optional(Type.Number()),
   elimination_weight: Type.Optional(Type.Number()),
-  human_verified: Type.Optional(Type.Boolean()),
+  human_reviewed: Type.Optional(Type.Boolean()),
   device_id: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
   bout_durations: Type.Optional(
     Type.Object({

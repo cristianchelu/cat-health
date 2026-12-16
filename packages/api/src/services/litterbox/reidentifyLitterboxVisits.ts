@@ -100,11 +100,11 @@ async function reidentifyOneVisit(
 
   const petChanged = !attributionFrozen && row.pet_id !== newPetId;
 
-  const newData = row.human_verified
+  const newData = row.human_reviewed
     ? existing
     : mergeAnalyzerIntoLitterboxData(existing, analysis, sampleRateHz);
   const analysisChanged =
-    !row.human_verified && litterboxDataAnalysisChanged(existing, newData);
+    !row.human_reviewed && litterboxDataAnalysisChanged(existing, newData);
 
   if (petChanged || analysisChanged) {
     await db
@@ -171,7 +171,7 @@ async function reidentifyOneVisit(
           recorded_at: new Date(),
           data: weightData,
           raw_data: null,
-          human_verified: false,
+          human_reviewed: false,
         })
         .execute();
       weightChanged = true;

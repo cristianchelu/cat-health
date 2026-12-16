@@ -41,7 +41,7 @@ async function insertMaintenanceEvent(
         maintenance_type: maintenanceType,
       },
       raw_data: null,
-      human_verified: false,
+      human_reviewed: false,
     })
     .execute();
 }

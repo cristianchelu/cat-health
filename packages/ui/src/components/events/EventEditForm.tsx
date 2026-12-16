@@ -391,7 +391,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
           ...(attributionChanged && attributionToPatch(nextAttribution)),
           ...(dataPatch && { data: dataPatch }),
           ...statedTime,
-          human_verified: true,
+          human_reviewed: true,
         },
       });
       onClose();
