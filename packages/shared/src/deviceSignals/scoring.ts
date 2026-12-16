@@ -270,6 +270,23 @@ function readsAboveZero(value?: SignalValue): boolean {
   );
 }
 
+/**
+ * A stepped sensor's own steps stand in for the rule's thresholds: its empty
+ * step is `now` and the one above it `soon`. The rule still sets how urgent
+ * each band is against other signals.
+ */
+function scoreStep(rule: ScoreRule, step: number): SignalScore {
+  if (step <= 0) return { tone: 'now', urgency: rule.nowScore, measured: true };
+  if (step === 1) {
+    return { tone: 'soon', urgency: rule.soonScore, measured: true };
+  }
+  return {
+    tone: 'calm',
+    urgency: clamp(rule.calm.base, 0, CALM_CEILING),
+    measured: true,
+  };
+}
+
 export function scoreDeviceSignal(signal: {
   key: string;
   value?: SignalValue;
@@ -287,6 +304,8 @@ export function scoreDeviceSignal(signal: {
       ? { tone: 'calm', urgency: rule.presenceScore, measured: true }
       : BACKFILL;
   }
+
+  if (severity.kind === 'step') return scoreStep(rule, severity.value);
 
   const { value } = severity;
   const { direction, now, soon, nowScore, soonScore, calm } = rule;

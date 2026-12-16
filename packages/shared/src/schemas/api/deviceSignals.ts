@@ -199,6 +199,12 @@ export const SignalSeveritySchema = Type.Object({
     Type.Literal('absolute'),
     /** 0 or 1 — a fault is either present or it isn't. */
     Type.Literal('flag'),
+    /**
+     * Steps above the bad end of a sensor that reports in steps: 0 is its
+     * empty step, 1 its low one. The device placed the steps, so they are
+     * the thresholds.
+     */
+    Type.Literal('step'),
   ]),
   value: Type.Number(),
 });
