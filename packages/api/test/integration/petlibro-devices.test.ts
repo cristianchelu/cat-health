@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import type { DeviceType, GetDeviceResponseDTO } from 'shared';
 
 import {
@@ -36,9 +37,13 @@ describe('PetLibro devices', () => {
     while (cleanups.length) await cleanups.pop()?.();
   });
 
-  const setup = async (registered: string[]) => {
+  const setup = async (registered: string[], latencyMs = 0) => {
     const cloud = createPetLibroReplayCloud();
-    mock.method(globalThis, 'fetch', cloud.fetchImpl);
+    const answer: typeof fetch = async (input, init) => {
+      await setTimeout(latencyMs);
+      return cloud.fetchImpl(input, init);
+    };
+    mock.method(globalThis, 'fetch', answer);
     const ctx = await createTestDb();
     const account = await insertProviderAccount(ctx.db, {
       provider: 'petlibro',
@@ -84,7 +89,24 @@ describe('PetLibro devices', () => {
       );
     };
 
-    return { readings };
+    /** Registers a replayed device the way the discovery step does. */
+    const register = async (sn: string) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/devices',
+        payload: {
+          name: REPLAYED[sn].product,
+          type: REPLAYED[sn].type,
+          provider_account_id: account.id,
+          external_id: sn,
+          config: { product_name: REPLAYED[sn].product },
+        },
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      return res.json<GetDeviceResponseDTO>().id;
+    };
+
+    return { device, readings, register };
   };
 
   it("reads a fountain's water level, filter and cleaning countdowns from the cloud", async () => {
@@ -117,5 +139,19 @@ describe('PetLibro devices', () => {
         key: 'devices.signals.values.bin_not_full',
       },
     });
+  });
+
+  it('reports devices registered after the first poll as soon as registration returns', async () => {
+    // Latency keeps the first registration's poll in flight while the
+    // wizard's next POST arrives, as it is against the real cloud.
+    const { device, register } = await setup([], 20);
+
+    const fountain = await register(REPLAY_FOUNTAIN_SN);
+    const litterBox = await register(REPLAY_LITTER_BOX_SN);
+
+    assert.deepEqual(
+      [(await device(fountain)).status, (await device(litterBox)).status],
+      ['online', 'online'],
+    );
   });
 });

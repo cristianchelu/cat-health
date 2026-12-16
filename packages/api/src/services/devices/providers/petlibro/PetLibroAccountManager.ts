@@ -108,7 +108,9 @@ export class PetLibroAccountManager implements AccountManager {
   private client: PetLibroClient | null = null;
   private controllers = new Map<number, PetLibroDeviceController>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private pollInProgress = false;
+  /** Polls run one after another, so two never move a feeder's cursor at once. */
+  private pollQueue: Promise<void> = Promise.resolve();
+  private pollsQueued = 0;
   private consecutiveFailures = 0;
   /** List items the client dropped for failing their check, since start. */
   private skippedItems = 0;
@@ -146,7 +148,7 @@ export class PetLibroAccountManager implements AccountManager {
       .where('enabled', '=', 1)
       .execute();
     for (const device of devices) {
-      this.instantiateDeviceController(device);
+      this.controllerFor(device);
     }
 
     // The first poll answers for the account: a rejected login or an
@@ -154,7 +156,7 @@ export class PetLibroAccountManager implements AccountManager {
     await this.pollOnce();
 
     this.pollTimer = setInterval(() => {
-      void this.poll();
+      if (this.pollsQueued === 0) void this.poll();
     }, PETLIBRO_POLL_INTERVAL_MS);
   }
 
@@ -180,6 +182,10 @@ export class PetLibroAccountManager implements AccountManager {
   }
 
   instantiateDeviceController(device: Device): DeviceController {
+    return this.controllerFor(device);
+  }
+
+  private controllerFor(device: Device): PetLibroDeviceController {
     const existing = this.controllers.get(device.id);
     if (existing) return existing;
 
@@ -216,9 +222,9 @@ export class PetLibroAccountManager implements AccountManager {
     }
   }
 
+  /** Polls the new device before registration returns, so it never waits a full interval to say anything. */
   async onDeviceRegistered(device: Device): Promise<void> {
-    this.instantiateDeviceController(device);
-    void this.poll();
+    await this.poll([this.controllerFor(device)]);
   }
 
   /**
@@ -226,9 +232,11 @@ export class PetLibroAccountManager implements AccountManager {
    * one that `failsAccountAtOnce` names, and are then handed to the
    * integration manager, which owns bringing the account back.
    */
-  private async poll(): Promise<void> {
+  private async poll(
+    only?: readonly PetLibroDeviceController[],
+  ): Promise<void> {
     try {
-      await this.pollOnce();
+      await this.pollOnce(only);
       this.consecutiveFailures = 0;
     } catch (error) {
       if (this.retired) return;
@@ -245,36 +253,44 @@ export class PetLibroAccountManager implements AccountManager {
   }
 
   /**
-   * Presence for every device, then each feeder's new dispenses. One device
-   * failing is logged and skipped; the poll throws only when every device
-   * failed, or on a failure that is the account's rather than a device's.
+   * Presence for every device (or `only` those), then each feeder's new
+   * dispenses, once the polls queued before it are done. One device failing
+   * is logged and skipped; the poll throws only when every device failed, or
+   * on a failure that is the account's rather than a device's.
    */
-  private async pollOnce(): Promise<void> {
-    if (this.retired || this.pollInProgress) return;
-    this.pollInProgress = true;
-    try {
-      const controllers = [...this.controllers.values()];
-      const failures: unknown[] = [];
+  private pollOnce(only?: readonly PetLibroDeviceController[]): Promise<void> {
+    this.pollsQueued += 1;
+    const run = this.pollQueue
+      .then(() => this.pollDevices(only ?? [...this.controllers.values()]))
+      .finally(() => {
+        this.pollsQueued -= 1;
+      });
+    this.pollQueue = run.catch(() => undefined);
+    return run;
+  }
 
-      for (const controller of controllers) {
-        try {
-          await this.pollDevice(controller);
-        } catch (error) {
-          if (failsAccountAtOnce(error)) throw error;
-          failures.push(error);
-          this.deps.logger.error(
-            `PetLibro device ${controller.deviceSn} poll failed:`,
-            error,
-          );
-        }
-        if (this.retired) return;
-      }
+  private async pollDevices(
+    controllers: readonly PetLibroDeviceController[],
+  ): Promise<void> {
+    if (this.retired) return;
+    const failures: unknown[] = [];
 
-      if (controllers.length > 0 && failures.length === controllers.length) {
-        throw failures[0];
+    for (const controller of controllers) {
+      try {
+        await this.pollDevice(controller);
+      } catch (error) {
+        if (failsAccountAtOnce(error)) throw error;
+        failures.push(error);
+        this.deps.logger.error(
+          `PetLibro device ${controller.deviceSn} poll failed:`,
+          error,
+        );
       }
-    } finally {
-      this.pollInProgress = false;
+      if (this.retired) return;
+    }
+
+    if (controllers.length > 0 && failures.length === controllers.length) {
+      throw failures[0];
     }
   }
 
