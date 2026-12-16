@@ -186,9 +186,9 @@ export class PetLibroClient {
   }
 
   /**
-   * The device's data-side live state; only `portionToGramRatio` is read. A
-   * model the endpoint answers with an error code has no ratio; a failed
-   * request still fails the poll, so a dispense is never stored at a guess.
+   * The device's data-side live state. A model the endpoint answers with an
+   * error code has no ratio; a failed request still fails the poll, so a
+   * dispense is not converted at the nominal portion over a network error.
    */
   async dataRealInfo(deviceSn: string): Promise<PetLibroDataRealInfo> {
     try {

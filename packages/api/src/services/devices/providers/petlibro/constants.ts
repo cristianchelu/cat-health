@@ -49,6 +49,9 @@ export const PETLIBRO_WORK_RECORD_OVERLAP_MS = 10 * 60_000;
 /** The work record a completed dispense files. */
 export const PETLIBRO_DISPENSE_RECORD_TYPE = 'GRAIN_OUTPUT_SUCCESS';
 
+/** The `eventType` of a dispense the feeder's own meal plan triggered. */
+export const PETLIBRO_SCHEDULED_FEED_EVENT_TYPE = 'FEEDING_PLAN_SUCCESS';
+
 /**
  * Grams the PetLibro app shows for one portion (1/12 cup). It is the app's
  * display factor, not a weighing, so a device's `grams_per_portion` wins.

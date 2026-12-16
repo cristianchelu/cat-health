@@ -111,7 +111,11 @@ export const PetLibroCloudPetSchema = Type.Object({
 export type PetLibroCloudPet = Static<typeof PetLibroCloudPetSchema>;
 
 export const PetLibroWorkRecordSchema = Type.Object({
+  /** The record's own id, stable across polls. */
+  id: Type.String({ minLength: 1 }),
   type: Type.String(),
+  /** What triggered the record, e.g. `FEEDING_PLAN_SUCCESS` for a scheduled meal. */
+  eventType: Maybe(Type.String()),
   recordTime: Type.Number(),
   actualGrainNum: Maybe(Type.Number()),
 });

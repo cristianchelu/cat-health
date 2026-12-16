@@ -51,33 +51,96 @@ describe('PetLibro discovery', () => {
 });
 
 describe('PetLibro work records', () => {
-  it('keeps completed releases only, oldest first and one per instant', () => {
-    const dispenses = dispensesFromRecords([
-      { type: 'GRAIN_OUTPUT_SUCCESS', recordTime: 3_000, actualGrainNum: 2 },
-      { type: 'GRAIN_OUTPUT_SUCCESS', recordTime: 1_000, actualGrainNum: 1 },
-      { type: 'GRAIN_OUTPUT_SUCCESS', recordTime: 3_000, actualGrainNum: 2 },
-      { type: 'GRAIN_OUTPUT_SUCCESS', recordTime: 4_000, actualGrainNum: 0 },
-      { type: 'SOMETHING_ELSE', recordTime: 5_000, actualGrainNum: 3 },
-    ]);
-
-    assert.deepEqual(dispenses, [
-      { recordTime: 1_000, portions: 1 },
-      { recordTime: 3_000, portions: 2 },
-    ]);
+  const release = (
+    id: string,
+    recordTime: number,
+    actualGrainNum: number,
+    eventType?: string,
+  ) => ({
+    id,
+    type: 'GRAIN_OUTPUT_SUCCESS',
+    recordTime,
+    actualGrainNum,
+    ...(eventType ? { eventType } : {}),
   });
 
-  it('serves the weighed grams per portion, and the app nominal without one', () => {
-    const dispense = { recordTime: 1_000, portions: 3 };
+  it('keeps completed releases only, oldest first and one per record', () => {
+    const dispenses = dispensesFromRecords([
+      release('r3', 3_000, 2),
+      release('r1', 1_000, 1),
+      release('r3', 3_000, 2),
+      release('r4', 4_000, 0),
+      {
+        id: 'r5',
+        type: 'SOMETHING_ELSE',
+        recordTime: 5_000,
+        actualGrainNum: 3,
+      },
+    ]);
+
+    assert.deepEqual(
+      dispenses.map((dispense) => dispense.id),
+      ['r1', 'r3'],
+    );
+  });
+
+  it('keeps two releases filed at the same time', () => {
+    const dispenses = dispensesFromRecords([
+      release('r1', 1_000, 1),
+      release('r2', 1_000, 1),
+    ]);
+
+    assert.equal(dispenses.length, 2);
+  });
+
+  it('credits a release the meal plan triggered to the device', () => {
+    const [dispense] = dispensesFromRecords([
+      release('r1', 1_000, 1, 'FEEDING_PLAN_SUCCESS'),
+    ]);
+
+    assert.equal(
+      dispenseEvent(dispense, gramsPerPortion(undefined), undefined).caused_by,
+      'device',
+    );
+  });
+
+  it('leaves a release with no stated trigger unknown', () => {
+    const [dispense] = dispensesFromRecords([release('r1', 1_000, 1)]);
+
+    assert.equal(
+      dispenseEvent(dispense, gramsPerPortion(undefined), undefined).caused_by,
+      'unknown',
+    );
+  });
+
+  it('serves the weighed grams per portion', () => {
+    const [dispense] = dispensesFromRecords([release('r1', 1_000, 3)]);
     const weighed = gramsPerPortion({
       product_name: 'x',
       grams_per_portion: 7.5,
     });
 
     assert.equal(dispenseEvent(dispense, weighed, undefined).data.amount, 22.5);
-    assert.equal(
-      dispenseEvent(dispense, gramsPerPortion(undefined), undefined).data
-        .amount,
-      30,
+  });
+
+  it('serves the app nominal portion without a weighing, and says it is an estimate', () => {
+    const [dispense] = dispensesFromRecords([release('r1', 1_000, 3)]);
+    const event = dispenseEvent(
+      dispense,
+      gramsPerPortion(undefined),
+      undefined,
+    );
+
+    assert.deepEqual(
+      [event.data.amount, event.provider_data],
+      [
+        30,
+        {
+          provider: 'petlibro',
+          portions: 3,
+          grams_per_portion_source: 'nominal',
+        },
+      ],
     );
   });
 });

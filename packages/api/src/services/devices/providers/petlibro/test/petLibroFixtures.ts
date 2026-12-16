@@ -47,6 +47,7 @@ export const PET_LIST = [
 export function workRecordDay(records: Array<Record<string, unknown>>) {
   return {
     workRecords: records.map((record) => ({
+      id: `record-${String(record.recordTime)}`,
       type: 'GRAIN_OUTPUT_SUCCESS',
       ...record,
     })),

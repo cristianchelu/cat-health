@@ -3,6 +3,7 @@ import type { RecordExternalDeviceEventInput } from '../../../events/recordDevic
 import {
   PETLIBRO_DISPENSE_RECORD_TYPE,
   PETLIBRO_NOMINAL_GRAMS_PER_PORTION,
+  PETLIBRO_SCHEDULED_FEED_EVENT_TYPE,
   PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS,
   PETLIBRO_WORK_RECORD_BACKFILL_MS,
   PETLIBRO_WORK_RECORD_OVERLAP_MS,
@@ -22,44 +23,58 @@ export function filesWorkRecords(productName: string | undefined): boolean {
 
 /** One completed release from a feeder's hopper. */
 export interface PetLibroDispense {
+  id: string;
   recordTime: number;
   portions: number;
+  scheduled: boolean;
 }
 
 /**
  * The dispenses among a device's work records, oldest first and one per
- * instant. A record that released nothing put no food in the bowl, so it is
+ * record. A record that released nothing put no food in the bowl, so it is
  * not a serving.
  */
 export function dispensesFromRecords(
   records: readonly PetLibroWorkRecord[],
 ): PetLibroDispense[] {
-  const byTime = new Map<number, PetLibroDispense>();
+  const byId = new Map<string, PetLibroDispense>();
   for (const record of records) {
     if (record.type !== PETLIBRO_DISPENSE_RECORD_TYPE) continue;
     const portions = record.actualGrainNum;
     if (portions == null || !Number.isFinite(portions) || portions <= 0) {
       continue;
     }
-    byTime.set(record.recordTime, {
+    byId.set(record.id, {
+      id: record.id,
       recordTime: record.recordTime,
       portions,
+      scheduled: record.eventType === PETLIBRO_SCHEDULED_FEED_EVENT_TYPE,
     });
   }
-  return [...byTime.values()].sort((a, b) => a.recordTime - b.recordTime);
+  return [...byId.values()].sort((a, b) => a.recordTime - b.recordTime);
+}
+
+/** Grams in one of a feeder's portions, and where that figure came from. */
+export interface PortionGrams {
+  grams: number;
+  source: 'weighed' | 'device' | 'nominal';
 }
 
 /**
- * Grams in one of a feeder's portions: the user's weighing, else the ratio
- * the cloud reports for the device, else the app's nominal portion.
+ * The user's weighing, else the ratio the device reports, else the app's
+ * nominal portion.
  */
 export function gramsPerPortion(
   config: PetLibroDeviceConfig | undefined,
-  cloudRatio?: number | null,
-): number {
-  if (config?.grams_per_portion != null) return config.grams_per_portion;
-  if (cloudRatio != null && cloudRatio > 0) return cloudRatio;
-  return PETLIBRO_NOMINAL_GRAMS_PER_PORTION;
+  deviceRatio?: number | null,
+): PortionGrams {
+  if (config?.grams_per_portion != null) {
+    return { grams: config.grams_per_portion, source: 'weighed' };
+  }
+  if (deviceRatio != null && deviceRatio > 0) {
+    return { grams: deviceRatio, source: 'device' };
+  }
+  return { grams: PETLIBRO_NOMINAL_GRAMS_PER_PORTION, source: 'nominal' };
 }
 
 /** A dispense as the event that records it. */
@@ -70,13 +85,12 @@ export type PetLibroDispenseEvent = Pick<
 
 /**
  * A metered release, as food put in the bowl. It says nothing about who ate
- * it, so it is never intake. `EventCauseSchema` says when a release is
- * `device` or `human`; a work record carries nothing that tells a scheduled
- * release from a manual one, so this, the one place deciding it, says `unknown`.
+ * it, so it is never intake. A scheduled release is the device's own; a
+ * record that does not say what triggered it is `unknown`.
  */
 export function dispenseEvent(
   dispense: PetLibroDispense,
-  grams: number,
+  portion: PortionGrams,
   foodId: number | undefined,
 ): PetLibroDispenseEvent {
   return {
@@ -84,13 +98,16 @@ export function dispenseEvent(
     data: {
       type: 'food_served',
       food_type: 'dry',
-      amount: dispense.portions * grams,
+      amount: dispense.portions * portion.grams,
       ...(foodId != null ? { food_id: foodId } : {}),
     },
-    caused_by: 'unknown',
-    // A feeder cannot finish two releases in the same millisecond.
-    external_id: `work-record:${dispense.recordTime}`,
-    provider_data: { provider: 'petlibro', portions: dispense.portions },
+    caused_by: dispense.scheduled ? 'device' : 'unknown',
+    external_id: `work-record:${dispense.id}`,
+    provider_data: {
+      provider: 'petlibro',
+      portions: dispense.portions,
+      grams_per_portion_source: portion.source,
+    },
   };
 }
 

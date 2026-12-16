@@ -82,7 +82,7 @@ describe('PetLibro captured replies', () => {
 
     const info = await client.dataRealInfo(REPLAY_VISION_FEEDER_SN);
 
-    assert.equal(gramsPerPortion(undefined, info.portionToGramRatio), 8);
+    assert.equal(gramsPerPortion(undefined, info.portionToGramRatio).grams, 8);
   });
 
   it('reads the captured pets with their tags', async () => {

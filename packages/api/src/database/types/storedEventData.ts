@@ -58,6 +58,17 @@ const StoredPetLibroServingProviderDataSchema = Type.Object({
   provider: Type.Literal('petlibro'),
   /** The feeder's own count, in PetLibro portions, before conversion to grams. */
   portions: Type.Number(),
+  /**
+   * Where the grams per portion came from: the user weighing one, the ratio
+   * the device reports, or the app's nominal portion, which is an estimate.
+   */
+  grams_per_portion_source: Type.Optional(
+    Type.Union([
+      Type.Literal('weighed'),
+      Type.Literal('device'),
+      Type.Literal('nominal'),
+    ]),
+  ),
 });
 
 /**

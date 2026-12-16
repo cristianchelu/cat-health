@@ -46,6 +46,7 @@ import {
   gramsPerPortion,
   workRecordWindow,
   type PetLibroDispense,
+  type PortionGrams,
 } from './workRecords.ts';
 
 /** The single hopper every PetLibro dry feeder has, as compartments name it. */
@@ -338,9 +339,9 @@ export class PetLibroAccountManager implements AccountManager {
 
     const dispenses = dispensesFromRecords(records);
     if (dispenses.length > 0) {
-      const grams = await this.gramsPerPortionOf(controller, client);
+      const portion = await this.gramsPerPortionOf(controller, client);
       for (const dispense of dispenses) {
-        await this.ingestDispense(controller, dispense, grams);
+        await this.ingestDispense(controller, dispense, portion);
       }
     }
 
@@ -354,11 +355,11 @@ export class PetLibroAccountManager implements AccountManager {
     await this.persistRuntimeState();
   }
 
-  /** The cloud's ratio is asked for only when the user has not weighed a portion. */
+  /** The device's ratio is asked for only when the user has not weighed a portion. */
   private async gramsPerPortionOf(
     controller: PetLibroDeviceController,
     client: PetLibroClient,
-  ): Promise<number> {
+  ): Promise<PortionGrams> {
     const config = controller.config;
     if (config?.grams_per_portion != null) return gramsPerPortion(config);
     const info = await client.dataRealInfo(controller.deviceSn);
@@ -369,11 +370,11 @@ export class PetLibroAccountManager implements AccountManager {
   private async ingestDispense(
     controller: PetLibroDeviceController,
     dispense: PetLibroDispense,
-    grams: number,
+    portion: PortionGrams,
   ): Promise<void> {
     const event = dispenseEvent(
       dispense,
-      grams,
+      portion,
       resolveFoodIdForCompartment(controller.rowConfig, HOPPER_COMPARTMENT_ID),
     );
     await recordExternalDeviceEvent(this.deps, {
