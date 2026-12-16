@@ -13,7 +13,6 @@ export interface RecordPetPresenceEventInput {
   petId: number;
   data: PetPresenceEventData;
   timestamp?: Date;
-  human_reviewed?: boolean;
   /** Presence is something a person records, unless a caller knows better. */
   attributed_by?: EventAttributionSourceDTO;
 }
@@ -32,7 +31,8 @@ export async function recordPetPresenceEvent(
     recorded_at: new Date(),
     data: input.data,
     raw_data: null,
-    human_reviewed: input.human_reviewed ?? true,
+    // A person entered it, so it is reviewed as it lands.
+    human_reviewed: true,
   };
 
   const inserted = await deps.db

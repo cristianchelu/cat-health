@@ -282,7 +282,6 @@ export class LitterboxVisitTracker {
             : {}),
         },
         raw_data: await rawData(),
-        human_reviewed: false,
       });
       log(`recorded ${maintenanceType}`);
       return 'recorded_maintenance';
@@ -364,7 +363,6 @@ export class LitterboxVisitTracker {
         segments: null,
       },
       raw_data: await rawData(),
-      human_reviewed: false,
     });
     log(`recorded unscored activity (${frame.trailer.box.kind})`);
     return 'recorded_activity';
@@ -487,7 +485,6 @@ export class LitterboxVisitTracker {
           timestamp: session.startTime,
           data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
           raw_data: rawData,
-          human_reviewed: false,
         });
         this.deps.logger.log(
           `[Litterbox ${this.deviceId}] recorded scoop (${eliminationWeightG} g)`,
@@ -567,7 +564,6 @@ export class LitterboxVisitTracker {
       // The load cell matched a known cat's weight; that is the whole basis.
       attributed_by: 'weight',
       raw_data: visit.rawData,
-      human_reviewed: false,
     });
 
     if (petId !== null && analysis.catWeight > 0) {
@@ -584,7 +580,6 @@ export class LitterboxVisitTracker {
             weight: Math.round(analysis.catWeight),
           },
           raw_data: null,
-          human_reviewed: false,
         })
         .execute();
     }

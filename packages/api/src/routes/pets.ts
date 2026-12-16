@@ -104,7 +104,6 @@ async function setProfileClosed(
           : { state: 'home', context: 'profile_reopened' }),
         previous_state: toPreviousState(pet.presence),
       },
-      human_reviewed: true,
     },
   );
   return loadPet(db, id);
@@ -263,7 +262,6 @@ export const petRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         {
           petId: id,
           data: { ...data, previous_state: toPreviousState(latest) },
-          human_reviewed: true,
         },
       );
       const event = await db

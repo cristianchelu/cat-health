@@ -171,7 +171,6 @@ async function reidentifyOneVisit(
           recorded_at: new Date(),
           data: weightData,
           raw_data: null,
-          human_reviewed: false,
         })
         .execute();
       weightChanged = true;

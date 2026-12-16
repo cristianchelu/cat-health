@@ -311,7 +311,6 @@ export async function runSeedDemo(
         recorded_at: new Date(),
         data: foodData,
         raw_data: null,
-        human_reviewed: true,
       })
       .returning([
         'id',

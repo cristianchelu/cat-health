@@ -75,7 +75,6 @@ export function mapFeedingDatapointToEvent(options: {
         : {}),
     },
     raw_data: null,
-    human_reviewed: true,
   };
 }
 
@@ -134,7 +133,6 @@ export function mapServedDatapointToEvent(options: {
       ...(includeBowlIndex ? { bowl_index: datapoint.bowl_index } : {}),
     },
     raw_data: null,
-    human_reviewed: false,
   };
 }
 

@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { afterEach, describe, it, mock } from 'node:test';
 
-import { isRecord, ProductId } from 'shared';
+import {
+  eventCheckState,
+  isRecord,
+  ProductId,
+  type GetEventsResponseDTO,
+} from 'shared';
 
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { recordExternalDeviceEvent } from '../../src/services/events/recordDeviceEvent.ts';
@@ -24,6 +29,7 @@ import {
 } from '../helpers/surePetCloud.ts';
 import { testAccountDeps } from '../helpers/accountDeps.ts';
 import {
+  createTestApp,
   createTestDb,
   destroyTestDb,
   type TestDbContext,
@@ -185,7 +191,24 @@ describe('SurePet attribution', () => {
         .orderBy('id')
         .execute();
 
-    return { ctx, pet, runManager, forgetWalk, linkTag, rows };
+    /** The meal's mark as the timeline would draw it, from the events list. */
+    const mealMark = async () => {
+      const app = await createTestApp(ctx);
+      try {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/api/events?device_id=${device.id}&eventType=food_intake`,
+        });
+        const [meal, ...rest] = res.json<GetEventsResponseDTO>().data;
+        assert.equal(rest.length, 0);
+        assert.ok(meal);
+        return eventCheckState(meal);
+      } finally {
+        await app.close();
+      }
+    };
+
+    return { ctx, pet, runManager, forgetWalk, linkTag, rows, mealMark };
   };
 
   it('never names a pet on a dubious reading, however often it is seen', async () => {
@@ -243,6 +266,28 @@ describe('SurePet attribution', () => {
     assert.equal(row?.pet_id, pet.id);
     assert.equal(row?.caused_by, 'pet');
     assert.equal(row?.attributed_by, 'microchip');
+  });
+
+  it('marks a meal its chip named as identified, not as reviewed', async () => {
+    const { runManager, mealMark } = await setup({
+      linked: true,
+      timeline: [mealEntry(1000, WeightContext.PET_CLOSED)],
+    });
+
+    await runManager();
+
+    assert.equal(await mealMark(), 'pet-identified');
+  });
+
+  it('leaves a meal no chip named without a mark', async () => {
+    const { runManager, mealMark } = await setup({
+      linked: false,
+      timeline: [mealEntry(1000, WeightContext.PET_CLOSED)],
+    });
+
+    await runManager();
+
+    assert.equal(await mealMark(), 'none');
   });
 
   it('names the pet on the next start once its tag is linked, writing the whole decision', async () => {

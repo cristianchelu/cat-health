@@ -59,7 +59,11 @@ export type EventTable<TData = EventData> = {
     never
   >;
   raw_data: Buffer | null;
-  human_reviewed: boolean;
+  /**
+   * Whether a person reviewed the event; `eventCheckState` owns what that
+   * means. Defaults to false, so device paths leave it out.
+   */
+  human_reviewed: Generated<boolean>;
   /**
    * The owner's free-text note about this event, or null when none was left.
    * One per event — re-editing overwrites, clearing drops back to null.

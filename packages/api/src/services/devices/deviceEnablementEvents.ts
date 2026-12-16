@@ -52,7 +52,6 @@ export async function recordEnablementTransition(
     deviceId,
     data,
     pet_id: null,
-    human_reviewed: true,
   });
 }
 
