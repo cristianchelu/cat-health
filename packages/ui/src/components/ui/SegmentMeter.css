@@ -1,7 +1,14 @@
 .segment-meter {
+  /* Half the height rounds an end fully. A 9999px radius would too, but the
+     browser shrinks every radius on a side whose radii outgrow the box, and
+     a full radius beside a step radius shrinks the step's to nothing. */
+  --segment-height: var(--space-sm);
+  --segment-end-radius: calc(var(--segment-height) / 2);
+  --segment-step-radius: var(--radius-sm);
+
   display: flex;
-  gap: var(--space-2xs);
-  height: var(--space-sm);
+  gap: var(--space-3xs);
+  height: var(--segment-height);
   width: 100%;
 
   /* The weights share the track, and no segment is narrower than the bar is
@@ -9,7 +16,9 @@
      short track also gives each segment a small base, which keeps a low step
      visibly wider than the empty one there. */
   &.sm {
-    height: var(--space-xs);
+    --segment-height: var(--space-xs);
+    --segment-step-radius: var(--radius-xs);
+
     max-width: 4rem;
 
     .segment {
@@ -20,9 +29,21 @@
 
   .segment {
     flex: 1 1 0;
+    border-radius: var(--segment-step-radius);
     min-width: var(--space-sm);
-    border-radius: var(--radius-full);
     background-color: var(--color-surface-muted);
+
+    /* One track cut into steps: round at its two ends, only softened at each
+       step line, so the fill stops where the sensor's step does. */
+    &:first-child {
+      border-start-start-radius: var(--segment-end-radius);
+      border-end-start-radius: var(--segment-end-radius);
+    }
+
+    &:last-child {
+      border-start-end-radius: var(--segment-end-radius);
+      border-end-end-radius: var(--segment-end-radius);
+    }
 
     &.lit {
       background-color: var(--tone-fill);
