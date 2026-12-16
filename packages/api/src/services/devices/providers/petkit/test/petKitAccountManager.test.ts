@@ -290,7 +290,7 @@ describe('PetKitAccountManager', () => {
   });
 
   it('reports the account when a reply no longer has the shape it reads', async () => {
-    cloud.litterDetail = { id: 501, sn: 2025, hardware: 1 };
+    cloud.litterDetail = { state: { petInTime: 'soon' } };
 
     await start().initialize();
 

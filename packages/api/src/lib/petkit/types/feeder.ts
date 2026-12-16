@@ -27,12 +27,9 @@ export interface FeederState {
   batteryPower: number | null;
 }
 
+/** A feeder's detail: the device it was asked for, and its state. */
 export interface FeederDevice {
   id: number;
-  name: string | null;
-  sn: string;
-  hardware: number;
-  firmware: string;
   state: FeederState;
 }
 
@@ -96,17 +93,6 @@ export function normalizeFeederState(
     feeding: state?.feeding ?? null,
     cameraStatus: state?.cameraStatus ?? null,
     batteryPower: state?.batteryPower ?? null,
-  };
-}
-
-function normalizeFeeder(response: FeederDetailWire): FeederDevice {
-  return {
-    id: response.id,
-    name: response.name ?? null,
-    sn: response.sn,
-    hardware: response.hardware,
-    firmware: String(response.firmware ?? ''),
-    state: normalizeFeederState(response.state),
   };
 }
 
@@ -350,12 +336,15 @@ function toMediaDay(day: FeederRecordDay): PetKitFeederMediaDay {
   return { items: day.items };
 }
 
-/** A feeder's detail reply, or a `ResponseShapeError` naming `request`. */
+/**
+ * The detail reply for the device `id`, or a `ResponseShapeError` naming
+ * `request`.
+ */
 export function readFeederDetail(
   value: unknown,
   request: string,
+  id: number,
 ): FeederDevice {
-  return normalizeFeeder(
-    requireShape(FeederDetailResponseCheck, value, request),
-  );
+  const reply = requireShape(FeederDetailResponseCheck, value, request);
+  return { id, state: normalizeFeederState(reply.state) };
 }

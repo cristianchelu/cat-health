@@ -1,21 +1,24 @@
-import { isRecord } from 'shared';
-
 import {
   keepValidItems,
   requireShape,
+  validItem,
   type SkipItem,
 } from '../../responseShape.ts';
 import {
   CatalogDeviceCheck,
   CatalogGroupCheck,
-  CatalogResponseCheck,
   CloudDeviceCheck,
   CloudPetCheck,
+  DeviceCatalogResponseCheck,
   DeviceRosterResponseCheck,
   FamilyCheck,
   FamilyListResponseCheck,
+  RosterEntryCheck,
+  type CatalogDeviceWire,
   type CloudDeviceWire,
   type CloudPetWire,
+  type LegacyRosterDeviceWire,
+  type RosterDeviceWire,
 } from '../responseSchemas.ts';
 
 export interface PetKitCloudDevice {
@@ -139,119 +142,90 @@ export function readFamilyList(
   });
 }
 
-function mapDeviceModelInfo(raw: Record<string, unknown>): DeviceModelInfo {
+function modelFromWire(wire: CatalogDeviceWire): DeviceModelInfo {
   return {
-    deviceTypeId: Number(raw.deviceTypeId),
-    typeId: Number(raw.typeId),
-    category: String(raw.category ?? ''),
-    labelName: String(raw.labelName ?? ''),
-    labelUrl: String(raw.labelUrl ?? ''),
-    seqId: Number(raw.seqId ?? 0),
-    typeCode: Number(raw.typeCode ?? 0),
+    deviceTypeId: wire.deviceTypeId,
+    typeId: wire.typeId ?? 0,
+    category: wire.category ?? '',
+    labelName: wire.labelName ?? '',
+    labelUrl: wire.labelUrl ?? '',
+    seqId: wire.seqId ?? 0,
+    typeCode: wire.typeCode ?? 0,
   };
 }
 
+/** The name the owner gave a roster entry, else its family and id. */
 function rosterDeviceName(
   deviceType: string,
   deviceId: number,
-  rawName: unknown,
+  name: string | null | undefined,
 ): string {
-  if (typeof rawName === 'string' && rawName.trim()) {
-    return rawName;
-  }
+  if (name?.trim()) return name;
   return `${deviceType} ${deviceId}`;
 }
 
-function normalizeRosterDeviceEntry(
-  entry: unknown,
+/** A roster device, or null when its entry names no device family. */
+function rosterDevice(
+  fields: RosterDeviceWire | LegacyRosterDeviceWire['data'],
+  family: string | null | undefined,
+  modelType: number | null | undefined,
   groupId: number,
 ): PetKitCloudDevice | null {
-  if (!isRecord(entry)) {
-    return null;
-  }
-
-  if (isRecord(entry.data)) {
-    const data = entry.data;
-    const deviceId = Number(data.id);
-    if (!Number.isFinite(deviceId)) {
-      return null;
-    }
-
-    const rosterType =
-      typeof entry.type === 'string' ? entry.type.toLowerCase() : '';
-    const deviceType =
-      rosterType ||
-      (typeof data.deviceType === 'string'
-        ? data.deviceType.toLowerCase()
-        : '');
-
-    if (!deviceType) {
-      return null;
-    }
-
-    return normalizeDevice({
-      createdAt: Number(data.createdAt ?? 0),
-      deviceId,
-      deviceName: rosterDeviceName(
-        deviceType,
-        deviceId,
-        data.name ?? data.deviceName,
-      ),
-      deviceType,
-      groupId,
-      type: Number(data.deviceTypeId ?? data.type ?? 0),
-      typeCode: Number(data.typeCode ?? 0),
-      uniqueId:
-        typeof data.deviceTypeAndId === 'string'
-          ? data.deviceTypeAndId
-          : `${deviceType}-${deviceId}`,
-    });
-  }
-
-  const deviceId = Number(entry.id ?? entry.deviceId);
-  if (!Number.isFinite(deviceId)) {
-    return null;
-  }
-
-  const deviceType = String(entry.type ?? entry.deviceType ?? '').toLowerCase();
-  if (!deviceType) {
-    return null;
-  }
+  const deviceType = family?.toLowerCase();
+  if (!deviceType) return null;
 
   return normalizeDevice({
-    createdAt: Number(entry.createdAt ?? 0),
-    deviceId,
+    createdAt: fields.createdAt ?? 0,
+    deviceId: fields.id,
     deviceName: rosterDeviceName(
       deviceType,
-      deviceId,
-      entry.name ?? entry.deviceName,
+      fields.id,
+      fields.name ?? fields.deviceName,
     ),
     deviceType,
     groupId,
-    type: Number(entry.deviceTypeId ?? entry.typeId ?? 0),
-    typeCode: Number(entry.typeCode ?? 0),
-    uniqueId:
-      typeof entry.deviceTypeAndId === 'string'
-        ? entry.deviceTypeAndId
-        : String(entry.uniqueId ?? deviceId),
+    type: modelType ?? 0,
+    typeCode: fields.typeCode ?? 0,
+    uniqueId: fields.deviceTypeAndId ?? `${deviceType}-${fields.id}`,
   });
+}
+
+function deviceFromRosterEntry(
+  entry: RosterDeviceWire | LegacyRosterDeviceWire,
+  groupId: number,
+): PetKitCloudDevice | null {
+  if ('data' in entry) {
+    const { data } = entry;
+    return rosterDevice(
+      data,
+      entry.type || data.deviceType,
+      data.deviceTypeId ?? data.type,
+      groupId,
+    );
+  }
+  return rosterDevice(entry, entry.type, entry.deviceTypeId, groupId);
 }
 
 /**
  * The devices of a roster reply, in either of its two layouts. A reply that is
- * not an object is a `ResponseShapeError`; an entry without an id or a type is
- * left out.
+ * not an object is a `ResponseShapeError`; an entry that fails its check, or
+ * names no device family, is handed to `skip` and the rest are read.
  */
 export function readDeviceRoster(
   value: unknown,
   request: string,
   groupId: number,
+  skip: SkipItem,
 ): PetKitCloudDevice[] {
   const reply = requireShape(DeviceRosterResponseCheck, value, request);
   const devices: PetKitCloudDevice[] = [];
-  for (const entry of reply.devices ?? []) {
-    const device = normalizeRosterDeviceEntry(entry, groupId);
+  for (const [index, entry] of (reply.devices ?? []).entries()) {
+    const path = `/devices/${index}`;
+    const checked = validItem(RosterEntryCheck, entry, path, skip);
+    if (checked === undefined) continue;
+    const device = deviceFromRosterEntry(checked, groupId);
     if (device) devices.push(device);
+    else skip(`${path}/type`, 'names no device family');
   }
   return devices;
 }
@@ -264,7 +238,7 @@ export function readDeviceCatalog(
 ): DeviceModelInfo[] {
   const groups = keepValidItems(
     CatalogGroupCheck,
-    requireShape(CatalogResponseCheck, value, request),
+    requireShape(DeviceCatalogResponseCheck, value, request),
     '',
     skip,
   );
@@ -274,7 +248,7 @@ export function readDeviceCatalog(
       group.devices ?? [],
       `/${index}/devices`,
       skip,
-    ).map(mapDeviceModelInfo),
+    ).map(modelFromWire),
   );
 }
 

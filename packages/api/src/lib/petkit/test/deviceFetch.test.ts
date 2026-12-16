@@ -78,7 +78,6 @@ describe('PetKitClient device model fetches', () => {
     const client = createAuthenticatedClient(fetchImpl);
 
     const feeder = await client.getFeeder(feederDevice);
-    assert.equal(feeder.name, 'YumShare');
     assert.equal(feeder.state.feeding, 0);
   });
 
@@ -143,12 +142,14 @@ describe('PetKitClient reply checks', () => {
   const answering = (result: unknown) =>
     mock.fn(async () => jsonResponse({ result }));
 
-  it('refuses a litter box detail whose serial is no longer a string', async () => {
+  it('reads a litter box detail whose unread fields changed type', async () => {
     const client = createAuthenticatedClient(
-      answering({ id: 501, sn: 2025, hardware: 1 }),
+      answering({ id: '501', sn: 2025, state: { battery: 4 } }),
     );
 
-    await assert.rejects(client.getLitter(litterDevice), ResponseShapeError);
+    const litter = await client.getLitter(litterDevice);
+
+    assert.equal(litter.state.battery, 4);
   });
 
   it('refuses a visit list that is neither a list nor wrapped in one', async () => {

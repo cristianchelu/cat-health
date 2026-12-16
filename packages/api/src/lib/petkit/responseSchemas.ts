@@ -1,9 +1,7 @@
-import {
-  Type,
-  type Static,
-  type TSchema,
-} from '@fastify/type-provider-typebox';
+import { Type, type Static } from '@fastify/type-provider-typebox';
 import Compile from 'typebox/compile';
+
+import { Maybe } from '../responseShape.ts';
 
 /*
  * What the PetKit cloud answers, as far as the code reads it. Each schema
@@ -12,10 +10,8 @@ import Compile from 'typebox/compile';
  * client checks every reply against these through `lib/responseShape.ts`.
  */
 
-const Maybe = <S extends TSchema>(schema: S) =>
-  Type.Optional(Type.Union([schema, Type.Null()]));
-
-const NumberOrString = Type.Union([Type.Number(), Type.String()]);
+/** A number PetKit and Agora send as a string on some endpoints. */
+export const NumberOrString = Type.Union([Type.Number(), Type.String()]);
 
 /** A list nothing has checked yet; each item is checked on its own. */
 const UncheckedList = Type.Array(Type.Unknown());
@@ -72,19 +68,71 @@ export const PetKitFamilySchema = Type.Object({
   petList: Maybe(UncheckedList),
 });
 
-/** The roster's entries are read field by field, as either of its two layouts. */
+/** The account's families; each one is checked on its own. */
+export const PetKitFamilyListResponseSchema = UncheckedList;
+
+/** The fields a roster entry shares across its two layouts. */
+const RosterDeviceFields = {
+  name: Maybe(Type.String()),
+  deviceName: Maybe(Type.String()),
+  createdAt: Maybe(Type.Number()),
+  deviceTypeId: Maybe(Type.Number()),
+  typeCode: Maybe(Type.Number()),
+  deviceTypeAndId: Maybe(Type.String()),
+};
+
+/** A v2 roster entry: the device's fields at the top, its family in `type`. */
+export const PetKitRosterDeviceSchema = Type.Object({
+  ...RosterDeviceFields,
+  id: Type.Number(),
+  type: Type.String({ minLength: 1 }),
+});
+export type RosterDeviceWire = Static<typeof PetKitRosterDeviceSchema>;
+
+/**
+ * A legacy roster entry: the device under `data`, its family in `type` or in
+ * `data.deviceType`.
+ */
+export const PetKitLegacyRosterDeviceSchema = Type.Object({
+  type: Maybe(Type.String()),
+  data: Type.Object({
+    ...RosterDeviceFields,
+    id: Type.Number(),
+    deviceType: Maybe(Type.String()),
+    type: Maybe(Type.Number()),
+  }),
+});
+export type LegacyRosterDeviceWire = Static<
+  typeof PetKitLegacyRosterDeviceSchema
+>;
+
+export const PetKitRosterEntrySchema = Type.Union([
+  PetKitLegacyRosterDeviceSchema,
+  PetKitRosterDeviceSchema,
+]);
+
 export const PetKitDeviceRosterResponseSchema = Type.Object({
   devices: Maybe(UncheckedList),
 });
+
+/** The device catalog's groups; each one is checked on its own. */
+export const PetKitDeviceCatalogResponseSchema = UncheckedList;
 
 export const PetKitCatalogGroupSchema = Type.Object({
   devices: Maybe(UncheckedList),
 });
 
-export const PetKitCatalogDeviceSchema = Type.Record(
-  Type.String(),
-  Type.Unknown(),
-);
+/** One model in the catalog, keyed by `deviceTypeId` and `typeCode`. */
+export const PetKitCatalogDeviceSchema = Type.Object({
+  deviceTypeId: Type.Number(),
+  typeId: Maybe(Type.Number()),
+  category: Maybe(Type.String()),
+  labelName: Maybe(Type.String()),
+  labelUrl: Maybe(Type.String()),
+  seqId: Maybe(Type.Number()),
+  typeCode: Maybe(Type.Number()),
+});
+export type CatalogDeviceWire = Static<typeof PetKitCatalogDeviceSchema>;
 
 export const PetKitLiveFeedResponseSchema = Type.Object({
   channelId: Maybe(Type.String()),
@@ -96,12 +144,8 @@ export const PetKitLiveFeedResponseSchema = Type.Object({
 });
 export type LiveFeedWire = Static<typeof PetKitLiveFeedResponseSchema>;
 
+/** A feeder's detail; only its state is read. */
 export const PetKitFeederDetailResponseSchema = Type.Object({
-  id: Type.Number(),
-  name: Maybe(Type.String()),
-  sn: Type.String(),
-  hardware: Type.Number(),
-  firmware: Maybe(NumberOrString),
   state: Maybe(
     Type.Object({
       eating: Maybe(Type.Number()),
@@ -120,12 +164,8 @@ const PetKitLitterWorkStateSchema = Type.Object({
 });
 export type LitterWorkStateWire = Static<typeof PetKitLitterWorkStateSchema>;
 
+/** A litter box's detail; only its state is read. */
 export const PetKitLitterDetailResponseSchema = Type.Object({
-  id: Type.Number(),
-  name: Maybe(Type.String()),
-  sn: Type.String(),
-  hardware: Type.Number(),
-  firmware: Maybe(NumberOrString),
   state: Maybe(
     Type.Object({
       petInTime: Maybe(Type.Number()),
@@ -287,14 +327,17 @@ export const RegionServersResponseCheck = Compile(
   PetKitRegionServersResponseSchema,
 );
 export const RegionInfoCheck = Compile(PetKitRegionInfoSchema);
-export const FamilyListResponseCheck = Compile(UncheckedList);
+export const FamilyListResponseCheck = Compile(PetKitFamilyListResponseSchema);
 export const FamilyCheck = Compile(PetKitFamilySchema);
 export const CloudDeviceCheck = Compile(PetKitCloudDeviceSchema);
 export const CloudPetCheck = Compile(PetKitCloudPetSchema);
 export const DeviceRosterResponseCheck = Compile(
   PetKitDeviceRosterResponseSchema,
 );
-export const CatalogResponseCheck = Compile(UncheckedList);
+export const RosterEntryCheck = Compile(PetKitRosterEntrySchema);
+export const DeviceCatalogResponseCheck = Compile(
+  PetKitDeviceCatalogResponseSchema,
+);
 export const CatalogGroupCheck = Compile(PetKitCatalogGroupSchema);
 export const CatalogDeviceCheck = Compile(PetKitCatalogDeviceSchema);
 export const LiveFeedResponseCheck = Compile(PetKitLiveFeedResponseSchema);

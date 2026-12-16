@@ -378,6 +378,7 @@ export class PetKitClient {
           response,
           requestLabel('POST', PETKIT_API_PATHS.deviceRoster),
           groupId,
+          this.skipper('POST', PETKIT_API_PATHS.deviceRoster),
         ),
         endpoint: 'discovery/device_roster_v2',
       };
@@ -392,6 +393,7 @@ export class PetKitClient {
             legacy,
             requestLabel('GET', PETKIT_API_PATHS.deviceRosterLegacy),
             groupId,
+            this.skipper('GET', PETKIT_API_PATHS.deviceRosterLegacy),
           ),
           endpoint: 'discovery/device_roster',
         };
@@ -452,6 +454,7 @@ export class PetKitClient {
     return readFeederDetail(
       await this.fetchDeviceResource(request),
       requestLabel(request.method, request.path),
+      device.deviceId,
     );
   }
 
@@ -460,6 +463,7 @@ export class PetKitClient {
     return readLitterDetail(
       await this.fetchDeviceResource(request),
       requestLabel(request.method, request.path),
+      device.deviceId,
     );
   }
 

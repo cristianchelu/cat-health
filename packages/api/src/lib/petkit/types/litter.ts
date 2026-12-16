@@ -28,12 +28,9 @@ export interface LitterState {
   workState: LitterWorkState | null;
 }
 
+/** A litter box's detail: the device it was asked for, and its state. */
 export interface LitterDevice {
   id: number;
-  name: string | null;
-  sn: string;
-  hardware: number;
-  firmware: string;
   state: LitterState;
 }
 
@@ -105,17 +102,6 @@ export function normalizeLitterState(
   };
 }
 
-function normalizeLitter(response: LitterDetailWire): LitterDevice {
-  return {
-    id: response.id,
-    name: response.name ?? null,
-    sn: response.sn,
-    hardware: response.hardware,
-    firmware: String(response.firmware ?? ''),
-    state: normalizeLitterState(response.state),
-  };
-}
-
 function normalizeLitterMediaFields(
   record: LitterVisitRecordWire | PetOutGraphEntryWire,
 ) {
@@ -157,14 +143,17 @@ function normalizePetOutGraphEntry(
   };
 }
 
-/** A litter box's detail reply, or a `ResponseShapeError` naming `request`. */
+/**
+ * The detail reply for the device `id`, or a `ResponseShapeError` naming
+ * `request`.
+ */
 export function readLitterDetail(
   value: unknown,
   request: string,
+  id: number,
 ): LitterDevice {
-  return normalizeLitter(
-    requireShape(LitterDetailResponseCheck, value, request),
-  );
+  const reply = requireShape(LitterDetailResponseCheck, value, request);
+  return { id, state: normalizeLitterState(reply.state) };
 }
 
 /** A visit record list; a record that fails its check is handed to `skip`. */

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
   mergePetKitDeviceLists,
   normalizeDevice,
+  readDeviceCatalog,
   readDeviceRoster,
 } from '../types/device.ts';
 
@@ -25,6 +26,7 @@ describe('readDeviceRoster', () => {
       },
       'roster',
       1001,
+      () => {},
     );
 
     assert.equal(devices.length, 1);
@@ -50,11 +52,67 @@ describe('readDeviceRoster', () => {
       },
       'roster',
       1001,
+      () => {},
     );
 
     assert.equal(devices.length, 1);
     assert.equal(devices[0]?.deviceType, 'w5');
     assert.equal(devices[0]?.deviceName, 'Fountain');
+  });
+
+  it('keeps the other devices when an entry has no id, and reports it', () => {
+    const skipped: string[] = [];
+    const devices = readDeviceRoster(
+      {
+        devices: [
+          { type: 'w5', name: 'Nameless' },
+          { type: 'w5', id: 70008002 },
+        ],
+      },
+      'roster',
+      1001,
+      (path) => skipped.push(path),
+    );
+
+    assert.deepEqual(
+      [devices.map((device) => device.deviceId), skipped],
+      [[70008002], ['/devices/0']],
+    );
+  });
+
+  it('reports a legacy entry that names no device family', () => {
+    const skipped: string[] = [];
+    const devices = readDeviceRoster(
+      { devices: [{ data: { id: 70008001 } }] },
+      'roster',
+      1001,
+      (path) => skipped.push(path),
+    );
+
+    assert.deepEqual([devices.length, skipped], [0, ['/devices/0/type']]);
+  });
+});
+
+describe('readDeviceCatalog', () => {
+  it('keeps the other models when one has no type id, and reports it', () => {
+    const skipped: string[] = [];
+    const models = readDeviceCatalog(
+      [
+        {
+          devices: [
+            { labelName: 'Unnumbered' },
+            { deviceTypeId: 12, labelName: 'Eversweet 3 Pro UVC' },
+          ],
+        },
+      ],
+      'catalog',
+      (path) => skipped.push(path),
+    );
+
+    assert.deepEqual(
+      [models.map((model) => model.labelName), skipped],
+      [['Eversweet 3 Pro UVC'], ['/0/devices/0']],
+    );
   });
 });
 
