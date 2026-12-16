@@ -6,7 +6,8 @@ import './EntityControl.css';
 
 interface EntitySensorProps {
   label: string;
-  value: string | number;
+  /** A number is formatted here; anything else is drawn as it comes. */
+  value: React.ReactNode;
   unit?: string;
   /** When set (ESPHome sensors), numeric values use this decimal precision. */
   accuracyDecimals?: number;

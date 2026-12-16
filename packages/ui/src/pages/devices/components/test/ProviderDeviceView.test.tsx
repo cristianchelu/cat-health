@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { cleanup, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  createDefaultSettingsResponse,
+  type DeviceSignal,
+  type GetDeviceResponseDTO,
+} from 'shared';
+
+import { ProviderDeviceView } from '../ProviderDeviceView.tsx';
+import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
+import { renderWithProviders } from '@/test/render.tsx';
+
+const queryClients: QueryClient[] = [];
+
+afterEach(() => {
+  cleanup();
+  for (const client of queryClients.splice(0)) client.clear();
+});
+
+const waterLevel: DeviceSignal = {
+  key: 'water_level',
+  label_key: 'devices.signals.water_level',
+  value: { kind: 'percent', value: 69 },
+  display: { kind: 'bar', fill: 0.69 },
+  icon: 'water',
+  category: 'primary',
+};
+
+const offline: DeviceSignal = {
+  key: 'offline',
+  label_key: 'devices.signals.offline',
+  value: { kind: 'timestamp', value: '2026-12-16T09:00:00.000Z' },
+  display: { kind: 'none' },
+  icon: 'alert',
+  category: 'primary',
+};
+
+function device(signals: DeviceSignal[]): GetDeviceResponseDTO {
+  return {
+    id: 7,
+    provider_account_id: 1,
+    camera_link: null,
+    recognition: null,
+    provider: 'petlibro',
+    external_id: 'WF0101FAKE000003',
+    name: 'Kitchen fountain',
+    type: 'water_fountain',
+    config: { product_name: 'Dockstream Smart Fountain' },
+    stored_secrets: [],
+    enabled: true,
+    account_enabled: true,
+    account_health_state: null,
+    last_seen: '2026-12-16T09:00:00.000Z',
+    status: 'online',
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    signals,
+  };
+}
+
+/* Readings format through the regional preferences, which read settings from
+   the query cache. */
+async function renderView(signals: DeviceSignal[]) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  queryClients.push(client);
+  client.setQueryData(['settings'], createDefaultSettingsResponse());
+  await renderWithProviders(
+    <QueryClientProvider client={client}>
+      <RegionalPreferencesProvider>
+        <ProviderDeviceView device={device(signals)} />
+      </RegionalPreferencesProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('a device no provider draws a view for', () => {
+  it('shows each of its readings', async () => {
+    await renderView([waterLevel]);
+
+    assert.equal(
+      screen.getByRole('group', { name: 'Water' }).textContent,
+      'Water69%',
+    );
+  });
+
+  it('says it has no readings when it reports none', async () => {
+    await renderView([]);
+
+    assert.ok(screen.getByText('No readings'));
+  });
+
+  it('shows no last-known value while the device is offline', async () => {
+    await renderView([offline, waterLevel]);
+
+    assert.equal(
+      screen.getByRole('group', { name: 'Water' }).textContent,
+      'Water—',
+    );
+  });
+});

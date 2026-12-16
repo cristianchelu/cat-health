@@ -1,12 +1,15 @@
 /* eslint-disable react-refresh/only-export-components -- Registry intentionally colocates private view adapters with resolution logic. */
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import {
+  DEVICE_SIGNAL_KEYS,
   parseWithSchema,
   SurePetDeviceStateSchema,
   type EntityDTO,
   type GetDeviceResponseDTO,
 } from 'shared';
 import { getStringValue, isRecord } from '@/lib/utils';
+import { DeviceSignalsView } from './DeviceSignalsView';
 import { ESPHomeView } from './ESPHomeView';
 import { SureFeederView } from './SureFeederView';
 
@@ -58,9 +61,32 @@ export const getDeviceModel = (
   );
 };
 
-const GenericDeviceFallback: DevicePageComponent = ({ device }) => (
-  <div>No provider view available for {device.provider}</div>
-);
+/** Presence, which the page header already states. */
+const PRESENCE_KEYS: ReadonlySet<string> = new Set([
+  DEVICE_SIGNAL_KEYS.OFFLINE,
+  DEVICE_SIGNAL_KEYS.LAST_SEEN,
+]);
+
+/** Any device no provider draws its own view of: its signals, one tile each. */
+const SignalsDevicePage: DevicePageComponent = ({ device }) => {
+  const { t } = useTranslation();
+  const signals = device.signals ?? [];
+  return (
+    <DeviceSignalsView
+      readings={signals
+        .filter((signal) => !PRESENCE_KEYS.has(signal.key))
+        .map((signal, index) => ({
+          key: `${signal.key}-${index}`,
+          label: t(signal.label_key),
+          value: signal.value,
+        }))}
+      stale={signals.some(
+        (signal) => signal.key === DEVICE_SIGNAL_KEYS.OFFLINE,
+      )}
+      emptyMessage={t('devices.signals.no_readings')}
+    />
+  );
+};
 
 const ESPHomeDevicePage: DevicePageComponent = ({
   device,
@@ -181,5 +207,5 @@ export const resolveDevicePage = (
     }
   }
 
-  return GenericDeviceFallback;
+  return SignalsDevicePage;
 };
