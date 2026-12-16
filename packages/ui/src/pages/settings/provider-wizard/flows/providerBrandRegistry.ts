@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Bone,
   Bot,
+  Cat,
   Cpu,
   House,
   PawPrint,
@@ -15,6 +16,7 @@ import type { TranslationKey } from '@/lib/translationKey';
 import { surepetAccountIdentity } from './surepet/surepetAccountConfig.ts';
 import { petlibroAccountIdentity } from './petlibro/petlibroAccountConfig.ts';
 import { inferenceAccountIdentity } from './inference/inferenceAccountConfig.ts';
+import { petkitAccountIdentity } from './petkit/petkitAccountConfig.ts';
 import { mqttAccountIdentity } from './mqtt/mqttAccountConfig.ts';
 import { homeAssistantAccountIdentity } from './homeAssistant/homeAssistantAccountConfig.ts';
 
@@ -89,6 +91,14 @@ const PROVIDER_BRANDS: Record<string, ProviderBrand> = {
     tileColor: 'var(--color-secondary-dark)',
     Icon: Bone,
     accountIdentity: petlibroAccountIdentity,
+  },
+  petkit: {
+    label: 'PetKit',
+    tileColor: 'var(--color-success)',
+    tileTextColor: 'var(--color-text)',
+    Icon: Cat,
+    monogram: 'PK',
+    accountIdentity: petkitAccountIdentity,
   },
   inference: {
     label: 'Inference',

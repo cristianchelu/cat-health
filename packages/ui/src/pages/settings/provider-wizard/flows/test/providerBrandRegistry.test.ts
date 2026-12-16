@@ -19,13 +19,14 @@ const NO_CONTEXT = { accounts: [], t: fakeT({}) };
 describe('getProviderBrand', () => {
   it('resolves known providers to a human label', () => {
     assert.equal(getProviderBrand('surepet').label, 'Sure Petcare');
+    assert.equal(getProviderBrand('petkit').label, 'PetKit');
     assert.equal(getProviderBrand('esphome').label, 'ESPHome');
   });
 
   it('falls back to a neutral tile for unknown providers', () => {
     // Literal `unknown`, empty, and providers this registry has not learned
     // about yet all need a usable tile rather than a throw.
-    for (const provider of ['unknown', 'petkit', 'xiaomi', '']) {
+    for (const provider of ['unknown', 'xiaomi', '']) {
       const brand = getProviderBrand(provider);
       assert.ok(brand.label.length > 0, `${provider} has no label`);
       assert.ok(brand.tileColor.length > 0, `${provider} has no tile colour`);
@@ -43,6 +44,7 @@ describe('getProviderBrand', () => {
     // White on --color-secondary / --color-warning fails WCAG AA.
     assert.ok(getProviderBrand('esphome').tileTextColor);
     assert.ok(getProviderBrand('thingino').tileTextColor);
+    assert.ok(getProviderBrand('petkit').tileTextColor);
   });
 
   it('uses a theme token for every tile colour', () => {
@@ -50,6 +52,7 @@ describe('getProviderBrand', () => {
     // background in dark mode.
     for (const provider of [
       'surepet',
+      'petkit',
       'inference',
       'mqtt',
       'home_assistant',
@@ -85,6 +88,7 @@ describe('providerBrandLabel', () => {
       'Sure Petcare',
     );
     assert.equal(providerBrandLabel(getProviderBrand('esphome'), t), 'ESPHome');
+    assert.equal(providerBrandLabel(getProviderBrand('petkit'), t), 'PetKit');
   });
 
   it('falls back to English when the locales lack the key', () => {
@@ -96,7 +100,7 @@ describe('providerBrandLabel', () => {
   });
 
   it('shows an unrecognised provider key as-is', () => {
-    assert.equal(providerBrandLabel(getProviderBrand('petkit'), t), 'petkit');
+    assert.equal(providerBrandLabel(getProviderBrand('xiaomi'), t), 'xiaomi');
   });
 });
 
@@ -106,6 +110,7 @@ describe('getProviderBrand identities', () => {
       typeof getProviderBrand('surepet').accountIdentity,
       'function',
     );
+    assert.equal(typeof getProviderBrand('petkit').accountIdentity, 'function');
     assert.equal(getProviderBrand('esphome').accountIdentity, undefined);
     assert.equal(getProviderBrand('unknown').accountIdentity, undefined);
   });
@@ -118,6 +123,15 @@ describe('getProviderBrand identities', () => {
     );
     for (const junk of [null, undefined, 42, [], 'nope', {}]) {
       assert.equal(surepet(junk, NO_CONTEXT), undefined);
+    }
+
+    const petkit = getProviderBrand('petkit').accountIdentity!;
+    assert.equal(
+      petkit({ username: 'you@example.com' }, NO_CONTEXT),
+      'you@example.com',
+    );
+    for (const junk of [null, undefined, 42, [], 'nope', {}]) {
+      assert.equal(petkit(junk, NO_CONTEXT), undefined);
     }
 
     const inference = getProviderBrand('inference').accountIdentity!;

@@ -11,6 +11,7 @@ import { EsphomeRegisterDeviceForm } from './EsphomeRegisterDeviceForm';
 import { SurePetRegisterDeviceForm } from './surepet/SurePetRegisterDeviceForm';
 import { PetLibroRegisterDeviceForm } from './petlibro/PetLibroRegisterDeviceForm';
 import { ThinginoRegisterDeviceForm } from './thingino/ThinginoRegisterDeviceForm';
+import { PetKitRegisterDeviceForm } from './petkit/PetKitRegisterDeviceForm';
 
 const ALL_DEVICE_TYPES: readonly DeviceType[] = [
   'litterbox',
@@ -75,12 +76,24 @@ const thinginoFlow: AddDeviceFlow = {
   RegisterDeviceForm: ThinginoRegisterDeviceForm,
 };
 
+const petkitFlow: AddDeviceFlow = {
+  supportedTypes: ['litterbox', 'feeder'],
+  RegisterDeviceForm: PetKitRegisterDeviceForm,
+  /*
+   * PetKitRegisterDeviceForm collects only a name, defaulted to the
+   * discovered one, so importing directly loses nothing but the chance to
+   * rename — which /settings/devices/:id already handles.
+   */
+  buildDeviceFromDiscovery: importAsDiscovered,
+};
+
 const PROVIDER_FLOWS: Record<string, AddDeviceFlow> = {
   camera: cameraFlow,
   thingino: thinginoFlow,
   esphome: esphomeFlow,
   surepet: surepetFlow,
   petlibro: petlibroFlow,
+  petkit: petkitFlow,
 };
 
 export function getFlow(provider: string): AddDeviceFlow {

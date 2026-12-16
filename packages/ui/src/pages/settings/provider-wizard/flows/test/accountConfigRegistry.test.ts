@@ -14,6 +14,7 @@ describe('account config registry', () => {
       'inference',
       'mqtt',
       'home_assistant',
+      'petkit',
     ]) {
       assert.equal(hasAccountConfigModule(provider), true);
       assert.ok(getAccountConfigModule(provider).Fields);
@@ -51,6 +52,19 @@ describe('account config registry', () => {
     });
   });
 
+  it('round-trips petkit credentials', () => {
+    const module = getAccountConfigModule('petkit');
+    const values = module.toFormValues({
+      username: 'you@example.com',
+      password: 'pw',
+    });
+    assert.deepEqual(values, { username: 'you@example.com', password: 'pw' });
+    assert.deepEqual(module.toConfig(values), {
+      username: 'you@example.com',
+      password: 'pw',
+    });
+  });
+
   it('opens accounts that predate config validation', () => {
     // Nothing validated these before, so a missing password is realistic and
     // must still render rather than throwing the page away.
@@ -68,6 +82,7 @@ describe('account config registry', () => {
       'inference',
       'mqtt',
       'home_assistant',
+      'petkit',
       'esphome',
     ]) {
       const module = getAccountConfigModule(provider);
@@ -180,5 +195,9 @@ describe('account config registry', () => {
   it('flags the surepet unofficial-access note', () => {
     assert.equal(getAccountConfigModule('surepet').note?.tone, 'warning');
     assert.equal(getAccountConfigModule('inference').note, undefined);
+  });
+
+  it('flags the petkit unofficial-access note', () => {
+    assert.equal(getAccountConfigModule('petkit').note?.tone, 'warning');
   });
 });

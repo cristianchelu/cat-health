@@ -30,6 +30,12 @@ import {
   homeAssistantToConfig,
   homeAssistantToFormValues,
 } from './homeAssistant/homeAssistantAccountConfig.ts';
+import { PetKitAccountFields } from './petkit/PetKitAccountFields.tsx';
+import {
+  petkitDefaultConfigValues,
+  petkitToConfig,
+  petkitToFormValues,
+} from './petkit/petkitAccountConfig.ts';
 
 /**
  * Per-provider account settings, keyed by provider name — the same shape as
@@ -77,12 +83,21 @@ const homeAssistantAccountConfig: ProviderAccountConfigModule = {
   connectSubtitleKey: 'settings.home_assistant_connect_subtitle',
 };
 
+const petkitAccountConfig: ProviderAccountConfigModule = {
+  defaultConfigValues: petkitDefaultConfigValues,
+  toFormValues: petkitToFormValues,
+  toConfig: petkitToConfig,
+  Fields: PetKitAccountFields,
+  note: { i18nKey: 'settings.petkit_unofficial_note', tone: 'warning' },
+};
+
 const ACCOUNT_CONFIG_MODULES: Record<string, ProviderAccountConfigModule> = {
   surepet: surepetAccountConfig,
   petlibro: petlibroAccountConfig,
   inference: inferenceAccountConfig,
   mqtt: mqttAccountConfig,
   home_assistant: homeAssistantAccountConfig,
+  petkit: petkitAccountConfig,
 };
 
 /** Always returns a usable module; unknown providers get the generic fallback. */
