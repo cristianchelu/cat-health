@@ -15,21 +15,9 @@
     cursor: pointer;
   }
 
-  .discover-row--togglable:hover {
-    background-color: var(--color-surface-highlight);
-  }
-
-  .discover-row--disabled {
-    opacity: 0.6;
-  }
-
   &[data-importing] {
     .discover-row-hit {
       cursor: default;
-    }
-
-    .discover-row--togglable:hover {
-      background-color: transparent;
     }
   }
 

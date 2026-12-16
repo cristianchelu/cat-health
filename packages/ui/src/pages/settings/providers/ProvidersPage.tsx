@@ -78,7 +78,7 @@ const ProviderRow: React.FC<ProviderRowProps> = ({
     >
       <CardListContent
         title={account.name}
-        description={<MetaLine parts={meta} />}
+        description={<MetaLine nowrap parts={meta} />}
       />
     </CardListItem>
   );

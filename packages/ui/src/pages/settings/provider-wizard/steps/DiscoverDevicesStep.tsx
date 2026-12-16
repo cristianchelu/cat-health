@@ -3,7 +3,6 @@ import { Callout } from '@/components/ui/Callout';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/ui/Spinner';
-import { cn, getStringValue, isRecord } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { StatusPill } from '@/components/ui/StatusPill';
@@ -46,43 +45,63 @@ interface DiscoverDevicesStepProps {
   onSkip?: () => void;
 }
 
-function discoveredDeviceFallbackLabel(device: DiscoveredDeviceDTO): string {
-  if (isRecord(device.config)) {
-    const deviceType = getStringValue(device.config, 'device_type');
-    if (deviceType) return deviceType;
-
-    const productId = device.config.product_id;
-    if (typeof productId === 'number') {
-      return String(productId);
-    }
-
-    const projectName = getStringValue(device.config, 'projectName');
-    if (projectName) return projectName;
-  }
-
-  return device.externalId;
-}
-
+/** What the device is: its model and its kind, as far as discovery knows them. */
 function discoveredDeviceSubtitle(
   device: DiscoveredDeviceDTO,
   t: TFunction,
-): string {
+): string | undefined {
   const parts: string[] = [];
-
-  if (device.modelName?.trim()) {
-    parts.push(device.modelName.trim());
-  }
-
-  if (device.type) {
-    parts.push(t(`device_types.${device.type}`));
-  }
-
-  if (parts.length > 0) {
-    return parts.join(' · ');
-  }
-
-  return discoveredDeviceFallbackLabel(device);
+  const modelName = device.modelName?.trim();
+  if (modelName) parts.push(modelName);
+  if (device.type) parts.push(t(`device_types.${device.type}`));
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
+
+/** A row's end: why it cannot be imported, or the control that picks it. */
+const CandidateControl: React.FC<{
+  candidate: DiscoveryCandidate;
+  selectionMode: 'single' | 'multi';
+  selected: boolean;
+  locked: boolean;
+  switchId: string;
+  onToggle: () => void;
+  onSelect: () => void;
+}> = ({
+  candidate,
+  selectionMode,
+  selected,
+  locked,
+  switchId,
+  onToggle,
+  onSelect,
+}) => {
+  const { t } = useTranslation();
+
+  if (candidate.disabledReason === 'already-added') {
+    return <StatusPill variant="off">{t('settings.already_added')}</StatusPill>;
+  }
+  if (candidate.disabledReason === 'unsupported') {
+    return <StatusPill variant="off">{t('settings.unsupported')}</StatusPill>;
+  }
+  if (selectionMode === 'multi') {
+    return (
+      <Switch
+        id={switchId}
+        checked={selected}
+        disabled={locked}
+        onCheckedChange={onToggle}
+        aria-label={t('settings.import_device', {
+          name: candidate.device.name,
+        })}
+      />
+    );
+  }
+  return (
+    <Button size="sm" variant="secondary" onClick={onSelect}>
+      {t('settings.select')}
+    </Button>
+  );
+};
 
 const CandidateRow: React.FC<{
   candidate: DiscoveryCandidate;
@@ -106,34 +125,21 @@ const CandidateRow: React.FC<{
     />
   );
 
-  const trailing =
-    disabledReason === 'already-added' ? (
-      <StatusPill variant="off">{t('settings.already_added')}</StatusPill>
-    ) : disabledReason === 'unsupported' ? (
-      <StatusPill variant="off">{t('settings.unsupported')}</StatusPill>
-    ) : selectionMode === 'multi' ? (
-      <Switch
-        id={switchId}
-        checked={selected}
-        disabled={locked}
-        onCheckedChange={onToggle}
-        aria-label={t('settings.import_device', { name: device.name })}
-      />
-    ) : (
-      <Button size="sm" variant="secondary" onClick={onSelect}>
-        {t('settings.select')}
-      </Button>
-    );
-
   return (
     <CardListItem
       icon={<DeviceTypeTile type={device.type} size="sm" />}
       indicator="none"
-      trailing={trailing}
-      className={cn(
-        togglable && 'discover-row--togglable',
-        disabledReason && 'discover-row--disabled',
-      )}
+      trailing={
+        <CandidateControl
+          candidate={candidate}
+          selectionMode={selectionMode}
+          selected={selected}
+          locked={locked}
+          switchId={switchId}
+          onToggle={onToggle}
+          onSelect={onSelect}
+        />
+      }
     >
       {togglable ? (
         <label className="discover-row-hit" htmlFor={switchId}>
@@ -199,17 +205,20 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
     selectedIds.has(device.externalId),
   );
 
-  return (
-    <div
-      className="discover-devices-step"
-      data-importing={isImporting || undefined}
-    >
-      {isDiscovering ? (
+  const renderResults = () => {
+    if (isDiscovering) {
+      return (
         <div className="loading-state">
           <Spinner size={32} />
           <p>{t('settings.scanning')}</p>
         </div>
-      ) : candidates.length > 0 ? (
+      );
+    }
+    if (candidates.length === 0) {
+      return <EmptyState message={t('settings.no_devices_found')} />;
+    }
+    return (
+      <div aria-busy={isImporting || undefined}>
         <CardList className="discover-device-rows">
           {candidates.map((candidate) => (
             <CandidateRow
@@ -225,9 +234,35 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
             />
           ))}
         </CardList>
-      ) : (
-        <EmptyState message={t('settings.no_devices_found')} />
-      )}
+      </div>
+    );
+  };
+
+  const renderImportStatus = () => {
+    if (!isImporting && importable.length === 0) return undefined;
+    return (
+      <span className="discover-status" role="status">
+        {isImporting ? (
+          <>
+            <Spinner size={16} />
+            {t('settings.importing')}
+          </>
+        ) : (
+          t('settings.selected_count', {
+            selected: selectedDevices.length,
+            total: importable.length,
+          })
+        )}
+      </span>
+    );
+  };
+
+  return (
+    <div
+      className="discover-devices-step"
+      data-importing={isImporting || undefined}
+    >
+      {renderResults()}
 
       <div className="discover-tools">
         <Button
@@ -266,23 +301,7 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
           onSubmitClick={() => onImport?.(selectedDevices)}
           submitDisabled={selectedDevices.length === 0}
           isSubmitting={isImporting}
-          leading={
-            importable.length > 0 || isImporting ? (
-              <span className="discover-status" role="status">
-                {isImporting ? (
-                  <>
-                    <Spinner size={16} />
-                    {t('settings.importing')}
-                  </>
-                ) : (
-                  t('settings.selected_count', {
-                    selected: selectedDevices.length,
-                    total: importable.length,
-                  })
-                )}
-              </span>
-            ) : undefined
-          }
+          leading={renderImportStatus()}
         />
       ) : (
         onSkip && (

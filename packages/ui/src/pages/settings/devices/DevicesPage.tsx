@@ -188,6 +188,7 @@ const DevicesPage: React.FC = () => {
                       title={device.name}
                       description={
                         <MetaLine
+                          nowrap
                           parts={[
                             type,
                             /*
