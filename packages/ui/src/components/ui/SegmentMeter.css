@@ -23,14 +23,13 @@
 
     .segment {
       flex-basis: var(--space-2xs);
-      min-width: var(--space-xs);
     }
   }
 
   .segment {
     flex: 1 1 0;
     border-radius: var(--segment-step-radius);
-    min-width: var(--space-sm);
+    min-width: var(--segment-height);
     background-color: var(--color-surface-muted);
 
     /* One track cut into steps: round at its two ends, only softened at each

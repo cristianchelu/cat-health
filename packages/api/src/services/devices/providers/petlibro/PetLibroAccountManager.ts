@@ -1,4 +1,5 @@
 import {
+  DEFAULT_FOOD_COMPARTMENT_ID,
   isRecord,
   parseWithSchema,
   PETLIBRO_PASSWORD_MAX_LENGTH,
@@ -47,9 +48,6 @@ import {
   type PetLibroDispense,
   type PortionGrams,
 } from './workRecords.ts';
-
-/** The single hopper every PetLibro dry feeder has, as compartments name it. */
-const HOPPER_COMPARTMENT_ID = 'default';
 
 export function parsePetLibroAccountConfig(
   config: unknown,
@@ -347,7 +345,10 @@ export class PetLibroAccountManager implements AccountManager {
     const event = dispenseEvent(
       dispense,
       portion,
-      resolveFoodIdForCompartment(controller.rowConfig, HOPPER_COMPARTMENT_ID),
+      resolveFoodIdForCompartment(
+        controller.rowConfig,
+        DEFAULT_FOOD_COMPARTMENT_ID,
+      ),
     );
     await recordExternalDeviceEvent(this.deps, {
       deviceId: controller.deviceId,

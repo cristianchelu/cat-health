@@ -1,6 +1,9 @@
 import { Type, type Static } from '@fastify/type-provider-typebox';
 import { isRecord } from '../../typeGuards.ts';
 
+/** The compartment of a feeder that has only one, or of a bowl layout with one. */
+export const DEFAULT_FOOD_COMPARTMENT_ID = 'default';
+
 /** One food catalog link for a feeder compartment (opaque compartment id). */
 export const FeederFoodCompartmentSchema = Type.Object({
   compartment: Type.String(),

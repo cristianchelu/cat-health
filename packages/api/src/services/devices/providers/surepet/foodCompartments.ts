@@ -1,4 +1,4 @@
-import { isRecord, SurePetBowlType } from 'shared';
+import { DEFAULT_FOOD_COMPARTMENT_ID, isRecord, SurePetBowlType } from 'shared';
 
 function getNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value)
@@ -24,7 +24,7 @@ export function resolveSurePetFoodCompartmentId(
   if (bowlType === SurePetBowlType.TWO_SMALL && bowlIndex != null) {
     return String(bowlIndex);
   }
-  return 'default';
+  return DEFAULT_FOOD_COMPARTMENT_ID;
 }
 
 export function shouldIncludeBowlIndexOnProviderData(

@@ -85,6 +85,13 @@ function competesForSlot(signal: DeviceSignal, tone: SignalTone): boolean {
   return tone !== 'calm';
 }
 
+const isOfflineSignal = (signal: DeviceSignal): boolean =>
+  signal.key === DEVICE_SIGNAL_KEYS.OFFLINE;
+
+/** A device whose readings are stale, because it reports being offline. */
+export const isOffline = (signals: readonly DeviceSignal[]): boolean =>
+  signals.some(isOfflineSignal);
+
 export function rankDeviceSignals(
   signals: readonly DeviceSignal[] = [],
 ): DeviceSlots {
@@ -110,9 +117,7 @@ export function rankDeviceSignals(
    * gauge still names the device's own top metric, which reads as "we cannot
    * tell you this any more" — more informative than a gauge labelled "Offline".
    */
-  const offline = ranked.find(
-    (entry) => entry.signal.key === DEVICE_SIGNAL_KEYS.OFFLINE,
-  );
+  const offline = ranked.find((entry) => isOfflineSignal(entry.signal));
   const rest = offline ? ranked.filter((entry) => entry !== offline) : ranked;
 
   const gauge = rest[0] ?? null;

@@ -11,7 +11,6 @@ import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import { AttentionIcon } from '@/components/ui/AttentionIcon';
 import { BatteryLevel } from '@/components/ui/BatteryLevel';
 import { Meter } from '@/components/ui/Meter';
-import { SegmentMeter } from '@/components/ui/SegmentMeter';
 import { SignalStrength } from '@/components/ui/SignalStrength';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SignalValue } from '@/components/devices/SignalValue';
@@ -21,7 +20,7 @@ import { useHeldPrevious } from '@/hooks/useHeldPrevious';
 import type { RankedSignal } from '@/lib/deviceSignalRanking';
 import { signalStrengthText } from '@/lib/signalQuality';
 import { deviceMakeAndModel } from '@/pages/settings/provider-wizard/flows/providerBrandRegistry.ts';
-import { SignalGauge } from './SignalGauge';
+import { LevelGauge, SignalGauge } from './SignalGauge';
 import { cn } from '@/lib/utils';
 import './DeviceCard.css';
 
@@ -205,45 +204,18 @@ const MetaReading: React.FC<{
   label: string;
 }> = ({ signal, tone, label }) => (
   <>
-    <MetaBar display={signal.display} tone={tone} label={label} />
+    <LevelGauge
+      display={signal.display}
+      tone={tone}
+      size="sm"
+      label={label}
+      className="device-card-meta-bar"
+    />
     <span className="device-card-meta-value">
       <SignalValue value={signal.value} short />
     </span>
   </>
 );
-
-/** The gauge a demoted level keeps, at the meta line's size; none for a reading that is not a level. */
-const MetaBar: React.FC<{
-  display: DeviceSignal['display'];
-  tone: RankedSignal['tone'];
-  label: string;
-}> = ({ display, tone, label }) => {
-  if (display.kind === 'bar') {
-    return (
-      <Meter
-        value={display.fill}
-        tone={tone}
-        size="sm"
-        label={label}
-        className="device-card-meta-bar"
-      />
-    );
-  }
-  if (display.kind === 'segments') {
-    return (
-      <SegmentMeter
-        lit={display.lit}
-        of={display.of}
-        weights={display.weights}
-        tone={tone}
-        size="sm"
-        label={label}
-        className="device-card-meta-bar"
-      />
-    );
-  }
-  return null;
-};
 
 /**
  * Signal strength, battery and recognition, drawn wherever the drawer sits.

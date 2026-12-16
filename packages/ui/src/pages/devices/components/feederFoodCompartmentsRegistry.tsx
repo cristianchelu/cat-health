@@ -1,6 +1,7 @@
 import type { GetDeviceResponseDTO } from 'shared';
 import {
   buildFeederFoodCompartmentsPayload,
+  DEFAULT_FOOD_COMPARTMENT_ID,
   parseFeederFoodCompartments,
 } from 'shared';
 import { isRecord } from '@/lib/utils';
@@ -21,7 +22,10 @@ interface FeederFoodCompartmentsRegistration {
 }
 
 const defaultResolve = (): FeederFoodCompartmentDescriptor[] => [
-  { id: 'default', labelKey: 'devices.feeder.food_compartment_default' },
+  {
+    id: DEFAULT_FOOD_COMPARTMENT_ID,
+    labelKey: 'devices.feeder.food_compartment_default',
+  },
 ];
 
 const feederFoodCompartmentsRegistry: FeederFoodCompartmentsRegistration[] = [

@@ -8,7 +8,7 @@ import {
   type EntityDTO,
   type GetDeviceResponseDTO,
 } from 'shared';
-import { getStringValue, isRecord } from '@/lib/utils';
+import { isOffline } from '@/lib/deviceSignalRanking';
 import { DeviceSignalsView } from './DeviceSignalsView';
 import { ESPHomeView } from './ESPHomeView';
 import { SureFeederView } from './SureFeederView';
@@ -40,27 +40,6 @@ const pageResolutionOrder: DevicePageMatch[] = [
   'type',
 ];
 
-const getDeviceConfig = (
-  device: GetDeviceResponseDTO,
-): Record<string, unknown> | undefined => {
-  return isRecord(device.config) ? device.config : undefined;
-};
-
-export const getDeviceModel = (
-  device: GetDeviceResponseDTO,
-): string | undefined => {
-  const config = getDeviceConfig(device);
-
-  if (!config) {
-    return undefined;
-  }
-
-  return (
-    getStringValue(config, 'projectName') ??
-    getStringValue(config, 'project_name')
-  );
-};
-
 /** Presence, which the page header already states. */
 const PRESENCE_KEYS: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.OFFLINE,
@@ -80,9 +59,7 @@ const SignalsDevicePage: DevicePageComponent = ({ device }) => {
           label: t(signal.label_key),
           value: signal.value,
         }))}
-      stale={signals.some(
-        (signal) => signal.key === DEVICE_SIGNAL_KEYS.OFFLINE,
-      )}
+      stale={isOffline(signals)}
       emptyMessage={t('devices.signals.no_readings')}
     />
   );
@@ -192,7 +169,7 @@ const registrationMatchesResolutionStep = (
 export const resolveDevicePage = (
   device: GetDeviceResponseDTO,
 ): DevicePageComponent => {
-  const model = getDeviceModel(device);
+  const model = device.model ?? undefined;
 
   for (const match of pageResolutionOrder) {
     const registration = devicePageRegistry.find((candidate) => {

@@ -7,6 +7,58 @@ import { SegmentMeter } from '@/components/ui/SegmentMeter';
 import { SplitMeter } from '@/components/ui/SplitMeter';
 import { SignalValue } from '@/components/devices/SignalValue';
 
+type LevelDisplay = Extract<SignalDisplay, { kind: 'bar' | 'segments' }>;
+
+/** A level with nothing lit, for readings that are only last-known. */
+const emptied = (display: LevelDisplay): LevelDisplay =>
+  display.kind === 'bar' ? { ...display, fill: 0 } : { ...display, lit: 0 };
+
+interface LevelGaugeProps {
+  display: SignalDisplay;
+  tone: MeterTone;
+  label: string;
+  size?: 'sm';
+  className?: string;
+}
+
+/**
+ * The meter a level is drawn as: a bar, or a sensor's own steps. Nothing for a
+ * display that is not a level, which is what a meta line wants.
+ */
+export const LevelGauge: React.FC<LevelGaugeProps> = ({
+  display,
+  tone,
+  label,
+  size,
+  className,
+}) => {
+  if (display.kind === 'bar') {
+    return (
+      <Meter
+        value={display.fill}
+        tone={tone}
+        size={size}
+        label={label}
+        className={className}
+      />
+    );
+  }
+  if (display.kind === 'segments') {
+    return (
+      <SegmentMeter
+        lit={display.lit}
+        of={display.of}
+        weights={display.weights}
+        tone={tone}
+        size={size}
+        label={label}
+        className={className}
+      />
+    );
+  }
+  return null;
+};
+
 interface SignalGaugeProps {
   /** The signal's metric key, used to score each half of a split gauge. */
   signalKey: string;
@@ -41,20 +93,10 @@ export const SignalGauge: React.FC<SignalGaugeProps> = ({
 
   switch (display.kind) {
     case 'bar':
-      return (
-        <Meter
-          value={stale ? 0 : display.fill}
-          tone={effectiveTone}
-          label={label}
-        />
-      );
-
     case 'segments':
       return (
-        <SegmentMeter
-          lit={stale ? 0 : display.lit}
-          of={display.of}
-          weights={display.weights}
+        <LevelGauge
+          display={stale ? emptied(display) : display}
           tone={effectiveTone}
           label={label}
         />
