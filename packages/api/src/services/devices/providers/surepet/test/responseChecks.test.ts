@@ -3,9 +3,9 @@ import { afterEach, describe, it, mock } from 'node:test';
 
 import { SurePetClient } from '../SurePetClient.ts';
 import {
-  SurePetResponseShapeError,
-  type SurePetSkippedItem,
-} from '../responseChecks.ts';
+  ResponseShapeError,
+  type SkippedItem,
+} from '../../../../../lib/responseShape.ts';
 
 const TOKEN = 'x'.repeat(360);
 const HOUSEHOLD = 60001;
@@ -81,7 +81,7 @@ function answer(body: unknown) {
   );
 }
 
-function client(skipped: SurePetSkippedItem[] = []) {
+function client(skipped: SkippedItem[] = []) {
   return new SurePetClient({
     email: 'cat@example.com',
     password: 'secret',
@@ -121,7 +121,7 @@ describe('SurePet response checks', () => {
       await assert.rejects(
         client().meStart(),
         (error) =>
-          error instanceof SurePetResponseShapeError &&
+          error instanceof ResponseShapeError &&
           error.path === '/data/households/0',
       );
     });
@@ -139,7 +139,7 @@ describe('SurePet response checks', () => {
     });
 
     it('skips a pet whose id was renamed and keeps the rest', async () => {
-      const skipped: SurePetSkippedItem[] = [];
+      const skipped: SkippedItem[] = [];
       answer({ data: [renamed(PET, 'id'), { ...PET, id: 502 }] });
 
       const pets = await client(skipped).getPets(HOUSEHOLD);
@@ -156,10 +156,7 @@ describe('SurePet response checks', () => {
 
     it('rejects the whole reply when data is no longer a list', async () => {
       answer({ data: { pets: [PET] } });
-      await assert.rejects(
-        client().getPets(HOUSEHOLD),
-        SurePetResponseShapeError,
-      );
+      await assert.rejects(client().getPets(HOUSEHOLD), ResponseShapeError);
     });
   });
 
@@ -175,7 +172,7 @@ describe('SurePet response checks', () => {
     });
 
     it('skips a device whose bowl reading changed type', async () => {
-      const skipped: SurePetSkippedItem[] = [];
+      const skipped: SkippedItem[] = [];
       const reshaped = {
         ...DEVICE,
         status: { bowl_status: [{ position: 0, current_weight: '40g' }] },
@@ -206,7 +203,7 @@ describe('SurePet response checks', () => {
       await assert.rejects(
         client().getDevice(FEEDER),
         (error) =>
-          error instanceof SurePetResponseShapeError && error.path === '/data',
+          error instanceof ResponseShapeError && error.path === '/data',
       );
     });
   });
@@ -225,7 +222,7 @@ describe('SurePet response checks', () => {
     });
 
     it('skips a tag whose id was renamed', async () => {
-      const skipped: SurePetSkippedItem[] = [];
+      const skipped: SkippedItem[] = [];
       answer({ data: [{ tag_id: 77 }, { id: 78 }] });
 
       const tags = await client(skipped).getDeviceTags(FEEDER);
@@ -252,7 +249,7 @@ describe('SurePet response checks', () => {
     });
 
     it('skips a request whose status changed type', async () => {
-      const skipped: SurePetSkippedItem[] = [];
+      const skipped: SkippedItem[] = [];
       answer({ data: [{ request_id: 'abc', status_id: 'done' }] });
 
       assert.deepEqual(await client(skipped).getControlStatus(FEEDER), []);
@@ -285,7 +282,7 @@ describe('SurePet response checks', () => {
     });
 
     it('skips an entry whose weight frames are no longer a list', async () => {
-      const skipped: SurePetSkippedItem[] = [];
+      const skipped: SkippedItem[] = [];
       const reshaped = {
         ...ENTRY,
         id: 9002,
@@ -313,7 +310,7 @@ describe('SurePet response checks', () => {
     });
 
     it('skips only the report datapoint whose bowl change changed type', async () => {
-      const skipped: SurePetSkippedItem[] = [];
+      const skipped: SkippedItem[] = [];
       const broken = { ...DATAPOINT, weights: [{ index: 0, change: '-3' }] };
       answer({
         data: [{ ...ENTRY, feeding: { datapoints: [broken, DATAPOINT] } }],
@@ -354,7 +351,7 @@ describe('SurePet response checks', () => {
     ];
     for (const { field, entry, at } of entryLosing) {
       it(`skips an entry that lost ${field}`, async () => {
-        const skipped: SurePetSkippedItem[] = [];
+        const skipped: SkippedItem[] = [];
         answer({ data: [entry, { ...ENTRY, id: 9002 }] });
 
         const page = await client(skipped).getTimeline(HOUSEHOLD);
@@ -389,7 +386,7 @@ describe('SurePet response checks', () => {
     ];
     for (const { field, datapoint, at } of datapointLosing) {
       it(`skips a report datapoint that lost ${field}`, async () => {
-        const skipped: SurePetSkippedItem[] = [];
+        const skipped: SkippedItem[] = [];
         answer({
           data: [{ ...ENTRY, feeding: { datapoints: [datapoint, DATAPOINT] } }],
         });
@@ -406,10 +403,7 @@ describe('SurePet response checks', () => {
 
     it('rejects the whole reply when data is no longer a list', async () => {
       answer({ data: { entries: [ENTRY] } });
-      await assert.rejects(
-        client().getTimeline(HOUSEHOLD),
-        SurePetResponseShapeError,
-      );
+      await assert.rejects(client().getTimeline(HOUSEHOLD), ResponseShapeError);
     });
   });
 });

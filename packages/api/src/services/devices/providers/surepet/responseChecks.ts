@@ -3,7 +3,12 @@ import Compile from 'typebox/compile';
 import { isRecord } from 'shared';
 
 import {
+  keepValidItems,
   Maybe,
+  type SkipItem,
+  validItem,
+} from '../../../../lib/responseShape.ts';
+import {
   SurePetCloudDeviceSchema,
   SurePetCloudPetSchema,
   SurePetControlRequestSchema,
@@ -14,81 +19,6 @@ import {
   type SurePetTimelineEntry,
   type SurePetTimelineFeeding,
 } from './types.ts';
-
-/** A compiled schema, as `SurePetClient.request` and the item filters use one. */
-export interface ResponseCheck<T> {
-  Check(value: unknown): value is T;
-  Errors(value: unknown): Array<{ instancePath: string; message: string }>;
-}
-
-/**
- * A response whose top-level shape no longer matches what the code reads. The
- * cloud has changed under us, so the account is unhealthy until it changes
- * back or the code catches up.
- */
-export class SurePetResponseShapeError extends Error {
-  /** JSON path of the first mismatch, from the TypeBox error. */
-  readonly path: string;
-
-  constructor(request: string, path: string, detail: string) {
-    super(
-      `SurePet ${request} answered an unexpected shape at ${path || '/'}: ${detail}`,
-    );
-    this.name = 'SurePetResponseShapeError';
-    this.path = path;
-  }
-}
-
-/** One list item dropped because it failed its check. */
-export interface SurePetSkippedItem {
-  request: string;
-  /** JSON path of the first mismatch from the top of the response. */
-  path: string;
-  detail: string;
-}
-
-export type SkipItem = (path: string, detail: string) => void;
-
-function firstError<T>(
-  check: ResponseCheck<T>,
-  value: unknown,
-): { path: string; detail: string } {
-  const [error] = check.Errors(value);
-  return {
-    path: error?.instancePath ?? '',
-    detail: error?.message ?? 'does not match',
-  };
-}
-
-/** The value as `check` types it, or a `SurePetResponseShapeError`. */
-export function requireShape<T>(
-  check: ResponseCheck<T>,
-  value: unknown,
-  request: string,
-): T {
-  if (check.Check(value)) return value;
-  const { path, detail } = firstError(check, value);
-  throw new SurePetResponseShapeError(request, path, detail);
-}
-
-/** The items that pass `check`; each one that does not is handed to `skip`. */
-export function keepValidItems<T>(
-  check: ResponseCheck<T>,
-  items: readonly unknown[],
-  path: string,
-  skip: SkipItem,
-): T[] {
-  const kept: T[] = [];
-  for (const [index, item] of items.entries()) {
-    if (check.Check(item)) {
-      kept.push(item);
-      continue;
-    }
-    const error = firstError(check, item);
-    skip(`${path}/${index}${error.path}`, error.detail);
-  }
-  return kept;
-}
 
 const listEnvelope = Type.Object({
   data: Maybe(Type.Array(Type.Unknown())),
@@ -128,13 +58,10 @@ function readFeeding(
   skip: SkipItem,
 ): SurePetTimelineFeeding | null | undefined {
   if (feeding === undefined || feeding === null) return feeding;
-  if (!FeedingEnvelopeCheck.Check(feeding)) {
-    const error = firstError(FeedingEnvelopeCheck, feeding);
-    skip(`${path}${error.path}`, error.detail);
-    return undefined;
-  }
+  const envelope = validItem(FeedingEnvelopeCheck, feeding, path, skip);
+  if (envelope === undefined) return undefined;
 
-  const { datapoints } = feeding;
+  const { datapoints } = envelope;
   if (datapoints === undefined || datapoints === null) return { datapoints };
   return {
     datapoints: keepValidItems(
@@ -159,13 +86,10 @@ export function readTimelineEntries(
   for (const [index, raw] of entries.entries()) {
     const entryPath = `${path}/${index}`;
     const feeding = isRecord(raw) ? raw.feeding : undefined;
-    if (!TimelineEntryShellCheck.Check(raw)) {
-      const error = firstError(TimelineEntryShellCheck, raw);
-      skip(`${entryPath}${error.path}`, error.detail);
-      continue;
-    }
+    const entry = validItem(TimelineEntryShellCheck, raw, entryPath, skip);
+    if (entry === undefined) continue;
     kept.push({
-      ...raw,
+      ...entry,
       feeding: readFeeding(feeding, `${entryPath}/feeding`, skip),
     });
   }

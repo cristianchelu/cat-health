@@ -10,7 +10,7 @@ import {
   SUREPET_TIMELINE_POLL_INTERVAL_MS,
 } from '../../src/services/devices/providers/surepet/constants.ts';
 import { ProviderPermanentError } from '../../src/services/devices/providerFailure.ts';
-import { SurePetResponseShapeError } from '../../src/services/devices/providers/surepet/responseChecks.ts';
+import { ResponseShapeError } from '../../src/lib/responseShape.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import {
   mockSurePetCloud,
@@ -174,7 +174,7 @@ describe('SurePet account health', () => {
     await tick('reshaped-feeder');
 
     assert.equal(failures.length, 1);
-    assert.ok(failures[0] instanceof SurePetResponseShapeError);
+    assert.ok(failures[0] instanceof ResponseShapeError);
   });
 
   it('reports a timeline reply of an unexpected shape from the sync', async () => {
@@ -183,7 +183,7 @@ describe('SurePet account health', () => {
     await tick('reshaped-timeline', SUREPET_TIMELINE_POLL_INTERVAL_MS);
 
     assert.equal(failures.length, 1);
-    assert.ok(failures[0] instanceof SurePetResponseShapeError);
+    assert.ok(failures[0] instanceof ResponseShapeError);
   });
 
   it('reports a timeline reply of an unexpected shape from the walk', async () => {
@@ -193,7 +193,7 @@ describe('SurePet account health', () => {
     await register('reshaped-timeline');
 
     assert.equal(failures.length, 1);
-    assert.ok(failures[0] instanceof SurePetResponseShapeError);
+    assert.ok(failures[0] instanceof ResponseShapeError);
   });
 
   it('reports a refused login at once, as permanent', async () => {

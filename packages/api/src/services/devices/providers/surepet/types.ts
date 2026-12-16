@@ -7,16 +7,9 @@
  * misreading it.
  */
 
-import {
-  Type,
-  type Static,
-  type TSchema,
-} from '@fastify/type-provider-typebox';
+import { Type, type Static } from '@fastify/type-provider-typebox';
 import type { EventCauseDTO } from 'shared';
-
-/** Optional and nullable: the cloud sends absent and `null` interchangeably. */
-export const Maybe = <S extends TSchema>(schema: S) =>
-  Type.Optional(Type.Union([schema, Type.Null()]));
+import { Maybe } from '../../../../lib/responseShape.ts';
 
 export const SurePetCloudPetSchema = Type.Object({
   id: Type.Number(),

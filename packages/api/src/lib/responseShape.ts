@@ -1,9 +1,15 @@
+import { Type, type TSchema } from '@fastify/type-provider-typebox';
+
 /**
  * Checks a cloud reply against compiled TypeBox schemas of the fields the code
  * reads. A reply whose shape no longer matches throws `ResponseShapeError`,
  * which a provider hands to account health at once; a list item that does not
  * match is skipped and reported, so the rest of the list is still read.
  */
+
+/** Optional and nullable: clouds send absent and `null` interchangeably. */
+export const Maybe = <S extends TSchema>(schema: S) =>
+  Type.Optional(Type.Union([schema, Type.Null()]));
 
 /** A compiled schema, as the checks below use one. */
 export interface ResponseCheck<T> {

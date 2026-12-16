@@ -9,7 +9,10 @@ import {
 
 import { recordExternalDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { resolveFoodIdForCompartment } from '../../../food/enrichFoodIntake.ts';
-import { ProviderPermanentError } from '../../providerFailure.ts';
+import {
+  failsAccountAtOnce,
+  ProviderPermanentError,
+} from '../../providerFailure.ts';
 import type {
   AccountDeps,
   AccountManager,
@@ -35,10 +38,7 @@ import {
   PetLibroSyncStateSchema,
   type PetLibroRuntimeState,
 } from './petlibroSchemas.ts';
-import {
-  ResponseShapeError,
-  type SkippedItem,
-} from '../../../../lib/responseShape.ts';
+import type { SkippedItem } from '../../../../lib/responseShape.ts';
 import {
   dispenseEvent,
   dispensesFromRecords,
@@ -79,18 +79,6 @@ function parseRuntimeState(runtimeState: unknown): PetLibroRuntimeState {
   const parsedSync = parseWithSchema(PetLibroSyncStateSchema, sync);
   if (parsedSync) salvaged.sync = parsedSync;
   return salvaged;
-}
-
-/**
- * Failures no amount of waiting out the poll will fix: rejected credentials,
- * and a cloud whose replies no longer match what the code reads. Both are the
- * account's rather than one device's, and mark it unhealthy at once.
- */
-function failsAccountAtOnce(error: unknown): boolean {
-  return (
-    error instanceof ProviderPermanentError ||
-    error instanceof ResponseShapeError
-  );
 }
 
 export interface PetLibroAccountManagerOptions {

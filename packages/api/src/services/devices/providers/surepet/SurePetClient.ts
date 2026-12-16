@@ -34,21 +34,23 @@ import {
   ControlStatusEnvelopeCheck,
   DeviceEnvelopeCheck,
   DeviceTagOrNullCheck,
-  keepValidItems,
   ListEnvelopeCheck,
   MeStartEnvelopeCheck,
   readTimelineEntries,
+} from './responseChecks.ts';
+import {
+  keepValidItems,
   requireShape,
   type ResponseCheck,
   type SkipItem,
-  type SurePetSkippedItem,
-} from './responseChecks.ts';
+  type SkippedItem,
+} from '../../../../lib/responseShape.ts';
 import { getStringValue, isRecord, parseWithSchema } from 'shared';
-import { ProviderPermanentError } from '../../providerFailure.ts';
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import {
+  delay,
+  parseRetryAfter,
+  ProviderPermanentError,
+} from '../../providerFailure.ts';
 
 export class SurePetClientError extends Error {
   readonly status?: number;
@@ -82,27 +84,6 @@ export function isRetryableSurePetError(
   );
 }
 
-/**
- * `Retry-After` is either a delay in seconds or an HTTP date, and SurePet is
- * not consistent about which. Anything unparseable reads as absent so the
- * caller falls back to its own backoff.
- */
-function parseRetryAfter(header: string | null): number | undefined {
-  if (!header) return undefined;
-
-  const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(seconds * 1000, SUREPET_RATE_LIMIT_MAX_DELAY_MS);
-  }
-
-  const when = Date.parse(header);
-  if (Number.isNaN(when)) return undefined;
-  return Math.min(
-    Math.max(when - Date.now(), 0),
-    SUREPET_RATE_LIMIT_MAX_DELAY_MS,
-  );
-}
-
 export interface SurePetClientCredentials {
   email: string;
   password: string;
@@ -115,7 +96,7 @@ export interface SurePetClientCredentials {
    */
   onToken?: (token: string) => Promise<void> | void;
   /** Called once for each list item dropped because it failed its check. */
-  onItemSkipped?: (skipped: SurePetSkippedItem) => void;
+  onItemSkipped?: (skipped: SkippedItem) => void;
 }
 
 /** A timeline page: the entries that passed their check, and its extent. */
@@ -133,7 +114,7 @@ export class SurePetClient {
   private deviceId: string;
   private token?: string;
   private onToken?: (token: string) => Promise<void> | void;
-  private onItemSkipped?: (skipped: SurePetSkippedItem) => void;
+  private onItemSkipped?: (skipped: SkippedItem) => void;
 
   constructor(credentials: SurePetClientCredentials) {
     this.email = credentials.email;
@@ -461,7 +442,10 @@ export class SurePetClient {
 
       if (!SUREPET_RETRYABLE_STATUSES.has(response.status)) return response;
 
-      lastRetryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
+      lastRetryAfterMs = parseRetryAfter(
+        response.headers.get('retry-after'),
+        SUREPET_RATE_LIMIT_MAX_DELAY_MS,
+      );
       // Nobody reads the error page; release it so the connection is not held
       // until the response is garbage collected.
       await response.body?.cancel().catch(() => {});
@@ -489,12 +473,16 @@ export class SurePetClient {
   /** Reports a dropped item, naming the request it came from. */
   private skipper(method: string, url: string): SkipItem {
     return (path, detail) =>
-      this.onItemSkipped?.({ request: `${method} ${url}`, path, detail });
+      this.onItemSkipped?.({
+        request: `SurePet ${method} ${url}`,
+        path,
+        detail,
+      });
   }
 
   /**
    * One authenticated call whose body must pass `check`. A body that does not
-   * throws `SurePetResponseShapeError`; lists check their items afterwards.
+   * throws `ResponseShapeError`; lists check their items afterwards.
    */
   private async request<T>(
     method: string,
@@ -538,7 +526,7 @@ export class SurePetClient {
     return requireShape(
       check,
       await this.parseJson(response),
-      `${method} ${url}`,
+      `SurePet ${method} ${url}`,
     );
   }
 

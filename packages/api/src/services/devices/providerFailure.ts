@@ -1,4 +1,5 @@
 import { isRecord } from 'shared';
+import { ResponseShapeError } from '../../lib/responseShape.ts';
 
 /**
  * How an account that lost its remote is brought back. Every failure is
@@ -42,6 +43,41 @@ export class PublishingWithdrawRefused extends Error {
     super(message, options);
     this.name = 'PublishingWithdrawRefused';
   }
+}
+
+/**
+ * Failures no amount of waiting out the poll will fix: rejected credentials,
+ * and a cloud whose replies no longer match what the code reads. Both are the
+ * account's rather than one device's, and mark it unhealthy at once.
+ */
+export function failsAccountAtOnce(error: unknown): boolean {
+  return (
+    error instanceof ProviderPermanentError ||
+    error instanceof ResponseShapeError
+  );
+}
+
+/**
+ * A `Retry-After` header in milliseconds, capped at `maxMs`. Clouds send
+ * either a delay in seconds or an HTTP date; anything unparseable reads as
+ * absent, so the caller falls back to its own backoff.
+ */
+export function parseRetryAfter(
+  header: string | null,
+  maxMs: number,
+): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds * 1000, maxMs);
+  }
+  const when = Date.parse(header);
+  if (Number.isNaN(when)) return undefined;
+  return Math.min(Math.max(when - Date.now(), 0), maxMs);
+}
+
+export function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** A server-requested wait carried on the error, as `SurePetClientError` does. */

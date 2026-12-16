@@ -30,11 +30,11 @@ import {
 import { recordExternalDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
 import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
-import { ProviderPermanentError } from '../../providerFailure.ts';
+import { failsAccountAtOnce } from '../../providerFailure.ts';
 import {
-  SurePetResponseShapeError,
-  type SurePetSkippedItem,
-} from './responseChecks.ts';
+  ResponseShapeError,
+  type SkippedItem,
+} from '../../../../lib/responseShape.ts';
 import { FeederController } from './FeederController.ts';
 import {
   SUREPET_DEVICE_STATE_POLL_INTERVAL_MS,
@@ -119,18 +119,6 @@ function parseRuntimeState(runtimeState: unknown): SurePetRuntimeState {
   }
 
   return salvaged;
-}
-
-/**
- * Failures no amount of waiting out the poll will fix: rejected credentials,
- * and a cloud whose replies no longer match what the code reads. Both mark
- * the account unhealthy on the first occurrence.
- */
-function failsAccountAtOnce(error: unknown): boolean {
-  return (
-    error instanceof ProviderPermanentError ||
-    error instanceof SurePetResponseShapeError
-  );
 }
 
 export class SurePetAccountManager implements AccountManager {
@@ -415,10 +403,10 @@ export class SurePetAccountManager implements AccountManager {
     await this.persistRuntimeState();
   }
 
-  private onItemSkipped(skipped: SurePetSkippedItem): void {
+  private onItemSkipped(skipped: SkippedItem): void {
     this.skippedItems += 1;
     this.deps.logger.warn(
-      `SurePet ${skipped.request}: skipped an item at ${skipped.path} (${skipped.detail}); ${this.skippedItems} skipped since start`,
+      `${skipped.request}: skipped an item at ${skipped.path} (${skipped.detail}); ${this.skippedItems} skipped since start`,
     );
   }
 
@@ -561,7 +549,7 @@ export class SurePetAccountManager implements AccountManager {
         const payload = await fetchFeederPayload(client, surepetDeviceId);
         controller.updateFromCloudPayload(payload);
       } catch (error) {
-        if (error instanceof SurePetResponseShapeError) throw error;
+        if (error instanceof ResponseShapeError) throw error;
         this.deps.logger.error(
           `Failed to refresh SurePet feeder state for device ${controller.deviceId}:`,
           error,
@@ -597,7 +585,7 @@ export class SurePetAccountManager implements AccountManager {
         served.push(...extracted.served);
         maxTimelineEntryId = page.maxId ?? null;
       } catch (error) {
-        if (error instanceof SurePetResponseShapeError) {
+        if (error instanceof ResponseShapeError) {
           this.deps.health.fail(error);
           return;
         }
@@ -671,7 +659,7 @@ export class SurePetAccountManager implements AccountManager {
     })()
       .catch((error) => {
         if (this.retired) return;
-        if (error instanceof SurePetResponseShapeError) {
+        if (error instanceof ResponseShapeError) {
           this.deps.health.fail(error);
           return;
         }

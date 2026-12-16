@@ -3,7 +3,11 @@
 import { createHash } from 'node:crypto';
 import type { PetLibroRegion } from 'shared';
 
-import { ProviderPermanentError } from '../../providerFailure.ts';
+import {
+  delay,
+  parseRetryAfter,
+  ProviderPermanentError,
+} from '../../providerFailure.ts';
 import {
   PETLIBRO_APP_ID,
   PETLIBRO_APP_SN,
@@ -47,10 +51,6 @@ import {
   WorkRecordDayCheck,
 } from './responseChecks.ts';
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export class PetLibroClientError extends Error {
   readonly status?: number;
   /** The envelope's `code`, when the cloud answered with one. */
@@ -72,18 +72,6 @@ export class PetLibroClientError extends Error {
 /** The cloud stores an MD5 of the password, so that is what login sends. */
 function hashPetLibroPassword(password: string): string {
   return createHash('md5').update(password, 'utf8').digest('hex');
-}
-
-/** `Retry-After` as seconds or an HTTP date; anything else reads as absent. */
-function parseRetryAfter(header: string | null): number | undefined {
-  if (!header) return undefined;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(seconds * 1000, PETLIBRO_RETRY_MAX_DELAY_MS);
-  }
-  const when = Date.parse(header);
-  if (Number.isNaN(when)) return undefined;
-  return Math.min(Math.max(when - Date.now(), 0), PETLIBRO_RETRY_MAX_DELAY_MS);
 }
 
 export interface PetLibroClientOptions {
@@ -362,6 +350,7 @@ export class PetLibroClient {
       if (PETLIBRO_RETRYABLE_STATUSES.has(response.status)) {
         const retryAfterMs = parseRetryAfter(
           response.headers.get('retry-after'),
+          PETLIBRO_RETRY_MAX_DELAY_MS,
         );
         await response.body?.cancel().catch(() => {});
         if (attempt >= PETLIBRO_RETRY_MAX_ATTEMPTS) {

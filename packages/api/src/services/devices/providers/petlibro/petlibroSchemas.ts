@@ -1,8 +1,5 @@
-import {
-  type Static,
-  type TSchema,
-  Type,
-} from '@fastify/type-provider-typebox';
+import { type Static, Type } from '@fastify/type-provider-typebox';
+import { Maybe } from '../../../../lib/responseShape.ts';
 
 /**
  * Provider-side schemas: runtime state, device config and the wire payloads
@@ -34,10 +31,6 @@ export type PetLibroDeviceConfig = Static<typeof PetLibroDeviceConfigSchema>;
 // Wire payloads. Each lists only the fields this provider reads and leaves
 // additional properties open, so a field the cloud adds never fails a check;
 // `PetLibroClient` validates every body against them through `responseChecks.ts`.
-
-/** Optional and nullable: the cloud sends absent and `null` interchangeably. */
-export const Maybe = <S extends TSchema>(schema: S) =>
-  Type.Optional(Type.Union([schema, Type.Null()]));
 
 export const PetLibroResponseEnvelopeSchema = Type.Object({
   code: Type.Number(),
