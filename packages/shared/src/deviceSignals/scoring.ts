@@ -28,29 +28,73 @@ import type {
  * number from its owner.
  */
 
+/**
+ * The closed vocabulary every provider maps its device onto. Pick the key for
+ * what the reading means to the owner, never for what the vendor calls it:
+ * the vendor's field name stops at the provider. A reading no key fits gets a
+ * new key here, named for the concept rather than the first device to report
+ * it; docs/device-signals.md lists the vendor words each key has absorbed.
+ */
 export const DEVICE_SIGNAL_KEYS = {
+  // The device itself.
+
+  /** The device cannot be reached. The app derives it from connectivity; providers never emit it. */
   OFFLINE: 'offline',
+  /** When the device was last heard from. The app derives it alongside `offline`. */
   LAST_SEEN: 'last_seen',
-  PUMP_FAULT: 'pump_fault',
-  BOWL_MISSING: 'bowl_missing',
-  WATER_LEVEL: 'water_level',
-  WATER_FRESHNESS: 'water_freshness',
-  FILTER_LIFE: 'filter_life',
-  FEEDER_FILL: 'feeder_fill',
-  LAST_REFRESHED: 'last_refreshed',
-  BATTERY: 'battery',
+  /** Wi-Fi or radio link quality, as bars from the provider's RSSI ladder. */
   SIGNAL_STRENGTH: 'signal_strength',
-  RECOGNITION: 'recognition',
-  WASTE_SINCE_SCOOP: 'waste_since_scoop',
-  LITTER_REMAINING: 'litter_remaining',
-  DEEP_CLEAN: 'deep_clean',
-  VISITS_SINCE_CLEAN: 'visits_since_clean',
+  /** Battery charge in percent. */
+  BATTERY: 'battery',
+  /** How full a camera's recording storage is. */
   STORAGE: 'storage',
+  /** Whether a camera is recording now, idle, or switched off. */
   RECORDING: 'recording',
+  /** Whether pet recognition runs on the device's camera. No provider emits it yet. */
+  RECOGNITION: 'recognition',
+
+  // What the device holds: levels that move both ways as the owner refills or empties it.
+
+  /** Water in a fountain's tank or bowl, in percent or the sensor's own steps. */
+  WATER_LEVEL: 'water_level',
+  /** Food in a feeder's hopper or bowl, in percent or the sensor's own steps (Sufficient, Low, Empty). */
+  FEEDER_FILL: 'feeder_fill',
+  /** Clean litter left in a litter box, as percent of a full load. Not the hopper that refills it. */
+  LITTER_REMAINING: 'litter_remaining',
+  /** Waste in a litter box's bin since it was last emptied: weight, deposits, or the bin's full and removed states. */
+  WASTE_SINCE_SCOOP: 'waste_since_scoop',
+  /** Visits since the box was last cleaned, from the device's own counter. */
+  VISITS_SINCE_CLEAN: 'visits_since_clean',
+  /** When the app last read the device's state from its cloud. */
+  LAST_REFRESHED: 'last_refreshed',
+
+  // Done on a schedule: countdowns in days, scored against the device's own cycle where it says what that is.
+
+  /** A fountain's water change, due when the water has stood its interval. Not the filter. */
+  WATER_FRESHNESS: 'water_freshness',
+  /** A filter that cleans water or air, such as a fountain's cartridge. Not a deodoriser. */
+  FILTER_LIFE: 'filter_life',
+  /** A feeder's desiccant pack, which keeps dry food dry. */
   DESICCANT: 'desiccant',
+  /**
+   * A replaceable liner inside a litter box's drum, which PETLIBRO sells as
+   * the Luma's "Replacement Litter Mat". Not a bin bag, which is often sold as
+   * a liner, and not the rug in front of the box.
+   */
   DRUM_LINER: 'drum_liner',
+  /** A full clean of the device, or a full litter change, on its recommended interval. */
+  DEEP_CLEAN: 'deep_clean',
+
+  // Faults: on or off, carrying no value of their own. Emit one only for a fault the device names.
+
+  /** The device says it has stopped working, without saying which part failed. */
   DEVICE_FAULT: 'device_fault',
+  /** A fountain's pump has failed: run dry, burnt out or blocked. Whether it is switched on is a control, not this. */
+  PUMP_FAULT: 'pump_fault',
+  /** A door, cover or lid that is open when it should be shut, or whose mechanism reports an error. */
   DOOR_FAULT: 'door_fault',
+  /** The bowl is off its scale, so the level it carries cannot be read. */
+  BOWL_MISSING: 'bowl_missing',
 } as const;
 
 /** Urgency of an informational signal. Backfills a slot, never alarms. */
