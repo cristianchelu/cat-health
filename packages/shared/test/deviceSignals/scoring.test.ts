@@ -124,3 +124,24 @@ describe('waste_since_scoop scoring (ratio against the scoop threshold)', () => 
     assert.equal(empty.measured, false);
   });
 });
+
+describe('desiccant scoring (days left on the vendor countdown)', () => {
+  const desiccant = (value: number) =>
+    scoreDeviceSignal({
+      key: DEVICE_SIGNAL_KEYS.DESICCANT,
+      severity: { kind: 'days', value },
+    });
+
+  it('is calm with more than three days left', () => {
+    assert.equal(desiccant(10).tone, 'calm');
+  });
+
+  it('turns soon in the last three days', () => {
+    assert.equal(desiccant(3).tone, 'soon');
+  });
+
+  it('turns now once due and while overdue', () => {
+    assert.equal(desiccant(0).tone, 'now');
+    assert.equal(desiccant(-58).tone, 'now');
+  });
+});

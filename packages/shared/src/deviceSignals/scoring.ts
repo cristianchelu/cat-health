@@ -191,6 +191,16 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 48,
     calm: { base: 28, slope: -0.28 },
   },
+  /* A consumable on the vendor's own countdown, like the filter: due is the
+   * vendor's date, and the warning comes as many days ahead as the filter's. */
+  [DEVICE_SIGNAL_KEYS.DESICCANT]: {
+    direction: 'lower',
+    now: 0,
+    soon: 3,
+    nowScore: 74,
+    soonScore: 44,
+    calm: { base: 24, slope: -1 },
+  },
   [DEVICE_SIGNAL_KEYS.DEEP_CLEAN]: {
     direction: 'lower',
     now: 0,
