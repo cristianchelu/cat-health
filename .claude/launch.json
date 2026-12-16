@@ -18,6 +18,19 @@
       "runtimeExecutable": "sh",
       "runtimeArgs": ["-c", "CHOKIDAR_USEPOLLING=1 npm run dev"],
       "port": 5173
+    },
+    {
+      "name": "fake-petlibro",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "fake-cloud:petlibro",
+        "-w",
+        "api",
+        "--",
+        "--dispense-every=5"
+      ],
+      "port": 8125
     }
   ]
 }
