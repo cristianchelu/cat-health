@@ -156,8 +156,13 @@ export type GetProviderAccountParamsDTO = Static<
 export const DiscoveredDeviceSchema = Type.Object({
   externalId: Type.String(),
   name: Type.String(),
-  type: DeviceTypeSchema,
+  /** Vendor marketing name when the provider can resolve one. */
+  modelName: Type.Optional(Type.String()),
+  /** Omitted when the SKU is not mapped to a catalog device type. */
+  type: Type.Optional(DeviceTypeSchema),
   config: Type.Record(Type.String(), Type.Unknown()),
+  /** Omitted or true = importable; false = listed but not importable. */
+  supported: Type.Optional(Type.Boolean()),
 });
 export type DiscoveredDeviceDTO = Static<typeof DiscoveredDeviceSchema>;
 

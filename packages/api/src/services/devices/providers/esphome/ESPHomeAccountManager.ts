@@ -16,6 +16,7 @@ import type {
 } from '../../types.ts';
 import { FountainController } from './FountainController.ts';
 import { LitterboxController } from './LitterboxController.ts';
+import { mapEspHomeServiceToDiscovery } from './discovery.ts';
 
 export class ESPHomeAccountManager implements AccountManager {
   readonly accountId: number;
@@ -68,65 +69,24 @@ export class ESPHomeAccountManager implements AccountManager {
     }
   }
 
-  private inferDeviceType(name: string): DiscoveredDevice['type'] | null {
-    const matchers: Array<{
-      type: DiscoveredDevice['type'];
-      check: (name: string) => boolean;
-    }> = [
-      {
-        type: 'water_fountain',
-        check: (name) =>
-          name.toLowerCase().includes('petlibro.plwf105') ||
-          name.toLowerCase().includes('cristianchelu.petbowlmonitor'),
-      },
-      {
-        type: 'litterbox',
-        check: (name) =>
-          name.toLowerCase().includes('cristianchelu.litterboxmonitor'),
-      },
-    ];
-
-    const match = matchers.find((m) => m.check(name));
-    return match?.type ?? null;
-  }
-
   async discoverDevices(): Promise<DiscoveredDevice[]> {
     return new Promise((resolve) => {
       const bonjour = new Bonjour();
       const devices: DiscoveredDevice[] = [];
 
       const browser = bonjour.find({ type: 'esphomelib' }, (service) => {
-        // Prefer IPv4, fallback to IPv6, then hostname
-        const host =
-          service.addresses?.find((addr: string) => addr.includes('.')) ||
-          service.addresses?.[0] ||
-          service.host;
-
-        if (!host) return;
-
-        // Check if we already found this device
         if (devices.some((d) => d.externalId === service.host)) return;
 
-        const txt = service.txt || {};
-        const projectName = txt.project_name || '';
-        const version = txt.version || '';
-        const mac = txt.mac || '';
-
-        const type = this.inferDeviceType(projectName);
-        if (!type) return;
-
-        devices.push({
-          externalId: service.host,
+        const discovered = mapEspHomeServiceToDiscovery({
+          host: service.host,
           name: service.name,
-          type,
-          config: {
-            host,
-            port: service.port,
-            mac,
-            version,
-            projectName,
-          },
+          port: service.port,
+          txt: service.txt,
+          addresses: service.addresses,
         });
+        if (discovered) {
+          devices.push(discovered);
+        }
       });
 
       // Wait for 3 seconds to collect devices

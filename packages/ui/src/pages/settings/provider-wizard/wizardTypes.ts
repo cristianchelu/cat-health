@@ -1,7 +1,10 @@
-import type { DiscoveredDeviceDTO } from 'shared';
+import type { DeviceType, DiscoveredDeviceDTO } from 'shared';
+
+/** A discovered device the catalog has a type for, which is what makes it importable. */
+export type ImportableDevice = DiscoveredDeviceDTO & { type: DeviceType };
 
 export type RegisterSource =
-  | { kind: 'discovery'; device: DiscoveredDeviceDTO }
+  | { kind: 'discovery'; device: ImportableDevice }
   | { kind: 'direct' }
   | { kind: 'skip-discovery' };
 

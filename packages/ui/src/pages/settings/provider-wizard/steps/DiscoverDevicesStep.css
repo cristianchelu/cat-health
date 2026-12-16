@@ -3,32 +3,36 @@
   flex-direction: column;
   gap: var(--space-lg);
 
-  /*
-   * Only multi-select rows carry a hit target, so only they get a pointer and
-   * a hover border — a row with nothing to activate must not look clickable.
-   */
+  .discover-device-rows {
+    --list-item-icon-size: 2.5rem;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
   .discover-row-hit {
-    flex: 1;
+    display: block;
     min-width: 0;
     cursor: pointer;
   }
 
-  .device-item:has(> .discover-row-hit:hover) {
-    border-color: var(--color-primary);
+  .discover-row--togglable:hover {
+    background-color: var(--color-surface-highlight);
   }
 
-  /* The selection is locked while the import loop walks it. */
+  .discover-row--disabled {
+    opacity: 0.6;
+  }
+
   &[data-importing] {
     .discover-row-hit {
       cursor: default;
     }
 
-    .device-item:has(> .discover-row-hit:hover) {
-      border-color: var(--color-border);
+    .discover-row--togglable:hover {
+      background-color: transparent;
     }
   }
 
-  /* Tools live with the list they act on, so they stay left and stay small. */
   .discover-tools {
     display: flex;
     flex-wrap: wrap;
@@ -37,7 +41,6 @@
     padding-top: var(--space-sm);
   }
 
-  /* What the commit row's `leading` slot carries: state, never a control. */
   .discover-status {
     display: flex;
     align-items: center;
@@ -51,7 +54,6 @@
     }
   }
 
-  /* A step with no commit of its own still spaces its way out like the row. */
   .discover-exit {
     display: flex;
     justify-content: flex-end;
@@ -64,5 +66,3 @@
     }
   }
 }
-
-/* Shared with LinkPetsStep, so it stays outside .discover-devices-step. */

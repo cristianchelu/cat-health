@@ -1,11 +1,7 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import type {
-  DiscoveredDeviceDTO,
-  PostDeviceRequestDTO,
-  ProviderPetLink,
-} from 'shared';
+import type { PostDeviceRequestDTO, ProviderPetLink } from 'shared';
 import {
   useProviders,
   useProviderAccounts,
@@ -30,7 +26,7 @@ import { SelectAccountStep } from './steps/SelectAccountStep';
 import { DiscoverDevicesStep } from './steps/DiscoverDevicesStep';
 import { LinkPetsStep } from './steps/LinkPetsStep';
 import { getFlow } from './flows/registry';
-import type { WizardEntry, WizardState } from './wizardTypes';
+import type { ImportableDevice, WizardEntry, WizardState } from './wizardTypes';
 import {
   buildWizardPlan,
   getBackTarget,
@@ -318,7 +314,7 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
     setState(stepAfterAccountPick(picked, providers));
   };
 
-  const handleSelectDiscovered = (device: DiscoveredDeviceDTO) => {
+  const handleSelectDiscovered = (device: ImportableDevice) => {
     if (state.step !== 'discover') return;
     setServerError(null);
     setState({
@@ -338,7 +334,7 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
     });
   };
 
-  const handleImport = async (devices: DiscoveredDeviceDTO[]) => {
+  const handleImport = async (devices: ImportableDevice[]) => {
     if (
       state.step !== 'discover' ||
       !account ||
@@ -479,7 +475,6 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
             isDiscovering={isLoading || isRefetching}
             discoveredDevices={discoveredDevices}
             existingDevices={existingDevices}
-            supportedTypes={flow.supportedTypes}
             allowsDirectRegistration={flow.allowsDirectRegistration ?? false}
             selectionMode={entry === 'connect' ? selectionMode : 'single'}
             isImporting={isImporting}

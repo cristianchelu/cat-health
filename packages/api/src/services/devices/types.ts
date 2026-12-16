@@ -193,8 +193,10 @@ export function isCamera(controller: DeviceController): controller is Camera {
 export interface DiscoveredDevice {
   externalId: string;
   name: string;
-  type: DeviceType;
+  modelName?: string;
+  type?: DeviceType;
   config: Record<string, unknown>;
+  supported?: boolean;
 }
 
 export interface AccountManager {

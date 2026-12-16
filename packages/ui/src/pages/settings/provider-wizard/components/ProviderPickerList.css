@@ -12,12 +12,7 @@
     margin: 0 0 var(--space-2xs);
   }
 
-  /* Surface, corner, shadow and clipping are the Card's — this group was
-     hand-rolling all four to the same values. */
   .provider-picker-rows {
-    /* The column is the tile, exactly. `sm` is 2.5rem and that is a promise
-       the tile makes — a wider column would pad it into a size it does not
-       have, and the text would start a few pixels late. */
     --list-item-icon-size: 2.5rem;
   }
 }

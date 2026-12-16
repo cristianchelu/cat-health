@@ -1,16 +1,15 @@
 import type * as React from 'react';
 import type {
   DeviceType,
-  DiscoveredDeviceDTO,
   GetDeviceResponseDTO,
   PostDeviceRequestDTO,
   ProviderAccountDTO,
 } from 'shared';
-import type { RegisterSource } from '../wizardTypes';
+import type { ImportableDevice, RegisterSource } from '../wizardTypes';
 
 export type RegisterDeviceFormProps = {
   account: ProviderAccountDTO;
-  prefill: DiscoveredDeviceDTO | null;
+  prefill: ImportableDevice | null;
   source: RegisterSource;
   existingDevices: GetDeviceResponseDTO[];
   isSubmitting: boolean;
@@ -40,7 +39,7 @@ export interface AddDeviceFlow {
    */
   buildDeviceFromDiscovery?: (
     account: ProviderAccountDTO,
-    device: DiscoveredDeviceDTO,
+    device: ImportableDevice,
   ) => PostDeviceRequestDTO;
   /**
    * Device types this flow can register directly. Used to scope the discovery

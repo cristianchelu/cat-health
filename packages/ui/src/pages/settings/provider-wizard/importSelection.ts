@@ -1,9 +1,6 @@
-import type {
-  DeviceType,
-  DiscoveredDeviceDTO,
-  GetDeviceResponseDTO,
-} from 'shared';
+import type { DiscoveredDeviceDTO, GetDeviceResponseDTO } from 'shared';
 import { isAlreadyAdded } from './wizardUtils';
+import type { ImportableDevice } from './wizardTypes';
 
 /**
  * Why a discovered device cannot be imported.
@@ -14,11 +11,9 @@ import { isAlreadyAdded } from './wizardUtils';
  */
 export type DisabledReason = 'already-added' | 'unsupported';
 
-export interface DiscoveryCandidate {
-  device: DiscoveredDeviceDTO;
-  /** Undefined when the device can be imported. */
-  disabledReason?: DisabledReason;
-}
+export type DiscoveryCandidate =
+  | { device: ImportableDevice; disabledReason?: undefined }
+  | { device: DiscoveredDeviceDTO; disabledReason: DisabledReason };
 
 /**
  * Annotate discovered devices with whether they can be imported.
@@ -34,9 +29,7 @@ export function describeCandidates(
   discovered: DiscoveredDeviceDTO[],
   existingDevices: GetDeviceResponseDTO[],
   accountId: number,
-  supportedTypes: readonly DeviceType[],
 ): DiscoveryCandidate[] {
-  const supported = new Set(supportedTypes);
   const seen = new Set<string>();
   const candidates: DiscoveryCandidate[] = [];
 
@@ -48,10 +41,10 @@ export function describeCandidates(
       // Checked first: a device already imported is not interesting to the
       // user even if its type also happens to be unsupported.
       candidates.push({ device, disabledReason: 'already-added' });
-    } else if (!supported.has(device.type)) {
+    } else if (device.supported === false || device.type == null) {
       candidates.push({ device, disabledReason: 'unsupported' });
     } else {
-      candidates.push({ device });
+      candidates.push({ device: { ...device, type: device.type } });
     }
   }
 
@@ -59,7 +52,7 @@ export function describeCandidates(
 }
 
 export interface ImportOutcome {
-  device: DiscoveredDeviceDTO;
+  device: ImportableDevice;
   ok: boolean;
   error?: unknown;
 }
@@ -73,8 +66,8 @@ export interface ImportOutcome {
  * as "3 of 5 imported" instead of one opaque rejection.
  */
 export async function importDevices<T>(
-  devices: DiscoveredDeviceDTO[],
-  submit: (device: DiscoveredDeviceDTO) => Promise<T>,
+  devices: ImportableDevice[],
+  submit: (device: ImportableDevice) => Promise<T>,
 ): Promise<ImportOutcome[]> {
   const outcomes: ImportOutcome[] = [];
   for (const device of devices) {

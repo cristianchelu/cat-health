@@ -1,11 +1,13 @@
 import * as React from 'react';
+import { HelpCircle } from 'lucide-react';
 import type { DeviceType } from 'shared';
 import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import { cn } from '@/lib/utils';
 import './DeviceTypeTile.css';
 
 interface DeviceTypeTileProps extends React.ComponentProps<'div'> {
-  type: DeviceType;
+  /** Omitted when the SKU is not mapped to a catalog device type. */
+  type?: DeviceType | null;
   /** sm: list rows · md: listing · lg: form card header. */
   size?: 'sm' | 'md' | 'lg';
 }
@@ -22,12 +24,12 @@ interface DeviceTypeTileProps extends React.ComponentProps<'div'> {
 const DeviceTypeTile = React.forwardRef<HTMLDivElement, DeviceTypeTileProps>(
   ({ type, size = 'md', className, ...props }, ref) => (
     <div
-      className={cn('device-type-tile', size, className)}
+      className={cn('device-type-tile', size, !type && 'unknown', className)}
       aria-hidden="true"
       ref={ref}
       {...props}
     >
-      {getDeviceIcon(type)}
+      {type ? getDeviceIcon(type) : <HelpCircle />}
     </div>
   ),
 );

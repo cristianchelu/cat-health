@@ -1,9 +1,9 @@
 import type {
   DeviceType,
-  DiscoveredDeviceDTO,
   PostDeviceRequestDTO,
   ProviderAccountDTO,
 } from 'shared';
+import type { ImportableDevice } from '../wizardTypes';
 import type { AddDeviceFlow } from './types';
 import { DefaultRegisterDeviceForm } from './DefaultRegisterDeviceForm';
 import { CameraRegisterDeviceForm } from './CameraRegisterDeviceForm';
@@ -22,7 +22,7 @@ const ALL_DEVICE_TYPES: readonly DeviceType[] = [
 /** A discovered device registered exactly as discovery described it. */
 function importAsDiscovered(
   account: ProviderAccountDTO,
-  device: DiscoveredDeviceDTO,
+  device: ImportableDevice,
 ): PostDeviceRequestDTO {
   return {
     provider_account_id: account.id,

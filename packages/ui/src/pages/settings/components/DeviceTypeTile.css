@@ -35,4 +35,9 @@
     height: 3.25rem;
     font-size: var(--text-3xl);
   }
+
+  &.unknown {
+    background: var(--color-surface-muted);
+    color: var(--color-text-subtle);
+  }
 }

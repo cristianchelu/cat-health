@@ -28,6 +28,25 @@ export const SurePetFoodType = {
   BOTH: 3,
 } as const;
 
+/** Sure Petcare marketing names for cloud `product_id` (surepetcare.com). */
+const SUREPET_PRODUCT_MODEL_NAMES: ReadonlyMap<number, string> = new Map<
+  ProductIdValue,
+  string
+>([
+  [ProductId.HUB, 'Hub'],
+  [ProductId.PET_DOOR, 'Microchip Pet Door'],
+  [ProductId.FEEDER_CONNECT, 'Microchip Pet Feeder Connect'],
+  [ProductId.DUAL_SCAN_CONNECT, 'Microchip Cat Flap Connect'],
+  [ProductId.POSEIDON_CONNECT, 'Felaqua Connect'],
+  [ProductId.DUAL_SCAN_PET_DOOR, 'Microchip Pet Door Connect'],
+]);
+
+export function resolveSurePetProductModelName(
+  productId: number,
+): string | undefined {
+  return SUREPET_PRODUCT_MODEL_NAMES.get(productId);
+}
+
 export const SurePetSyncConfigSchema = Type.Object({
   last_timeline_since_id: Type.Optional(Type.Number()),
   /** One-time full timeline parse after feeder payload shape support (type 22 weights). */

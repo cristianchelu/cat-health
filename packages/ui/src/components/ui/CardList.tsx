@@ -191,7 +191,7 @@ export const CardListContent: React.FC<CardListContentProps> = ({
   return (
     <div className={cn('item-content-wrapper', className)}>
       <h3>{title}</h3>
-      {description && <p>{description}</p>}
+      {description && <p className="item-description">{description}</p>}
     </div>
   );
 };

@@ -1,21 +1,31 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type {
-  DiscoveredDeviceDTO,
-  GetDeviceResponseDTO,
-  ProviderAccountDTO,
-} from 'shared';
+
+import type { DiscoveredDeviceDTO, GetDeviceResponseDTO } from 'shared';
 
 import { describeCandidates, importDevices } from '../importSelection.ts';
 import { getFlow } from '../flows/registry.ts';
+import type { ImportableDevice } from '../wizardTypes.ts';
+import type { ProviderAccountDTO } from 'shared';
 
 const candidate = (
   externalId: string,
-  type = 'feeder',
+  options?: {
+    type?: DiscoveredDeviceDTO['type'];
+    supported?: boolean;
+  },
 ): DiscoveredDeviceDTO => ({
   externalId,
   name: `Device ${externalId}`,
-  type: type as DiscoveredDeviceDTO['type'],
+  ...(options?.type ? { type: options.type } : {}),
+  ...(options?.supported !== undefined ? { supported: options.supported } : {}),
+  config: { product_id: 4, household_id: 42 },
+});
+
+const importable = (externalId: string): ImportableDevice => ({
+  externalId,
+  name: `Device ${externalId}`,
+  type: 'feeder',
   config: { product_id: 4, household_id: 42 },
 });
 
@@ -27,47 +37,60 @@ const existing = (
 
 describe('describeCandidates', () => {
   it('marks devices already imported into this account', () => {
-    const [row] = describeCandidates([candidate('a')], [existing('a', 1)], 1, [
-      'feeder',
-    ]);
+    const [row] = describeCandidates(
+      [candidate('a', { type: 'feeder' })],
+      [existing('a', 1)],
+      1,
+    );
     assert.equal(row.disabledReason, 'already-added');
   });
 
   it('does not confuse the same external id on another account', () => {
-    const [row] = describeCandidates([candidate('a')], [existing('a', 99)], 1, [
-      'feeder',
-    ]);
+    const [row] = describeCandidates(
+      [candidate('a', { type: 'feeder' })],
+      [existing('a', 99)],
+      1,
+    );
     assert.equal(row.disabledReason, undefined);
   });
 
   it('describes unsupported hardware rather than hiding it', () => {
-    // Silently dropping a device the user can see in the vendor's own app
-    // reads as a bug, so it stays listed but disabled.
-    const rows = describeCandidates([candidate('a', 'camera')], [], 1, [
-      'feeder',
-    ]);
+    const rows = describeCandidates(
+      [candidate('a', { type: 'camera', supported: false })],
+      [],
+      1,
+    );
     assert.equal(rows.length, 1);
+    assert.equal(rows[0].disabledReason, 'unsupported');
+  });
+
+  it('marks unrecognised SKUs unsupported when supported is false', () => {
+    const rows = describeCandidates(
+      [candidate('a', { supported: false })],
+      [],
+      1,
+    );
     assert.equal(rows[0].disabledReason, 'unsupported');
   });
 
   it('reports already-added ahead of unsupported', () => {
     const [row] = describeCandidates(
-      [candidate('a', 'camera')],
+      [candidate('a', { type: 'camera', supported: false })],
       [existing('a', 1)],
       1,
-      ['feeder'],
     );
     assert.equal(row.disabledReason, 'already-added');
   });
 
   it('keeps one row per external id', () => {
-    // externalId is the row identity: a provider echoing the same device twice
-    // would otherwise duplicate React keys and one toggle would flip both.
     const rows = describeCandidates(
-      [candidate('a'), candidate('a'), candidate('b')],
+      [
+        candidate('a', { type: 'feeder' }),
+        candidate('a', { type: 'feeder' }),
+        candidate('b', { type: 'feeder' }),
+      ],
       [],
       1,
-      ['feeder'],
     );
     assert.deepEqual(
       rows.map((r) => r.device.externalId),
@@ -76,30 +99,34 @@ describe('describeCandidates', () => {
   });
 
   it('keeps the first occurrence of a duplicated external id', () => {
-    const first = { ...candidate('a'), name: 'First' };
-    const second = { ...candidate('a'), name: 'Second' };
-    const rows = describeCandidates([first, second], [], 1, ['feeder']);
+    const first = { ...candidate('a', { type: 'feeder' }), name: 'First' };
+    const second = { ...candidate('a', { type: 'feeder' }), name: 'Second' };
+    const rows = describeCandidates([first, second], [], 1);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].device.name, 'First');
   });
 
-  it('marks everything unsupported when the flow supports no types', () => {
+  it('treats omitted supported as importable', () => {
     const rows = describeCandidates(
-      [candidate('a'), candidate('b')],
+      [candidate('a', { type: 'feeder' }), candidate('b', { type: 'feeder' })],
       [],
       1,
-      [],
     );
     assert.deepEqual(
       rows.map((r) => r.disabledReason),
-      ['unsupported', 'unsupported'],
+      [undefined, undefined],
     );
   });
 
-  it('leaves importable devices undisabled', () => {
-    const rows = describeCandidates([candidate('a'), candidate('b')], [], 1, [
-      'feeder',
-    ]);
+  it('leaves supported devices undisabled', () => {
+    const rows = describeCandidates(
+      [
+        candidate('a', { type: 'feeder', supported: true }),
+        candidate('b', { type: 'feeder', supported: true }),
+      ],
+      [],
+      1,
+    );
     assert.deepEqual(
       rows.map((r) => r.disabledReason),
       [undefined, undefined],
@@ -110,17 +137,15 @@ describe('describeCandidates', () => {
 describe('importDevices', () => {
   it('submits sequentially, in order', async () => {
     const order: string[] = [];
-    await importDevices([candidate('a'), candidate('b')], async (device) => {
+    await importDevices([importable('a'), importable('b')], async (device) => {
       order.push(device.externalId);
     });
     assert.deepEqual(order, ['a', 'b']);
   });
 
   it('keeps going after a failure and reports per device', async () => {
-    // A partial import must be reportable as "N of M", not one opaque
-    // rejection that loses which devices actually landed.
     const outcomes = await importDevices(
-      [candidate('a'), candidate('b'), candidate('c')],
+      [importable('a'), importable('b'), importable('c')],
       async (device) => {
         if (device.externalId === 'b') throw new Error('boom');
       },
@@ -144,14 +169,11 @@ describe('importDevices', () => {
 
 describe('surepet buildDeviceFromDiscovery', () => {
   it('matches what the registration form would have submitted', () => {
-    // Parity lock for the single -> multi select migration:
-    // SurePetRegisterDeviceForm submits provider_account_id, external_id,
-    // name (defaulted to the discovered name), type and the discovered config.
     const build = getFlow('surepet').buildDeviceFromDiscovery;
     assert.ok(build, 'surepet should support direct import');
 
     const account = { id: 7 } as ProviderAccountDTO;
-    const device = candidate('99');
+    const device = importable('99');
 
     assert.deepEqual(build(account, device), {
       provider_account_id: 7,
@@ -163,8 +185,6 @@ describe('surepet buildDeviceFromDiscovery', () => {
   });
 
   it('is absent for flows whose form collects more than a name', () => {
-    // esphome asks for a device type and per-type settings, so importing
-    // without the form would lose information.
     assert.equal(getFlow('esphome').buildDeviceFromDiscovery, undefined);
   });
 });

@@ -36,6 +36,7 @@ import {
   type SkippedItem,
 } from '../../../../lib/responseShape.ts';
 import { FeederController } from './FeederController.ts';
+import { mapSurePetCloudDeviceToDiscovery } from './discovery.ts';
 import {
   SUREPET_DEVICE_STATE_POLL_INTERVAL_MS,
   SUREPET_TIMELINE_POLL_INTERVAL_MS,
@@ -250,30 +251,9 @@ export class SurePetAccountManager implements AccountManager {
     const householdId = this.runtime.household_id;
     const devices = await client.getDevices(householdId ?? undefined);
 
-    return devices
-      .filter((device) => device.product_id === ProductId.FEEDER_CONNECT)
-      .map((device) => {
-        const household =
-          device.household_id ?? householdId ?? this.runtime.household_id;
-        const label =
-          device.name?.trim() ||
-          (device.serial_number
-            ? `SureFeed Connect (${device.serial_number})`
-            : `SureFeed Connect (${device.id})`);
-
-        return {
-          externalId: String(device.id),
-          name: label,
-          type: 'feeder' as const,
-          config: {
-            product_id: ProductId.FEEDER_CONNECT,
-            household_id: household,
-            ...(device.serial_number
-              ? { serial_number: device.serial_number }
-              : {}),
-          },
-        };
-      });
+    return devices.map((device) =>
+      mapSurePetCloudDeviceToDiscovery(device, householdId),
+    );
   }
 
   async listRemotePets(): Promise<ProviderRemotePet[]> {
