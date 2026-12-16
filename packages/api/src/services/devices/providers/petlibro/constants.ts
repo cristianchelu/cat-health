@@ -5,6 +5,17 @@ export const PETLIBRO_API_HOSTS: Readonly<Record<PetLibroRegion, string>> = {
   US: 'https://api.us.petlibro.com',
 };
 
+/**
+ * Where an account's requests go: `PETLIBRO_API_BASE_URL` when set, which
+ * points a dev install at the replay cloud, else the region's host.
+ */
+export function petLibroApiHost(
+  region: PetLibroRegion,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return env.PETLIBRO_API_BASE_URL || PETLIBRO_API_HOSTS[region];
+}
+
 /** The Android app's identity, which the login endpoint requires. */
 export const PETLIBRO_APP_ID = 1;
 export const PETLIBRO_APP_SN = 'c35772530d1041699c87fe62348507a8';

@@ -19,11 +19,13 @@ import type {
   ProviderAccount,
 } from '../../types.ts';
 import {
+  PETLIBRO_API_HOSTS,
   PETLIBRO_DEFAULT_TIME_ZONE,
   PETLIBRO_POLL_INTERVAL_MS,
   PETLIBRO_PRODUCT_TYPES,
   PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS,
   PETLIBRO_UNAVAILABLE_AFTER_FAILURES,
+  petLibroApiHost,
 } from './constants.ts';
 import { discoverPetLibroDevices, remotePetsFromCloud } from './discovery.ts';
 import { PetLibroClient } from './PetLibroClient.ts';
@@ -139,6 +141,12 @@ export class PetLibroAccountManager implements AccountManager {
   }
 
   async initialize(): Promise<void> {
+    const host = petLibroApiHost(this.config.region);
+    if (host !== PETLIBRO_API_HOSTS[this.config.region]) {
+      this.deps.logger.warn(
+        `PetLibro account ${this.accountId} talks to ${host}, not the PetLibro cloud`,
+      );
+    }
     const devices = await this.deps.db
       .selectFrom('device')
       .selectAll()

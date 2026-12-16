@@ -5,7 +5,6 @@ import type { PetLibroRegion } from 'shared';
 
 import { ProviderPermanentError } from '../../providerFailure.ts';
 import {
-  PETLIBRO_API_HOSTS,
   PETLIBRO_APP_ID,
   PETLIBRO_APP_SN,
   PETLIBRO_APP_VERSION,
@@ -17,6 +16,7 @@ import {
   PETLIBRO_RETRYABLE_STATUSES,
   PETLIBRO_WORK_RECORD_PAGE_SIZE,
   PetLibroCode,
+  petLibroApiHost,
 } from './constants.ts';
 import type {
   PetLibroCloudDevice,
@@ -112,7 +112,7 @@ export class PetLibroClient {
   private token?: string;
 
   constructor(options: PetLibroClientOptions) {
-    this.baseUrl = PETLIBRO_API_HOSTS[options.region];
+    this.baseUrl = petLibroApiHost(options.region);
     this.options = options;
     this.token = options.token;
   }
