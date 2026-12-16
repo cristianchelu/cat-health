@@ -811,7 +811,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(
-      within(form).getByRole('checkbox', { name: 'Straining observed' }),
+      within(form).getByRole('switch', { name: 'Straining observed' }),
     );
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
@@ -827,10 +827,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     const reanalyze = /Re-analyze later visits/;
-    assert.equal(
-      within(form).queryByRole('checkbox', { name: reanalyze }),
-      null,
-    );
+    assert.equal(within(form).queryByRole('switch', { name: reanalyze }), null);
 
     await user.type(
       within(form).getByRole('spinbutton', { name: 'Cat weight' }),
@@ -840,7 +837,7 @@ describe('EventDetailsModal', () => {
     /* Cats are told apart by weight, so this edit — and only this edit — can
        re-identify every later visit on the device. Defaulted on, because
        under-showing it silently corrupts what comes after. */
-    const followUp = within(form).getByRole('checkbox', { name: reanalyze });
+    const followUp = within(form).getByRole('switch', { name: reanalyze });
     assert.equal(isChecked(followUp), true);
   });
 
@@ -853,7 +850,7 @@ describe('EventDetailsModal', () => {
     await user.click(screen.getByRole('option', { name: 'Defecation' }));
 
     assert.equal(
-      within(form).queryByRole('checkbox', {
+      within(form).queryByRole('switch', {
         name: /Re-analyze later visits/,
       }),
       null,
@@ -892,7 +889,7 @@ describe('EventDetailsModal', () => {
     );
     assert.equal(inputValue(weight), '');
     assert.ok(
-      within(form).getByRole('checkbox', { name: /Re-analyze later visits/ }),
+      within(form).getByRole('switch', { name: /Re-analyze later visits/ }),
     );
 
     await user.click(
@@ -902,7 +899,7 @@ describe('EventDetailsModal', () => {
     /* Back at the stored reading is back at rest: nothing will be rewritten,
        so nothing downstream is at stake either. */
     assert.equal(
-      within(form).queryByRole('checkbox', {
+      within(form).queryByRole('switch', {
         name: /Re-analyze later visits/,
       }),
       null,
@@ -994,7 +991,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(
-      within(form).getByRole('checkbox', { name: 'Straining observed' }),
+      within(form).getByRole('switch', { name: 'Straining observed' }),
     );
 
     /* The scrim: a pointer landing outside the drawer. fireEvent rather than
@@ -1033,7 +1030,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(
-      within(form).getByRole('checkbox', { name: 'Straining observed' }),
+      within(form).getByRole('switch', { name: 'Straining observed' }),
     );
     await user.click(within(form).getByRole('button', { name: 'Cancel' }));
 

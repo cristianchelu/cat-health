@@ -342,10 +342,7 @@ describe('RecognitionTabView', () => {
 
     assert.ok(screen.getByText('No account selected'));
     assert.ok(screen.getByRole('button', { name: 'Change' }));
-    assert.equal(
-      screen.queryByRole('checkbox', { name: 'Auto-identify' }),
-      null,
-    );
+    assert.equal(screen.queryByRole('switch', { name: 'Auto-identify' }), null);
     assert.equal(screen.queryByLabelText('Model'), null);
     assert.equal(screen.queryByText('Known cats'), null);
     assert.equal(
@@ -415,7 +412,7 @@ describe('RecognitionTabView', () => {
       ),
     );
 
-    await user.click(screen.getByRole('checkbox', { name: 'Auto-identify' }));
+    await user.click(screen.getByRole('switch', { name: 'Auto-identify' }));
     assert.equal(toggled, true);
   });
 
@@ -474,7 +471,7 @@ describe('RecognitionTabView', () => {
     );
 
     await user.click(
-      screen.getByRole('checkbox', { name: 'Look for Miso on this camera' }),
+      screen.getByRole('switch', { name: 'Look for Miso on this camera' }),
     );
     assert.deepEqual(toggle, { petId: 1, watched: false });
   });

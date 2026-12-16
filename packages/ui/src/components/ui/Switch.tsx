@@ -17,6 +17,7 @@ export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
       <label className={cn('switch', className)}>
         <input
           type="checkbox"
+          role="switch"
           className="switch-input"
           checked={checked}
           onChange={handleChange}

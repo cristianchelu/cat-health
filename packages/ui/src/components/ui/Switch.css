@@ -7,10 +7,21 @@
   border-radius: var(--radius-full);
   padding: var(--space-3xs);
 
+  /* Invisible but covering the control: a zero-sized input drops out of the
+     browser's accessibility tree, and with it the switch. */
   .switch-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
     opacity: 0;
-    width: 0;
-    height: 0;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: not-allowed;
+    }
   }
 
   .switch-slider {

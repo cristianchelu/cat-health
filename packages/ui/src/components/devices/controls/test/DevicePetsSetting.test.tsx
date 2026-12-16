@@ -93,7 +93,7 @@ async function renderPets(
 }
 
 const switchFor = (name: string) =>
-  screen.getByRole<HTMLInputElement>('checkbox', {
+  screen.getByRole<HTMLInputElement>('switch', {
     name: `Let ${name} use this device`,
   });
 
