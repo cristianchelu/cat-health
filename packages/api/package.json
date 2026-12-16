@@ -19,6 +19,7 @@
     "capture:petkit": "node --experimental-strip-types src/scripts/capture/petkit.ts",
     "redact:petkit": "node --experimental-strip-types src/scripts/capture/redact-petkit.ts",
     "fake-cloud:petlibro": "node --experimental-strip-types src/scripts/fake-clouds/petlibro.ts",
+    "fake-cloud:petkit": "node --experimental-strip-types src/scripts/fake-clouds/petkit.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc -b --force --noEmit"

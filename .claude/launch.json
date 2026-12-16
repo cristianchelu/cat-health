@@ -31,6 +31,19 @@
         "--dispense-every=5"
       ],
       "port": 8125
+    },
+    {
+      "name": "fake-petkit",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "fake-cloud:petkit",
+        "-w",
+        "api",
+        "--",
+        "--feed-every=5"
+      ],
+      "port": 8127
     }
   ]
 }
