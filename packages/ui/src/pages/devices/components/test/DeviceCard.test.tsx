@@ -186,7 +186,7 @@ describe('DeviceCard', () => {
     assert.ok(within(card()).getByRole('meter', { name: 'Water' }));
   });
 
-  it('draws a stepped level that lost the gauge as its meter, with no words beside it', async () => {
+  it('draws a stepped level that lost the gauge as its meter, beside its word', async () => {
     await renderCard({
       signals: [
         percent(DEVICE_SIGNAL_KEYS.WATER_LEVEL, 5),
@@ -198,9 +198,8 @@ describe('DeviceCard', () => {
       ],
     });
 
-    const food = within(card()).getByRole('meter', { name: 'Food' });
-    assert.equal(food.getAttribute('aria-valuetext'), 'Low');
-    assert.doesNotMatch(card().textContent ?? '', /Low/);
+    assert.ok(within(card()).getByRole('meter', { name: 'Food' }));
+    assert.match(card().textContent ?? '', /Food\s*Low/);
   });
 
   it('writes countdowns in short units', async () => {

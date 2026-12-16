@@ -198,19 +198,37 @@ const MetaSignalLine: React.FC<{ entry: RankedSignal }> = ({ entry }) => {
   );
 };
 
-/**
- * The bar and value of a meta line. A stepped level's word only restates its
- * segments, so its meter stands alone and carries the word for a screen
- * reader.
- */
+/** The short bar and the value of a meta line. */
 const MetaReading: React.FC<{
   signal: DeviceSignal;
   tone: RankedSignal['tone'];
   label: string;
-}> = ({ signal, tone, label }) => {
-  const { t } = useTranslation();
-  const { display, value } = signal;
+}> = ({ signal, tone, label }) => (
+  <>
+    <MetaBar display={signal.display} tone={tone} label={label} />
+    <span className="device-card-meta-value">
+      <SignalValue value={signal.value} short />
+    </span>
+  </>
+);
 
+/** The gauge a demoted level keeps, at the meta line's size; none for a reading that is not a level. */
+const MetaBar: React.FC<{
+  display: DeviceSignal['display'];
+  tone: RankedSignal['tone'];
+  label: string;
+}> = ({ display, tone, label }) => {
+  if (display.kind === 'bar') {
+    return (
+      <Meter
+        value={display.fill}
+        tone={tone}
+        size="sm"
+        label={label}
+        className="device-card-meta-bar"
+      />
+    );
+  }
   if (display.kind === 'segments') {
     return (
       <SegmentMeter
@@ -220,30 +238,11 @@ const MetaReading: React.FC<{
         tone={tone}
         size="sm"
         label={label}
-        valueText={
-          value.kind === 'text' ? t(value.key, value.params) : undefined
-        }
         className="device-card-meta-bar"
       />
     );
   }
-
-  return (
-    <>
-      {display.kind === 'bar' ? (
-        <Meter
-          value={display.fill}
-          tone={tone}
-          size="sm"
-          label={label}
-          className="device-card-meta-bar"
-        />
-      ) : null}
-      <span className="device-card-meta-value">
-        <SignalValue value={value} short />
-      </span>
-    </>
-  );
+  return null;
 };
 
 /**
