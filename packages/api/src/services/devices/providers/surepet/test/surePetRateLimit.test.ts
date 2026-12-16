@@ -52,7 +52,7 @@ describe('SurePetClient rate limiting', () => {
       return calls === 1 ? rateLimited('0') : ok({ data: [{ id: 1 }] });
     });
 
-    const pets = await client().getPets(349965);
+    const pets = await client().getPets(60001);
 
     assert.equal(calls, 2, 'the rate-limited call was retried');
     assert.deepEqual(pets, [{ id: 1 }]);
@@ -67,7 +67,7 @@ describe('SurePetClient rate limiting', () => {
     });
 
     const error = await client()
-      .getPets(349965)
+      .getPets(60001)
       .then(
         () => null,
         (e: unknown) => e,
@@ -88,7 +88,7 @@ describe('SurePetClient rate limiting', () => {
     mock.method(globalThis, 'fetch', async () => rateLimited('0'));
 
     const error = (await client()
-      .getPets(349965)
+      .getPets(60001)
       .catch((e: unknown) => e)) as SurePetClientError;
 
     assert.equal(error.retryAfterMs, 0);
@@ -123,7 +123,7 @@ describe('SurePetClient rate limiting', () => {
     );
 
     const error = (await client()
-      .getPets(349965)
+      .getPets(60001)
       .catch((e: unknown) => e)) as SurePetClientError;
 
     assert.match(error.message, /non-JSON/);
@@ -166,7 +166,7 @@ describe('getFullTimeline paging', () => {
     const seen: string[] = [];
     mock.method(globalThis, 'fetch', pagedFetch(1, seen));
 
-    await client().getFullTimeline(349965, { pageDelayMs: 0 });
+    await client().getFullTimeline(60001, { pageDelayMs: 0 });
 
     assert.ok(
       seen.some((u) => u.includes(`page_size=${SUREPET_TIMELINE_PAGE_SIZE}`)),
@@ -179,7 +179,7 @@ describe('getFullTimeline paging', () => {
     mock.method(globalThis, 'fetch', pagedFetch(3, []));
     const pages: Array<number | undefined> = [];
 
-    await client().getFullTimeline(349965, {
+    await client().getFullTimeline(60001, {
       pageDelayMs: 0,
       onPage: (page, nextBeforeId) => {
         assert.equal(page.length, SUREPET_TIMELINE_PAGE_SIZE);
@@ -201,7 +201,7 @@ describe('getFullTimeline paging', () => {
     const seen: string[] = [];
     mock.method(globalThis, 'fetch', pagedFetch(1, seen));
 
-    await client().getFullTimeline(349965, {
+    await client().getFullTimeline(60001, {
       pageDelayMs: 0,
       startBeforeId: 500,
     });
@@ -223,7 +223,7 @@ describe('getFullTimeline paging', () => {
     const pages: Array<number | undefined> = [];
 
     await assert.rejects(
-      client().getFullTimeline(349965, {
+      client().getFullTimeline(60001, {
         pageDelayMs: 0,
         startBeforeId: 10,
         onPage: (_page, nextBeforeId) => {

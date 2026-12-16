@@ -23,8 +23,8 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 
-const CLOUD_DEVICE_ID = 916520;
-const TAG_ID = 3662632;
+const CLOUD_DEVICE_ID = 50002;
+const TAG_ID = 80002;
 const TOKEN = `stored.${'x'.repeat(340)}`;
 
 function buildDeps(ctx: TestDbContext): AccountDeps {
@@ -92,7 +92,7 @@ describe('SurePet attribution', () => {
     contexts.push(ctx);
     const pet = await insertPet(ctx.db);
     const link = {
-      external_pet_id: '779258',
+      external_pet_id: '70002',
       pet_id: pet.id,
       metadata: { tag_id: TAG_ID },
     };

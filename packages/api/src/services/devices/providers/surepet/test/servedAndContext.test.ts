@@ -20,7 +20,7 @@ const BOWL_FILLED_63G: SurePetTimelineEntry = {
   weights: [
     {
       id: 1600309836,
-      device_id: 1187297,
+      device_id: 50004,
       tag_id: 0,
       context: 5,
       duration: 126,
@@ -41,7 +41,7 @@ const FEEDER_RESET: SurePetTimelineEntry = {
   weights: [
     {
       id: 1600309506,
-      device_id: 1187297,
+      device_id: 50004,
       tag_id: 0,
       context: 6,
       duration: 0,
@@ -59,12 +59,12 @@ const PET_HAS_EATEN_5G: SurePetTimelineEntry = {
   type: 22,
   data: '{"weight":{"food_type":[2,0],"target":[65,0]}}',
   created_at: '2026-09-24T19:06:50+00:00',
-  pets: [{ id: 779258, tag_id: 3662632 }],
+  pets: [{ id: 70002, tag_id: 80002 }],
   weights: [
     {
       id: 1600917389,
-      device_id: 1187297,
-      tag_id: 3662632,
+      device_id: 50004,
+      tag_id: 80002,
       context: 1,
       duration: 89,
       created_at: '2026-09-24T19:06:50+00:00',
@@ -86,7 +86,7 @@ describe('servings extracted from the timeline', () => {
     assert.equal(served.length, 1);
     assert.equal(served[0]?.amount_g, 63);
     assert.equal(served[0]?.bowl_index, 0);
-    assert.equal(served[0]?.device_id, 1187297);
+    assert.equal(served[0]?.device_id, 50004);
     // 63 g arrived and the bowl reached 63 g, so it had been empty.
     assert.equal(served[0]?.level_before_g, 0);
     assert.equal(served[0]?.level_after_g, 63);
@@ -144,7 +144,7 @@ describe('weight context decides attribution', () => {
       PET_HAS_EATEN_5G,
     ]);
     assert.equal(datapoints[0]?.cause, 'pet');
-    assert.equal(datapoints[0]?.pet_id, 779258);
+    assert.equal(datapoints[0]?.pet_id, 70002);
   });
 
   it('refuses to name a pet for an intruder, keeping the grams', () => {
@@ -196,8 +196,8 @@ describe('report datapoints carry the amount in change, not weight', () => {
   /** Verbatim from `/api/v2/report/household/{hh}/pet/{pet}/aggregate`. */
   const REPORT = [
     {
-      pet_id: 779258,
-      device_id: 1187297,
+      pet_id: 70002,
+      device_id: 50004,
       feeding: {
         datapoints: [
           {
@@ -206,7 +206,7 @@ describe('report datapoints carry the amount in change, not weight', () => {
             duration: 62,
             context: 1,
             bowl_count: 1,
-            device_id: 1187297,
+            device_id: 50004,
             weights: [
               {
                 index: 0,

@@ -74,7 +74,7 @@ describe('SurePet state poll as the account heartbeat', () => {
     });
     const device = await insertDevice(ctx.db, {
       provider_account_id: account.id,
-      external_id: '916520',
+      external_id: '50002',
       type: 'feeder',
       config: { product_id: ProductId.FEEDER_CONNECT, household_id: 42 },
     });
