@@ -1,7 +1,8 @@
-import type {
-  EventAttributionSourceDTO,
-  EventCauseDTO,
-  EventDataDTO,
+import {
+  eventCheckState,
+  type EventAttributionSourceDTO,
+  type EventCauseDTO,
+  type EventDataDTO,
 } from 'shared';
 
 /**
@@ -45,6 +46,7 @@ const PET_EVENT_TYPES: readonly EventDataDTO['type'][] = [
 
 export interface EventCorrectionInput {
   data: EventDataDTO;
+  pet_id: number | null;
   device_id: number | null;
   caused_by: EventCauseDTO;
   attributed_by: EventAttributionSourceDTO | null;
@@ -78,7 +80,7 @@ export function deriveEventCorrection(
     event.attributed_by != null && GUESS_SOURCES.includes(event.attributed_by);
 
   if (isGuess) {
-    return event.human_reviewed
+    return eventCheckState(event) === 'reviewed'
       ? { kind: 'settled', how: 'verified' }
       : { kind: 'guess' };
   }

@@ -98,7 +98,7 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
         ) : undefined
       }
       title={t(TITLE_KEY[eliminationType])}
-      verifiedMark={
+      reviewedMark={
         hasPersistedLitterboxAnnotation(litterboxData) ? (
           <EventAnnotated />
         ) : undefined

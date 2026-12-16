@@ -1,10 +1,10 @@
 import * as React from 'react';
 import Timeline, { type TimelineVariant } from '@/components/ui/Timeline';
-import type { GetEventListItemDTO } from 'shared';
+import { eventCheckState, type GetEventListItemDTO } from 'shared';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import EventDevice from './meta/EventDevice';
 import EventPet from './meta/EventPet';
-import EventVerified from './meta/EventVerified';
+import EventCheckMark from './meta/EventCheckMark';
 
 export interface TimelineEventShellProps {
   event: GetEventListItemDTO;
@@ -37,16 +37,16 @@ export interface TimelineEventShellProps {
   valueAdornment?: React.ReactNode;
   title: string;
   /**
-   * The mark shown when a human has been through this event. Defaults to
-   * `EventVerified`; rows with a richer notion of reviewed pass their own.
+   * The mark shown once a person reviewed this event. Defaults to
+   * `EventCheckMark`; rows with a richer notion of reviewed pass their own.
    */
-  verifiedMark?: React.ReactNode;
+  reviewedMark?: React.ReactNode;
   className?: string;
 }
 
 /**
  * Every event row. The registry decides which event type renders, and the type
- * decides its glyph, its accent and its value — the timestamp, the verified
+ * decides its glyph, its accent and its value — the timestamp, the check
  * mark, the pet and the device are the same on all of them, so they live here.
  */
 const TimelineEventShell = React.forwardRef<
@@ -67,12 +67,13 @@ const TimelineEventShell = React.forwardRef<
       valueClassName,
       valueAdornment,
       title,
-      verifiedMark,
+      reviewedMark,
       className,
     },
     ref,
   ) => {
     const { formatEventTimeOfDay } = useFormatters();
+    const checkState = eventCheckState(event);
     return (
       <Timeline.Item
         ref={ref}
@@ -107,7 +108,11 @@ const TimelineEventShell = React.forwardRef<
               </Timeline.ValueGroup>
             )}
             <Timeline.TitleGroup>
-              {event.human_reviewed && (verifiedMark ?? <EventVerified />)}
+              {checkState === 'reviewed' &&
+                (reviewedMark ?? <EventCheckMark state="reviewed" />)}
+              {checkState === 'pet-identified' && (
+                <EventCheckMark state="pet-identified" />
+              )}
               <Timeline.Title>{title}</Timeline.Title>
             </Timeline.TitleGroup>
           </Timeline.Header>

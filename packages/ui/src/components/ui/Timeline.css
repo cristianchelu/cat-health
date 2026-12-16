@@ -215,8 +215,12 @@
     }
   }
 
-  .timeline-title-badge-verified {
+  .timeline-title-badge-pet-identified {
     color: var(--color-primary);
+  }
+
+  .timeline-title-badge-reviewed {
+    color: var(--color-success);
   }
 
   .timeline-title-badge-annotated {
