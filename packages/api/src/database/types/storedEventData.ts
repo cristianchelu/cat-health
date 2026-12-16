@@ -53,6 +53,13 @@ const StoredSurePetServingProviderDataSchema = Type.Object({
   bowl_index: Type.Optional(Type.Number()),
 });
 
+/** PetLibro's description of a release from its feeder's hopper. */
+const StoredPetLibroServingProviderDataSchema = Type.Object({
+  provider: Type.Literal('petlibro'),
+  /** The feeder's own count, in PetLibro portions, before conversion to grams. */
+  portions: Type.Number(),
+});
+
 /**
  * The event `provider_data` column, keyed by the event's `type`: each entry is
  * the union, discriminated by `provider`, of how a source describes that kind
@@ -60,7 +67,10 @@ const StoredSurePetServingProviderDataSchema = Type.Object({
  */
 export const StoredEventProviderDataSchemas = {
   food_intake: Type.Union([StoredSurePetMealProviderDataSchema]),
-  food_served: Type.Union([StoredSurePetServingProviderDataSchema]),
+  food_served: Type.Union([
+    StoredSurePetServingProviderDataSchema,
+    StoredPetLibroServingProviderDataSchema,
+  ]),
 } satisfies Partial<
   Record<Static<typeof StoredEventDataSchema>['type'], TSchema>
 >;

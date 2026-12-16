@@ -1,0 +1,91 @@
+import {
+  type Static,
+  type TSchema,
+  Type,
+} from '@fastify/type-provider-typebox';
+
+/**
+ * Provider-side schemas: runtime state, device config and the wire payloads
+ * the client reads. The account config is in `shared`, since the
+ * registration form validates it too.
+ */
+
+export const PetLibroSyncStateSchema = Type.Object({
+  /** Per `deviceSn`, where the last fully ingested window ended, ms epoch. */
+  work_records: Type.Optional(Type.Record(Type.String(), Type.Number())),
+});
+
+/** Provider-managed state, stored in `provider_account.runtime_state`. */
+export const PetLibroRuntimeStateSchema = Type.Object({
+  token: Type.Optional(Type.String({ minLength: 1 })),
+  sync: Type.Optional(PetLibroSyncStateSchema),
+});
+export type PetLibroRuntimeState = Static<typeof PetLibroRuntimeStateSchema>;
+
+/** A registered device's `config`, written by discovery. */
+export const PetLibroDeviceConfigSchema = Type.Object({
+  product_name: Type.String(),
+  product_identifier: Type.Optional(Type.String()),
+  /** What one portion of this feeder's food weighs, when the user has weighed it. */
+  grams_per_portion: Type.Optional(Type.Number({ exclusiveMinimum: 0 })),
+});
+export type PetLibroDeviceConfig = Static<typeof PetLibroDeviceConfigSchema>;
+
+// Wire payloads. Each lists only the fields this provider reads and leaves
+// additional properties open, so a field the cloud adds never fails a check;
+// `PetLibroClient` validates every body against them through `responseChecks.ts`.
+
+/** Optional and nullable: the cloud sends absent and `null` interchangeably. */
+export const Maybe = <S extends TSchema>(schema: S) =>
+  Type.Optional(Type.Union([schema, Type.Null()]));
+
+export const PetLibroResponseEnvelopeSchema = Type.Object({
+  code: Type.Number(),
+  msg: Maybe(Type.String()),
+  data: Type.Optional(Type.Unknown()),
+});
+export type PetLibroEnvelope = Static<typeof PetLibroResponseEnvelopeSchema>;
+
+export const PetLibroLoginResponseSchema = Type.Object({
+  token: Type.String({ minLength: 1 }),
+});
+
+export const PetLibroCloudDeviceSchema = Type.Object({
+  deviceSn: Type.String({ minLength: 1 }),
+  productName: Type.String(),
+  productIdentifier: Maybe(Type.String()),
+  name: Maybe(Type.String()),
+});
+export type PetLibroCloudDevice = Static<typeof PetLibroCloudDeviceSchema>;
+
+export const PetLibroRealInfoResponseSchema = Type.Object({
+  online: Type.Optional(Type.Boolean()),
+});
+export type PetLibroRealInfo = Static<typeof PetLibroRealInfoResponseSchema>;
+
+/** `POST /data/data/realInfo`; a feeder that weighs its portions names the ratio. */
+export const PetLibroDataRealInfoResponseSchema = Type.Object({
+  portionToGramRatio: Maybe(Type.Number()),
+});
+export type PetLibroDataRealInfo = Static<
+  typeof PetLibroDataRealInfoResponseSchema
+>;
+
+export const PetLibroCloudPetSchema = Type.Object({
+  id: Type.Number(),
+  name: Maybe(Type.String()),
+  rfid: Maybe(Type.String()),
+});
+export type PetLibroCloudPet = Static<typeof PetLibroCloudPetSchema>;
+
+export const PetLibroWorkRecordSchema = Type.Object({
+  type: Type.String(),
+  recordTime: Type.Number(),
+  actualGrainNum: Maybe(Type.Number()),
+});
+export type PetLibroWorkRecord = Static<typeof PetLibroWorkRecordSchema>;
+
+/** A day bucket; its records are checked one by one, as items of their own. */
+export const PetLibroWorkRecordDaySchema = Type.Object({
+  workRecords: Maybe(Type.Array(Type.Unknown())),
+});

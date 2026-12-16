@@ -1,0 +1,397 @@
+import {
+  isRecord,
+  parseWithSchema,
+  PETLIBRO_PASSWORD_MAX_LENGTH,
+  PetLibroAccountConfigSchema,
+  type PetLibroAccountConfig,
+  type ProviderRemotePet,
+} from 'shared';
+
+import { recordExternalDeviceEvent } from '../../../events/recordDeviceEvent.ts';
+import { resolveFoodIdForCompartment } from '../../../food/enrichFoodIntake.ts';
+import { ProviderPermanentError } from '../../providerFailure.ts';
+import type {
+  AccountDeps,
+  AccountManager,
+  Device,
+  DeviceController,
+  DiscoveredDevice,
+  ProviderAccount,
+} from '../../types.ts';
+import {
+  PETLIBRO_DEFAULT_TIME_ZONE,
+  PETLIBRO_POLL_INTERVAL_MS,
+  PETLIBRO_PRODUCT_TYPES,
+  PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS,
+  PETLIBRO_UNAVAILABLE_AFTER_FAILURES,
+} from './constants.ts';
+import { discoverPetLibroDevices, remotePetsFromCloud } from './discovery.ts';
+import { PetLibroClient } from './PetLibroClient.ts';
+import { PetLibroDeviceController } from './PetLibroDeviceController.ts';
+import {
+  PetLibroDeviceConfigSchema,
+  PetLibroRuntimeStateSchema,
+  PetLibroSyncStateSchema,
+  type PetLibroRuntimeState,
+} from './petlibroSchemas.ts';
+import {
+  ResponseShapeError,
+  type SkippedItem,
+} from '../../../../lib/responseShape.ts';
+import {
+  dispenseEvent,
+  dispensesFromRecords,
+  gramsPerPortion,
+  workRecordWindow,
+  type PetLibroDispense,
+} from './workRecords.ts';
+
+/** Whether a feeder files the work records its dispenses are read from. */
+function keepsWorkRecords(controller: PetLibroDeviceController): boolean {
+  const product = controller.config?.product_name;
+  return (
+    product == null || !PETLIBRO_PRODUCTS_WITHOUT_WORK_RECORDS.has(product)
+  );
+}
+
+/** The single hopper every PetLibro dry feeder has, as compartments name it. */
+const HOPPER_COMPARTMENT_ID = 'default';
+
+export function parsePetLibroAccountConfig(
+  config: unknown,
+): PetLibroAccountConfig {
+  const parsed = parseWithSchema(PetLibroAccountConfigSchema, config);
+  if (!parsed) {
+    throw new ProviderPermanentError(
+      `PetLibro account config must include an email, a password of at most ${PETLIBRO_PASSWORD_MAX_LENGTH} characters and a known region`,
+    );
+  }
+  return parsed;
+}
+
+/**
+ * Runtime state is optional and provider-owned. A field that fails its check
+ * is dropped on its own, so a bad token never costs the sync cursors.
+ */
+function parseRuntimeState(runtimeState: unknown): PetLibroRuntimeState {
+  const whole = parseWithSchema(PetLibroRuntimeStateSchema, runtimeState);
+  if (whole) return { ...whole };
+  if (!isRecord(runtimeState)) return {};
+
+  const salvaged: PetLibroRuntimeState = {};
+  const { token, sync } = runtimeState;
+  if (typeof token === 'string' && token.length > 0) salvaged.token = token;
+  const parsedSync = parseWithSchema(PetLibroSyncStateSchema, sync);
+  if (parsedSync) salvaged.sync = parsedSync;
+  return salvaged;
+}
+
+/**
+ * Failures no amount of waiting out the poll will fix: rejected credentials,
+ * and a cloud whose replies no longer match what the code reads. Both are the
+ * account's rather than one device's, and mark it unhealthy at once.
+ */
+function failsAccountAtOnce(error: unknown): boolean {
+  return (
+    error instanceof ProviderPermanentError ||
+    error instanceof ResponseShapeError
+  );
+}
+
+export interface PetLibroAccountManagerOptions {
+  /** The clock work record windows end at; tests pin it. */
+  now?: () => number;
+  retryBaseDelayMs?: number;
+}
+
+export class PetLibroAccountManager implements AccountManager {
+  readonly accountId: number;
+  private readonly deps: AccountDeps;
+  private readonly config: PetLibroAccountConfig;
+  private readonly runtime: PetLibroRuntimeState;
+  private readonly now: () => number;
+  private readonly retryBaseDelayMs?: number;
+  private client: PetLibroClient | null = null;
+  private controllers = new Map<number, PetLibroDeviceController>();
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private pollInProgress = false;
+  private consecutiveFailures = 0;
+  /** List items the client dropped for failing their check, since start. */
+  private skippedItems = 0;
+  /**
+   * Set by `shutdown()`. A config edit replaces the manager after the route has
+   * written the reconciled runtime state, so a poll still awaiting the network
+   * must not write this instance's stale token or cursors back over it.
+   */
+  private retired = false;
+
+  constructor(
+    account: ProviderAccount,
+    deps: AccountDeps,
+    options: PetLibroAccountManagerOptions = {},
+  ) {
+    this.accountId = account.id;
+    this.deps = deps;
+    this.config = parsePetLibroAccountConfig(account.config);
+    this.runtime = parseRuntimeState(account.runtime_state);
+    this.now = options.now ?? Date.now;
+    this.retryBaseDelayMs = options.retryBaseDelayMs;
+  }
+
+  async initialize(): Promise<void> {
+    const devices = await this.deps.db
+      .selectFrom('device')
+      .selectAll()
+      .where('provider_account_id', '=', this.accountId)
+      .where('enabled', '=', 1)
+      .execute();
+    for (const device of devices) {
+      this.instantiateDeviceController(device);
+    }
+
+    // The first poll answers for the account: a rejected login or an
+    // unreachable cloud fails the start, and the integration manager retries.
+    await this.pollOnce();
+
+    this.pollTimer = setInterval(() => {
+      void this.poll();
+    }, PETLIBRO_POLL_INTERVAL_MS);
+  }
+
+  async shutdown(): Promise<void> {
+    this.retired = true;
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    for (const controller of this.controllers.values()) {
+      await controller.disconnect();
+    }
+    this.controllers.clear();
+    this.client = null;
+  }
+
+  async discoverDevices(): Promise<DiscoveredDevice[]> {
+    return discoverPetLibroDevices(await this.ensureClient().listDevices());
+  }
+
+  async listRemotePets(): Promise<ProviderRemotePet[]> {
+    return remotePetsFromCloud(await this.ensureClient().listPets());
+  }
+
+  instantiateDeviceController(device: Device): DeviceController {
+    const existing = this.controllers.get(device.id);
+    if (existing) return existing;
+
+    const controller = new PetLibroDeviceController(device, this.deps);
+    this.controllers.set(device.id, controller);
+    return controller;
+  }
+
+  async invalidateDeviceController(deviceId: number): Promise<void> {
+    const controller = this.controllers.get(deviceId);
+    if (!controller) return;
+
+    const device = await this.deps.db
+      .selectFrom('device')
+      .selectAll()
+      .where('id', '=', deviceId)
+      .executeTakeFirst();
+    if (device) controller.updateDevice(device);
+  }
+
+  async validateDeviceConfig(device: {
+    type: string;
+    config: unknown;
+  }): Promise<void> {
+    const config = parseWithSchema(PetLibroDeviceConfigSchema, device.config);
+    if (!config) {
+      throw new Error('Invalid PetLibro device configuration');
+    }
+    const expected = PETLIBRO_PRODUCT_TYPES[config.product_name];
+    if (expected !== device.type) {
+      throw new Error(
+        `PetLibro ${config.product_name} cannot be registered as a ${device.type}`,
+      );
+    }
+  }
+
+  async onDeviceRegistered(device: Device): Promise<void> {
+    this.instantiateDeviceController(device);
+    void this.poll();
+  }
+
+  /**
+   * One poll on the timer. Failures stay quiet until enough come in a row, or
+   * one that `failsAccountAtOnce` names, and are then handed to the
+   * integration manager, which owns bringing the account back.
+   */
+  private async poll(): Promise<void> {
+    try {
+      await this.pollOnce();
+      this.consecutiveFailures = 0;
+    } catch (error) {
+      if (this.retired) return;
+      this.consecutiveFailures += 1;
+      if (
+        failsAccountAtOnce(error) ||
+        this.consecutiveFailures >= PETLIBRO_UNAVAILABLE_AFTER_FAILURES
+      ) {
+        this.deps.health.fail(error);
+        return;
+      }
+      this.deps.logger.warn('PetLibro poll failed:', error);
+    }
+  }
+
+  /**
+   * Presence for every device, then each feeder's new dispenses. One device
+   * failing is logged and skipped; the poll throws only when every device
+   * failed, or on a failure that is the account's rather than a device's.
+   */
+  private async pollOnce(): Promise<void> {
+    if (this.retired || this.pollInProgress) return;
+    this.pollInProgress = true;
+    try {
+      const controllers = [...this.controllers.values()];
+      const failures: unknown[] = [];
+
+      for (const controller of controllers) {
+        try {
+          await this.pollDevice(controller);
+        } catch (error) {
+          if (failsAccountAtOnce(error)) throw error;
+          failures.push(error);
+          this.deps.logger.error(
+            `PetLibro device ${controller.deviceSn} poll failed:`,
+            error,
+          );
+        }
+        if (this.retired) return;
+      }
+
+      if (controllers.length > 0 && failures.length === controllers.length) {
+        throw failures[0];
+      }
+    } finally {
+      this.pollInProgress = false;
+    }
+  }
+
+  private async pollDevice(
+    controller: PetLibroDeviceController,
+  ): Promise<void> {
+    const client = this.ensureClient();
+    const info = await client.realInfo(controller.deviceSn);
+    controller.applyOnline(info.online);
+
+    if (controller.type === 'feeder' && keepsWorkRecords(controller)) {
+      await this.syncDispenses(controller, client);
+    }
+  }
+
+  /**
+   * Ingests a feeder's dispenses since its cursor and moves the cursor to the
+   * end of the window, once everything in it is stored.
+   */
+  private async syncDispenses(
+    controller: PetLibroDeviceController,
+    client: PetLibroClient,
+  ): Promise<void> {
+    const sn = controller.deviceSn;
+    const window = workRecordWindow(
+      this.runtime.sync?.work_records?.[sn],
+      this.now(),
+    );
+    const records = await client.dispensesBetween(
+      sn,
+      window.startTime,
+      window.endTime,
+    );
+    if (this.retired) return;
+
+    const dispenses = dispensesFromRecords(records);
+    if (dispenses.length > 0) {
+      const grams = await this.gramsPerPortionOf(controller, client);
+      for (const dispense of dispenses) {
+        await this.ingestDispense(controller, dispense, grams);
+      }
+    }
+
+    this.runtime.sync = {
+      ...this.runtime.sync,
+      work_records: {
+        ...this.runtime.sync?.work_records,
+        [sn]: window.endTime,
+      },
+    };
+    await this.persistRuntimeState();
+  }
+
+  /** The cloud's ratio is asked for only when the user has not weighed a portion. */
+  private async gramsPerPortionOf(
+    controller: PetLibroDeviceController,
+    client: PetLibroClient,
+  ): Promise<number> {
+    const config = controller.config;
+    if (config?.grams_per_portion != null) return gramsPerPortion(config);
+    const info = await client.dataRealInfo(controller.deviceSn);
+    return gramsPerPortion(config, info.portionToGramRatio);
+  }
+
+  /** Stores one dispense; one already stored is left as it is. */
+  private async ingestDispense(
+    controller: PetLibroDeviceController,
+    dispense: PetLibroDispense,
+    grams: number,
+  ): Promise<void> {
+    const event = dispenseEvent(
+      dispense,
+      grams,
+      resolveFoodIdForCompartment(controller.rowConfig, HOPPER_COMPARTMENT_ID),
+    );
+    await recordExternalDeviceEvent(this.deps, {
+      deviceId: controller.deviceId,
+      ...event,
+    });
+  }
+
+  private ensureClient(): PetLibroClient {
+    if (!this.client) {
+      this.client = new PetLibroClient({
+        email: this.config.email,
+        password: this.config.password,
+        region: this.config.region,
+        timeZone: this.config.time_zone ?? PETLIBRO_DEFAULT_TIME_ZONE,
+        token: this.runtime.token,
+        onToken: (token) => this.onToken(token),
+        onItemSkipped: (skipped) => this.onItemSkipped(skipped),
+        retryBaseDelayMs: this.retryBaseDelayMs,
+      });
+    }
+    return this.client;
+  }
+
+  private async onToken(token: string): Promise<void> {
+    if (token === this.runtime.token) return;
+    this.runtime.token = token;
+    await this.persistRuntimeState();
+  }
+
+  private onItemSkipped(skipped: SkippedItem): void {
+    this.skippedItems += 1;
+    this.deps.logger.warn(
+      `${skipped.request}: skipped an item at ${skipped.path} (${skipped.detail}); ${this.skippedItems} skipped since start`,
+    );
+  }
+
+  /** Writes only `runtime_state`; `config` is the user's. */
+  private async persistRuntimeState(): Promise<void> {
+    if (this.retired) return;
+    await this.deps.db
+      .updateTable('provider_account')
+      .set({ runtime_state: { ...this.runtime } })
+      .where('id', '=', this.accountId)
+      .execute();
+  }
+}
