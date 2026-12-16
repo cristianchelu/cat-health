@@ -12,6 +12,8 @@ interface SignalValueProps {
   value: SignalValueData;
   /** Render as an em dash regardless, for a device whose readings are stale. */
   stale?: boolean;
+  /** Countdowns in short units ("14 d left"), for a card's narrow lines. */
+  short?: boolean;
 }
 
 /**
@@ -21,7 +23,11 @@ interface SignalValueProps {
  * and times land here to be formatted against the viewer's regional
  * preferences and language.
  */
-export const SignalValue: React.FC<SignalValueProps> = ({ value, stale }) => {
+export const SignalValue: React.FC<SignalValueProps> = ({
+  value,
+  stale,
+  short,
+}) => {
   const { t } = useTranslation();
   const { formatNumber, dateFnsLocale } = useFormatters();
 
@@ -54,6 +60,15 @@ export const SignalValue: React.FC<SignalValueProps> = ({ value, stale }) => {
       /* Overdue reads as a count past due, not a negative number; sub-day
        * values read in hours. See daysValueParts. */
       const parts = daysValueParts(value.value);
+      if (short && parts.key !== 'due_now') {
+        return (
+          <>
+            {t(`devices.signals.units.${parts.key}_short`, {
+              count: parts.count,
+            })}
+          </>
+        );
+      }
       return (
         <>{t(`devices.signals.units.${parts.key}`, { count: parts.count })}</>
       );

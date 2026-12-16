@@ -203,6 +203,24 @@ describe('DeviceCard', () => {
     assert.doesNotMatch(card().textContent ?? '', /Low/);
   });
 
+  it('writes countdowns in short units', async () => {
+    await renderCard({
+      signals: [
+        signal(DEVICE_SIGNAL_KEYS.FILTER_LIFE, {
+          value: { kind: 'days', value: -58 },
+          severity: { kind: 'days', value: -58 },
+        }),
+        signal(DEVICE_SIGNAL_KEYS.DEEP_CLEAN, {
+          value: { kind: 'days', value: 14 },
+        }),
+      ],
+    });
+
+    const text = card().textContent ?? '';
+    assert.match(text, /58 d overdue/);
+    assert.match(text, /14 d left/);
+  });
+
   it('says a reachable device has told us nothing yet, rather than showing an empty card', async () => {
     await renderCard({ signals: [] });
 

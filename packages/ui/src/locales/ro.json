@@ -902,6 +902,12 @@
         "hours_overdue_one": "{{count}} oră întârziere",
         "hours_overdue_other": "{{count}} ore întârziere",
         "due_now": "De făcut acum",
+        "days_left_short_one": "{{count}} z rămasă",
+        "days_left_short_other": "{{count}} z rămase",
+        "days_overdue_short": "{{count}} z întârziere",
+        "hours_left_short_one": "{{count}} h rămasă",
+        "hours_left_short_other": "{{count}} h rămase",
+        "hours_overdue_short": "{{count}} h întârziere",
         "deposits_one": "{{count}} depunere",
         "deposits_other": "{{count}} depuneri",
         "battery": "Baterie {{value}}%"

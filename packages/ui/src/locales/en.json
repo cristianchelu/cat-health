@@ -1057,6 +1057,12 @@
         "hours_overdue_one": "{{count}} hour overdue",
         "hours_overdue_other": "{{count}} hours overdue",
         "due_now": "Due now",
+        "days_left_short_one": "{{count}} d left",
+        "days_left_short_other": "{{count}} d left",
+        "days_overdue_short": "{{count}} d overdue",
+        "hours_left_short_one": "{{count}} h left",
+        "hours_left_short_other": "{{count}} h left",
+        "hours_overdue_short": "{{count}} h overdue",
         "deposits_one": "{{count}} deposit",
         "deposits_other": "{{count}} deposits",
         "battery": "Battery {{value}}%"

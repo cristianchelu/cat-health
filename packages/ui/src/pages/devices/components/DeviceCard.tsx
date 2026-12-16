@@ -122,7 +122,11 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
                       stale ? 'stale' : gauge.tone,
                     )}
                   >
-                    <SignalValue value={gauge.signal.value} stale={stale} />
+                    <SignalValue
+                      value={gauge.signal.value}
+                      stale={stale}
+                      short
+                    />
                   </span>
                 </div>
               )}
@@ -236,7 +240,7 @@ const MetaReading: React.FC<{
         />
       ) : null}
       <span className="device-card-meta-value">
-        <SignalValue value={value} />
+        <SignalValue value={value} short />
       </span>
     </>
   );
