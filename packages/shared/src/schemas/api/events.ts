@@ -72,9 +72,7 @@ export const NON_PET_CAUSES = [
  * How the cause was established, in rough order of trust: an RFID chip is not a
  * guess, a weight plateau is. Null when nothing has decided yet.
  *
- * This is the axis `human_reviewed` currently half-covers. `manual` is the
- * honest version of "a human decided this", uncoupled from "a human edited some
- * other field on this event".
+ * Which sources count as knowing the pet is `isPetPositivelyIdentified`'s call.
  */
 export const EventAttributionSourceSchema = Type.Union([
   Type.Literal('microchip'),
@@ -100,6 +98,7 @@ const GetEventFieldsSchema = Type.Object({
   recorded_at: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   data: EventDataSchema,
   raw_data: Type.Union([Type.Null(), Type.Array(Type.Number())]),
+  /** A person checked the whole event or entered it; see `eventCheckState`. */
   human_reviewed: Type.Boolean(),
   /**
    * The owner's free-text note, or null. The one field on an event surface
