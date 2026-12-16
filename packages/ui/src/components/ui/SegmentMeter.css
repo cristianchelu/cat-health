@@ -4,13 +4,20 @@
   height: var(--space-sm);
   width: 100%;
 
+  /* No segment is narrower than the bar is tall: a weighted sliver keeps
+     its share on a wide track, and stays readable on a short one. */
   &.sm {
     height: var(--space-xs);
     max-width: 4rem;
+
+    .segment {
+      min-width: var(--space-xs);
+    }
   }
 
   .segment {
     flex: 1;
+    min-width: var(--space-sm);
     border-radius: var(--radius-full);
     background-color: var(--color-surface-muted);
 
