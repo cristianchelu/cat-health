@@ -178,6 +178,17 @@ const STRAINING_VISIT: GetEventListItemDTO = {
   },
 };
 
+/** From a box that weighs the cat but not what it leaves. */
+const UNWEIGHED_VISIT: GetEventListItemDTO = {
+  ...GUESSED_VISIT,
+  id: 17,
+  data: {
+    type: 'litterbox_use',
+    elimination_type: 'unknown',
+    duration: 45,
+  },
+};
+
 /** The hardware knew. Certainty has no question to ask. */
 const MICROCHIP_MEAL: GetEventListItemDTO = {
   ...BASE,
@@ -397,6 +408,16 @@ describe('EventDetailsModal', () => {
   it('keeps quiet about straining while there is none', async () => {
     await renderModal(GUESSED_VISIT);
     assert.equal(screen.queryByText('Straining'), null);
+  });
+
+  it('shows the deposit a box weighed', async () => {
+    await renderModal(GUESSED_VISIT);
+    assert.ok(screen.getByText('Deposit'));
+  });
+
+  it('leaves the deposit out when the box did not weigh it', async () => {
+    await renderModal(UNWEIGHED_VISIT);
+    assert.equal(screen.queryByText('Deposit'), null);
   });
 
   it('names straining once it was observed', async () => {

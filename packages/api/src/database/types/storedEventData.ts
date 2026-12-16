@@ -174,7 +174,8 @@ export const StoredEliminationTypeSchema = Type.Union([
 export const StoredLitterboxUseSchema = Type.Object({
   type: Type.Literal('litterbox_use'),
   elimination_type: StoredEliminationTypeSchema,
-  elimination_weight: Type.Number(),
+  /** Absent when the box does not weigh what a visit leaves. */
+  elimination_weight: Type.Optional(Type.Number()),
   duration: Type.Number(),
   /**
    * True samples-per-second of this visit's raw_data weight trace; converts

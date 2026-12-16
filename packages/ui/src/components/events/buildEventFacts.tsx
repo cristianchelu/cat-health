@@ -146,14 +146,19 @@ export function buildEventFacts({
               ? t('event_details.fact_cat_weight_removed')
               : t('event_details.fact_cat_weight'),
         },
-        {
-          key: 'deposit',
-          glyph: <Toilet aria-hidden />,
-          tone: 'neutral',
-          value: String(data.elimination_weight),
-          unit: 'g',
-          label: t('event_details.fact_deposit'),
-        },
+        /* Only from a box that weighs what a visit leaves. */
+        ...(data.elimination_weight !== undefined
+          ? [
+              {
+                key: 'deposit',
+                glyph: <Toilet aria-hidden />,
+                tone: 'neutral' as const,
+                value: String(data.elimination_weight),
+                unit: 'g',
+                label: t('event_details.fact_deposit'),
+              },
+            ]
+          : []),
         {
           key: 'in-the-box',
           glyph: <Clock aria-hidden />,

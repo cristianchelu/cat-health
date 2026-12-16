@@ -101,7 +101,8 @@ export type LitterboxDeviceVerdictDTO = Static<
 export const LitterboxUseEventDataSchema = Type.Object({
   type: Type.Literal('litterbox_use'),
   elimination_type: LitterboxUseEliminationTypeSchema,
-  elimination_weight: Type.Number(),
+  /** What the visit left, in grams; absent when the box does not weigh waste. */
+  elimination_weight: Type.Optional(Type.Number()),
   duration: Type.Number(),
   sample_rate_hz: Type.Optional(Type.Number()),
   straining: Type.Optional(Type.Boolean()),

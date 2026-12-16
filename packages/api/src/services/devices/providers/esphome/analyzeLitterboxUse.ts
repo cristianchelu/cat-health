@@ -17,12 +17,16 @@ import {
 
 const NO_ELIMINATION_THRESHOLD = 10;
 
-/** An elimination was detected but almost nothing landed in the litter. */
+/**
+ * An elimination was detected but almost nothing landed in the litter. A box
+ * that does not weigh waste gives nothing to judge it by.
+ */
 export function isStraining(
   eliminationType: LitterboxUseEliminationType,
-  eliminationWeightG: number,
+  eliminationWeightG: number | undefined,
 ): boolean {
   return (
+    eliminationWeightG !== undefined &&
     eliminationType !== 'no_elimination' &&
     eliminationWeightG < NO_ELIMINATION_THRESHOLD
   );
