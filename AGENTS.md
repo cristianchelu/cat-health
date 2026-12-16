@@ -397,6 +397,16 @@ export default ComponentName;
 - Avoid typecasting unless absolutely necessary.
 - Avoid `any` unless absolutely necessary.
 
+#### Schema names
+
+A schema's name says which slot of an HTTP exchange it fills, so a reader knows which way it travels and where it plugs in.
+
+- **A schema that fills a slot is named after it:** `…ParamsSchema`, `…QuerySchema`, `…BodySchema`, `…ResponseSchema` for Fastify's `params`, `querystring`, `body` and `response`. It keeps the suffix even when it only re-exports a shared shape (`PutPetPresenceBodySchema = PetPresenceSchema`).
+- **Parts and enums take no slot suffix.** `EventTypeSchema` and `PetMicrochipSchema` travel both ways, and a suffix on them would be wrong half the time.
+- **A vendor cloud's schemas start with the vendor** (`PetKit…`, `PetLibro…`, `SurePet…`) and use the same suffixes from the client's side: `…BodySchema` is what we send, `…ResponseSchema` is what their endpoint returns, and `…ResponseEnvelopeSchema` is the wrapper a cloud puts around every response. A compiled check is named after its schema, without the vendor prefix and with `Check` in place of `Schema` (`SessionResponseCheck`).
+- **Stored and configuration shapes are not messages:** `…ConfigSchema`, `…RuntimeStateSchema`, `Stored…Schema`.
+- Bodies still named `…RequestSchema` and SurePet's `…Payload…` / `…Data…` names predate this rule and are renamed in one pass. Never add a new one.
+
 #### Errors
 
 - HTTP error bodies are `{ statusCode, error, message }`, declared with the schemas in `src/routes/httpErrorSchemas.ts`. **NEVER** redeclare them per route file or hand-build one inline.
