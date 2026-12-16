@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -43,6 +44,23 @@ const MAINTENANCE_LABEL_KEY: Record<
   lifted: 'events.litterbox_maintenance_lifted',
 };
 
+/**
+ * What moved the device: its account, or the state it left. A device whose
+ * state was not known before (its first report since the API started) left
+ * nothing worth naming.
+ */
+function connectivityDetail(
+  connectivity: DeviceConnectivityEventDataDTO,
+  t: TFunction,
+): string | undefined {
+  if (connectivity.cause === 'account') {
+    return t('events.device_connectivity_via_account');
+  }
+  const previous = connectivity.previous_state;
+  if (!previous || previous === 'unknown') return undefined;
+  return t(`events.device_connectivity_from_${previous}`);
+}
+
 const DeviceConnectivityEventRow: React.FC<EventComponentProps> = (props) => {
   const { t } = useTranslation();
   const connectivity =
@@ -61,15 +79,7 @@ const DeviceConnectivityEventRow: React.FC<EventComponentProps> = (props) => {
       icon={<Icon aria-hidden />}
       iconColor={CONNECTIVITY_COLOR[connectivity.state]}
       title={t(titleKey)}
-      value={
-        connectivity.cause === 'account'
-          ? t('events.device_connectivity_via_account')
-          : connectivity.previous_state
-            ? t(
-                `events.device_connectivity_from_${connectivity.previous_state}`,
-              )
-            : undefined
-      }
+      value={connectivityDetail(connectivity, t)}
       valueVariant="default"
       valueClassName="device-centric-event-value"
     />

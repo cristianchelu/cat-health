@@ -55,7 +55,6 @@
     "device_connectivity_from_online": "from online",
     "device_connectivity_from_offline": "from offline",
     "device_connectivity_from_error": "from error",
-    "device_connectivity_from_unknown": "from unknown",
     "device_enablement_enabled": "Device enabled",
     "device_enablement_disabled": "Device disabled",
     "device_enablement_via_account": "with its account",

@@ -127,4 +127,17 @@ describe('DeviceCentricEvent: device connectivity', () => {
     assert.ok(screen.getByText('Device offline'));
     assert.ok(screen.getByText('with its account'));
   });
+
+  it('names no earlier state for a device whose state was not known', async () => {
+    await renderRow(
+      switchEvent({
+        type: 'device_connectivity',
+        state: 'online',
+        previous_state: 'unknown',
+      }),
+    );
+    const row = screen.getByRole('listitem');
+    assert.ok(screen.getByText('Device online'));
+    assert.doesNotMatch(row.textContent ?? '', /from/);
+  });
 });
