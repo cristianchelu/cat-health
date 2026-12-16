@@ -49,7 +49,7 @@ describe('rankDeviceSignals', () => {
     const slots = rankDeviceSignals([
       percent(DEVICE_SIGNAL_KEYS.WATER_LEVEL, 18),
       days(DEVICE_SIGNAL_KEYS.FILTER_LIFE, 0),
-      signal(DEVICE_SIGNAL_KEYS.PUMP_FLOW, {
+      signal(DEVICE_SIGNAL_KEYS.PUMP_FAULT, {
         severity: { kind: 'flag', value: 0 },
       }),
     ]);
@@ -57,7 +57,7 @@ describe('rankDeviceSignals', () => {
     assert.equal(slots.gauge?.signal.key, DEVICE_SIGNAL_KEYS.FILTER_LIFE);
     assert.deepEqual(
       slots.meta.map((entry) => entry.signal.key),
-      [DEVICE_SIGNAL_KEYS.WATER_LEVEL, DEVICE_SIGNAL_KEYS.PUMP_FLOW],
+      [DEVICE_SIGNAL_KEYS.WATER_LEVEL, DEVICE_SIGNAL_KEYS.PUMP_FAULT],
     );
     assert.equal(slots.attention, 'now');
   });

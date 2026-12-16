@@ -49,9 +49,6 @@ export type DeviceSignalKey =
 
 /** The words a signal's value can be, where a device names a state. */
 export const SIGNAL_VALUE_WORDS = [
-  'pump_ok',
-  'pump_error',
-  'bowl_removed',
   'never_seen',
   'food_wet',
   'food_dry',
@@ -67,8 +64,6 @@ export const SIGNAL_VALUE_WORDS = [
   'bin_removed',
   'litter_sufficient',
   'litter_low',
-  'stopped_working',
-  'door_error',
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 
@@ -119,6 +114,11 @@ export const SignalValueSchema = Type.Union([
     key: SignalTextKeySchema,
     params: Type.Optional(Type.Record(Type.String(), Type.String())),
   }),
+  /**
+   * Whether a fault is happening. The signal's key names the fault, so its
+   * value carries no word of its own.
+   */
+  Type.Object({ kind: Type.Literal('fault'), active: Type.Boolean() }),
   /** Nothing to say — renders as an em dash. Offline devices use this. */
   Type.Object({ kind: Type.Literal('none') }),
 ]);

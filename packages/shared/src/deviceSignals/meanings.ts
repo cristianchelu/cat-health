@@ -1,7 +1,4 @@
-import type {
-  DeviceSignalKey,
-  SignalValueWord,
-} from '../schemas/api/deviceSignals.ts';
+import type { DeviceSignalKey } from '../schemas/api/deviceSignals.ts';
 
 /**
  * How successive readings of a signal relate: a `level` moves both ways, a
@@ -15,11 +12,10 @@ export type SignalQuantity = 'battery' | 'signal_strength' | 'count';
 
 /**
  * What a signal is, beyond the value it carries: a reading of the job the
- * device does, a fault in it (present when its value is that word), or the
- * state of the hardware itself.
+ * device does, a fault in it, or the state of the hardware itself.
  */
 export type SignalMeaning =
-  | { role: 'fault'; present: SignalValueWord }
+  | { role: 'fault' }
   | {
       role: 'reading' | 'hardware';
       accumulation?: SignalAccumulation;
@@ -33,8 +29,8 @@ export type SignalMeaning =
 export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   offline: { role: 'hardware' },
   last_seen: { role: 'hardware' },
-  pump_flow: { role: 'fault', present: 'pump_error' },
-  bowl_missing: { role: 'fault', present: 'bowl_removed' },
+  pump_fault: { role: 'fault' },
+  bowl_missing: { role: 'fault' },
   water_level: { role: 'reading', accumulation: 'level' },
   water_freshness: { role: 'reading', accumulation: 'level' },
   filter_life: { role: 'reading', accumulation: 'level' },
@@ -59,6 +55,6 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   recording: { role: 'reading' },
   desiccant: { role: 'reading', accumulation: 'level' },
   mat: { role: 'reading', accumulation: 'level' },
-  device_fault: { role: 'fault', present: 'stopped_working' },
-  door_fault: { role: 'fault', present: 'door_error' },
+  device_fault: { role: 'fault' },
+  door_fault: { role: 'fault' },
 };

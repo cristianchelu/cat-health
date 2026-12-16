@@ -9,6 +9,7 @@ import {
   daysRemainingSignal,
   percentSignal,
   signalStrengthSignal,
+  faultSignal,
   statusSignal,
   steppedLevelSignal,
 } from '../../signalBuilders.ts';
@@ -147,20 +148,15 @@ function faultSignals(real: PetLibroRealInfo): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
   if (real.deviceStoppedWorking === true) {
     signals.push(
-      statusSignal(
+      faultSignal(
         { key: DEVICE_SIGNAL_KEYS.DEVICE_FAULT, icon: 'alert' },
-        'devices.signals.values.stopped_working',
         true,
       ),
     );
   }
   if (real.barnDoorError === true) {
     signals.push(
-      statusSignal(
-        { key: DEVICE_SIGNAL_KEYS.DOOR_FAULT, icon: 'alert' },
-        'devices.signals.values.door_error',
-        true,
-      ),
+      faultSignal({ key: DEVICE_SIGNAL_KEYS.DOOR_FAULT, icon: 'alert' }, true),
     );
   }
   return signals;

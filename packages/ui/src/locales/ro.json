@@ -861,8 +861,8 @@
       "no_readings": "Nicio citire",
       "offline": "Deconectat",
       "last_seen": "Văzut ultima dată",
-      "pump_flow": "Debit pompă",
-      "bowl_missing": "Bol",
+      "pump_fault": "Defecțiune pompă",
+      "bowl_missing": "Bol lipsă",
       "water_level": "Apă",
       "water_freshness": "Prospețime apă",
       "filter_life": "Durată filtru",
@@ -877,12 +877,13 @@
       "visits_since_clean": "Vizite de la curățare",
       "desiccant": "Desicant",
       "mat": "Covoraș",
-      "device_fault": "Dispozitiv",
-      "door_fault": "Ușă",
+      "device_fault": "Defecțiune dispozitiv",
+      "door_fault": "Defecțiune ușă",
+      "fault_states": {
+        "active": "Da",
+        "clear": "Nu"
+      },
       "values": {
-        "pump_ok": "Normal",
-        "pump_error": "Defecțiune",
-        "bowl_removed": "Scos",
         "never_seen": "Niciodată văzut",
         "food_wet": "Umedă",
         "food_dry": "Uscată",
@@ -894,9 +895,7 @@
         "bin_not_full": "Coșul nu e plin",
         "bin_removed": "Coș scos",
         "litter_sufficient": "Suficient",
-        "litter_low": "Puțin",
-        "stopped_working": "S-a oprit",
-        "door_error": "Eroare"
+        "litter_low": "Puțin"
       },
       "units": {
         "percent": "{{value}}%",

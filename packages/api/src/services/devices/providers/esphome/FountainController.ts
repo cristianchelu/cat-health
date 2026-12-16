@@ -18,7 +18,7 @@ import {
   daysRemainingSignal,
   intervalCountdownSignal,
   percentSignal,
-  statusSignal,
+  faultSignal,
   unknownSignal,
 } from '../../signalBuilders.ts';
 import type { NewEvent } from '../../../../database/types/EventTable.ts';
@@ -544,9 +544,8 @@ export class FountainController
      * not news, and the firmware that can't tell omits the entity. */
     if (this.sensorBoolean(SENSORS.BOWL_MISSING) === true) {
       signals.push(
-        statusSignal(
+        faultSignal(
           { key: DEVICE_SIGNAL_KEYS.BOWL_MISSING, icon: 'alert' },
-          'devices.signals.values.bowl_removed',
           true,
         ),
       );
@@ -587,12 +586,11 @@ export class FountainController
     const pumpFault = this.sensorBoolean(SENSORS.PUMP_FAULT);
     if (pumpFault !== null) {
       signals.push(
-        statusSignal(
+        faultSignal(
           {
-            key: DEVICE_SIGNAL_KEYS.PUMP_FLOW,
+            key: DEVICE_SIGNAL_KEYS.PUMP_FAULT,
             icon: pumpFault ? 'alert' : 'check',
           },
-          `devices.signals.values.pump_${pumpFault ? 'error' : 'ok'}`,
           pumpFault,
         ),
       );

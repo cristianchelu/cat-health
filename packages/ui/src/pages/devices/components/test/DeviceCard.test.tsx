@@ -220,6 +220,19 @@ describe('DeviceCard', () => {
     assert.match(text, /14 d left/);
   });
 
+  it('names a fault and says whether it is happening', async () => {
+    await renderCard({
+      signals: [
+        signal(DEVICE_SIGNAL_KEYS.PUMP_FAULT, {
+          value: { kind: 'fault', active: true },
+          severity: { kind: 'flag', value: 1 },
+        }),
+      ],
+    });
+
+    assert.match(card().textContent ?? '', /Pump fault\s*Yes/);
+  });
+
   it('says a reachable device has told us nothing yet, rather than showing an empty card', async () => {
     await renderCard({ signals: [] });
 

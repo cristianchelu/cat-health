@@ -1013,8 +1013,8 @@
       "no_readings": "No readings",
       "offline": "Offline",
       "last_seen": "Last seen",
-      "pump_flow": "Pump flow",
-      "bowl_missing": "Bowl",
+      "pump_fault": "Pump fault",
+      "bowl_missing": "Bowl missing",
       "water_level": "Water",
       "water_freshness": "Water freshness",
       "filter_life": "Filter life",
@@ -1029,12 +1029,13 @@
       "visits_since_clean": "Visits since clean",
       "desiccant": "Desiccant",
       "mat": "Mat",
-      "device_fault": "Device",
-      "door_fault": "Door",
+      "device_fault": "Device fault",
+      "door_fault": "Door fault",
+      "fault_states": {
+        "active": "Yes",
+        "clear": "No"
+      },
       "values": {
-        "pump_ok": "Normal",
-        "pump_error": "Fault",
-        "bowl_removed": "Removed",
         "never_seen": "Never seen",
         "food_wet": "Wet",
         "food_dry": "Dry",
@@ -1049,9 +1050,7 @@
         "bin_not_full": "Bin not full",
         "bin_removed": "Bin removed",
         "litter_sufficient": "Sufficient",
-        "litter_low": "Low",
-        "stopped_working": "Stopped working",
-        "door_error": "Error"
+        "litter_low": "Low"
       },
       "units": {
         "percent": "{{value}}%",

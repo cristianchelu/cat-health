@@ -199,7 +199,23 @@ export function steppedLevelSignal(
   };
 }
 
-/** A state the device names rather than measures, such as pump flow. */
+/** A fault, on or off. Its key names it, so it carries no word of its own. */
+export function faultSignal(
+  { key, icon, labelKey, category = 'primary' }: SignalBase,
+  active: boolean,
+): DeviceSignal {
+  return {
+    key,
+    label_key: labelKeyFor(key, labelKey),
+    value: { kind: 'fault', active },
+    display: { kind: 'none' },
+    icon,
+    category,
+    severity: { kind: 'flag', value: active ? 1 : 0 },
+  };
+}
+
+/** A state the device names rather than measures, such as a bin's. */
 export function statusSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
   valueKey: SignalTextKey,

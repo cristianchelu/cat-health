@@ -85,5 +85,16 @@ export const SignalValue: React.FC<SignalValueProps> = ({
 
     case 'text':
       return <>{t(value.key, value.params)}</>;
+
+    case 'fault':
+      return (
+        <>
+          {t(
+            value.active
+              ? 'devices.signals.fault_states.active'
+              : 'devices.signals.fault_states.clear',
+          )}
+        </>
+      );
   }
 };

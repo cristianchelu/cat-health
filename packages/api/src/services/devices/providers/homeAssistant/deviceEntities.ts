@@ -22,8 +22,8 @@ import {
 const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   offline: null,
   last_seen: 'Last seen',
-  pump_flow: 'Pump',
-  bowl_missing: 'Bowl',
+  pump_fault: 'Pump fault',
+  bowl_missing: 'Bowl missing',
   water_level: 'Water level',
   water_freshness: 'Water freshness',
   filter_life: 'Filter life',
@@ -41,7 +41,7 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   desiccant: 'Desiccant',
   mat: 'Mat',
   device_fault: 'Device fault',
-  door_fault: 'Door',
+  door_fault: 'Door fault',
 };
 
 /** The Material Design icon each of the app's signal icons is drawn as. */
@@ -132,11 +132,11 @@ function signalReading(
   const { value } = signal;
   if (value.kind === 'none') return null;
   if (meaning.role === 'fault') {
-    if (value.kind !== 'text') return null;
+    if (value.kind !== 'fault') return null;
     return {
       platform: 'binary_sensor',
       config: { device_class: 'problem' },
-      value: wordOf(value.key) === meaning.present ? ON : OFF,
+      value: value.active ? ON : OFF,
     };
   }
   if (value.kind === 'timestamp') {
@@ -175,6 +175,7 @@ function signalReading(
       value: rounded(value.value, value.decimals ?? DEFAULT_DECIMALS),
     };
   }
+  if (value.kind === 'fault') return null;
   return {
     platform: 'sensor',
     config: {},

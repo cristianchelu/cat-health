@@ -207,7 +207,7 @@ describe('device and door faults', () => {
   it('ranks a stopped device above every other fault', () => {
     assert.ok(
       fault(DEVICE_SIGNAL_KEYS.DEVICE_FAULT, 1).urgency >
-        fault(DEVICE_SIGNAL_KEYS.PUMP_FLOW, 1).urgency,
+        fault(DEVICE_SIGNAL_KEYS.PUMP_FAULT, 1).urgency,
     );
   });
 });

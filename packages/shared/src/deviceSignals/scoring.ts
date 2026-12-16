@@ -31,7 +31,7 @@ import type {
 export const DEVICE_SIGNAL_KEYS = {
   OFFLINE: 'offline',
   LAST_SEEN: 'last_seen',
-  PUMP_FLOW: 'pump_flow',
+  PUMP_FAULT: 'pump_fault',
   BOWL_MISSING: 'bowl_missing',
   WATER_LEVEL: 'water_level',
   WATER_FRESHNESS: 'water_freshness',
@@ -127,7 +127,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
     soonScore: 93,
     calm: { base: 5, slope: 0 },
   },
-  [DEVICE_SIGNAL_KEYS.PUMP_FLOW]: {
+  [DEVICE_SIGNAL_KEYS.PUMP_FAULT]: {
     direction: 'higher',
     now: 1,
     nowScore: 95,

@@ -261,7 +261,7 @@ describe('PetLibro devices', () => {
     });
 
     assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'device_fault'), {
-      value: { kind: 'text', key: 'devices.signals.values.stopped_working' },
+      value: { kind: 'fault', active: true },
       tone: 'now',
     });
   });
@@ -273,7 +273,7 @@ describe('PetLibro devices', () => {
     });
 
     assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'door_fault'), {
-      value: { kind: 'text', key: 'devices.signals.values.door_error' },
+      value: { kind: 'fault', active: true },
       tone: 'now',
     });
   });
