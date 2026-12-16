@@ -17,7 +17,6 @@ import type {
   AccountDeps,
   AccountManager,
   Device,
-  DeviceController,
   DiscoveredDevice,
   ProviderAccount,
 } from '../../types.ts';
@@ -81,19 +80,11 @@ function parseRuntimeState(runtimeState: unknown): PetLibroRuntimeState {
   return salvaged;
 }
 
-export interface PetLibroAccountManagerOptions {
-  /** The clock work record windows end at; tests pin it. */
-  now?: () => number;
-  retryBaseDelayMs?: number;
-}
-
 export class PetLibroAccountManager implements AccountManager {
   readonly accountId: number;
   private readonly deps: AccountDeps;
   private readonly config: PetLibroAccountConfig;
   private readonly runtime: PetLibroRuntimeState;
-  private readonly now: () => number;
-  private readonly retryBaseDelayMs?: number;
   private client: PetLibroClient | null = null;
   private controllers = new Map<number, PetLibroDeviceController>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -110,17 +101,11 @@ export class PetLibroAccountManager implements AccountManager {
    */
   private retired = false;
 
-  constructor(
-    account: ProviderAccount,
-    deps: AccountDeps,
-    options: PetLibroAccountManagerOptions = {},
-  ) {
+  constructor(account: ProviderAccount, deps: AccountDeps) {
     this.accountId = account.id;
     this.deps = deps;
     this.config = parsePetLibroAccountConfig(account.config);
     this.runtime = parseRuntimeState(account.runtime_state);
-    this.now = options.now ?? Date.now;
-    this.retryBaseDelayMs = options.retryBaseDelayMs;
   }
 
   async initialize(): Promise<void> {
@@ -137,7 +122,7 @@ export class PetLibroAccountManager implements AccountManager {
       .where('enabled', '=', 1)
       .execute();
     for (const device of devices) {
-      this.controllerFor(device);
+      this.instantiateDeviceController(device);
     }
 
     // The first poll answers for the account: a rejected login or an
@@ -170,11 +155,7 @@ export class PetLibroAccountManager implements AccountManager {
     return remotePetsFromCloud(await this.ensureClient().listPets());
   }
 
-  instantiateDeviceController(device: Device): DeviceController {
-    return this.controllerFor(device);
-  }
-
-  private controllerFor(device: Device): PetLibroDeviceController {
+  instantiateDeviceController(device: Device): PetLibroDeviceController {
     const existing = this.controllers.get(device.id);
     if (existing) return existing;
 
@@ -213,7 +194,7 @@ export class PetLibroAccountManager implements AccountManager {
 
   /** Polls the new device before registration returns, so it never waits a full interval to say anything. */
   async onDeviceRegistered(device: Device): Promise<void> {
-    await this.poll([this.controllerFor(device)]);
+    await this.poll([this.instantiateDeviceController(device)]);
   }
 
   /**
@@ -287,15 +268,18 @@ export class PetLibroAccountManager implements AccountManager {
     controller: PetLibroDeviceController,
   ): Promise<void> {
     const client = this.ensureClient();
-    const info = await client.realInfo(controller.deviceSn);
-    controller.applyRealInfo(info);
-
-    // A litter box keeps its drum liner's countdown on the data side.
-    if (controller.type === 'litterbox') {
-      controller.applyDataRealInfo(
-        await client.dataRealInfo(controller.deviceSn),
-      );
-    }
+    // A litter box keeps its drum liner's countdown on the data side. Both
+    // are read at once, and the live state still applies if the data side fails.
+    const [info, data] = await Promise.allSettled([
+      client.realInfo(controller.deviceSn),
+      controller.type === 'litterbox'
+        ? client.dataRealInfo(controller.deviceSn)
+        : undefined,
+    ]);
+    if (info.status === 'rejected') throw info.reason;
+    controller.applyRealInfo(info.value);
+    if (data.status === 'rejected') throw data.reason;
+    if (data.value) controller.applyDataRealInfo(data.value);
 
     if (
       controller.type === 'feeder' &&
@@ -316,7 +300,7 @@ export class PetLibroAccountManager implements AccountManager {
     const sn = controller.deviceSn;
     const window = workRecordWindow(
       this.runtime.sync?.work_records?.[sn],
-      this.now(),
+      Date.now(),
     );
     const records = await client.dispensesBetween(
       sn,
@@ -381,7 +365,6 @@ export class PetLibroAccountManager implements AccountManager {
         token: this.runtime.token,
         onToken: (token) => this.onToken(token),
         onItemSkipped: (skipped) => this.onItemSkipped(skipped),
-        retryBaseDelayMs: this.retryBaseDelayMs,
       });
     }
     return this.client;

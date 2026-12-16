@@ -183,8 +183,7 @@ function dispenses(device: ReplayDevice): boolean {
 
 /**
  * Records in the window a request names, newest first and at most `size`
- * of them, in day buckets. The captured app request asked for `size: 5` and
- * got five records in one bucket, so `size` counts records.
+ * of them, in day buckets, counting `size` in records as the client expects.
  */
 function workRecordDays(device: ReplayDevice, body: Json): Json[] | null {
   const { startTime, endTime, size } = body;

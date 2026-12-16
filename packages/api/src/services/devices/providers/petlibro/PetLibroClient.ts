@@ -90,7 +90,7 @@ export interface PetLibroClientOptions {
 
 interface WorkRecordPage {
   records: PetLibroWorkRecord[];
-  /** Entries the cloud sent, valid or not: what decides whether the page was full. */
+  /** Records the cloud sent, valid or not: what decides whether the page was full. */
   sentCount: number;
 }
 
@@ -238,9 +238,10 @@ export class PetLibroClient {
 
   /**
    * One window of work records, flattened out of the day buckets they come in.
-   * Whether `size` counts records or buckets is unknown, so a page is full
-   * when either reaches it. A day and a record are each an item: a bad one is
-   * skipped, and still counts towards the page being full.
+   * The cloud counts `size` in records, not day buckets: the captured app
+   * request asked for 5 and got five records in one bucket. A day and a record
+   * are each an item: a bad one is skipped, and still counts towards the page
+   * being full.
    */
   private async workRecordPage(
     deviceSn: string,
@@ -281,7 +282,7 @@ export class PetLibroClient {
 
     return {
       records,
-      sentCount: Math.max(sentRecords, days.length),
+      sentCount: sentRecords,
     };
   }
 
