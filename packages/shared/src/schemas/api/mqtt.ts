@@ -4,10 +4,10 @@ import { type Static, Type } from '@fastify/type-provider-typebox';
  * User-supplied broker settings for an `mqtt` provider account.
  *
  * The account is the broker connection itself: ingest, publishing and the
- * diagnostic-blob path all multiplex over it (summaries/mqtt-integration-plan.md
- * §5.2). Authentication is whatever the broker accepts — anonymous, username
- * and password, or a TLS client certificate — so every credential is optional
- * and only the URL is required. The scheme decides the transport
+ * diagnostic-blob path all multiplex over it. Authentication is whatever the
+ * broker accepts — anonymous, username and password, or a TLS client
+ * certificate — so every credential is optional and only the URL is required.
+ * The scheme decides the transport
  * (`mqtt://`, `mqtts://`, `ws://`, `wss://`); the TLS fields apply only to the
  * secure ones.
  */

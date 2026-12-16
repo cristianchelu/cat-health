@@ -4,8 +4,6 @@ import { Type, type Static } from '@fastify/type-provider-typebox';
  * Device controls: the normalized write side of a device, as signals are its
  * normalized read side. Providers declare what can be written and read it
  * back; consumers only ever see keys, value types and outcomes.
- *
- * Design and rationale: summaries/device-controls-plan.md.
  */
 
 // --- Keys ---

@@ -41,9 +41,8 @@ const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
 
 /**
  * Owns the one connection to a broker. Ingest, Home Assistant publishing and
- * the diagnostic-blob path all multiplex over it
- * (summaries/mqtt-integration-plan.md §5.2). It subscribes to the account's
- * topic prefix and republishes what devices send on the EventBus as
+ * the diagnostic-blob path all multiplex over it. It subscribes to the
+ * account's topic prefix and republishes what devices send on the EventBus as
  * `mqtt.message`, publishes for the app under the prefix's hub node, and
  * carries out the device commands sent there when it accepts them. It
  * registers no devices yet.

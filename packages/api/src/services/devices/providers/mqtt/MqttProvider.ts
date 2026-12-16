@@ -15,9 +15,8 @@ export class MqttProvider implements DeviceProvider {
   readonly internal = false;
   /*
    * The account is a broker connection, not yet a source of hardware. Device
-   * discovery under our own topic prefix comes later
-   * (summaries/mqtt-integration-plan.md §5.4); until then an account legally
-   * owns nothing, the same shape an inference account has.
+   * discovery under our own topic prefix comes later; until then an account
+   * legally owns nothing, the same shape an inference account has.
    */
   readonly capabilities: ProviderCapabilities = {
     supported_device_types: [],

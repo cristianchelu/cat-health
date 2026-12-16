@@ -62,7 +62,7 @@ Comments are documentation for whoever reads the file next. They are not a messa
 **ALWAYS**:
 
 - State what the code does, and why it is shaped that way, in plain declarative prose.
-- Keep it to a sentence or two — three at the absolute outside, and treat reaching for a third as a signal the reasoning belongs somewhere else. A decision that genuinely needs paragraphs goes in `{root}/docs/` or `{root}/summaries/`, and the comment points at it.
+- Keep it to a sentence or two — three at the absolute outside, and treat reaching for a third as a signal the reasoning belongs somewhere else. A decision that genuinely needs paragraphs goes in `{root}/docs/`, and the comment points at it. `summaries/` is not committed, so nothing tracked points into it: a code comment, a test's `todo` reason or a doc must stand without it.
 
 #### One owner per rule
 

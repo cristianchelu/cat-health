@@ -101,8 +101,7 @@ const MAINTENANCE_KINDS: Record<string, LitterboxMaintenanceEventTypeDTO> = {
  * frame before scoring itself, and a frame that turns up after the native
  * scoring attaches itself to that event instead of making a second one.
  * The server's `StateAnalyzer` scores every visit either way; the device's
- * verdict is kept beside it as `device_verdict` until the two agree
- * (summaries/mqtt-integration-plan.md §7).
+ * verdict is kept beside it as `device_verdict` until the two agree.
  */
 export class LitterboxVisitTracker {
   private session: NativeSession | null = null;
