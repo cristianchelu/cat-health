@@ -14,12 +14,12 @@ describe('readDeviceRoster', () => {
         devices: [
           {
             type: 'w5',
-            id: 100008812,
+            id: 70008001,
             name: 'Eversweet 3 Pro',
             createdAt: 1700000000,
             deviceTypeId: 12,
             typeCode: 0,
-            deviceTypeAndId: 'w5-100008812',
+            deviceTypeAndId: 'w5-70008001',
           },
         ],
       },
@@ -28,7 +28,7 @@ describe('readDeviceRoster', () => {
     );
 
     assert.equal(devices.length, 1);
-    assert.equal(devices[0]?.deviceId, 100008812);
+    assert.equal(devices[0]?.deviceId, 70008001);
     assert.equal(devices[0]?.deviceType, 'w5');
     assert.equal(devices[0]?.deviceName, 'eversweet 3 pro');
     assert.equal(devices[0]?.groupId, 1001);
@@ -41,7 +41,7 @@ describe('readDeviceRoster', () => {
           {
             type: 'W5',
             data: {
-              id: 100008812,
+              id: 70008001,
               name: 'Fountain',
               createdAt: 1700000000,
             },

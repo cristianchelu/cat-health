@@ -11,13 +11,13 @@ import type { PetKitCloudDevice } from '../types/device.ts';
 
 const feederDevice: PetKitCloudDevice = {
   createdAt: 1700000000,
-  deviceId: 900009999,
+  deviceId: 70009001,
   deviceName: 'yumshare',
   deviceType: 'd4h',
   groupId: 1,
   type: 8,
   typeCode: 0,
-  uniqueId: 'd4h-900009999',
+  uniqueId: 'd4h-70009001',
 };
 
 const litterDevice: PetKitCloudDevice = {
@@ -36,7 +36,7 @@ describe('device api routes', () => {
     assert.deepEqual(buildDeviceDetailRequest(feederDevice), {
       method: 'POST',
       path: 'd4h/device_detail',
-      params: { id: 900009999 },
+      params: { id: 70009001 },
     });
   });
 
@@ -46,7 +46,7 @@ describe('device api routes', () => {
       path: 'd4h/getDeviceRecord',
       params: {
         days: '20260720',
-        deviceId: 900009999,
+        deviceId: 70009001,
       },
     });
   });

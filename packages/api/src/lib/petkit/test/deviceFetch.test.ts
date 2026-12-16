@@ -23,13 +23,13 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 const feederDevice: PetKitCloudDevice = {
   createdAt: 1700000000,
-  deviceId: 900009999,
+  deviceId: 70009001,
   deviceName: 'yumshare',
   deviceType: 'd4h',
   groupId: 1,
   type: 8,
   typeCode: 0,
-  uniqueId: 'd4h-900009999',
+  uniqueId: 'd4h-70009001',
 };
 
 const litterDevice: PetKitCloudDevice = {

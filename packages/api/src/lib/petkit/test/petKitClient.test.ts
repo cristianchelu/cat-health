@@ -217,7 +217,7 @@ describe('PetKitClient', () => {
     const accounts = await client.getAccountData();
     assert.equal(accounts[0]?.deviceList.length, 1);
     assert.equal(accounts[0]?.deviceList[0]?.deviceType, 'w5');
-    assert.equal(accounts[0]?.deviceList[0]?.deviceId, 100008812);
+    assert.equal(accounts[0]?.deviceList[0]?.deviceId, 70008001);
   });
 
   it('re-logins and retries when the server invalidates the session out-of-band', async () => {

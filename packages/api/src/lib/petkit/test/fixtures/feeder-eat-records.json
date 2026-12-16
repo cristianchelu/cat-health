@@ -2,11 +2,11 @@
   "eat": [
     {
       "day": 20260720,
-      "deviceId": 900009999,
+      "deviceId": 70009001,
       "items": [
         {
           "eventId": "eat-event-1",
-          "deviceId": 900009999,
+          "deviceId": 70009001,
           "petId": "88",
           "eatStartTime": 1721462400,
           "eatEndTime": 1721462520,
@@ -18,11 +18,11 @@
   "feed": [
     {
       "day": 20260720,
-      "deviceId": 900009999,
+      "deviceId": 70009001,
       "items": [
         {
           "eventId": "feed-event-1",
-          "deviceId": 900009999,
+          "deviceId": 70009001,
           "amount": 10,
           "completedAt": 1721462000,
           "src": 1,

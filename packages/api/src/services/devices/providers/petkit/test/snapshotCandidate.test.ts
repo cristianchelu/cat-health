@@ -93,7 +93,7 @@ describe('snapshotCandidate', () => {
 
   it('indexFeederSnapshotMedia indexes eat records with preview metadata', () => {
     const candidate = indexFeederSnapshotMedia({
-      deviceId: 900009999,
+      deviceId: 70009001,
       userId: 42,
       deviceType: 'd4h',
       records: {

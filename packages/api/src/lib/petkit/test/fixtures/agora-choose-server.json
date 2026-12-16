@@ -13,7 +13,7 @@
         "cname": "channel-abc",
         "edges_services": [
           {
-            "ip": "47.94.123.45",
+            "ip": "192.0.2.45",
             "port": 4700
           }
         ],
@@ -33,7 +33,7 @@
         "cname": "channel-abc",
         "edges_services": [
           {
-            "ip": "47.94.99.10",
+            "ip": "192.0.2.10",
             "port": 3478
           }
         ],

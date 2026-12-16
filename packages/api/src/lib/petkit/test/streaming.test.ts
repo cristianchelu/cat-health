@@ -315,7 +315,7 @@ describe('agoraWebSocket', () => {
     const fake = new FakeAgoraSocket();
     const handler = new AgoraWebSocketHandler({
       connect: async (url) => {
-        assert.match(url, /47-94-123-45\.edge\.agora\.io:4700/);
+        assert.match(url, /192-0-2-45\.edge\.agora\.io:4700/);
         return fake;
       },
       joinTimeoutMs: 2000,
@@ -337,7 +337,7 @@ describe('agoraWebSocket', () => {
       apResponse: { code: 0, cname: 'channel-abc' },
       gatewayAddresses: [
         {
-          ip: '47.94.123.45',
+          ip: '192.0.2.45',
           port: 4700,
           username: '900001',
           credentials: 'pw',
@@ -389,7 +389,7 @@ describe('agoraWebSocket', () => {
       apResponse: { code: 0, cname: 'channel-abc' },
       gatewayAddresses: [
         {
-          ip: '47.94.123.45',
+          ip: '192.0.2.45',
           port: 4700,
           username: '900001',
           credentials: 'pw',
@@ -430,7 +430,7 @@ describe('liveFeedSession', () => {
     assert.equal(session.channelId, 'channel-abc');
     assert.equal(session.signalingAppId, 'test-app-id');
     assert.ok(session.iceServers.length > 0);
-    assert.equal(session.gatewayAddresses[0]?.ip, '47.94.123.45');
+    assert.equal(session.gatewayAddresses[0]?.ip, '192.0.2.45');
     assert.equal(session.apResponse.cname, 'channel-abc');
   });
 
