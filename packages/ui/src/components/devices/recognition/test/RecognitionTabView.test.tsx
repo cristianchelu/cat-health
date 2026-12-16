@@ -538,7 +538,7 @@ describe('RecognitionTabView', () => {
     const client = makeQueryClient();
     client.setQueryData(['pet', 1], { id: 1, name: 'Miso' });
     client.setQueryData(
-      ['verifiedEventMedia', 1, 1],
+      ['petConfirmedEventMedia', 1, 1],
       [
         { id: 10, file_path: 'events/10.jpg', mime_type: 'image/jpeg' },
         { id: 30, file_path: 'events/30.jpg', mime_type: 'image/jpeg' },

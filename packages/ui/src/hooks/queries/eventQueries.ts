@@ -16,7 +16,7 @@ import {
   putEventAttachments,
   updateEvent,
   deleteEvent,
-  getVerifiedEventMedia,
+  getPetConfirmedEventMedia,
 } from '@/api/pets';
 
 /**
@@ -186,14 +186,14 @@ export function useAnalyzeLitterboxEvent() {
   });
 }
 
-export const useVerifiedEventMedia = (
+export const usePetConfirmedEventMedia = (
   deviceId: number,
   petId: number,
   enabled: boolean = true,
 ) => {
   return useQuery({
-    queryKey: ['verifiedEventMedia', deviceId, petId],
-    queryFn: () => getVerifiedEventMedia(deviceId, petId),
+    queryKey: ['petConfirmedEventMedia', deviceId, petId],
+    queryFn: () => getPetConfirmedEventMedia(deviceId, petId),
     enabled,
   });
 };

@@ -7,7 +7,7 @@ import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { MediaGrid } from '@/components/ui/MediaGrid';
 import { MediaTile } from '@/components/ui/MediaTile';
 import { usePet } from '@/hooks/queries/petQueries';
-import { useVerifiedEventMedia } from '@/hooks/queries/eventQueries';
+import { usePetConfirmedEventMedia } from '@/hooks/queries/eventQueries';
 import './ReferenceImagePicker.css';
 
 interface ReferenceImagePickerProps {
@@ -31,16 +31,16 @@ const ReferenceImagePicker: React.FC<ReferenceImagePickerProps> = ({
   const { t } = useTranslation();
 
   const { data: pet } = usePet(petId, isOpen);
-  const { data: verifiedMedia, isLoading } = useVerifiedEventMedia(
+  const { data: confirmedMedia, isLoading } = usePetConfirmedEventMedia(
     sourceDeviceId,
     petId,
     isOpen,
   );
   const candidateMedia = React.useMemo(() => {
-    if (!verifiedMedia || !excludeMediaIds?.length) return verifiedMedia;
+    if (!confirmedMedia || !excludeMediaIds?.length) return confirmedMedia;
     const excluded = new Set(excludeMediaIds);
-    return verifiedMedia.filter((media) => !excluded.has(media.id));
-  }, [verifiedMedia, excludeMediaIds]);
+    return confirmedMedia.filter((media) => !excluded.has(media.id));
+  }, [confirmedMedia, excludeMediaIds]);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [displayCount, setDisplayCount] = React.useState(50); // Show 50 at a time
 
