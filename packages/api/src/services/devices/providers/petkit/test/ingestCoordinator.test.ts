@@ -441,7 +441,10 @@ describe('PetKit session attribution', () => {
   it('names the session pet on the open-session litter record', async () => {
     const sessionStart = Math.floor(Date.now() / 1000) - 60;
     h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
-    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    h.bridge.setResolvedPet(h.device.id, {
+      petId: h.petId,
+      identification: 'cloud',
+    });
     const live = graphEntry({
       eventId: 'g-live',
       timeIn: sessionStart + 5,
@@ -456,10 +459,34 @@ describe('PetKit session attribution', () => {
     );
   });
 
+  it('keeps a session pet found by weight attributed to weight', async () => {
+    const sessionStart = Math.floor(Date.now() / 1000) - 60;
+    h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
+    h.bridge.setResolvedPet(h.device.id, {
+      petId: h.petId,
+      identification: 'weight',
+    });
+    const live = graphEntry({
+      eventId: 'g-live',
+      timeIn: sessionStart + 5,
+      timeOut: sessionStart + 65,
+    });
+
+    await h.coordinator.ingestLitterRecords(h.device, [live], [], new Map());
+
+    assert.equal(
+      (await storedBySecond(h)).get(sessionStart + 65)?.attributed_by,
+      'weight',
+    );
+  });
+
   it('leaves an older litter record in the window unnamed', async () => {
     const sessionStart = Math.floor(Date.now() / 1000) - 60;
     h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
-    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    h.bridge.setResolvedPet(h.device.id, {
+      petId: h.petId,
+      identification: 'cloud',
+    });
     const older = graphEntry({
       eventId: 'g-old',
       timeIn: sessionStart - 3600,
@@ -483,7 +510,10 @@ describe('PetKit session attribution', () => {
     });
     await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
     h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
-    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    h.bridge.setResolvedPet(h.device.id, {
+      petId: h.petId,
+      identification: 'cloud',
+    });
 
     await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
 
@@ -495,7 +525,10 @@ describe('PetKit session attribution', () => {
 
   it('names the session pet only on the open-session meal', async () => {
     h.bridge.updateFeederState(h.device.id, { eating: 1 });
-    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    h.bridge.setResolvedPet(h.device.id, {
+      petId: h.petId,
+      identification: 'cloud',
+    });
     const nowSeconds = Math.floor(Date.now() / 1000);
     const older = feedRecord({
       eventId: 'f-old',

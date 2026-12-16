@@ -1,4 +1,5 @@
 import type { EventBus } from '../../EventBus.ts';
+import type { ResolvedPet } from './ingest/resolvePetId.ts';
 import { resolvePetInTime } from './occupancy.ts';
 
 export type ActivityKind = 'litter' | 'feeder';
@@ -8,7 +9,7 @@ export interface ActivitySession {
   kind: ActivityKind;
   startedAt: Date;
   signalValue: number;
-  resolvedPetId?: number | null;
+  resolvedPet?: ResolvedPet | null;
 }
 
 interface OccupancySignals {
@@ -54,10 +55,10 @@ export class ActivityBridge {
     return this.sessions.get(deviceId);
   }
 
-  setResolvedPetId(deviceId: number, petId: number | null): void {
+  setResolvedPet(deviceId: number, pet: ResolvedPet): void {
     const session = this.sessions.get(deviceId);
     if (!session) return;
-    session.resolvedPetId = petId;
+    session.resolvedPet = pet;
   }
 
   clearDevice(deviceId: number): void {

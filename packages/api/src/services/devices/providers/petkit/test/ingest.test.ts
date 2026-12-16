@@ -75,7 +75,7 @@ describe('resolveLocalPetIdFromLinks', () => {
 });
 
 describe('resolvePetId', () => {
-  it('prefers session pet id over cloud links', () => {
+  it('prefers the session pet over cloud links, as it was found', () => {
     const result = resolvePetId({
       config: accountConfig,
       identity: {
@@ -83,10 +83,9 @@ describe('resolvePetId', () => {
         cloudPetName: 'Mochi',
         petWeightGrams: 4300,
       },
-      sessionPetId: 5,
+      sessionPet: { petId: 5, identification: 'weight' },
     });
-    assert.equal(result.petId, 5);
-    assert.equal(result.identification, 'cloud');
+    assert.deepEqual(result, { petId: 5, identification: 'weight' });
   });
 
   it('maps cloud pet id through pet_links', () => {

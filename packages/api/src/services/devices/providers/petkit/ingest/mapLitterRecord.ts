@@ -6,7 +6,11 @@ import type {
 } from '../../../../../lib/petkit/types/litter.ts';
 import { litterExternalId } from './externalId.ts';
 import type { PetKitRecordEvent } from './ingestDatapoint.ts';
-import { PETKIT_ATTRIBUTION_SOURCE, resolvePetId } from './resolvePetId.ts';
+import {
+  PETKIT_ATTRIBUTION_SOURCE,
+  resolvePetId,
+  type ResolvedPet,
+} from './resolvePetId.ts';
 
 /** A litter record, tagged by the cloud list it came from. */
 type LitterRecord =
@@ -44,16 +48,11 @@ function mapLitterDatapointToEvent(options: {
   source: LitterRecord;
   localDeviceId: number;
   accountConfig: PetKitAccountConfig;
-  sessionPetId?: number | null;
+  sessionPet?: ResolvedPet | null;
   localPetWeights?: ReadonlyMap<number, number>;
 }): PetKitRecordEvent<LitterboxUseEventData> | null {
-  const {
-    source,
-    localDeviceId,
-    accountConfig,
-    sessionPetId,
-    localPetWeights,
-  } = options;
+  const { source, localDeviceId, accountConfig, sessionPet, localPetWeights } =
+    options;
   const { record } = source;
 
   const timeIn = record.content?.timeIn ?? null;
@@ -67,7 +66,7 @@ function mapLitterDatapointToEvent(options: {
       cloudPetName: record.petName,
       petWeightGrams: record.content?.petWeight ?? null,
     },
-    sessionPetId,
+    sessionPet,
     localPetWeights,
   });
 
@@ -100,7 +99,7 @@ export function mapLitterVisitRecordToEvent(options: {
   record: LitterVisitRecord;
   localDeviceId: number;
   accountConfig: PetKitAccountConfig;
-  sessionPetId?: number | null;
+  sessionPet?: ResolvedPet | null;
   localPetWeights?: ReadonlyMap<number, number>;
 }): PetKitRecordEvent<LitterboxUseEventData> | null {
   const { record, ...rest } = options;
@@ -114,7 +113,7 @@ export function mapPetOutGraphEntryToEvent(options: {
   record: PetOutGraphEntry;
   localDeviceId: number;
   accountConfig: PetKitAccountConfig;
-  sessionPetId?: number | null;
+  sessionPet?: ResolvedPet | null;
   localPetWeights?: ReadonlyMap<number, number>;
 }): PetKitRecordEvent<LitterboxUseEventData> | null {
   const { record, ...rest } = options;

@@ -9,7 +9,11 @@ import type {
 } from '../../../../../lib/petkit/types/feeder.ts';
 import { dispenseExternalId, eatExternalId } from './externalId.ts';
 import type { PetKitRecordEvent } from './ingestDatapoint.ts';
-import { PETKIT_ATTRIBUTION_SOURCE, resolvePetId } from './resolvePetId.ts';
+import {
+  PETKIT_ATTRIBUTION_SOURCE,
+  resolvePetId,
+  type ResolvedPet,
+} from './resolvePetId.ts';
 
 function toEventTimestamp(seconds: number): Date {
   return new Date(seconds > 1_000_000_000_000 ? seconds : seconds * 1000);
@@ -25,16 +29,11 @@ export function mapFeedRecordToEvent(options: {
   record: FeederEatRecord;
   localDeviceId: number;
   accountConfig: PetKitAccountConfig;
-  sessionPetId?: number | null;
+  sessionPet?: ResolvedPet | null;
   localPetWeights?: ReadonlyMap<number, number>;
 }): PetKitRecordEvent<FoodIntakeEventData> | null {
-  const {
-    record,
-    localDeviceId,
-    accountConfig,
-    sessionPetId,
-    localPetWeights,
-  } = options;
+  const { record, localDeviceId, accountConfig, sessionPet, localPetWeights } =
+    options;
 
   if (record.eatStartTime == null || record.eatEndTime == null) return null;
 
@@ -45,7 +44,7 @@ export function mapFeedRecordToEvent(options: {
       cloudPetName: null,
       petWeightGrams: null,
     },
-    sessionPetId,
+    sessionPet,
     localPetWeights,
   });
 

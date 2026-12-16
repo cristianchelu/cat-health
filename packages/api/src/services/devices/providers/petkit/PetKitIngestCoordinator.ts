@@ -42,7 +42,7 @@ import {
   isCompletedLitterRecord,
   isOpenFeedRecord,
   isOpenLitterRecord,
-  resolveSessionPetId,
+  resolveSessionPet,
 } from './ingest/sessionIdentity.ts';
 
 export interface PetKitIngestCoordinatorOptions {
@@ -133,15 +133,13 @@ export class PetKitIngestCoordinator {
     if (!session || session.kind !== 'litter') return;
 
     const openEntry = findOpenLitterGraphEntry(graph, session);
-    const resolvedPetId = resolveSessionPetId({
+    const resolvedPet = resolveSessionPet({
       config: this.getAccountConfig(),
       session,
       graphEntry: openEntry,
       localPetWeights,
     });
-    if (resolvedPetId != null) {
-      this.activityBridge.setResolvedPetId(deviceId, resolvedPetId);
-    }
+    if (resolvedPet) this.activityBridge.setResolvedPet(deviceId, resolvedPet);
   }
 
   async pollFeederSessionIdentity(
@@ -153,15 +151,13 @@ export class PetKitIngestCoordinator {
     if (!session || session.kind !== 'feeder') return;
 
     const openRecord = findOpenFeedRecord(records, session);
-    const resolvedPetId = resolveSessionPetId({
+    const resolvedPet = resolveSessionPet({
       config: this.getAccountConfig(),
       session,
       feedRecord: openRecord,
       localPetWeights,
     });
-    if (resolvedPetId != null) {
-      this.activityBridge.setResolvedPetId(deviceId, resolvedPetId);
-    }
+    if (resolvedPet) this.activityBridge.setResolvedPet(deviceId, resolvedPet);
   }
 
   async ingestLitterRecords(
@@ -191,9 +187,9 @@ export class PetKitIngestCoordinator {
         accountConfig: config,
         // The open-session pet identifies only the session's own record, not
         // every other record that happens to be inside the lookback window.
-        sessionPetId:
+        sessionPet:
           litterSession && isOpenLitterRecord(record, litterSession)
-            ? (litterSession.resolvedPetId ?? null)
+            ? (litterSession.resolvedPet ?? null)
             : null,
         localPetWeights,
       });
@@ -218,9 +214,9 @@ export class PetKitIngestCoordinator {
         record: entry,
         localDeviceId: device.id,
         accountConfig: config,
-        sessionPetId:
+        sessionPet:
           litterSession && isOpenLitterRecord(entry, litterSession)
-            ? (litterSession.resolvedPetId ?? null)
+            ? (litterSession.resolvedPet ?? null)
             : null,
         localPetWeights,
       });
@@ -270,9 +266,9 @@ export class PetKitIngestCoordinator {
         accountConfig: config,
         // The open-session pet identifies only the session's own record, not
         // every other record that happens to be inside the lookback window.
-        sessionPetId:
+        sessionPet:
           feederSession && isOpenFeedRecord(record, feederSession)
-            ? (feederSession.resolvedPetId ?? null)
+            ? (feederSession.resolvedPet ?? null)
             : null,
         localPetWeights,
       });

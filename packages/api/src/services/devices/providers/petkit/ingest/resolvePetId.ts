@@ -15,26 +15,30 @@ export interface ResolvePetIdResult {
   identification: PetKitIdentification | undefined;
 }
 
+/** A pet found for a record, and how it was found. */
+export interface ResolvedPet {
+  petId: number;
+  identification: PetKitIdentification;
+}
+
 const DEFAULT_WEIGHT_TOLERANCE_GRAMS = 150;
 
 export function resolvePetId(options: {
   config: PetKitAccountConfig;
   identity: PetKitPetIdentity;
-  sessionPetId?: number | null;
+  sessionPet?: ResolvedPet | null;
   localPetWeights?: ReadonlyMap<number, number>;
   weightToleranceGrams?: number;
 }): ResolvePetIdResult {
   const {
     config,
     identity,
-    sessionPetId,
+    sessionPet,
     localPetWeights,
     weightToleranceGrams = DEFAULT_WEIGHT_TOLERANCE_GRAMS,
   } = options;
 
-  if (sessionPetId != null) {
-    return { petId: sessionPetId, identification: 'cloud' };
-  }
+  if (sessionPet) return sessionPet;
 
   const linkedPetId = resolveLocalPetIdFromLinks(
     config.pet_links,

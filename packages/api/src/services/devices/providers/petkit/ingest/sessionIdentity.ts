@@ -4,7 +4,11 @@ import type {
   LitterVisitRecord,
 } from '../../../../../lib/petkit/types/litter.ts';
 import type { ActivitySession } from '../ActivityBridge.ts';
-import { resolvePetId } from './resolvePetId.ts';
+import {
+  resolvePetId,
+  type ResolvedPet,
+  type ResolvePetIdResult,
+} from './resolvePetId.ts';
 import type { PetKitAccountConfig } from 'shared';
 
 function toEpochSeconds(value: Date): number {
@@ -69,19 +73,39 @@ export function findOpenFeedRecord(
   return null;
 }
 
-export function resolveSessionPetId(options: {
+/** The pet of a device's open session, once its record names one, and how it was found. */
+export function resolveSessionPet(options: {
   config: PetKitAccountConfig;
   session: ActivitySession;
   graphEntry?: PetOutGraphEntry | null;
   feedRecord?: FeederEatRecord | null;
   localPetWeights?: ReadonlyMap<number, number>;
-}): number | null {
+}): ResolvedPet | null {
   const { config, session, graphEntry, feedRecord, localPetWeights } = options;
 
-  if (session.resolvedPetId != null) {
-    return session.resolvedPetId;
-  }
+  if (session.resolvedPet) return session.resolvedPet;
 
+  const resolved = sessionRecordPet({
+    config,
+    session,
+    graphEntry,
+    feedRecord,
+    localPetWeights,
+  });
+  if (resolved.petId == null || resolved.identification === undefined) {
+    return null;
+  }
+  return { petId: resolved.petId, identification: resolved.identification };
+}
+
+function sessionRecordPet(options: {
+  config: PetKitAccountConfig;
+  session: ActivitySession;
+  graphEntry?: PetOutGraphEntry | null;
+  feedRecord?: FeederEatRecord | null;
+  localPetWeights?: ReadonlyMap<number, number>;
+}): ResolvePetIdResult {
+  const { config, session, graphEntry, feedRecord, localPetWeights } = options;
   if (session.kind === 'litter' && graphEntry) {
     return resolvePetId({
       config,
@@ -91,9 +115,8 @@ export function resolveSessionPetId(options: {
         petWeightGrams: graphEntry.content?.petWeight ?? null,
       },
       localPetWeights,
-    }).petId;
+    });
   }
-
   if (session.kind === 'feeder' && feedRecord) {
     return resolvePetId({
       config,
@@ -103,10 +126,9 @@ export function resolveSessionPetId(options: {
         petWeightGrams: null,
       },
       localPetWeights,
-    }).petId;
+    });
   }
-
-  return null;
+  return { petId: null, identification: undefined };
 }
 
 export function isCompletedLitterRecord(
