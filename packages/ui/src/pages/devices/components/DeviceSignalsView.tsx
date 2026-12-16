@@ -20,12 +20,6 @@ interface DeviceSignalsViewProps {
   emptyMessage: string;
 }
 
-/** Values drawn at headline size; a countdown or a state reads as prose. */
-const METRIC_KINDS: ReadonlySet<SignalValueData['kind']> = new Set([
-  'percent',
-  'number',
-]);
-
 /** A device's readings as tiles, for a device no provider draws a view of its own for. */
 export const DeviceSignalsView: React.FC<DeviceSignalsViewProps> = ({
   readings,
@@ -46,9 +40,6 @@ export const DeviceSignalsView: React.FC<DeviceSignalsViewProps> = ({
             <EntitySensor
               label={reading.label}
               value={<SignalValue value={reading.value} stale={stale} />}
-              valueVariant={
-                METRIC_KINDS.has(reading.value.kind) ? 'metric' : 'body'
-              }
             />
           </DashboardTile>
         ))}
