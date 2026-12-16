@@ -27,6 +27,7 @@ export * from './schemas/api/homeAssistant.ts';
 export * from './schemas/api/settings.ts';
 export * from './regional/preferences.ts';
 export * from './schemas/api/surepet.ts';
+export * from './schemas/api/petlibro.ts';
 export * from './cameraRotation.ts';
 export * from './constants/devices.ts';
 export * from './constants/recognition.ts';
