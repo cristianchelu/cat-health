@@ -7,6 +7,8 @@ import {
   MOBILE_APP_PROFILE,
 } from '../const/headers.ts';
 import {
+  PetKitInvalidHttpResponseError,
+  PetKitInvalidResponseFormatError,
   PetKitRegionalServerNotFoundError,
   PetKitSessionError,
   PetKitSessionExpiredError,
@@ -55,7 +57,7 @@ import {
   type SessionInfo,
 } from '../types/session.ts';
 import { groupRegionServers, matchRegion } from '../utils/regionServers.ts';
-import { PetKitRequest } from './PetKitRequest.ts';
+import { PetKitRequest, requestLabel } from './PetKitRequest.ts';
 
 export interface PetKitClientOptions {
   username: string;
@@ -184,7 +186,7 @@ export class PetKitClient {
     this.session = null;
     await this.resolveBaseUrl();
 
-    const body = await this.request.buildLoginBody({
+    const body = this.request.buildLoginBody({
       region: this.region,
       username: this.username,
       password: options?.validCode ? undefined : this.password,
@@ -223,14 +225,8 @@ export class PetKitClient {
   }
 
   async ensureAuthenticated(): Promise<void> {
-    if (!this.session) {
-      await this.login();
-      return;
-    }
-
-    if (isSessionExpired(this.session)) {
-      await this.login();
-    }
+    if (this.session && !isSessionExpired(this.session)) return;
+    await this.login();
   }
 
   async getSessionHeaders(): Promise<Record<string, string>> {
@@ -312,6 +308,7 @@ export class PetKitClient {
         const config = readIotConfig(response, requestLabel('GET', path));
         if (config) return config;
       } catch (error) {
+        if (!isUnservedEndpoint(error)) throw error;
         lastError = error;
       }
     }
@@ -333,21 +330,21 @@ export class PetKitClient {
       url: PETKIT_API_PATHS.familyList,
     });
 
-    this.accountData = readFamilyList(
+    const families = readFamilyList(
       response,
       requestLabel('GET', PETKIT_API_PATHS.familyList),
       this.skipper('GET', PETKIT_API_PATHS.familyList),
     );
 
-    for (const account of this.accountData) {
-      const familyDevices = [...account.deviceList];
-      const roster = await this.fetchDeviceRoster(account.groupId);
-      account.deviceList = mergePetKitDeviceLists(
-        familyDevices,
-        roster.devices,
-      );
-    }
-
+    this.accountData = await Promise.all(
+      families.map(async (family) => ({
+        ...family,
+        deviceList: mergePetKitDeviceLists(
+          family.deviceList,
+          await this.fetchDeviceRoster(family.groupId),
+        ),
+      })),
+    );
     return this.accountData;
   }
 
@@ -356,51 +353,52 @@ export class PetKitClient {
    * lists hardware shared into the account. The roster endpoint is the
    * completeness source; family rows win on overlap for richer metadata.
    */
-  private async fetchDeviceRoster(groupId: number | null): Promise<{
-    devices: PetKitCloudDevice[];
-    endpoint: 'discovery/device_roster_v2' | 'discovery/device_roster' | 'none';
-  }> {
-    if (groupId == null) {
-      return { devices: [], endpoint: 'none' };
-    }
+  private async fetchDeviceRoster(
+    groupId: number | null,
+  ): Promise<PetKitCloudDevice[]> {
+    if (groupId == null) return [];
 
     const day = format(new Date(), 'yyyyMMdd');
-    const body = `day=${day}&groupId=${groupId}`;
+    try {
+      return await this.readRoster(
+        'POST',
+        PETKIT_API_PATHS.deviceRoster,
+        groupId,
+        `day=${day}&groupId=${groupId}`,
+      );
+    } catch (error) {
+      if (!isUnservedEndpoint(error)) throw error;
+    }
 
     try {
-      const response = await this.authenticatedRequest({
-        method: 'POST',
-        url: PETKIT_API_PATHS.deviceRoster,
-        data: body,
-      });
-      return {
-        devices: readDeviceRoster(
-          response,
-          requestLabel('POST', PETKIT_API_PATHS.deviceRoster),
-          groupId,
-          this.skipper('POST', PETKIT_API_PATHS.deviceRoster),
-        ),
-        endpoint: 'discovery/device_roster_v2',
-      };
-    } catch {
-      try {
-        const legacy = await this.authenticatedRequest({
-          method: 'GET',
-          url: PETKIT_API_PATHS.deviceRosterLegacy,
-        });
-        return {
-          devices: readDeviceRoster(
-            legacy,
-            requestLabel('GET', PETKIT_API_PATHS.deviceRosterLegacy),
-            groupId,
-            this.skipper('GET', PETKIT_API_PATHS.deviceRosterLegacy),
-          ),
-          endpoint: 'discovery/device_roster',
-        };
-      } catch {
-        return { devices: [], endpoint: 'none' };
-      }
+      return await this.readRoster(
+        'GET',
+        PETKIT_API_PATHS.deviceRosterLegacy,
+        groupId,
+      );
+    } catch (error) {
+      if (!isUnservedEndpoint(error)) throw error;
+      return [];
     }
+  }
+
+  private async readRoster(
+    method: 'GET' | 'POST',
+    path: string,
+    groupId: number,
+    data?: string,
+  ): Promise<PetKitCloudDevice[]> {
+    const response = await this.authenticatedRequest({
+      method,
+      url: path,
+      data,
+    });
+    return readDeviceRoster(
+      response,
+      requestLabel(method, path),
+      groupId,
+      this.skipper(method, path),
+    );
   }
 
   async getDeviceModels(): Promise<DeviceModelInfo[]> {
@@ -513,7 +511,15 @@ export class PetKitClient {
   }
 }
 
-/** How a reply's request is named in shape errors and skip reports. */
-function requestLabel(method: string, path: string): string {
-  return `PetKit ${method} ${path}`;
+/**
+ * An optional endpoint the cloud does not serve for this account: it answered
+ * an HTTP error status or an error code, so the caller falls back to the next
+ * source. A reply of the wrong shape, an expired session, a failed re-login or
+ * a network failure is not this, and propagates.
+ */
+function isUnservedEndpoint(error: unknown): boolean {
+  return (
+    error instanceof PetKitInvalidHttpResponseError ||
+    error instanceof PetKitInvalidResponseFormatError
+  );
 }

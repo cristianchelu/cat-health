@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { after, describe, it, mock } from 'node:test';
 
 import { PetKitClient } from '../client/PetKitClient.ts';
+import { PETKIT_API_PATHS } from '../const/endpoints.ts';
 import { ResponseShapeError, type SkippedItem } from '../../responseShape.ts';
 import type { PetKitCloudDevice } from '../types/device.ts';
 
@@ -232,6 +233,65 @@ describe('PetKitClient reply checks', () => {
       graph.map((entry) => entry.eventId),
       ['g1'],
     );
+  });
+});
+
+describe('PetKitClient roster', () => {
+  const FAMILY = {
+    groupId: 1001,
+    deviceList: [],
+    petList: [],
+  };
+  const FOUNTAIN = { type: 'w5', id: 70008001 };
+
+  /** A cloud serving the family list, and the roster as `roster` answers it. */
+  const cloudWithRoster = (roster: (path: string) => Response): typeof fetch =>
+    mock.fn(async (input: string | URL | Request) => {
+      const { pathname } = new URL(String(input));
+      if (pathname.endsWith(PETKIT_API_PATHS.familyList)) {
+        return jsonResponse({ result: [FAMILY] });
+      }
+      return roster(pathname);
+    });
+
+  it('reads the legacy roster when the v2 one is not served', async () => {
+    const client = createAuthenticatedClient(
+      cloudWithRoster((path) =>
+        path.endsWith(PETKIT_API_PATHS.deviceRosterLegacy)
+          ? jsonResponse({ result: { devices: [FOUNTAIN] } })
+          : new Response('', { status: 404 }),
+      ),
+    );
+
+    await client.getAccountData();
+
+    assert.deepEqual(
+      client.listDevices().map((device) => device.deviceId),
+      [FOUNTAIN.id],
+    );
+  });
+
+  it('reads the family alone when neither roster is served', async () => {
+    const client = createAuthenticatedClient(
+      cloudWithRoster(() =>
+        jsonResponse({ error: { code: 99, msg: 'not supported' } }),
+      ),
+    );
+
+    const accounts = await client.getAccountData();
+
+    assert.deepEqual(
+      accounts.map((account) => account.groupId),
+      [FAMILY.groupId],
+    );
+  });
+
+  it('refuses a roster reply that is not the shape it reads', async () => {
+    const client = createAuthenticatedClient(
+      cloudWithRoster(() => jsonResponse({ result: { devices: 'many' } })),
+    );
+
+    await assert.rejects(client.getAccountData(), ResponseShapeError);
   });
 });
 

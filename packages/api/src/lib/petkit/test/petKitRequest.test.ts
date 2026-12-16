@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { ResponseShapeError } from '../../responseShape.ts';
 import { PetKitRequest } from '../client/PetKitRequest.ts';
 import {
   PetKitConnectionError,
@@ -141,5 +142,20 @@ describe('PetKitRequest error codes', () => {
       PetKitDeviceNotFoundError,
     );
     assert.equal(calls, 1);
+  });
+});
+
+describe('PetKitRequest replies', () => {
+  it('refuses a reply that is not JSON as the wrong shape', async () => {
+    const fetchImpl: typeof fetch = async () =>
+      new Response('<html>maintenance</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+
+    await assert.rejects(
+      makeRequest(fetchImpl).request({ method: 'GET', url: 'foo' }),
+      ResponseShapeError,
+    );
   });
 });

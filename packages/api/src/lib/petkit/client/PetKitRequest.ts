@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
 
+import { isRecord } from 'shared';
+
+import { ResponseShapeError } from '../../responseShape.ts';
 import {
   DEFAULT_HTTP_HEADERS,
   MOBILE_APP_PROFILE,
@@ -34,8 +37,9 @@ export interface PetKitRequestOptions {
   sleepImpl?: (ms: number) => Promise<void>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+/** How a reply's request is named in shape errors and skip reports. */
+export function requestLabel(method: string, path: string): string {
+  return `PetKit ${method} ${path}`;
 }
 
 /**
@@ -104,7 +108,7 @@ export class PetKitRequest {
       ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  private async clientInfoForLogin(): Promise<Record<string, string>> {
+  private clientInfoForLogin(): Record<string, string> {
     return {
       locale: MOBILE_APP_PROFILE.locale,
       name: MOBILE_APP_PROFILE.name,
@@ -118,15 +122,15 @@ export class PetKitRequest {
     };
   }
 
-  async buildLoginBody(options: {
+  buildLoginBody(options: {
     region: string;
     username: string;
     password?: string;
     validCode?: string;
-  }): Promise<Record<string, string>> {
+  }): Record<string, string> {
     const body: Record<string, string> = {
       oldVersion: MOBILE_APP_PROFILE.version,
-      client: serializeLoginClientField(await this.clientInfoForLogin()),
+      client: serializeLoginClientField(this.clientInfoForLogin()),
       encrypt: '1',
       region: options.region,
       username: options.username,
@@ -141,7 +145,7 @@ export class PetKitRequest {
     return body;
   }
 
-  private async ensureBaseHeaders(): Promise<Record<string, string>> {
+  private ensureBaseHeaders(): Record<string, string> {
     if (this.baseHeaders) return this.baseHeaders;
 
     this.baseHeaders = {
@@ -171,7 +175,7 @@ export class PetKitRequest {
     data?: Record<string, string> | URLSearchParams | string;
     headers?: Record<string, string>;
   }): Promise<unknown> {
-    const baseHeaders = await this.ensureBaseHeaders();
+    const baseHeaders = this.ensureBaseHeaders();
     const headers = { ...baseHeaders, ...(options.headers ?? {}) };
 
     let requestUrl = options.fullUrl
@@ -205,8 +209,13 @@ export class PetKitRequest {
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
 
-        return await this.handleResponse(response, requestUrl);
+        return await this.handleResponse(
+          response,
+          requestUrl,
+          requestLabel(options.method, options.url),
+        );
       } catch (error) {
+        if (error instanceof ResponseShapeError) throw error;
         const normalized =
           error instanceof PetKitError
             ? error
@@ -237,6 +246,7 @@ export class PetKitRequest {
   private async handleResponse(
     response: Response,
     requestUrl: string,
+    label: string,
   ): Promise<unknown> {
     if (!response.ok) {
       if ([502, 503, 504].includes(response.status)) {
@@ -251,19 +261,21 @@ export class PetKitRequest {
     }
 
     const contentType = response.headers.get('content-type') ?? '';
-    let responseJson: unknown;
+    if (!contentType.includes('application/json')) {
+      throw new ResponseShapeError(
+        label,
+        '',
+        `${contentType || 'no content type'} instead of JSON`,
+      );
+    }
 
-    if (contentType.includes('application/json')) {
-      try {
-        responseJson = await response.json();
-      } catch {
-        throw new PetKitInvalidResponseFormatError(
-          'Response is not in JSON format',
-        );
-      }
-    } else {
-      const text = await response.text();
-      return { [API_RESULT_FIELD]: text };
+    let responseJson: unknown;
+    try {
+      responseJson = await response.json();
+    } catch {
+      throw new PetKitInvalidResponseFormatError(
+        'Response is not in JSON format',
+      );
     }
 
     if (!isRecord(responseJson)) {
