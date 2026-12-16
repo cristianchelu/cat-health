@@ -76,6 +76,7 @@ function getEventDurationSeconds(data: EventDataDTO): number | undefined {
   switch (data.type) {
     case 'water_intake':
     case 'litterbox_use':
+    case 'food_intake':
       return data.duration;
     default:
       return undefined;

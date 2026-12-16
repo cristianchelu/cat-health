@@ -203,16 +203,28 @@ export function buildEventFacts({
     }
 
     case 'food_intake': {
-      const facts: EventFact[] = [
-        {
+      const facts: EventFact[] = [];
+      if (typeof data.amount === 'number') {
+        facts.push({
           key: 'eaten',
           glyph: <Drumstick aria-hidden />,
           tone: 'neutral',
           value: String(data.amount),
           unit: 'g',
           label: t(`event_details.fact_eaten_${data.food_type}`),
-        },
-      ];
+        });
+      }
+      if (data.duration != null) {
+        const duration = formatDuration(data.duration);
+        facts.push({
+          key: 'eating',
+          glyph: <Timer aria-hidden />,
+          tone: 'neutral',
+          value: duration.value,
+          unit: duration.unit,
+          label: t('event_details.fact_eating'),
+        });
+      }
       const kcal = data.nutrients?.calories;
       if (kcal != null) {
         facts.push({

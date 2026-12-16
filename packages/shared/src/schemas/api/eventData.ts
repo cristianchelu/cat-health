@@ -132,7 +132,10 @@ export type FoodIntakeNutrientsDTO = Static<typeof FoodIntakeNutrientsSchema>;
 export const FoodIntakeEventDataSchema = Type.Object({
   type: Type.Literal('food_intake'),
   food_type: FoodIntakeFoodTypeSchema,
-  amount: Type.Number(),
+  /** Grams eaten; absent when the feeder cannot weigh what was eaten. */
+  amount: Type.Optional(Type.Number()),
+  /** Seconds spent eating, the consumption signal of a feeder without a scale. */
+  duration: Type.Optional(Type.Number()),
   food_id: Type.Optional(Type.Number()),
   nutrients: Type.Optional(FoodIntakeNutrientsSchema),
 });

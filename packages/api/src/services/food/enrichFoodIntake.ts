@@ -69,11 +69,19 @@ export function enrichFoodIntakeEventData(
   base: FoodIntakeEventData,
   food: Food,
 ): FoodIntakeEventData {
-  const nutrients = calculateNutrientsFromFood(base.amount, food);
-  return {
+  const identified = {
     ...base,
     food_id: food.id,
     food_type: foodCatalogTypeToIntakeType(food.food_type),
+  };
+  // Nutrients are grams-derived. Scale-less intakes (duration only, no
+  // weighed amount) carry no grams, so there is nothing to compute — keep the
+  // food identity but leave nutrients untouched.
+  if (base.amount == null) return identified;
+
+  const nutrients = calculateNutrientsFromFood(base.amount, food);
+  return {
+    ...identified,
     nutrients: {
       ...base.nutrients,
       ...nutrients,
@@ -158,9 +166,10 @@ export async function reconcileFoodIntakeDerived(options: {
           food_type: foodCatalogTypeToIntakeType(food.food_type),
         }
       : data;
-    const computed = food
-      ? calculateNutrientsFromFood(data.amount, food)
-      : undefined;
+    const computed =
+      food && data.amount != null
+        ? calculateNutrientsFromFood(data.amount, food)
+        : undefined;
 
     if (computed && Object.keys(computed).length > 0) {
       next = { ...linked, nutrients: computed };
@@ -172,6 +181,7 @@ export async function reconcileFoodIntakeDerived(options: {
       linked.nutrients != null &&
       previousAmount != null &&
       previousAmount > 0 &&
+      data.amount != null &&
       data.amount !== previousAmount
     ) {
       const ratio = data.amount / previousAmount;

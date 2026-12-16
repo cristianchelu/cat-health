@@ -189,7 +189,10 @@ const StoredFoodTypeSchema = Type.Union([
 export const StoredFoodIntakeSchema = Type.Object({
   type: Type.Literal('food_intake'),
   food_type: StoredFoodTypeSchema,
-  amount: Type.Number(),
+  /** Grams eaten; absent when the feeder cannot weigh what was eaten. */
+  amount: Type.Optional(Type.Number()),
+  /** Seconds spent eating, the consumption signal of a feeder without a scale. */
+  duration: Type.Optional(Type.Number()),
   food_id: Type.Optional(Type.Number()),
   /**
    * Computed nutrient totals for the intake, keyed by nutrient. Known keys:

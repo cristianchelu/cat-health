@@ -15,6 +15,7 @@ function foodIntakeRows(events: readonly GetEventListItemDTO[]) {
   return events.flatMap((event) => {
     const { data } = event;
     if (data.type !== 'food_intake' || data.food_id == null) return [];
+    if (typeof data.amount !== 'number') return [];
     return [{ foodId: data.food_id, amount: data.amount, event }];
   });
 }
