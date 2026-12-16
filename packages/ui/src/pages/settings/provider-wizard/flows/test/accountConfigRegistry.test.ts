@@ -8,7 +8,13 @@ import {
 
 describe('account config registry', () => {
   it('resolves providers that have a connect form', () => {
-    for (const provider of ['surepet', 'inference', 'mqtt', 'home_assistant']) {
+    for (const provider of [
+      'surepet',
+      'petlibro',
+      'inference',
+      'mqtt',
+      'home_assistant',
+    ]) {
       assert.equal(hasAccountConfigModule(provider), true);
       assert.ok(getAccountConfigModule(provider).Fields);
     }
@@ -58,6 +64,7 @@ describe('account config registry', () => {
   it('tolerates junk config for every module', () => {
     for (const provider of [
       'surepet',
+      'petlibro',
       'inference',
       'mqtt',
       'home_assistant',
@@ -143,6 +150,31 @@ describe('account config registry', () => {
       ...module.defaultConfigValues,
       url: 'mqtt://broker.local',
     });
+  });
+
+  it('round-trips petlibro credentials with their region', () => {
+    const module = getAccountConfigModule('petlibro');
+    const values = module.toFormValues({
+      email: 'you@example.com',
+      password: 'pw',
+      region: 'US',
+      time_zone: 'Europe/Bucharest',
+    });
+    assert.deepEqual(values, {
+      email: 'you@example.com',
+      password: 'pw',
+      region: 'US',
+    });
+    assert.deepEqual(module.toConfig(values), values);
+  });
+
+  it('gives a petlibro account without a known region the first one', () => {
+    const module = getAccountConfigModule('petlibro');
+    assert.equal(module.toFormValues({ region: 'MARS' }).region, 'US');
+  });
+
+  it('flags the petlibro unofficial-access note', () => {
+    assert.equal(getAccountConfigModule('petlibro').note?.tone, 'warning');
   });
 
   it('flags the surepet unofficial-access note', () => {

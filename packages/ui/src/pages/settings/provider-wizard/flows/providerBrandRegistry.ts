@@ -1,9 +1,19 @@
 import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
-import { Bot, Cpu, House, PawPrint, Radio, Server, Video } from 'lucide-react';
+import {
+  Bone,
+  Bot,
+  Cpu,
+  House,
+  PawPrint,
+  Radio,
+  Server,
+  Video,
+} from 'lucide-react';
 import type { ProviderAccountDTO } from 'shared';
 import type { TranslationKey } from '@/lib/translationKey';
 import { surepetAccountIdentity } from './surepet/surepetAccountConfig.ts';
+import { petlibroAccountIdentity } from './petlibro/petlibroAccountConfig.ts';
 import { inferenceAccountIdentity } from './inference/inferenceAccountConfig.ts';
 import { mqttAccountIdentity } from './mqtt/mqttAccountConfig.ts';
 import { homeAssistantAccountIdentity } from './homeAssistant/homeAssistantAccountConfig.ts';
@@ -73,6 +83,12 @@ const PROVIDER_BRANDS: Record<string, ProviderBrand> = {
     Icon: PawPrint,
     monogram: 'S',
     accountIdentity: surepetAccountIdentity,
+  },
+  petlibro: {
+    label: 'PETLIBRO',
+    tileColor: 'var(--color-secondary-dark)',
+    Icon: Bone,
+    accountIdentity: petlibroAccountIdentity,
   },
   inference: {
     label: 'Inference',

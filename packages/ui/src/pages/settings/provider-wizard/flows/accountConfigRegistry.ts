@@ -6,6 +6,12 @@ import {
   surepetToConfig,
   surepetToFormValues,
 } from './surepet/surepetAccountConfig.ts';
+import { PetLibroAccountFields } from './petlibro/PetLibroAccountFields.tsx';
+import {
+  petlibroDefaultConfigValues,
+  petlibroToConfig,
+  petlibroToFormValues,
+} from './petlibro/petlibroAccountConfig.ts';
 import { InferenceAccountFields } from './inference/InferenceAccountFields.tsx';
 import {
   inferenceDefaultConfigValues,
@@ -40,6 +46,14 @@ const surepetAccountConfig: ProviderAccountConfigModule = {
   note: { i18nKey: 'settings.surepet_unofficial_note', tone: 'warning' },
 };
 
+const petlibroAccountConfig: ProviderAccountConfigModule = {
+  defaultConfigValues: petlibroDefaultConfigValues,
+  toFormValues: petlibroToFormValues,
+  toConfig: petlibroToConfig,
+  Fields: PetLibroAccountFields,
+  note: { i18nKey: 'settings.petlibro_unofficial_note', tone: 'warning' },
+};
+
 const inferenceAccountConfig: ProviderAccountConfigModule = {
   defaultConfigValues: inferenceDefaultConfigValues,
   toFormValues: inferenceToFormValues,
@@ -65,6 +79,7 @@ const homeAssistantAccountConfig: ProviderAccountConfigModule = {
 
 const ACCOUNT_CONFIG_MODULES: Record<string, ProviderAccountConfigModule> = {
   surepet: surepetAccountConfig,
+  petlibro: petlibroAccountConfig,
   inference: inferenceAccountConfig,
   mqtt: mqttAccountConfig,
   home_assistant: homeAssistantAccountConfig,

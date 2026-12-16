@@ -1,9 +1,15 @@
-import type { DeviceType } from 'shared';
+import type {
+  DeviceType,
+  DiscoveredDeviceDTO,
+  PostDeviceRequestDTO,
+  ProviderAccountDTO,
+} from 'shared';
 import type { AddDeviceFlow } from './types';
 import { DefaultRegisterDeviceForm } from './DefaultRegisterDeviceForm';
 import { CameraRegisterDeviceForm } from './CameraRegisterDeviceForm';
 import { EsphomeRegisterDeviceForm } from './EsphomeRegisterDeviceForm';
 import { SurePetRegisterDeviceForm } from './surepet/SurePetRegisterDeviceForm';
+import { PetLibroRegisterDeviceForm } from './petlibro/PetLibroRegisterDeviceForm';
 import { ThinginoRegisterDeviceForm } from './thingino/ThinginoRegisterDeviceForm';
 
 const ALL_DEVICE_TYPES: readonly DeviceType[] = [
@@ -12,6 +18,20 @@ const ALL_DEVICE_TYPES: readonly DeviceType[] = [
   'water_fountain',
   'camera',
 ];
+
+/** A discovered device registered exactly as discovery described it. */
+function importAsDiscovered(
+  account: ProviderAccountDTO,
+  device: DiscoveredDeviceDTO,
+): PostDeviceRequestDTO {
+  return {
+    provider_account_id: account.id,
+    external_id: device.externalId,
+    name: device.name,
+    type: device.type,
+    config: device.config,
+  };
+}
 
 const defaultFlow: AddDeviceFlow = {
   supportedTypes: ALL_DEVICE_TYPES,
@@ -39,13 +59,14 @@ const surepetFlow: AddDeviceFlow = {
    * multi-select for this provider while esphome, whose form genuinely asks
    * for a device type and per-type settings, stays single-select.
    */
-  buildDeviceFromDiscovery: (account, device) => ({
-    provider_account_id: account.id,
-    external_id: device.externalId,
-    name: device.name,
-    type: device.type,
-    config: device.config,
-  }),
+  buildDeviceFromDiscovery: importAsDiscovered,
+};
+
+/** Like `surepetFlow`, the form asks only for a name. */
+const petlibroFlow: AddDeviceFlow = {
+  supportedTypes: ['feeder', 'water_fountain', 'litterbox'],
+  RegisterDeviceForm: PetLibroRegisterDeviceForm,
+  buildDeviceFromDiscovery: importAsDiscovered,
 };
 
 const thinginoFlow: AddDeviceFlow = {
@@ -59,6 +80,7 @@ const PROVIDER_FLOWS: Record<string, AddDeviceFlow> = {
   thingino: thinginoFlow,
   esphome: esphomeFlow,
   surepet: surepetFlow,
+  petlibro: petlibroFlow,
 };
 
 export function getFlow(provider: string): AddDeviceFlow {
