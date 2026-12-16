@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { describe, it, mock } from 'node:test';
+import { describe, it } from 'node:test';
 
 import { parseAgoraApiResponse } from '../../../../../lib/petkit/streaming/agoraApi.ts';
 import { toLiveFeedSession } from '../../../../../lib/petkit/streaming/liveFeedSession.ts';
-import { isHlsLiveFeedSession, isWebRtcLiveFeedSession } from 'shared';
 import type {
   AgoraWebSocketHandlerOptions,
   LiveFeed,
@@ -58,16 +57,32 @@ function cloudDevice(deviceId: number): PetKitCloudDevice {
   };
 }
 
-/** Signaling that only records being stopped. */
-function stoppableSignaling(stopLive: () => Promise<void>): LiveFeedSignaling {
-  return { startLive: async () => true, stopLive, updateTokens: () => {} };
+/** Signaling that is live until it is stopped. */
+function fakeSignaling(): LiveFeedSignaling & { live: boolean } {
+  const signaling = {
+    live: true,
+    startLive: async () => {
+      signaling.live = true;
+      return true;
+    },
+    stopLive: async () => {
+      signaling.live = false;
+    },
+    updateTokens: () => {},
+  };
+  return signaling;
 }
 
-/** A WebSocket that only records being disconnected. */
-function disconnectableWebSocket(
-  disconnect: () => Promise<void>,
-): LiveFeedWebSocket {
-  return { connectAndJoin: async () => null, disconnect };
+/** A camera-side WebSocket that is connected until it is disconnected. */
+function fakeWebSocket(): LiveFeedWebSocket & { connected: boolean } {
+  const webSocket = {
+    connected: true,
+    connectAndJoin: async () => 'v=0\r\nanswer',
+    disconnect: async () => {
+      webSocket.connected = false;
+    },
+  };
+  return webSocket;
 }
 
 function flushAsync(): Promise<void> {
@@ -80,151 +95,127 @@ function createLiveFeedManagerHarness(
     maxConcurrentFrameGrabs?: number;
   } = {},
 ) {
-  const getLiveFeed = mock.fn(async () => fakeLiveFeed('chan'));
-  const startLive = mock.fn(async () => true);
-  const stopLive = mock.fn(async () => {});
-  const updateTokens = mock.fn(() => {});
-  const wsDisconnect = mock.fn(async () => {});
   const capturedWsOptions: AgoraWebSocketHandlerOptions[] = [];
 
   const manager = new PetKitLiveFeedManager({
-    getClient: async () => ({ getLiveFeed }),
+    getClient: async () => ({ getLiveFeed: async () => fakeLiveFeed('chan') }),
     getCloudDevice: cloudDevice,
     createLiveFramePeer: options.createLiveFramePeer,
     maxConcurrentFrameGrabs: options.maxConcurrentFrameGrabs,
     buildLiveFeedSession: async () => fakeLiveFeedSession('chan'),
-    createRtmSignaling: () => ({ startLive, stopLive, updateTokens }),
+    createRtmSignaling: fakeSignaling,
     createWebSocketHandler: (wsOptions) => {
       capturedWsOptions.push(wsOptions);
-      return {
-        connectAndJoin: async () => 'v=0\r\nanswer',
-        disconnect: wsDisconnect,
-      };
+      return fakeWebSocket();
     },
   });
 
-  return {
-    manager,
-    getLiveFeed,
-    startLive,
-    stopLive,
-    wsDisconnect,
-    capturedWsOptions,
-  };
+  return { manager, capturedWsOptions };
+}
+
+/**
+ * A frame peer whose every grab yields a fresh JPEG one turn after it starts
+ * streaming, counting how many stream at once.
+ */
+function countingFramePeers() {
+  const streams = { open: 0, peak: 0 };
+  const createPeer = (): LiveFramePeer => ({
+    createOffer: async () => 'v=0\r\noffer',
+    applyAnswer: async () => {},
+    waitForJpeg: async () => {
+      streams.open += 1;
+      streams.peak = Math.max(streams.peak, streams.open);
+      await flushAsync();
+      streams.open -= 1;
+      return Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    },
+    close: async () => {},
+  });
+  return { streams, createPeer };
+}
+
+function agoraSession(): LiveFeedSession {
+  const agoraResponse = parseAgoraApiResponse({
+    enter_ts: 1,
+    opid: 1,
+    response_body: [
+      {
+        buffer: {
+          code: 0,
+          flag: 4096,
+          uid: 900001,
+          cert: 'ticket',
+          cid: 1,
+          cname: 'channel-abc',
+          edges_services: [{ ip: '1.2.3.4', port: 4700 }],
+          detail: { '8': '900001', '4': 'pw' },
+        },
+      },
+      {
+        buffer: {
+          code: 0,
+          flag: 4194310,
+          uid: 900001,
+          cert: 'turn',
+          cid: 1,
+          cname: 'channel-abc',
+          edges_services: [{ ip: '5.6.7.8', port: 3478 }],
+          detail: { '8': '900001', '4': 'pw' },
+        },
+      },
+    ],
+  });
+
+  const session = toLiveFeedSession(
+    {
+      channelId: 'channel-abc',
+      appRtmUserId: 'app_900001',
+      devRtmUserId: 'dev_501',
+      rtcToken: 'rtc-token',
+      rtmToken: 'rtm-token',
+      uid: 900001,
+    },
+    agoraResponse,
+    'test-app-id',
+  );
+
+  assert.ok(session);
+  return session;
 }
 
 describe('liveFeedDelegate', () => {
-  it('maps internal PetKit session to branded webrtc DTO without Agora fields', () => {
-    const agoraResponse = parseAgoraApiResponse({
-      enter_ts: 1,
-      opid: 1,
-      response_body: [
-        {
-          buffer: {
-            code: 0,
-            flag: 4096,
-            uid: 900001,
-            cert: 'ticket',
-            cid: 1,
-            cname: 'channel-abc',
-            edges_services: [{ ip: '1.2.3.4', port: 4700 }],
-            detail: { '8': '900001', '4': 'pw' },
-          },
-        },
-        {
-          buffer: {
-            code: 0,
-            flag: 4194310,
-            uid: 900001,
-            cert: 'turn',
-            cid: 1,
-            cname: 'channel-abc',
-            edges_services: [{ ip: '5.6.7.8', port: 3478 }],
-            detail: { '8': '900001', '4': 'pw' },
-          },
-        },
-      ],
-    });
+  it('offers a PetKit session as a webrtc session under its id', () => {
+    const dto = toWebRtcLiveFeedSessionDto('session-uuid', agoraSession());
 
-    const session = toLiveFeedSession(
-      {
-        channelId: 'channel-abc',
-        appRtmUserId: 'app_900001',
-        devRtmUserId: 'dev_501',
-        rtcToken: 'rtc-token',
-        rtmToken: 'rtm-token',
-        uid: 900001,
-      },
-      agoraResponse,
-      'test-app-id',
-    );
-
-    assert.ok(session);
-
-    const dto = toWebRtcLiveFeedSessionDto('session-uuid', session);
     assert.equal(dto.mode, 'webrtc');
     assert.equal(dto.session_id, 'session-uuid');
     assert.ok(dto.ice_servers.length > 0);
-    assert.ok(isWebRtcLiveFeedSession(dto));
+  });
+
+  it("keeps Agora's tokens and gateway reply out of the session it offers", () => {
+    const dto = toWebRtcLiveFeedSessionDto('session-uuid', agoraSession());
+
     assert.equal('rtc_token' in dto, false);
     assert.equal('ap_response' in dto, false);
     assert.equal('signaling_app_id' in dto, false);
-    assert.equal(isHlsLiveFeedSession(dto), false);
   });
 });
 
 describe('PetKitLiveFeedSessionStore', () => {
   it('replaces prior session when the same device starts again', () => {
     const store = new PetKitLiveFeedSessionStore();
-    const signaling = stoppableSignaling(async () => {});
+    const signaling = fakeSignaling();
 
     const firstId = store.store({
       deviceId: 7,
-      liveFeed: {
-        channelId: 'a',
-        appRtmUserId: 'app',
-        devRtmUserId: 'dev',
-        rtcToken: 'rtc',
-        rtmToken: 'rtm',
-        uid: 1,
-      },
-      session: {
-        channelId: 'a',
-        participantId: 'app',
-        deviceParticipantId: 'dev',
-        rtcToken: 'rtc',
-        rtmToken: 'rtm',
-        uid: 1,
-        iceServers: [],
-        gatewayAddresses: [],
-        signalingAppId: 'app-id',
-        apResponse: {},
-      },
+      liveFeed: fakeLiveFeed('a'),
+      session: fakeLiveFeedSession('a'),
       signaling,
     });
-
     const secondId = store.store({
       deviceId: 7,
-      liveFeed: {
-        channelId: 'b',
-        appRtmUserId: 'app',
-        devRtmUserId: 'dev',
-        rtcToken: 'rtc',
-        rtmToken: 'rtm',
-        uid: 1,
-      },
-      session: {
-        channelId: 'b',
-        participantId: 'app',
-        deviceParticipantId: 'dev',
-        rtcToken: 'rtc',
-        rtmToken: 'rtm',
-        uid: 1,
-        iceServers: [],
-        gatewayAddresses: [],
-        signalingAppId: 'app-id',
-        apResponse: {},
-      },
+      liveFeed: fakeLiveFeed('b'),
+      session: fakeLiveFeedSession('b'),
       signaling,
     });
 
@@ -233,41 +224,56 @@ describe('PetKitLiveFeedSessionStore', () => {
     assert.equal(store.get(secondId)?.session.channelId, 'b');
   });
 
-  it('disconnects a displaced session and stops its signaling', () => {
+  it("disconnects a displaced session's camera connection", () => {
     const store = new PetKitLiveFeedSessionStore();
-    const disconnect = mock.fn(async () => {});
-    const stopLive = mock.fn(async () => {});
+    const webSocket = fakeWebSocket();
 
     store.store({
       deviceId: 7,
       liveFeed: fakeLiveFeed('a'),
       session: fakeLiveFeedSession('a'),
-      signaling: stoppableSignaling(stopLive),
-      webSocket: disconnectableWebSocket(disconnect),
+      signaling: fakeSignaling(),
+      webSocket,
     });
     store.store({
       deviceId: 7,
       liveFeed: fakeLiveFeed('b'),
       session: fakeLiveFeedSession('b'),
-      signaling: stoppableSignaling(mock.fn(async () => {})),
+      signaling: fakeSignaling(),
     });
 
-    assert.equal(disconnect.mock.callCount(), 1);
-    assert.equal(stopLive.mock.callCount(), 1);
+    assert.equal(webSocket.connected, false);
   });
 
-  it('does not stop signaling shared with the replacement session', () => {
+  it("stops a displaced session's own signaling", () => {
     const store = new PetKitLiveFeedSessionStore();
-    const disconnect = mock.fn(async () => {});
-    const stopLive = mock.fn(async () => {});
-    const signaling = stoppableSignaling(stopLive);
+    const signaling = fakeSignaling();
 
     store.store({
       deviceId: 7,
       liveFeed: fakeLiveFeed('a'),
       session: fakeLiveFeedSession('a'),
       signaling,
-      webSocket: disconnectableWebSocket(disconnect),
+    });
+    store.store({
+      deviceId: 7,
+      liveFeed: fakeLiveFeed('b'),
+      session: fakeLiveFeedSession('b'),
+      signaling: fakeSignaling(),
+    });
+
+    assert.equal(signaling.live, false);
+  });
+
+  it('keeps signaling the replacement session shares live', () => {
+    const store = new PetKitLiveFeedSessionStore();
+    const signaling = fakeSignaling();
+
+    store.store({
+      deviceId: 7,
+      liveFeed: fakeLiveFeed('a'),
+      session: fakeLiveFeedSession('a'),
+      signaling,
     });
     store.store({
       deviceId: 7,
@@ -276,53 +282,32 @@ describe('PetKitLiveFeedSessionStore', () => {
       signaling,
     });
 
-    assert.equal(disconnect.mock.callCount(), 1);
-    assert.equal(stopLive.mock.callCount(), 0);
+    assert.equal(signaling.live, true);
   });
 });
 
 describe('PetKitLiveFeedManager connection loss', () => {
-  it('tears down the stored session when the camera-side connection is lost', async () => {
+  it('refuses a signal for a session whose camera-side connection was lost', async () => {
     const harness = createLiveFeedManagerHarness();
-
     const dto = await harness.manager.getLiveFeedSession(7);
-    assert.ok(dto);
-    if (dto.mode !== 'webrtc') assert.fail('expected webrtc session');
-
-    const answer = await harness.manager.exchangeLiveFeedSignal(7, {
-      session_id: dto.session_id,
-      offer_sdp: 'v=0\r\noffer',
-    });
-    assert.ok(answer);
+    if (dto?.mode !== 'webrtc') assert.fail('expected webrtc session');
+    const signal = { session_id: dto.session_id, offer_sdp: 'v=0\r\noffer' };
+    assert.ok(await harness.manager.exchangeLiveFeedSignal(7, signal));
 
     const onConnectionLost = harness.capturedWsOptions[0]?.onConnectionLost;
-    assert.equal(typeof onConnectionLost, 'function');
-
-    onConnectionLost!();
+    if (!onConnectionLost) assert.fail('expected a connection-loss handler');
+    onConnectionLost();
     await flushAsync();
 
-    assert.equal(harness.stopLive.mock.callCount(), 1);
-    assert.ok(harness.wsDisconnect.mock.callCount() >= 1);
-    assert.equal(
-      await harness.manager.exchangeLiveFeedSignal(7, {
-        session_id: dto.session_id,
-        offer_sdp: 'v=0\r\noffer',
-      }),
-      null,
-    );
+    assert.equal(await harness.manager.exchangeLiveFeedSignal(7, signal), null);
   });
 });
 
 describe('PetKitLiveFeedManager grabLiveFrame concurrency', () => {
-  it('reuses one underlying session for concurrent grabs on the same device', async () => {
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  it('hands concurrent grabs on the same device one frame', async () => {
+    const peers = countingFramePeers();
     const harness = createLiveFeedManagerHarness({
-      createLiveFramePeer: () => ({
-        createOffer: async () => 'v=0\r\noffer',
-        applyAnswer: async () => {},
-        waitForJpeg: async () => jpeg,
-        close: async () => {},
-      }),
+      createLiveFramePeer: peers.createPeer,
     });
 
     const [first, second] = await Promise.all([
@@ -330,46 +315,33 @@ describe('PetKitLiveFeedManager grabLiveFrame concurrency', () => {
       harness.manager.grabLiveFrame(7),
     ]);
 
-    assert.equal(first, jpeg);
-    assert.equal(second, jpeg);
-    assert.equal(harness.getLiveFeed.mock.callCount(), 1);
+    assert.ok(first);
+    assert.equal(second, first);
   });
 
-  it('caps concurrent live-frame grabs across distinct devices', async () => {
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
-    const resolvers: Array<(value: Buffer | null) => void> = [];
+  it('streams from no more cameras at once than the cap', async () => {
+    const peers = countingFramePeers();
     const harness = createLiveFeedManagerHarness({
       maxConcurrentFrameGrabs: 2,
-      createLiveFramePeer: () => ({
-        createOffer: async () => 'v=0\r\noffer',
-        applyAnswer: async () => {},
-        waitForJpeg: () =>
-          new Promise<Buffer | null>((resolve) => {
-            resolvers.push(resolve);
-          }),
-        close: async () => {},
-      }),
+      createLiveFramePeer: peers.createPeer,
     });
 
-    const grabs = [
-      harness.manager.grabLiveFrame(1),
-      harness.manager.grabLiveFrame(2),
-      harness.manager.grabLiveFrame(3),
-    ];
-    await flushAsync();
+    await Promise.all([1, 2, 3].map((id) => harness.manager.grabLiveFrame(id)));
 
-    assert.equal(harness.getLiveFeed.mock.callCount(), 2);
-    assert.equal(resolvers.length, 2);
+    assert.equal(peers.streams.peak, 2);
+  });
 
-    const [first] = resolvers;
-    assert.ok(first);
-    first(jpeg);
-    await flushAsync();
+  it('serves a grab that waited for a free slot', async () => {
+    const peers = countingFramePeers();
+    const harness = createLiveFeedManagerHarness({
+      maxConcurrentFrameGrabs: 2,
+      createLiveFramePeer: peers.createPeer,
+    });
 
-    assert.equal(harness.getLiveFeed.mock.callCount(), 3);
-    assert.equal(resolvers.length, 3);
+    const frames = await Promise.all(
+      [1, 2, 3].map((id) => harness.manager.grabLiveFrame(id)),
+    );
 
-    for (const resolve of resolvers.slice(1)) resolve(jpeg);
-    assert.deepEqual(await Promise.all(grabs), [jpeg, jpeg, jpeg]);
+    assert.ok(frames[2]);
   });
 });

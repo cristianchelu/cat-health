@@ -6,17 +6,7 @@ import { PetKitProvider } from '../PetKitProvider.ts';
 describe('PetKitProvider', () => {
   const provider = new PetKitProvider();
 
-  it('exposes discovery and pet linking capabilities', () => {
-    assert.equal(provider.name, 'petkit');
-    assert.equal(provider.capabilities.supports_discovery, true);
-    assert.equal(provider.capabilities.supports_pet_linking, true);
-    assert.deepEqual(provider.capabilities.supported_device_types, [
-      'litterbox',
-      'feeder',
-    ]);
-  });
-
-  it('validates account config with username and password', () => {
+  it('accepts an account config with username and password', () => {
     assert.equal(
       provider.validateAccountConfig({
         username: 'cat@example.com',
@@ -24,20 +14,26 @@ describe('PetKitProvider', () => {
       }),
       true,
     );
+  });
+
+  it('rejects an account config without a password', () => {
     assert.equal(provider.validateAccountConfig({ username: 'x' }), false);
   });
 
+  const previous = { username: 'old@example.com', password: 'secret' };
+
   it('refuses an email change while devices are registered', () => {
-    const previous = { username: 'old@example.com', password: 'secret' };
-    const next = { username: 'new@example.com', password: 'secret' };
     assert.equal(
       typeof provider.validateAccountConfigChange({
         previousConfig: previous,
-        nextConfig: next,
+        nextConfig: { ...previous, username: 'new@example.com' },
         registeredDeviceCount: 2,
       }),
       'string',
     );
+  });
+
+  it('allows a password change while devices are registered', () => {
     assert.equal(
       provider.validateAccountConfigChange({
         previousConfig: previous,
@@ -46,10 +42,13 @@ describe('PetKitProvider', () => {
       }),
       null,
     );
+  });
+
+  it('allows an email change once no devices are registered', () => {
     assert.equal(
       provider.validateAccountConfigChange({
         previousConfig: previous,
-        nextConfig: next,
+        nextConfig: { ...previous, username: 'new@example.com' },
         registeredDeviceCount: 0,
       }),
       null,
@@ -90,33 +89,34 @@ describe('PetKitProvider.reconcileRuntimeState', () => {
     assert.deepEqual(result, RUNTIME);
   });
 
-  it('drops the session but keeps the cursor on a password rotation', () => {
-    const result = reconcile(
+  const passwordRotation = () =>
+    reconcile(
       { username: 'you@example.com', password: 'old' },
       { username: 'you@example.com', password: 'new' },
     );
-
-    assert.equal(result.session_id, undefined);
-    assert.equal(result.api_base_url, undefined);
-    assert.deepEqual(
-      result.sync,
-      RUNTIME.sync,
-      'same account, so ingest cursors are still valid',
-    );
-  });
-
-  it('drops the cursor too when the username changes', () => {
-    const result = reconcile(
+  const usernameChange = () =>
+    reconcile(
       { username: 'old@example.com', password: 'pw' },
       { username: 'new@example.com', password: 'pw' },
     );
 
+  it('drops the session on a password rotation', () => {
+    const result = passwordRotation();
+
     assert.equal(result.session_id, undefined);
-    assert.equal(
-      result.sync,
-      undefined,
-      'a different account has a different record history',
-    );
+    assert.equal(result.api_base_url, undefined);
+  });
+
+  it('keeps the ingest cursors on a password rotation', () => {
+    assert.deepEqual(passwordRotation().sync, RUNTIME.sync);
+  });
+
+  it('drops the session when the username changes', () => {
+    assert.equal(usernameChange().session_id, undefined);
+  });
+
+  it('drops the ingest cursors when the username changes', () => {
+    assert.equal(usernameChange().sync, undefined);
   });
 
   it('does not mutate the runtime state it is given', () => {

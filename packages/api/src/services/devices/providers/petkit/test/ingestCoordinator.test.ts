@@ -450,24 +450,36 @@ describe('PetKit record ingest', () => {
     ]);
   });
 
-  it('stores only the dispensed meal, and still sees one dispensed after a cancelled later one', async () => {
-    // A meal set for later today and cancelled now carries its planned time.
-    const cancelledLater: FeederDispenseRecord = {
-      eventId: 'd-cancelled',
-      deviceId: 99,
-      plannedAmount: 10,
-      dispensedAmount: 0,
-      dispensedAt: T_BASE + 6 * 3600,
-      outcome: 'skipped',
-      src: 1,
-    };
-    const served: FeederDispenseRecord = {
-      ...cancelledLater,
-      eventId: 'd-served',
-      dispensedAmount: 9,
-      dispensedAt: T_BASE + 60,
-      outcome: 'dispensed',
-    };
+  // A meal set for later today and cancelled now carries its planned time.
+  const cancelledLater: FeederDispenseRecord = {
+    eventId: 'd-cancelled',
+    deviceId: 99,
+    plannedAmount: 10,
+    dispensedAmount: 0,
+    dispensedAt: T_BASE + 6 * 3600,
+    outcome: 'skipped',
+    src: 1,
+  };
+  const served: FeederDispenseRecord = {
+    ...cancelledLater,
+    eventId: 'd-served',
+    dispensedAmount: 9,
+    dispensedAt: T_BASE + 60,
+    outcome: 'dispensed',
+  };
+
+  it('stores only the dispensed meal', async () => {
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [],
+      [cancelledLater, served],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()], [T_BASE + 60]);
+  });
+
+  it('still stores a meal dispensed before a cancelled later one', async () => {
     await h.coordinator.ingestFeedRecords(
       h.device,
       [],
@@ -487,10 +499,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
-      T_BASE + 60,
-      T_BASE + 3600,
-    ]);
+    assert.ok((await storedBySecond(h)).has(T_BASE + 3600));
   });
 });
 

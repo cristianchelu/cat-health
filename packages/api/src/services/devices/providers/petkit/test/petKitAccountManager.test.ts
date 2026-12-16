@@ -249,7 +249,8 @@ describe('PetKitAccountManager', () => {
     await until('the queued poll', () => cloud.litterDetailRequests === 3);
   });
 
-  it('polls less often while the MQTT connection is up, and more often once it drops', async () => {
+  /** Starts the manager on a live MQTT connection, past its first poll. */
+  async function startConnected() {
     const broker = new FakeMqttBroker();
     cloud.iotConfig = loadFixture('iot-device-info.json');
     mock.timers.enable({ apis: ['setInterval'] });
@@ -263,20 +264,29 @@ describe('PetKitAccountManager', () => {
     // Let the fake broker's connect and SUBACK land.
     await until('the MQTT connection', () => broker.getConnectedClients() > 0);
     for (let turn = 0; turn < 20; turn++) await nextTurn();
-    const afterStart = cloud.litterDetailRequests;
+    return { broker, afterStart: cloud.litterDetailRequests };
+  }
+
+  it('skips the no-MQTT poll while the MQTT connection is up', async () => {
+    const { afterStart } = await startConnected();
 
     mock.timers.tick(PETKIT_STATE_POLL_INTERVAL_NO_MQTT_MS);
     for (let turn = 0; turn < 20; turn++) await nextTurn();
-    const whileConnected = cloud.litterDetailRequests - afterStart;
+
+    assert.equal(cloud.litterDetailRequests, afterStart);
+  });
+
+  it('polls at the no-MQTT interval once the connection drops', async () => {
+    const { broker, afterStart } = await startConnected();
+
     broker.dropConnections();
     for (let turn = 0; turn < 20; turn++) await nextTurn();
     mock.timers.tick(PETKIT_STATE_POLL_INTERVAL_NO_MQTT_MS);
+
     await until(
       'a poll after the drop',
       () => cloud.litterDetailRequests > afterStart,
     );
-
-    assert.equal(whileConnected, 0);
   });
 
   it('reports the account when a reply no longer has the shape it reads', async () => {

@@ -4,31 +4,35 @@ import { describe, it } from 'node:test';
 import { EventBus } from '../../../EventBus.ts';
 import { ActivityBridge } from '../ActivityBridge.ts';
 
+/** A bridge on its own bus, and the activity topics it published, in order. */
+function recordingBridge() {
+  const eventBus = new EventBus();
+  const topics: string[] = [];
+  eventBus.subscribe('device.activity.start', () => topics.push('start'));
+  eventBus.subscribe('device.activity.end', () => topics.push('end'));
+  return { bridge: new ActivityBridge(eventBus), topics };
+}
+
 describe('ActivityBridge', () => {
-  it('publishes litter activity start/end when petInTime transitions', () => {
-    const eventBus = new EventBus();
-    const bridge = new ActivityBridge(eventBus);
-    const events: Array<{ topic: string; deviceId: number }> = [];
-
-    eventBus.subscribe<{ deviceId: number }>(
-      'device.activity.start',
-      (event) => {
-        events.push({ topic: 'start', deviceId: event.deviceId });
-      },
-    );
-    eventBus.subscribe<{ deviceId: number }>('device.activity.end', (event) => {
-      events.push({ topic: 'end', deviceId: event.deviceId });
-    });
+  it('publishes one litter activity start while the box stays occupied', () => {
+    const { bridge, topics } = recordingBridge();
+    const petInTime = Date.now();
 
     bridge.updateLitterState(10, { petInTime: 0 });
-    bridge.updateLitterState(10, { petInTime: 1_718_870_399_000 });
-    bridge.updateLitterState(10, { petInTime: 1_718_870_399_000 });
+    bridge.updateLitterState(10, { petInTime });
+    bridge.updateLitterState(10, { petInTime });
+
+    assert.deepEqual(topics, ['start']);
+  });
+
+  it('publishes a litter activity end once the box empties', () => {
+    const { bridge, topics } = recordingBridge();
+    const petInTime = Date.now();
+    bridge.updateLitterState(10, { petInTime });
+
     bridge.updateLitterState(10, { petInTime: 0 });
 
-    assert.deepEqual(events, [
-      { topic: 'start', deviceId: 10 },
-      { topic: 'end', deviceId: 10 },
-    ]);
+    assert.deepEqual(topics, ['start', 'end']);
   });
 
   it('falls back to workState.petInTime for litter occupancy', () => {
@@ -48,24 +52,23 @@ describe('ActivityBridge', () => {
     assert.equal(started, true);
   });
 
-  it('publishes feeder activity start/end when eating transitions', () => {
-    const eventBus = new EventBus();
-    const bridge = new ActivityBridge(eventBus);
-    const events: string[] = [];
-
-    eventBus.subscribe('device.activity.start', () => {
-      events.push('start');
-    });
-    eventBus.subscribe('device.activity.end', () => {
-      events.push('end');
-    });
+  it('publishes one feeder activity start while a pet keeps eating', () => {
+    const { bridge, topics } = recordingBridge();
 
     bridge.updateFeederState(20, { eating: 0, feeding: 0 });
     bridge.updateFeederState(20, { eating: 1, feeding: 0 });
     bridge.updateFeederState(20, { eating: 1, feeding: 0 });
+
+    assert.deepEqual(topics, ['start']);
+  });
+
+  it('publishes a feeder activity end once the pet stops eating', () => {
+    const { bridge, topics } = recordingBridge();
+    bridge.updateFeederState(20, { eating: 1, feeding: 0 });
+
     bridge.updateFeederState(20, { eating: 0, feeding: 0 });
 
-    assert.deepEqual(events, ['start', 'end']);
+    assert.deepEqual(topics, ['start', 'end']);
   });
 
   it('treats feeding=1 as active when eating stays 0', () => {
