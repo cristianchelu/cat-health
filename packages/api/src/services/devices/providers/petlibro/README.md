@@ -40,6 +40,7 @@ state.
 | `/__replay/dispense?sn=…&portions=2`           | files one dispense now (every feeder without `sn`)                     |
 | `/__replay/dispense-every?minutes=2`           | files one every 2 minutes; `minutes=0` stops                           |
 | `/__replay/offline?sn=…&minutes=10`            | the device reports offline, back after 10 minutes (or `online?sn=…`)   |
+| `/__replay/real-info?sn=…&surplusGrain=false`  | sets fields of one device's `realInfo`, as a changed sensor would      |
 | `/__replay/reshape` (`?on=false` to undo)      | work records arrive wrapped in an object: the account goes unavailable |
 | `/__replay/refuse-login` (`?on=false` to undo) | tokens are revoked and the login refused: the account fails            |
 

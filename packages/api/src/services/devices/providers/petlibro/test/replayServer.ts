@@ -18,6 +18,15 @@ export type ReplayControl = (
   params: URLSearchParams,
 ) => string | undefined;
 
+/** A query value as the JSON it spells (`false`, `12`), or as text. */
+function jsonOrText(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /** The control actions, plus the timers that the repeating ones own. */
 export function replayControls(cloud: PetLibroReplayCloud) {
   let dispenseTimer: ReturnType<typeof setInterval> | undefined;
@@ -65,6 +74,16 @@ export function replayControls(cloud: PetLibroReplayCloud) {
         if (!target) return undefined;
         cloud.setOnline(target, true);
         return `${target} online`;
+      }
+      case 'real-info': {
+        if (!sn) return undefined;
+        const fields = Object.fromEntries(
+          [...params]
+            .filter(([key]) => key !== 'sn')
+            .map(([key, raw]) => [key, jsonOrText(raw)]),
+        );
+        cloud.setRealInfo(sn, fields);
+        return `${sn} realInfo ${JSON.stringify(fields)}`;
       }
       case 'reshape': {
         cloud.setReshaped(flag(params));
