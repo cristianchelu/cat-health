@@ -27,6 +27,9 @@ import {
   PatchDeviceRecognitionRequestSchema,
   PostDeviceTestIdentifyRequestSchema,
   PostDeviceTestIdentifyResponseSchema,
+  LiveFeedSessionSchema,
+  LiveFeedSignalRequestSchema,
+  LiveFeedSignalResponseSchema,
   ReidentifyLitterboxVisitsQuerySchema,
   ReidentifyLitterboxVisitsResponseSchema,
   PatchDeviceSettingsRequestSchema,
@@ -57,7 +60,7 @@ import type {
   LiveControllerFailure,
 } from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
-import { isCamera } from '../services/devices/types.ts';
+import { isCamera, isLiveStreamCapable } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
 import { loadPublishingCatalog } from '../services/publishing/publishingCatalog.ts';
 import { householdTimezone } from '../services/settings/appSettings.ts';
@@ -66,6 +69,7 @@ import {
   Http400BadRequestSchema,
   Http404NotFoundSchema,
   Http409ConflictSchema,
+  Http502BadGatewaySchema,
   Http503ServiceUnavailableSchema,
 } from './httpErrorSchemas.ts';
 
@@ -119,6 +123,8 @@ const WriteFailureOrUnavailableSchema = Type.Union([
   WriteFailureSchema,
   Http503ServiceUnavailableSchema,
 ]);
+
+const LiveFeedStopResponseSchema = Type.Object({ ok: Type.Boolean() });
 
 /**
  * One answer for every route that needs a working controller, so a device the
@@ -198,6 +204,14 @@ function sendWriteFailure(
     error,
     message: failure.message ?? failure.reason,
     reason: failure.reason,
+  });
+}
+
+function liveFeedNotCapable(reply: FastifyReply, message: string) {
+  return reply.code(404).send({
+    statusCode: 404,
+    error: 'Not Found',
+    message,
   });
 }
 
@@ -1397,6 +1411,115 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       reply.header('Content-Type', 'image/jpeg');
       reply.header('Cache-Control', 'no-store');
       return buffer;
+    },
+  );
+
+  fastify.get(
+    '/:id/live-feed',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': LiveFeedSessionSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+          '502': Http502BadGatewaySchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const resolved = await integrationManager.resolveLiveController(id);
+      if (!resolved.ok) {
+        return sendControllerFailure(reply, id, resolved.reason);
+      }
+      const { controller } = resolved;
+
+      if (!isLiveStreamCapable(controller)) {
+        return liveFeedNotCapable(reply, 'Device does not support live feed');
+      }
+
+      const session = await controller.getLiveFeedSession();
+      if (!session) {
+        return reply.code(502).send({
+          statusCode: 502,
+          error: 'Bad Gateway',
+          message: 'Failed to start live feed session',
+        });
+      }
+
+      return session;
+    },
+  );
+
+  fastify.post(
+    '/:id/live-feed/signal',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: LiveFeedSignalRequestSchema,
+        response: {
+          '200': LiveFeedSignalResponseSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+          '502': Http502BadGatewaySchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const resolved = await integrationManager.resolveLiveController(id);
+      if (!resolved.ok) {
+        return sendControllerFailure(reply, id, resolved.reason);
+      }
+      const { controller } = resolved;
+
+      if (!isLiveStreamCapable(controller)) {
+        return liveFeedNotCapable(
+          reply,
+          'Device does not support live feed signaling',
+        );
+      }
+
+      const answer = await controller.exchangeLiveFeedSignal(request.body);
+      if (!answer) {
+        return reply.code(502).send({
+          statusCode: 502,
+          error: 'Bad Gateway',
+          message: 'Failed to exchange live feed signal',
+        });
+      }
+
+      return answer;
+    },
+  );
+
+  fastify.delete(
+    '/:id/live-feed',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': LiveFeedStopResponseSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const resolved = await integrationManager.resolveLiveController(id);
+      if (!resolved.ok) {
+        return sendControllerFailure(reply, id, resolved.reason);
+      }
+      const { controller } = resolved;
+
+      if (!isLiveStreamCapable(controller)) {
+        return liveFeedNotCapable(reply, 'Device does not support live feed');
+      }
+
+      await controller.stopLiveFeed();
+      return { ok: true };
     },
   );
 

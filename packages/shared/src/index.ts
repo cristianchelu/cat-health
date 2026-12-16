@@ -29,5 +29,7 @@ export * from './regional/preferences.ts';
 export * from './schemas/api/surepet.ts';
 export * from './schemas/api/petlibro.ts';
 export * from './cameraRotation.ts';
+export * from './schemas/api/petkit.ts';
+export * from './schemas/api/liveFeed.ts';
 export * from './constants/devices.ts';
 export * from './constants/recognition.ts';

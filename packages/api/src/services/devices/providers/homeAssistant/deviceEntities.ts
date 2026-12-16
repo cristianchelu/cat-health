@@ -28,6 +28,8 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   water_freshness: 'Water freshness',
   filter_life: 'Filter life',
   feeder_fill: 'Food level',
+  occupancy: 'Occupancy',
+  feeder_activity: 'Feeder activity',
   last_refreshed: 'Last refreshed',
   battery: 'Battery',
   signal_strength: 'Signal strength',

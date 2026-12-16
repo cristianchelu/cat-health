@@ -25,6 +25,7 @@ import { SurePetProvider } from './services/devices/providers/surepet/SurePetPro
 import { MqttProvider } from './services/devices/providers/mqtt/MqttProvider.ts';
 import { HomeAssistantProvider } from './services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
+import { PetKitProvider } from './services/devices/providers/petkit/PetKitProvider.ts';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -58,6 +59,7 @@ integrationManager.registerProvider(new HomeAssistantProvider());
 
 const deviceControl = new DeviceControl({ context: integrationManager });
 integrationManager.bindDeviceControl(deviceControl);
+integrationManager.registerProvider(new PetKitProvider());
 
 await integrationManager.initialize();
 

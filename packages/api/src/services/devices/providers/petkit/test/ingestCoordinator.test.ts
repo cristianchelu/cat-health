@@ -1,0 +1,527 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { sql } from 'kysely';
+import type { PetKitAccountConfig, PetKitSyncConfig } from 'shared';
+
+import { testAccountDeps } from '../../../../../../test/helpers/accountDeps.ts';
+import {
+  insertDevice,
+  insertPet,
+  insertProviderAccount,
+} from '../../../../../../test/helpers/fixtures.ts';
+import {
+  createTestDb,
+  destroyTestDb,
+  type TestDbContext,
+} from '../../../../../../test/helpers/testDb.ts';
+import type {
+  FeederDispenseRecord,
+  FeederEatRecord,
+} from '../../../../../lib/petkit/types/feeder.ts';
+import type {
+  LitterVisitRecord,
+  PetOutGraphEntry,
+} from '../../../../../lib/petkit/types/litter.ts';
+import type { Device } from '../../../types.ts';
+import { ActivityBridge } from '../ActivityBridge.ts';
+import { PetKitIngestCoordinator } from '../PetKitIngestCoordinator.ts';
+
+const CLOUD_PET_ID = '88';
+
+interface Harness {
+  ctx: TestDbContext;
+  bridge: ActivityBridge;
+  coordinator: PetKitIngestCoordinator;
+  device: Device;
+  petId: number;
+}
+
+async function createHarness(): Promise<Harness> {
+  const ctx = await createTestDb();
+  // Silences the logged ingest failures the tests inject.
+  const deps = testAccountDeps(ctx, {
+    logger: { ...console, error: () => {} },
+  });
+  const account = await insertProviderAccount(ctx.db, {
+    provider: 'petkit',
+    name: 'PetKit Test',
+  });
+  const device = await insertDevice(ctx.db, {
+    provider_account_id: account.id,
+    external_id: 'pk-1',
+    name: 'Litter Box',
+    type: 'litterbox',
+  });
+  const pet = await insertPet(ctx.db, { name: 'Mochi' });
+
+  const accountConfig: PetKitAccountConfig = {
+    username: 'user',
+    password: 'pass',
+    pet_links: [{ external_pet_id: CLOUD_PET_ID, pet_id: pet.id }],
+  };
+  let sync: PetKitSyncConfig = {};
+  const bridge = new ActivityBridge(deps.eventBus);
+  const coordinator = new PetKitIngestCoordinator({
+    deps,
+    activityBridge: bridge,
+    getAccountConfig: () => accountConfig,
+    getSync: () => sync,
+    persistCursor: async (kind, externalId, next) => {
+      const key = kind === 'litter' ? 'litter_cursors' : 'feed_cursors';
+      sync = { ...sync, [key]: { ...sync[key], [externalId]: next } };
+    },
+  });
+
+  return { ctx, bridge, coordinator, device, petId: pet.id };
+}
+
+/** Fails the insert of the record whose cloud event id is `eventId`. */
+async function failInsertsOf(ctx: TestDbContext, eventId: string) {
+  await sql`
+    CREATE TRIGGER fail_petkit_ingest
+    BEFORE INSERT ON event
+    WHEN instr(NEW.provider_data, ${sql.lit(`"${eventId}"`)}) > 0
+    BEGIN
+      SELECT RAISE(ABORT, 'injected insert failure');
+    END
+  `.execute(ctx.db);
+  return () => sql`DROP TRIGGER fail_petkit_ingest`.execute(ctx.db);
+}
+
+/** The device's stored events, keyed by the epoch second they were filed at. */
+async function storedBySecond(h: Harness) {
+  const rows = await h.ctx.db
+    .selectFrom('event')
+    .select(['timestamp', 'pet_id', 'attributed_by', 'human_verified'])
+    .where('device_id', '=', h.device.id)
+    .execute();
+  return new Map(
+    rows.map((row) => [Math.round(row.timestamp.getTime() / 1000), row]),
+  );
+}
+
+function graphEntry(options: {
+  eventId: string;
+  timeIn: number;
+  timeOut: number;
+}): PetOutGraphEntry {
+  return {
+    eventId: options.eventId,
+    petId: null,
+    petName: null,
+    duration: options.timeOut - options.timeIn,
+    time: options.timeIn,
+    content: {
+      timeIn: options.timeIn,
+      timeOut: options.timeOut,
+      petWeight: 4200,
+    },
+  };
+}
+
+function visitRecord(options: {
+  eventId: string;
+  timeIn: number;
+  timeOut: number;
+}): LitterVisitRecord {
+  return {
+    eventId: options.eventId,
+    deviceId: 99,
+    petId: null,
+    petName: null,
+    duration: options.timeOut - options.timeIn,
+    timestamp: options.timeOut,
+    content: {
+      timeIn: options.timeIn,
+      timeOut: options.timeOut,
+      petWeight: 4200,
+    },
+  };
+}
+
+function feedRecord(options: {
+  eventId: string;
+  eatStartTime: number;
+  eatEndTime: number;
+}): FeederEatRecord {
+  return {
+    eventId: options.eventId,
+    deviceId: 99,
+    petId: null,
+    eatStartTime: options.eatStartTime,
+    eatEndTime: options.eatEndTime,
+    eatWeight: null,
+    duration: options.eatEndTime - options.eatStartTime,
+  };
+}
+
+const T_BASE = 1_750_000_000;
+
+describe('PetKit record ingest', () => {
+  let h: Harness;
+
+  beforeEach(async () => {
+    h = await createHarness();
+  });
+
+  afterEach(async () => {
+    await destroyTestDb(h.ctx);
+  });
+
+  it('stores a litter record seen on two refreshes once', async () => {
+    const entry = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+
+    await h.coordinator.ingestLitterRecords(h.device, [entry], [], new Map());
+    await h.coordinator.ingestLitterRecords(h.device, [entry], [], new Map());
+
+    assert.equal((await storedBySecond(h)).size, 1);
+  });
+
+  it('stores a button feed the cloud gives no event id once across refreshes', async () => {
+    const press: FeederDispenseRecord = {
+      eventId: null,
+      deviceId: 99,
+      plannedAmount: 10,
+      dispensedAmount: 10,
+      dispensedAt: T_BASE,
+      outcome: 'dispensed',
+      src: 4,
+    };
+    const laterPress = { ...press, dispensedAt: T_BASE + 3600 };
+
+    await h.coordinator.ingestFeedRecords(h.device, [], [press], new Map());
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [],
+      [press, laterPress],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
+      T_BASE,
+      T_BASE + 3600,
+    ]);
+  });
+
+  it('names the pet on a stored record once the cloud names it', async () => {
+    const unnamed = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [{ ...unnamed, petId: CLOUD_PET_ID }],
+      [],
+      new Map(),
+    );
+
+    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, h.petId);
+  });
+
+  it('stores a visit the records and the graph both list once, from the record', async () => {
+    const record = visitRecord({
+      eventId: 'v-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    const graphCopy = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 55,
+    });
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [graphCopy],
+      [record],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()], [T_BASE + 60]);
+  });
+
+  it("names a stored visit's pet from the graph's copy", async () => {
+    const record = visitRecord({
+      eventId: 'v-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    const graphCopy = {
+      ...graphEntry({ eventId: 'g-1', timeIn: T_BASE, timeOut: T_BASE + 55 }),
+      petId: CLOUD_PET_ID,
+    };
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [graphCopy],
+      [record],
+      new Map(),
+    );
+
+    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, h.petId);
+  });
+
+  it('leaves a visit the cloud named for a person to verify', async () => {
+    const named = {
+      ...visitRecord({ eventId: 'v-1', timeIn: T_BASE, timeOut: T_BASE + 60 }),
+      petId: CLOUD_PET_ID,
+    };
+
+    await h.coordinator.ingestLitterRecords(h.device, [], [named], new Map());
+
+    const stored = (await storedBySecond(h)).get(T_BASE + 60);
+    assert.deepEqual(
+      [stored?.pet_id, stored?.attributed_by, stored?.human_verified],
+      [h.petId, 'recognizer', false],
+    );
+  });
+
+  it('retries a litter graph record whose insert failed on the next refresh', async () => {
+    const older = graphEntry({
+      eventId: 'g-old',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    const newer = graphEntry({
+      eventId: 'g-new',
+      timeIn: T_BASE + 3600,
+      timeOut: T_BASE + 3660,
+    });
+    const restore = await failInsertsOf(h.ctx, 'g-old');
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [newer, older],
+      [],
+      new Map(),
+    );
+    await restore();
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [newer, older],
+      [],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
+      T_BASE + 60,
+      T_BASE + 3660,
+    ]);
+  });
+
+  it('retries a litter visit record whose insert failed on the next refresh', async () => {
+    const older = visitRecord({
+      eventId: 'v-old',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    const newer = visitRecord({
+      eventId: 'v-new',
+      timeIn: T_BASE + 3600,
+      timeOut: T_BASE + 3660,
+    });
+    const restore = await failInsertsOf(h.ctx, 'v-old');
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [],
+      [newer, older],
+      new Map(),
+    );
+    await restore();
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [],
+      [newer, older],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
+      T_BASE + 60,
+      T_BASE + 3660,
+    ]);
+  });
+
+  it('retries a meal whose insert failed on the next refresh', async () => {
+    const older = feedRecord({
+      eventId: 'f-old',
+      eatStartTime: T_BASE,
+      eatEndTime: T_BASE + 30,
+    });
+    const newer = feedRecord({
+      eventId: 'f-new',
+      eatStartTime: T_BASE + 3600,
+      eatEndTime: T_BASE + 3630,
+    });
+    const restore = await failInsertsOf(h.ctx, 'f-old');
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [newer, older],
+      [],
+      new Map(),
+    );
+    await restore();
+
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [newer, older],
+      [],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
+      T_BASE + 30,
+      T_BASE + 3630,
+    ]);
+  });
+
+  it('stores only the dispensed meal, and still sees one dispensed after a cancelled later one', async () => {
+    // A meal set for later today and cancelled now carries its planned time.
+    const cancelledLater: FeederDispenseRecord = {
+      eventId: 'd-cancelled',
+      deviceId: 99,
+      plannedAmount: 10,
+      dispensedAmount: 0,
+      dispensedAt: T_BASE + 6 * 3600,
+      outcome: 'skipped',
+      src: 1,
+    };
+    const served: FeederDispenseRecord = {
+      ...cancelledLater,
+      eventId: 'd-served',
+      dispensedAmount: 9,
+      dispensedAt: T_BASE + 60,
+      outcome: 'dispensed',
+    };
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [],
+      [cancelledLater, served],
+      new Map(),
+    );
+    const servedLater: FeederDispenseRecord = {
+      ...served,
+      eventId: 'd-served-later',
+      dispensedAt: T_BASE + 3600,
+    };
+
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [],
+      [servedLater],
+      new Map(),
+    );
+
+    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
+      T_BASE + 60,
+      T_BASE + 3600,
+    ]);
+  });
+});
+
+describe('PetKit session attribution', () => {
+  let h: Harness;
+
+  beforeEach(async () => {
+    h = await createHarness();
+  });
+
+  afterEach(async () => {
+    await destroyTestDb(h.ctx);
+  });
+
+  it('names the session pet on the open-session litter record', async () => {
+    const sessionStart = Math.floor(Date.now() / 1000) - 60;
+    h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
+    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    const live = graphEntry({
+      eventId: 'g-live',
+      timeIn: sessionStart + 5,
+      timeOut: sessionStart + 65,
+    });
+
+    await h.coordinator.ingestLitterRecords(h.device, [live], [], new Map());
+
+    assert.equal(
+      (await storedBySecond(h)).get(sessionStart + 65)?.pet_id,
+      h.petId,
+    );
+  });
+
+  it('leaves an older litter record in the window unnamed', async () => {
+    const sessionStart = Math.floor(Date.now() / 1000) - 60;
+    h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
+    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    const older = graphEntry({
+      eventId: 'g-old',
+      timeIn: sessionStart - 3600,
+      timeOut: sessionStart - 3540,
+    });
+
+    await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
+
+    assert.equal(
+      (await storedBySecond(h)).get(sessionStart - 3540)?.pet_id,
+      null,
+    );
+  });
+
+  it('does not name a stored record after the session pet when it comes round again', async () => {
+    const sessionStart = Math.floor(Date.now() / 1000) - 60;
+    const older = graphEntry({
+      eventId: 'g-old',
+      timeIn: sessionStart - 3600,
+      timeOut: sessionStart - 3540,
+    });
+    await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
+    h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
+    h.bridge.setResolvedPetId(h.device.id, h.petId);
+
+    await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
+
+    assert.equal(
+      (await storedBySecond(h)).get(sessionStart - 3540)?.pet_id,
+      null,
+    );
+  });
+
+  it('names the session pet only on the open-session meal', async () => {
+    h.bridge.updateFeederState(h.device.id, { eating: 1 });
+    h.bridge.setResolvedPetId(h.device.id, h.petId);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const older = feedRecord({
+      eventId: 'f-old',
+      eatStartTime: nowSeconds - 3600,
+      eatEndTime: nowSeconds - 3570,
+    });
+    const live = feedRecord({
+      eventId: 'f-live',
+      eatStartTime: nowSeconds,
+      eatEndTime: nowSeconds + 30,
+    });
+
+    await h.coordinator.ingestFeedRecords(
+      h.device,
+      [older, live],
+      [],
+      new Map(),
+    );
+
+    const stored = await storedBySecond(h);
+    assert.deepEqual(
+      [
+        stored.get(nowSeconds + 30)?.pet_id,
+        stored.get(nowSeconds - 3570)?.pet_id,
+      ],
+      [h.petId, null],
+    );
+  });
+});

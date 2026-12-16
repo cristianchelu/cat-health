@@ -6,6 +6,9 @@ import type {
   EventType,
   GetProviderRemotePetsResponseDTO,
   ProviderAccountHealthDTO,
+  LiveFeedSessionDTO,
+  LiveFeedSignalRequestDTO,
+  LiveFeedSignalResponseDTO,
   ProviderCapabilities,
   ProviderCategory,
 } from 'shared';
@@ -36,6 +39,14 @@ export type RecordingResult =
       externalId?: string;
       mimeType: string;
     };
+
+export interface LiveStreamCapable extends DeviceController {
+  getLiveFeedSession(): Promise<LiveFeedSessionDTO | null>;
+  stopLiveFeed(): Promise<void>;
+  exchangeLiveFeedSignal(
+    request: LiveFeedSignalRequestDTO,
+  ): Promise<LiveFeedSignalResponseDTO | null>;
+}
 
 export interface RecordingSource extends DeviceController {
   fetchRecording(options: {
@@ -187,6 +198,19 @@ export function isCamera(controller: DeviceController): controller is Camera {
   return (
     'getSnapshotBuffer' in controller &&
     typeof controller.getSnapshotBuffer === 'function'
+  );
+}
+
+export function isLiveStreamCapable(
+  controller: DeviceController,
+): controller is LiveStreamCapable {
+  return (
+    'getLiveFeedSession' in controller &&
+    typeof controller.getLiveFeedSession === 'function' &&
+    'stopLiveFeed' in controller &&
+    typeof controller.stopLiveFeed === 'function' &&
+    'exchangeLiveFeedSignal' in controller &&
+    typeof controller.exchangeLiveFeedSignal === 'function'
   );
 }
 

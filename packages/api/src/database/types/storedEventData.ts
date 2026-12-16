@@ -71,16 +71,44 @@ const StoredPetLibroServingProviderDataSchema = Type.Object({
   ),
 });
 
+/** PetKit's description of a litter box visit. */
+const StoredPetKitLitterVisitProviderDataSchema = Type.Object({
+  provider: Type.Literal('petkit'),
+  /** Which cloud list the visit came from: a visit record or the pet-out graph. */
+  record: Type.Union([Type.Literal('visit'), Type.Literal('graph')]),
+  cloud_event_id: Type.Optional(Type.String()),
+  cloud_pet_id: Type.Optional(Type.String()),
+  cloud_pet_name: Type.Optional(Type.String()),
+});
+
+/** PetKit's description of a meal its feeder saw. */
+const StoredPetKitMealProviderDataSchema = Type.Object({
+  provider: Type.Literal('petkit'),
+  cloud_event_id: Type.Optional(Type.String()),
+  cloud_pet_id: Type.Optional(Type.String()),
+});
+
+/** PetKit's description of food its feeder released into the bowl. */
+const StoredPetKitServingProviderDataSchema = Type.Object({
+  provider: Type.Literal('petkit'),
+  cloud_event_id: Type.Optional(Type.String()),
+});
+
 /**
  * The event `provider_data` column, keyed by the event's `type`: each entry is
  * the union, discriminated by `provider`, of how a source describes that kind
  * of event. Its identity is the `external_id` column, so no shape carries a key.
  */
 export const StoredEventProviderDataSchemas = {
-  food_intake: Type.Union([StoredSurePetMealProviderDataSchema]),
+  litterbox_use: Type.Union([StoredPetKitLitterVisitProviderDataSchema]),
+  food_intake: Type.Union([
+    StoredSurePetMealProviderDataSchema,
+    StoredPetKitMealProviderDataSchema,
+  ]),
   food_served: Type.Union([
     StoredSurePetServingProviderDataSchema,
     StoredPetLibroServingProviderDataSchema,
+    StoredPetKitServingProviderDataSchema,
   ]),
 } satisfies Partial<
   Record<Static<typeof StoredEventDataSchema>['type'], TSchema>

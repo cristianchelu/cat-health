@@ -869,6 +869,8 @@
       "water_freshness": "Prospețime apă",
       "filter_life": "Durată filtru",
       "feeder_fill": "Hrană",
+      "occupancy": "Prezență",
+      "feeder_activity": "Activitate",
       "last_refreshed": "Ultima actualizare",
       "battery": "Baterie",
       "signal_strength": "Semnal",
@@ -897,7 +899,10 @@
         "bin_full": "Coș plin",
         "bin_not_full": "Coșul nu e plin",
         "litter_sufficient": "Suficient",
-        "litter_low": "Puțin"
+        "litter_low": "Puțin",
+        "occupied": "Ocupat",
+        "idle": "Inactiv",
+        "active": "Activ"
       },
       "units": {
         "percent": "{{value}}%",

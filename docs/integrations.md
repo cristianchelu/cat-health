@@ -41,3 +41,13 @@ Integrated cameras (ESPHome fountain `hasCamera`, no `device_camera` row) are wa
 The atlas compositor never talks to cameras. `GET /api/devices/previews` and `/previews/atlas` crop each watching device's ROI from the shared last frame, then square-`cover` it into an 80px cell (no letterboxing), keyed by watching device id.
 
 Control and recorder layout come from the Camera Agent (`/x/agent.cgi/api/v1/config` and `/runtime/all`). Snapshots try `/x/ch0.jpg` then `/x/dl0.jpg` on every backend. Visit clips are listed and downloaded through tool-file-manager `cd=` / `dl=` from one of the two recording trees Thingino ships: the Prudynt recorder on the stable `ciao` branch writes `{mount}/{device_path}/YYYY/MM/DD/HH-MM-SS.mp4` (prudynt-t's `record` default), and the Raptor recorder on `master` writes under an absolute `device_path` as `YYYY-MM-DD/HH-MM-SS.mp4`. Layouts are named for the recorder, which is what `backend.name` reports. Raptor reports `filename: null` and an absolute `device_path`, so it is recognised from the agent's `backend.name`; an absolute path on any other backend is a custom path, which is not supported. Only Raptor's 24/7 recorder tree is read -- the motion clips its RMD writes to `{device_path}/clips/` are left alone. Segment length comes from the camera either way: Prudynt reports `storage.duration`, while Raptor reports only its motion-clip knob, so its rotation is read from `[recording]` in the recorder config that the agent points at via `backend.raw.config_path` (`segment_seconds`, else `segment_minutes`, else the recorder's own 5-minute default). The prudynt-only `/x/tool-record.cgi` is a fallback for older Ciao images that omit agent storage config.
+
+## PetKit (cloud)
+
+The PetKit provider uses an **unofficial, reverse-engineered** HTTP/MQTT API. It is not affiliated with, endorsed by, or supported by PetKit / PETKIT Innovation (Suzhou) Co., Ltd.
+
+- Use at your own risk; cloud APIs may change without notice
+- Your PetKit account credentials are stored locally in SQLite
+- Client code is a TypeScript port of community projects such as [py-petkit-api](https://github.com/Jezza34000/py-petkit-api) and [homeassistant_petkit](https://github.com/Jezza34000/homeassistant_petkit)
+
+Do not use this integration if you are uncomfortable with unofficial cloud access.

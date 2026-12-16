@@ -68,6 +68,13 @@ export const DEVICE_SIGNAL_KEYS = {
   /** When the app last read the device's state from its cloud. */
   LAST_REFRESHED: 'last_refreshed',
 
+  // What is happening at the device right now.
+
+  /** A pet is in the litter box right now. */
+  OCCUPANCY: 'occupancy',
+  /** A pet is eating at the feeder, or the feeder is dispensing, right now. */
+  FEEDER_ACTIVITY: 'feeder_activity',
+
   // Done on a schedule: countdowns in days, scored against the device's own cycle where it says what that is.
 
   /** A fountain's water change, due when the water has stood its interval. Not the filter. */

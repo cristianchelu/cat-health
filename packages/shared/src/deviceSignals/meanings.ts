@@ -35,6 +35,8 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   water_freshness: { role: 'reading', accumulation: 'level' },
   filter_life: { role: 'reading', accumulation: 'level' },
   feeder_fill: { role: 'reading', accumulation: 'level' },
+  occupancy: { role: 'reading' },
+  feeder_activity: { role: 'reading' },
   last_refreshed: { role: 'reading' },
   battery: { role: 'hardware', accumulation: 'level', quantity: 'battery' },
   signal_strength: {

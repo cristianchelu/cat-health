@@ -27,6 +27,7 @@ export const Http415UnsupportedMediaTypeSchema = httpErrorSchema(
   415,
   'Unsupported Media Type',
 );
+export const Http502BadGatewaySchema = httpErrorSchema(502, 'Bad Gateway');
 export const Http503ServiceUnavailableSchema = httpErrorSchema(
   503,
   'Service Unavailable',
