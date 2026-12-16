@@ -20,6 +20,7 @@ import { ESPHomeProvider } from './services/devices/providers/esphome/ESPHomePro
 import { CameraProvider } from './services/devices/providers/camera/CameraProvider.ts';
 import { InferenceProvider } from './services/devices/providers/inference/InferenceProvider.ts';
 import { ThinginoProvider } from './services/devices/providers/thingino/ThinginoProvider.ts';
+import { PetLibroProvider } from './services/devices/providers/petlibro/PetLibroProvider.ts';
 import { SurePetProvider } from './services/devices/providers/surepet/SurePetProvider.ts';
 import { MqttProvider } from './services/devices/providers/mqtt/MqttProvider.ts';
 import { HomeAssistantProvider } from './services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
@@ -51,6 +52,7 @@ integrationManager.registerProvider(new CameraProvider());
 integrationManager.registerProvider(new ThinginoProvider());
 integrationManager.registerProvider(new InferenceProvider());
 integrationManager.registerProvider(new SurePetProvider());
+integrationManager.registerProvider(new PetLibroProvider());
 integrationManager.registerProvider(new MqttProvider());
 integrationManager.registerProvider(new HomeAssistantProvider());
 

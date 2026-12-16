@@ -55,6 +55,10 @@ describe('devices API', () => {
         byName.get('surepet')?.capabilities.supports_pet_linking,
         true,
       );
+      assert.equal(
+        byName.get('petlibro')?.capabilities.supports_discovery,
+        true,
+      );
       assert.ok(byName.has('inference'));
       assert.equal(
         byName.get('inference')?.capabilities.supports_recognition,

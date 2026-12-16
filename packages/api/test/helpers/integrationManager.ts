@@ -14,6 +14,7 @@ import { ESPHomeProvider } from '../../src/services/devices/providers/esphome/ES
 import { InferenceProvider } from '../../src/services/devices/providers/inference/InferenceProvider.ts';
 import { MqttProvider } from '../../src/services/devices/providers/mqtt/MqttProvider.ts';
 import { HomeAssistantProvider } from '../../src/services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
+import { PetLibroProvider } from '../../src/services/devices/providers/petlibro/PetLibroProvider.ts';
 import { SurePetProvider } from '../../src/services/devices/providers/surepet/SurePetProvider.ts';
 import { ThinginoProvider } from '../../src/services/devices/providers/thingino/ThinginoProvider.ts';
 
@@ -68,6 +69,7 @@ export function createTestIntegrationManager(
   integrationManager.registerProvider(new ThinginoProvider());
   integrationManager.registerProvider(new InferenceProvider());
   integrationManager.registerProvider(new SurePetProvider());
+  integrationManager.registerProvider(new PetLibroProvider());
   integrationManager.registerProvider(new MqttProvider());
   integrationManager.registerProvider(new HomeAssistantProvider());
 
