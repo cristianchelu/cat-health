@@ -192,7 +192,10 @@ export function steppedLevelSignal(
     },
     icon,
     category,
-    severity: { kind: 'step', value: step },
+    severity: {
+      kind: 'step',
+      value: weights.length > 1 ? step / (weights.length - 1) : 1,
+    },
   };
 }
 

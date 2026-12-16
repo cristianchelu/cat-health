@@ -300,12 +300,15 @@ function readsAboveZero(value?: SignalValue): boolean {
 
 /**
  * A stepped sensor's own steps stand in for the rule's thresholds: its empty
- * step is `now` and the one above it `soon`. The rule still sets how urgent
- * each band is against other signals.
+ * step is `now`, its full one calm, and any step between them `soon`, so a
+ * sensor that tells only empty from full is red or green. The rule still
+ * sets how urgent each band is against other signals.
  */
-function scoreStep(rule: ScoreRule, step: number): SignalScore {
-  if (step <= 0) return { tone: 'now', urgency: rule.nowScore, measured: true };
-  if (step === 1) {
+function scoreStep(rule: ScoreRule, position: number): SignalScore {
+  if (position <= 0) {
+    return { tone: 'now', urgency: rule.nowScore, measured: true };
+  }
+  if (position < 1) {
     return { tone: 'soon', urgency: rule.soonScore, measured: true };
   }
   return {

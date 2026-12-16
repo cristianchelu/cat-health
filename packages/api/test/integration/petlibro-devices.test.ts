@@ -224,7 +224,7 @@ describe('PetLibro devices', () => {
     });
   });
 
-  it('warns that the litter is low once the box says so', async () => {
+  it('alarms that the litter is low once the box says so', async () => {
     const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
       prepare: (cloud) =>
         cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
@@ -234,7 +234,7 @@ describe('PetLibro devices', () => {
 
     assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'litter_remaining'), {
       value: { kind: 'text', key: 'devices.signals.values.litter_low' },
-      tone: 'soon',
+      tone: 'now',
     });
   });
 

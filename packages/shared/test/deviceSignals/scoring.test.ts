@@ -147,27 +147,28 @@ describe('desiccant scoring (days left on the vendor countdown)', () => {
 });
 
 describe('stepped level scoring (the sensor’s own steps)', () => {
-  const fill = (step: number) =>
+  /** Position from the empty step (0) to the full one (1). */
+  const fill = (position: number) =>
     scoreDeviceSignal({
       key: DEVICE_SIGNAL_KEYS.FEEDER_FILL,
-      severity: { kind: 'step', value: step },
+      severity: { kind: 'step', value: position },
     });
 
-  it('is calm on any step above low', () => {
-    assert.equal(fill(2).tone, 'calm');
+  it('is calm on the full step', () => {
+    assert.equal(fill(1).tone, 'calm');
   });
 
-  it('turns soon on the step above empty', () => {
-    assert.equal(fill(1).tone, 'soon');
+  it('turns soon on a step between empty and full', () => {
+    assert.equal(fill(0.5).tone, 'soon');
   });
 
   it('turns now on the empty step', () => {
     assert.equal(fill(0).tone, 'now');
   });
 
-  it('ranks empty above low above sufficient', () => {
-    assert.ok(fill(0).urgency > fill(1).urgency);
-    assert.ok(fill(1).urgency > fill(2).urgency);
+  it('ranks empty above low above full', () => {
+    assert.ok(fill(0).urgency > fill(0.5).urgency);
+    assert.ok(fill(0.5).urgency > fill(1).urgency);
   });
 });
 

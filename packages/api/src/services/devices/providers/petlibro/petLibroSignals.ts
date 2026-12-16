@@ -25,10 +25,10 @@ export interface PetLibroLiveState {
 }
 
 /**
- * Empty, low and sufficient as the device card draws them: a level's low
- * steps are the last of it, so the track is not three thirds.
+ * The hopper's empty, low and sufficient steps. Both beams sit near the
+ * bottom, so the low steps are the last of the track, not two thirds of it.
  */
-const LEVEL_STEP_WEIGHTS = [5, 20, 75];
+const FOOD_STEP_WEIGHTS = [5, 20, 75];
 
 /**
  * The hopper as its two beams place it: food at the hopper's beam is
@@ -44,12 +44,17 @@ function foodStep(info: PetLibroRealInfo): 0 | 1 | 2 | undefined {
 
 const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
 
-/** The litter box tells low from sufficient and never reports its empty step. */
+/**
+ * The litter box tells low from sufficient and nothing else: two steps, the
+ * low one a sliver of the track as the device card draws a level's last.
+ */
+const LITTER_STEP_WEIGHTS = [5, 95];
+
 const LITTER_STEPS: Readonly<
-  Record<string, { step: 1 | 2; valueKey: SignalTextKey }>
+  Record<string, { step: 0 | 1; valueKey: SignalTextKey }>
 > = {
-  LOW: { step: 1, valueKey: 'devices.signals.values.litter_low' },
-  GOOD: { step: 2, valueKey: 'devices.signals.values.litter_sufficient' },
+  LOW: { step: 0, valueKey: 'devices.signals.values.litter_low' },
+  GOOD: { step: 1, valueKey: 'devices.signals.values.litter_sufficient' },
 };
 
 function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
@@ -61,7 +66,7 @@ function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
         { key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' },
         {
           step,
-          weights: LEVEL_STEP_WEIGHTS,
+          weights: FOOD_STEP_WEIGHTS,
           valueKey: `devices.signals.values.${FOOD_WORDS[step]}`,
         },
       ),
@@ -171,7 +176,7 @@ function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
     signals.push(
       steppedLevelSignal(
         { key: DEVICE_SIGNAL_KEYS.LITTER_REMAINING, icon: 'litter' },
-        { ...litter, weights: LEVEL_STEP_WEIGHTS },
+        { ...litter, weights: LITTER_STEP_WEIGHTS },
       ),
     );
   }
