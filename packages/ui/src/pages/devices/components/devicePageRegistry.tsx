@@ -1,12 +1,15 @@
 /* eslint-disable react-refresh/only-export-components -- Registry intentionally colocates private view adapters with resolution logic. */
 import * as React from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   DEVICE_SIGNAL_KEYS,
   parseWithSchema,
   SurePetDeviceStateSchema,
+  type DeviceSignal,
   type EntityDTO,
   type GetDeviceResponseDTO,
+  type SignalValue,
 } from 'shared';
 import { isOffline } from '@/lib/deviceSignalRanking';
 import { DeviceSignalsView } from './DeviceSignalsView';
@@ -46,6 +49,26 @@ const PRESENCE_KEYS: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.LAST_SEEN,
 ]);
 
+/**
+ * A signal's tiles: one, or one per cell of a split signal, whose readings
+ * live in its cells (a dual feeder's two hoppers).
+ */
+function readingsOf(
+  signal: DeviceSignal,
+  index: number,
+  t: TFunction,
+): Array<{ key: string; label: string; value: SignalValue }> {
+  const label = t(signal.label_key);
+  if (signal.display.kind !== 'split') {
+    return [{ key: `${signal.key}-${index}`, label, value: signal.value }];
+  }
+  return signal.display.cells.map((cell, cellIndex) => ({
+    key: `${signal.key}-${index}-${cellIndex}`,
+    label: `${label} · ${t(cell.label_key)}`,
+    value: cell.value,
+  }));
+}
+
 /** Any device no provider draws its own view of: its signals, one tile each. */
 const SignalsDevicePage: DevicePageComponent = ({ device }) => {
   const { t } = useTranslation();
@@ -54,11 +77,7 @@ const SignalsDevicePage: DevicePageComponent = ({ device }) => {
     <DeviceSignalsView
       readings={signals
         .filter((signal) => !PRESENCE_KEYS.has(signal.key))
-        .map((signal, index) => ({
-          key: `${signal.key}-${index}`,
-          label: t(signal.label_key),
-          value: signal.value,
-        }))}
+        .flatMap((signal, index) => readingsOf(signal, index, t))}
       stale={isOffline(signals)}
       emptyMessage={t('devices.signals.no_readings')}
     />

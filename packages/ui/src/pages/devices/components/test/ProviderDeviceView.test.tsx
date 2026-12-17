@@ -28,6 +28,30 @@ const waterLevel: DeviceSignal = {
   category: 'primary',
 };
 
+/** A dual-hopper feeder's food, read per hopper in the split's cells. */
+const hoppers: DeviceSignal = {
+  key: 'feeder_fill',
+  label_key: 'devices.signals.feeder_fill',
+  value: { kind: 'none' },
+  display: {
+    kind: 'split',
+    cells: [
+      {
+        label_key: 'devices.signals.values.hopper_1',
+        value: { kind: 'text', key: 'devices.signals.values.food_sufficient' },
+        fill: 1,
+      },
+      {
+        label_key: 'devices.signals.values.hopper_2',
+        value: { kind: 'text', key: 'devices.signals.values.food_low' },
+        fill: 0.5,
+      },
+    ],
+  },
+  icon: 'food',
+  category: 'primary',
+};
+
 const offline: DeviceSignal = {
   key: 'offline',
   label_key: 'devices.signals.offline',
@@ -86,6 +110,18 @@ describe('a device no provider draws a view for', () => {
     assert.equal(
       screen.getByRole('group', { name: 'Water' }).textContent,
       'Water69%',
+    );
+  });
+
+  it('shows each hopper of a split reading on its own', async () => {
+    await renderView([hoppers]);
+
+    assert.deepEqual(
+      [
+        screen.getByRole('group', { name: 'Food · Hopper 1' }).textContent,
+        screen.getByRole('group', { name: 'Food · Hopper 2' }).textContent,
+      ],
+      ['Food · Hopper 1Sufficient', 'Food · Hopper 2Low'],
     );
   });
 
