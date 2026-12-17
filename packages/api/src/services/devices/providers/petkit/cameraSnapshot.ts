@@ -1,7 +1,7 @@
 import { downloadAndDecryptPetKitMedia } from '../../../../lib/petkit/index.ts';
 import type { PetKitSnapshotCandidate } from './snapshotCandidate.ts';
 
-export function resolvePetKitMediaUrl(
+function resolvePetKitMediaUrl(
   url: string,
   apiBaseUrl: string | null | undefined,
 ): string {
