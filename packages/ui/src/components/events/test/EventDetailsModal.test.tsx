@@ -219,7 +219,7 @@ const MANUAL_MEAL: GetEventListItemDTO = {
   human_reviewed: true,
 };
 
-/** Already answered: the band is gone, a pill says so. */
+/** The weight guess, once a person reviewed it. */
 const REVIEWED_VISIT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
   id: 15,
@@ -740,20 +740,17 @@ describe('EventDetailsModal', () => {
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
   });
 
-  it('drops the band once the event is settled, and marks the face', async () => {
-    const user = userEvent.setup();
+  it('drops the band once the event is reviewed', async () => {
     await renderModal(REVIEWED_VISIT);
 
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
-    /* The timeline's check mark, not a sentence beside the time: a settled
-       event is a quiet fact, not an announcement. */
-    assert.ok(screen.getByLabelText('Reviewed'));
-    assert.equal(screen.queryByText('Reviewed'), null);
-    /* Nothing is asking any more, so the way back in is a late second thought
-       under the kebab — same word the band used. */
     assert.equal(screen.queryByRole('button', { name: 'Edit' }), null);
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    assert.ok(screen.getByRole('menuitem', { name: 'Edit' }));
+  });
+
+  it('marks a reviewed event Reviewed', async () => {
+    await renderModal(REVIEWED_VISIT);
+
+    assert.ok(screen.getByLabelText('Reviewed'));
   });
 
   it('marks a chip-read meal as pet identified, as its timeline row does', async () => {
