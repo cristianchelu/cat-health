@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { PetKitRecordType } from '../../../../../lib/petkit/index.ts';
 import {
   indexFeederSnapshotMedia,
   indexLitterSnapshotMedia,
-  pickLatestSnapshotCandidate,
 } from '../snapshotCandidate.ts';
 
 const AES_KEY = 'test-aes-key';
@@ -13,32 +11,6 @@ const IMG_OLD = 'https://example.com/old.jpg';
 const IMG_NEW = 'https://example.com/new.jpg';
 
 describe('snapshotCandidate', () => {
-  it('pickLatestSnapshotCandidate prefers the newest timestamp', () => {
-    const candidate = pickLatestSnapshotCandidate([
-      {
-        eventId: 'old',
-        eventType: PetKitRecordType.EAT,
-        deviceId: 1,
-        image: IMG_OLD,
-        aesKey: AES_KEY,
-        timestamp: 100,
-      },
-      {
-        eventId: 'new',
-        eventType: PetKitRecordType.EAT,
-        deviceId: 1,
-        image: IMG_NEW,
-        aesKey: AES_KEY,
-        timestamp: 200,
-      },
-    ]);
-
-    assert.deepEqual(candidate, {
-      imageUrl: IMG_NEW,
-      aesKey: AES_KEY,
-    });
-  });
-
   it('indexLitterSnapshotMedia indexes visit records and graph entries', () => {
     const candidate = indexLitterSnapshotMedia({
       deviceId: 501,

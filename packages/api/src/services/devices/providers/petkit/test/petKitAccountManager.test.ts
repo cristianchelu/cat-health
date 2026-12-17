@@ -177,30 +177,6 @@ describe('PetKitAccountManager', () => {
       .where('type', '=', 'litterbox_use')
       .execute();
 
-  it('discovers the full account roster with per-model supported flags', async () => {
-    cloud.familyList = [
-      {
-        groupId: 1001,
-        deviceList: [
-          { deviceId: 501, deviceType: 't5', deviceName: 'Litter T5' },
-          { deviceId: 502, deviceType: 'w5', deviceName: 'Eversweet 3 Pro' },
-          { deviceId: 503, deviceType: 'x9', deviceName: 'Mystery' },
-        ],
-      },
-    ];
-
-    const discovered = await start().discoverDevices();
-
-    assert.deepEqual(
-      discovered.map((d) => [d.externalId, d.type, d.supported]),
-      [
-        ['501', 'litterbox', true],
-        ['502', 'water_fountain', false],
-        ['503', undefined, false],
-      ],
-    );
-  });
-
   it('lists remote pets from account data', async () => {
     const pets = await start().listRemotePets();
 

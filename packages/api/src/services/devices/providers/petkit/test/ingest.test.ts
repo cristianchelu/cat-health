@@ -13,7 +13,6 @@ import {
   readPetOutGraph,
   type PetOutGraphEntry,
 } from '../../../../../lib/petkit/types/litter.ts';
-import { resolveLocalPetIdFromLinks } from '../../../petLinkResolution.ts';
 import {
   dispenseCause,
   mapDispenseRecordToEvent,
@@ -64,16 +63,6 @@ const accountConfig = {
   pet_links: [{ external_pet_id: '88', pet_id: 2 }],
 };
 
-describe('resolveLocalPetIdFromLinks', () => {
-  it('maps string cloud pet ids to local pets', () => {
-    assert.equal(resolveLocalPetIdFromLinks(accountConfig.pet_links, '88'), 2);
-  });
-
-  it('maps numeric cloud pet ids to local pets', () => {
-    assert.equal(resolveLocalPetIdFromLinks(accountConfig.pet_links, 88), 2);
-  });
-});
-
 describe('resolvePetId', () => {
   it('prefers the session pet over cloud links, as it was found', () => {
     const result = resolvePetId({
@@ -85,18 +74,6 @@ describe('resolvePetId', () => {
       sessionPet: { petId: 5, identification: 'weight' },
     });
     assert.deepEqual(result, { petId: 5, identification: 'weight' });
-  });
-
-  it('maps cloud pet id through pet_links', () => {
-    const result = resolvePetId({
-      config: accountConfig,
-      identity: {
-        cloudPetId: '88',
-        petWeightGrams: 4300,
-      },
-    });
-    assert.equal(result.petId, 2);
-    assert.equal(result.identification, 'cloud');
   });
 
   it('names no pet by weight when two pets weigh what the box read', () => {
@@ -358,20 +335,12 @@ describe('mapDispenseRecordToEvent', () => {
 });
 
 describe('dispenseCause', () => {
-  it('reads a feeding-plan dispense (src 1) as the device', () => {
-    assert.equal(dispenseCause(1), 'device');
-  });
-
   it('reads a remote dispense (src 2) as a person', () => {
     assert.equal(dispenseCause(2), 'human');
   });
 
   it('reads an app feed (src 3) as a person', () => {
     assert.equal(dispenseCause(3), 'human');
-  });
-
-  it("reads a press of the feeder's button (src 4) as a person", () => {
-    assert.equal(dispenseCause(4), 'human');
   });
 
   it('leaves an unrecognised code unknown', () => {

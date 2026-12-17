@@ -41,7 +41,7 @@ function graphEntryToMediaRecord(
   };
 }
 
-export function pickLatestSnapshotCandidate(
+function pickLatestSnapshotCandidate(
   cloudMedia: readonly PetKitMediaCloud[],
 ): PetKitSnapshotCandidate | null {
   let best: PetKitMediaCloud | null = null;

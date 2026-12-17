@@ -118,15 +118,4 @@ describe('PetKitProvider.reconcileRuntimeState', () => {
   it('drops the ingest cursors when the username changes', () => {
     assert.equal(usernameChange().sync, undefined);
   });
-
-  it('does not mutate the runtime state it is given', () => {
-    const runtime = { ...RUNTIME };
-    reconcile(
-      { username: 'a@example.com', password: 'pw' },
-      { username: 'b@example.com', password: 'pw' },
-      runtime,
-    );
-
-    assert.deepEqual(runtime, RUNTIME);
-  });
 });

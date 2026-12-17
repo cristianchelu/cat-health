@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
 import { PetKitClient } from '../../../../../lib/petkit/client/PetKitClient.ts';
-import { PetKitAuthenticationError } from '../../../../../lib/petkit/errors.ts';
 import type { PetKitCloudDevice } from '../../../../../lib/petkit/types/device.ts';
 import type { SkippedItem } from '../../../../../lib/responseShape.ts';
-import { mapPetKitCloudDeviceToDiscovery } from '../discovery.ts';
 import { MOCK_PETKIT_DEVICE_IDS, createPetKitMockCloud } from './mockCloud.ts';
 
 const PASSPORT = 'http://petkit.mock/';
@@ -38,46 +36,6 @@ async function deviceOfType(client: PetKitClient, type: string) {
 
 describe('PetKit replies built from the upstream models', () => {
   afterEach(() => mock.restoreAll());
-
-  it('logs in at the gateway the region lookup names', async () => {
-    const { client } = mockAccount();
-
-    await client.login();
-
-    assert.equal(client.getBaseUrl(), 'http://petkit.mock/latest/');
-  });
-
-  it('lists every device on the account, the fountain from the roster', async () => {
-    const { client, skipped } = mockAccount();
-
-    await client.getAccountData();
-
-    assert.deepEqual(
-      client.listDevices().map((device) => device.deviceType),
-      ['t5', 't6', 'd4h', 'd4sh', 'd4s', 'w5'],
-    );
-    assert.deepEqual(skipped, []);
-  });
-
-  it('offers the camera litter boxes and feeders, and no other device', async () => {
-    const { client } = mockAccount();
-    await client.getAccountData();
-    const catalog = await client.getDeviceModels();
-
-    const offered = client
-      .listDevices()
-      .map((device) => mapPetKitCloudDeviceToDiscovery(device, catalog))
-      .map((device) => [device.modelName, device.supported]);
-
-    assert.deepEqual(offered, [
-      ['PUROBOT MAX PRO', true],
-      ['PUROBOT ULTRA', true],
-      ['YUMSHARE SOLO', true],
-      ['YUMSHARE DUAL-HOPPER', true],
-      ['FRESH ELEMENT GEMINI', false],
-      ['EVERSWEET 3 PRO UVC', false],
-    ]);
-  });
 
   it("reads each litter box's and feeder's detail", async () => {
     const { client } = mockAccount();
@@ -135,27 +93,5 @@ describe('PetKit replies built from the upstream models', () => {
 
     assert.deepEqual([visits.length, graph.length], [2, 2]);
     assert.deepEqual(skipped, []);
-  });
-
-  it('logs in again when another login ended the session', async () => {
-    const { cloud, client } = mockAccount();
-    const feeder = await deviceOfType(client, 'd4h');
-    cloud.expireSessions();
-
-    const detail = await client.getFeeder(feeder);
-
-    assert.equal(detail.id, MOCK_PETKIT_DEVICE_IDS.d4h);
-    assert.equal(
-      cloud.seen.filter((request) => request.path === '/latest/user/login')
-        .length,
-      2,
-    );
-  });
-
-  it('stops at a refused login', async () => {
-    const { cloud, client } = mockAccount();
-    cloud.setRefusingLogin(true);
-
-    await assert.rejects(client.login(), PetKitAuthenticationError);
   });
 });

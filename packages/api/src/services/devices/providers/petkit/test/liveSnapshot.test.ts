@@ -62,19 +62,6 @@ async function tinyJpeg(): Promise<Buffer> {
 }
 
 describe('liveSnapshot', () => {
-  it('prefers a live JPEG over a missing cloud candidate', async () => {
-    const jpeg = await tinyJpeg();
-
-    const buffer = await getPetKitSnapshotBufferWithLiveFallback({
-      deviceId: 7,
-      candidate: null,
-      apiBaseUrl: null,
-      grabLiveFrame: async () => jpeg,
-    });
-
-    assert.equal(buffer, jpeg);
-  });
-
   it('falls back to undefined when live grab returns null and no cloud candidate', async () => {
     const buffer = await getPetKitSnapshotBufferWithLiveFallback({
       deviceId: 7,

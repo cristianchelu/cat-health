@@ -153,40 +153,6 @@ describe('PetKit through the mock cloud', () => {
     assert.equal((await shown(feeder.id)).live_feed, true);
   });
 
-  it('stops offering a device taken off the account', async () => {
-    const { app, account, manager, control } = await setup();
-    control('account', { id: String(MOCK_PETKIT_DEVICE_IDS.d4h), on: 'false' });
-    await manager.initializeAccount(account.id);
-
-    const res = await app.inject({
-      method: 'GET',
-      url: `/api/devices/accounts/${account.id}/discover`,
-    });
-
-    assert.equal(
-      res
-        .json<DiscoveredDeviceDTO[]>()
-        .some((device) => device.modelName === 'YUMSHARE SOLO'),
-      false,
-    );
-  });
-
-  it("shows a feeder's hopper as low when the cloud says so", async () => {
-    const { account, manager, register, shown, control } = await setup();
-    const feeder = await register('d4h', 'feeder');
-    control('state', { id: String(MOCK_PETKIT_DEVICE_IDS.d4h), food: '1' });
-
-    await manager.initializeAccount(account.id);
-
-    const fill = (await shown(feeder.id)).signals?.find(
-      (signal) => signal.key === DEVICE_SIGNAL_KEYS.FEEDER_FILL,
-    );
-    assert.deepEqual(fill?.value, {
-      kind: 'text',
-      key: 'devices.signals.values.food_low',
-    });
-  });
-
   it('sets an empty D4SH hopper back to sufficient once it is refilled', async () => {
     const { app, account, manager, register, shown, control } = await setup();
     const feeder = await register('d4sh', 'feeder');

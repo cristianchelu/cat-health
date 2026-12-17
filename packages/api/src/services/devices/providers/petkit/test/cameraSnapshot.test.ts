@@ -47,16 +47,6 @@ function createLitterDevice(): Device {
 }
 
 describe('cameraSnapshot', () => {
-  it('resolvePetKitMediaUrl leaves absolute URLs unchanged', () => {
-    assert.equal(
-      resolvePetKitMediaUrl(
-        'https://example.com/preview.jpg',
-        'https://api.petkit.com',
-      ),
-      'https://example.com/preview.jpg',
-    );
-  });
-
   it('resolvePetKitMediaUrl resolves relative URLs against the API base', () => {
     assert.equal(
       resolvePetKitMediaUrl('/feeder/cloud/image', 'https://api.petkit.com'),

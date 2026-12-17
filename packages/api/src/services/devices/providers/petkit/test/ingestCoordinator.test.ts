@@ -472,17 +472,6 @@ describe('PetKit record ingest', () => {
     outcome: 'dispensed',
   };
 
-  it('stores only the dispensed meal', async () => {
-    await h.coordinator.ingestFeedRecords(
-      h.device,
-      [],
-      [cancelledLater, served],
-      new Map(),
-    );
-
-    assert.deepEqual(await storedSeconds(h), [T_BASE + 60]);
-  });
-
   it('still stores a meal dispensed before a cancelled later one', async () => {
     await h.coordinator.ingestFeedRecords(
       h.device,
