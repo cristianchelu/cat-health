@@ -61,6 +61,7 @@ export const SIGNAL_VALUE_WORDS = [
   'food_sufficient',
   'food_low',
   'food_empty',
+  'food_not_empty',
   'bin_full',
   'bin_not_full',
   'litter_sufficient',

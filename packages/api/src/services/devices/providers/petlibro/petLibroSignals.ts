@@ -13,7 +13,7 @@ import {
   flagSignal,
   statusSignal,
   steppedLevelSignal,
-  LOW_OR_SUFFICIENT_WEIGHTS,
+  TWO_STEP_WEIGHTS,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 import type {
@@ -162,7 +162,7 @@ function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
     signals.push(
       steppedLevelSignal(
         { key: DEVICE_SIGNAL_KEYS.LITTER_REMAINING, icon: 'litter' },
-        { ...litter, weights: LOW_OR_SUFFICIENT_WEIGHTS },
+        { ...litter, weights: TWO_STEP_WEIGHTS },
       ),
     );
   }

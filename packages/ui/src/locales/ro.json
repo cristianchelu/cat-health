@@ -907,6 +907,7 @@
         "food_sufficient": "Suficientă",
         "food_low": "Puțină",
         "food_empty": "Terminată",
+        "food_not_empty": "Nu e gol",
         "bin_full": "Coș plin",
         "bin_not_full": "Coșul nu e plin",
         "litter_sufficient": "Suficient",

@@ -512,8 +512,8 @@ const PRESETS: Record<string, Presets> = {
   ],
   d4sh: [
     { label: 'Hopper 1 empty', fields: { food1: 0 } },
-    { label: 'Hopper 2 low', fields: { food2: 1 } },
-    { label: 'Both full', fields: { food1: 2, food2: 2 } },
+    { label: 'Hopper 2 empty', fields: { food2: 0 } },
+    { label: 'Both refilled', fields: { food1: 2, food2: 2 } },
     ...FEEDER_PRESETS,
   ],
   t5: [

@@ -137,10 +137,11 @@ export function measureSignal(
 }
 
 /**
- * For a sensor that tells low from sufficient and nothing else: two steps, the
- * low one a sliver of the track as the device card draws a level's last.
+ * For a sensor that tells two states apart and nothing else, such as litter
+ * low or sufficient, or a hopper empty or not: the lower step a sliver of the
+ * track, as the device card draws a level's last.
  */
-export const LOW_OR_SUFFICIENT_WEIGHTS: readonly number[] = [5, 95];
+export const TWO_STEP_WEIGHTS: readonly number[] = [5, 95];
 
 /**
  * For a hopper read as empty, low or sufficient. Its sensors sit near the
