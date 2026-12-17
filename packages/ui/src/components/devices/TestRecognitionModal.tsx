@@ -99,7 +99,7 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
     testMutation.mutate({ mediaId, actualPetId });
   };
 
-  // Fetch all verified event media from source device (all pets)
+  // The source device's photos whose pet is ground truth (`isPetConfirmed`).
   const { data: allMedia, isLoading } = useQuery({
     queryKey: ['testRecognitionMedia', deviceId],
     queryFn: async () => {
@@ -107,7 +107,7 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
         await apiClient.get<GetEventsResponseDTO>('/events', {
           params: {
             device_id: deviceId,
-            human_reviewed: true,
+            pet_confirmed: true,
             limit: 100,
           },
         });
@@ -172,7 +172,7 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
 
           {!isLoading && allMedia && allMedia.length === 0 && (
             <EmptyState
-              message={t('pet_recognizer.no_verified_images_device')}
+              message={t('pet_recognizer.no_confirmed_images_device')}
             />
           )}
 

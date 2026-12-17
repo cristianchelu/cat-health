@@ -681,7 +681,7 @@
     "images_available_one": "{{count}} imagine disponibilă",
     "images_available_other": "{{count}} imagini disponibile",
     "loading_images": "Se încarcă imaginile...",
-    "no_verified_images_device": "Nu s-au găsit imagini verificate de la acest dispozitiv.",
+    "no_confirmed_images_device": "Nu s-au găsit imagini verificate de la acest dispozitiv.",
     "test_image_alt": "Imagine test",
     "close": "Închide",
     "picker_title": "Selectează imagini de referință pentru {{name}}",
