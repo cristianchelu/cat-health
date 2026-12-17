@@ -1,12 +1,10 @@
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { format } from 'date-fns';
 
-const dir = dirname(fileURLToPath(import.meta.url));
-const dbPath =
-  process.env.SQLITE_PATH ??
-  resolve(dir, '..', '..', '..', '..', 'data', 'database.sqlite');
+import { getDbPath } from '../database/index.ts';
+
+const dbPath = getDbPath();
 
 const stamp = format(new Date(), "yyyyMMdd'T'HHmmss");
 const backupPath = resolve(dirname(dbPath), `database.${stamp}.bak.sqlite`);

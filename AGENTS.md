@@ -18,7 +18,7 @@ This is a **Pet Assistant** application focused on cat health monitoring through
   - `src/main.ts` - Server entry point
   - `src/routes/` - API route handlers (pets, events, devices)
   - `src/database/` - Database configuration, migrations, and types
-  - `data/database.sqlite` - SQLite database file
+  - `<repo>/data/database.sqlite` - SQLite database file (`SQLITE_PATH` overrides it)
 
 ### Frontend (`packages/ui`)
 

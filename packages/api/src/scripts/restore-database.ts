@@ -1,12 +1,9 @@
 import { access, copyFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { getDbPath } from '../database/index.ts';
 import { errorCode } from '../helpers/errorCode.ts';
 
-const dir = dirname(fileURLToPath(import.meta.url));
-const dbPath =
-  process.env.SQLITE_PATH ??
-  resolve(dir, '..', '..', '..', '..', 'data', 'database.sqlite');
+const dbPath = getDbPath();
 
 const backupArg = process.argv[2];
 if (!backupArg) {
@@ -18,7 +15,8 @@ if (!backupArg) {
   process.exit(1);
 }
 
-const sourcePath = resolve(process.cwd(), backupArg);
+// npm runs workspace scripts from packages/api; INIT_CWD is where the command was typed.
+const sourcePath = resolve(process.env.INIT_CWD ?? process.cwd(), backupArg);
 try {
   await access(sourcePath);
 } catch {

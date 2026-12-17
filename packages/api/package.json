@@ -12,7 +12,7 @@
     "test:file": "node ../../scripts/test-guard.mjs node --experimental-strip-types --test",
     "migrate": "node --experimental-strip-types src/database/migrate.ts",
     "migrate:down": "node --experimental-strip-types src/database/migrate.ts --down",
-    "reset-db": "rm -f data/database.sqlite && npm run migrate",
+    "reset-db": "node --experimental-strip-types src/database/migrate.ts --reset",
     "backup-db": "node --experimental-strip-types src/scripts/backup-database.ts",
     "restore-db": "node --experimental-strip-types src/scripts/restore-database.ts",
     "seed:demo": "node --experimental-strip-types src/scripts/seed-demo/index.ts",

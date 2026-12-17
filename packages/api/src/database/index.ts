@@ -29,13 +29,17 @@ export interface Database {
   app_setting: AppSettingTable;
 }
 
-function getDefaultDbPath(): string {
+/** `SQLITE_PATH`, or `<repo>/data/database.sqlite`. */
+export function getDbPath(): string {
   const dir = dirname(fileURLToPath(import.meta.url));
-  return resolve(dir, '..', '..', '..', '..', 'data', 'database.sqlite');
+  return (
+    process.env.SQLITE_PATH ??
+    resolve(dir, '..', '..', '..', '..', 'data', 'database.sqlite')
+  );
 }
 
 export function createDb(path?: string): Kysely<Database> {
-  const dbPath = path ?? process.env.SQLITE_PATH ?? getDefaultDbPath();
+  const dbPath = path ?? getDbPath();
   // A fresh clone has no data directory, and SQLite creates the file but never its folder.
   if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   return new Kysely<Database>({

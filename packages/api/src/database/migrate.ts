@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import { Kysely, Migrator, FileMigrationProvider } from 'kysely';
 import { fileURLToPath } from 'url';
 
-import { createDb, type Database } from './index.ts';
+import { createDb, getDbPath, type Database } from './index.ts';
 
 export function createMigrator(db: Kysely<Database>) {
   const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -74,18 +74,46 @@ export async function migrateDown(db: Kysely<Database>) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const db = createDb();
+/** Deletes the database at `dbPath`, WAL sidecars included, and migrates a new one in its place. */
+export async function resetDatabase(dbPath: string) {
+  await Promise.all(
+    [dbPath, `${dbPath}-wal`, `${dbPath}-shm`].map((file) =>
+      fs.rm(file, { force: true }),
+    ),
+  );
+  const db = createDb(dbPath);
   try {
-    if (process.argv.includes('--down')) {
+    await migrateToLatest(db);
+  } finally {
+    await db.destroy();
+  }
+}
+
+async function runCli(argv: string[]) {
+  const dbPath = getDbPath();
+  if (argv.includes('--reset')) {
+    await resetDatabase(dbPath);
+    console.log(`reset ${dbPath}`);
+    return;
+  }
+
+  const db = createDb(dbPath);
+  try {
+    if (argv.includes('--down')) {
       await migrateDown(db);
     } else {
       await migrateToLatest(db);
     }
+  } finally {
+    await db.destroy();
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try {
+    await runCli(process.argv);
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
-  } finally {
-    await db.destroy();
   }
 }
