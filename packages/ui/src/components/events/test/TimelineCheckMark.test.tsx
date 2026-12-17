@@ -28,11 +28,12 @@ const CHIP_MEAL: GetEventListItemDTO = {
   note_updated_at: null,
 };
 
-const UNKNOWN_MEAL: GetEventListItemDTO = {
+/** A meal a feeder read a chip for, as ingest stores it when the tag is linked to no pet. */
+const UNLINKED_TAG_MEAL: GetEventListItemDTO = {
   ...CHIP_MEAL,
   pet_id: null,
-  caused_by: 'unknown',
-  attributed_by: null,
+  caused_by: 'pet',
+  attributed_by: 'microchip',
 };
 
 const GUESSED_DRINK: GetEventListItemDTO = {
@@ -92,8 +93,8 @@ describe('the check mark on a timeline row', () => {
     assert.deepEqual(marks(), []);
   });
 
-  it('leaves a meal no chip named unmarked', async () => {
-    await renderRow(UNKNOWN_MEAL);
+  it('leaves a meal whose tag is linked to no pet unmarked', async () => {
+    await renderRow(UNLINKED_TAG_MEAL);
     assert.deepEqual(marks(), []);
   });
 });
