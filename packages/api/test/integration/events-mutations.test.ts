@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { sql } from 'kysely';
 import type { FastifyInstance } from 'fastify';
-import type { GetEventsResponseDTO } from 'shared';
+import type {
+  GetEventDTO,
+  GetEventsResponseDTO,
+  GetEventWithChildrenDTO,
+} from 'shared';
 
 import {
   insertFood,
@@ -99,6 +103,41 @@ describe('events API mutations', () => {
     assert.equal(withChildren.children[0].data.type, 'water_intake');
     assert.equal(withChildren.children[0].data.amount, 40);
     assert.equal(withChildren.children[0].data.source, 'food');
+  });
+
+  it("leaves a meal's moisture row unreviewed, even on a meal a person logged", async () => {
+    const pet = await insertPet(ctx.db, { name: 'Hydrated Cat' });
+    const food = await insertFood(ctx.db, {
+      name: 'Wet pouch',
+      food_type: 'complete_wet',
+      moisture_percent: 80,
+    });
+
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/events',
+      payload: {
+        pet_id: pet.id,
+        device_id: null,
+        parent_event_id: null,
+        human_reviewed: true,
+        data: {
+          type: 'food_intake',
+          food_type: 'unknown',
+          amount: 50,
+          food_id: food.id,
+        },
+      },
+    });
+    assert.equal(create.statusCode, 200);
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/api/events/${create.json<GetEventDTO>().id}`,
+    });
+    const [moisture] = detail.json<GetEventWithChildrenDTO>().children;
+    assert.equal(moisture?.data.type, 'water_intake');
+    assert.equal(moisture.human_reviewed, false);
   });
 
   it('recomputes nutrients and the moisture child when the grams change', async () => {
@@ -613,6 +652,40 @@ describe('events API mutations', () => {
     });
     assert.equal(read.json().caused_by, 'robot_vacuum');
     assert.equal(read.json().pet_id, null);
+  });
+
+  it('records a posted pet as a person naming it, whatever source the body claims', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Claimed Cat' });
+
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/events',
+      payload: {
+        pet_id: pet.id,
+        attributed_by: 'microchip',
+        device_id: null,
+        parent_event_id: null,
+        human_reviewed: false,
+        data: { type: 'water_intake', amount: 14 },
+      },
+    });
+
+    assert.equal(create.statusCode, 200);
+    assert.equal(create.json<GetEventDTO>().attributed_by, 'manual');
+  });
+
+  it('records a patched pet as a person naming it, whatever source the body claims', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Reclaimed Cat' });
+    const event = await insertLitterboxEvent(ctx.db, { pet_id: null });
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/api/events/${event.id}`,
+      payload: { pet_id: pet.id, attributed_by: 'microchip' },
+    });
+
+    assert.equal(patch.statusCode, 200);
+    assert.equal(patch.json<GetEventDTO>().attributed_by, 'manual');
   });
 
   it('keeps a settled cause across a patch that does not mention it', async () => {

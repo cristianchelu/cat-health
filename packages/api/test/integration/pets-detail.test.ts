@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
+import type { GetEventsResponseDTO } from 'shared';
 
 import { insertPet, insertPetPresenceEvent } from '../helpers/fixtures.ts';
 import {
@@ -143,6 +144,26 @@ describe('pets API detail', () => {
       payload: { state: 'home' },
     });
     assert.equal(home.json().event.data.previous_state, 'away');
+  });
+
+  it('stores a presence change a person made as reviewed', async () => {
+    const { id } = await createPet('Reviewed Presence Cat');
+
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/pets/${id}/presence`,
+      payload: { state: 'away', context: 'vet' },
+    });
+    assert.equal(put.statusCode, 200);
+
+    const list = await app.inject({
+      method: 'GET',
+      url: `/api/events?pet_id=${id}&eventType=pet_presence`,
+    });
+    assert.deepEqual(
+      list.json<GetEventsResponseDTO>().data.map((e) => e.human_reviewed),
+      [true],
+    );
   });
 
   it('refuses a profile context on the presence endpoint', async () => {
