@@ -122,7 +122,7 @@ The bar a senior reviewer holds every change to.
 
 **Names say what a thing is.** i18n keys and identifiers carry their role. Field labels are `*_label_*` and select options are `*_option_*`; never two keys under one prefix where some are labels and some are options.
 
-**Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test pins what a user or API consumer would notice, **never how the code is written** — [TESTING.md → Anti-patterns](TESTING.md#anti-patterns) owns the list, query plans and storage layout included.
+**Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test pins what a user or API consumer would notice, **never how the code is written** — [TESTING.md → Anti-patterns](TESTING.md#anti-patterns) owns the list, query plans and storage layout included. A test named for a regression must fail when that regression is put back; [TESTING.md → Can it fail?](TESTING.md#can-it-fail) lists how tests go blind.
 
 **Test data is made up.** The repository is public, and a cloud id is enough to aim at someone's devices. **NEVER** put a real account's identifiers in a test, fixture or captured payload: pet, chip, household, device and user ids, serial numbers, MAC addresses, emails, tokens. Invent obviously fake ones (`70001`, `cat@example.com`) and rewrite a captured response before it is committed.
 

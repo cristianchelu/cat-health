@@ -117,6 +117,25 @@ after(async () => {
 
 **Pure refactors** (moving state, extracting a predicate, collapsing two passes into one) have no red step, because behavior must not change. Pin the contract most at risk with a characterization test, confirm it is **green before** you touch anything, then refactor under it. Do not manufacture a failing test to make the sequence look orthodox.
 
+## Can it fail?
+
+A test named for a regression must fail when that regression is put back. When the code already exists, check by hand: break it the way the name says (drop the guard, spread the object, skip the reset), run the test, see it fail, restore the code. An audit that did this found eight tests that passed against the bug they were named for. Each one was blind in one of these ways:
+
+- **The harness merges what the bug would separate.** A helper keyed rows by timestamp, so a visit and its weight child became one entry. The test then read the child and never saw the visit. Read the outcome through a query that could show the bug: count the rows of one type, or select the row the name is about.
+- **The fixture trips a different guard.** A "skipped meal" fixture also weighed 0 g, so the zero-amount guard returned early and the skipped rule went untested. Change only the input the test is about, and keep every other field realistic.
+- **The oracle is the code under test.** A credential compared against the function that derives it passes with any derivation. Use a literal worked out independently (a published vector, or the value computed once by another tool).
+- **The vector misses the edge.** A decrypt test whose plaintext filled a whole block could not see a padding bug, and a reassembly test with no lost fragment could not see a missing reset. Protocol and crypto tests need the case the fix was for.
+- **The check names a few spellings of the leak.** Asserting that `rtc_token` is absent misses `rtcToken`. Pin an allowlist of keys: `deepEqual(Object.keys(dto).sort(), […])`.
+- **The test observes too late.** After a failure clears, the very next poll fetches whether or not the failure was cleared. Observe at the moment the two behaviours differ, such as a tick before the retry would have been due.
+- **The input has one candidate.** An IPv4-preference test whose device had only an IPv4 address chose it whatever the rule was. Give a choosing rule something to choose between.
+- **The property is claimed, not checked.** A "submits sequentially" test passed with `Promise.all`. A name that claims ordering, concurrency or "once" must fail under the alternative. If no test can show the property, put the evidence in the commit message.
+
+Three more habits keep a suite from failing for nothing:
+
+- **Assert outcomes, not calls.** A test of a flag asserts what the flag changes (the segments stitched, the rows stored). Add a decoy the flag must exclude. Which directories were listed is not an outcome.
+- **Tolerate a retune.** Do not tick exactly `LIMIT * BEATS` or expect exactly the default retry count. Tick generously and assert the fault or the recovery. Restate a tuning constant only when the number is what the user experiences, such as a 5-second grace period before a feed is called lost.
+- **One layer owns each rule.** Test a mapping table at the cheapest layer that can see it. Higher layers test the wiring once, and never repeat the table.
+
 ### Boundary decision tree
 
 - Touches shared schema? → update schema + integration test via `inject()`; no golden files
@@ -139,6 +158,8 @@ after(async () => {
 
 - Mock HTTP at the provider client boundary (e.g. SurePet timeline JSON → stored event rows)
 - Route tests stay provider-agnostic — no `provider === 'surepet'` gates in generic routes
+- Mock clouds (`packages/api/test/helpers/mockCloud/`, and each provider's `test/mockCloud.ts`) are test equipment. A test asserts what our code does with their replies, and never what the mock itself returns or counts. A mock cloud's own test checks only that every capture still passes the real readers.
+- Test doubles are named `mock…`, not `fake…`
 - ESPHome fixture harness (`analyzerHarness.test.ts`) is opt-in; household telemetry stays gitignored
 
 ## Anti-patterns
@@ -151,6 +172,9 @@ after(async () => {
 - Real cloud calls in CI
 - Testing implementation details: internal call order, private helpers, query plans or index names, generated SQL, which column a value is stored in, a constraint or schema accepting the shape it declares. Each fails only when the code is rewritten, never when behavior breaks, and driving it through `inject()` or recording the SQL a route ran does not change that
 - Exporting a private builder or helper so a test can call it with arguments the test made up
+- Testing code that nothing in production calls. Delete the code, and its tests go with it
+- A test harness that hand-copies production wiring (the provider list, the plugin order). Call the function production calls
+- Results that depend on the host: the local time zone, a real network request (a public STUN server), a heavy subprocess on every run. Fix the zone, pass no ICE servers, and skip with `SKIP_WITHOUT_FFMPEG` (`packages/api/test/helpers/ffmpeg.ts`) when the tool is missing
 - Rationale essays in test files — a paragraph arguing why the behavior is right, or restating a rule that already lives on the code under test. The `it(...)` name is the explanation; see [AGENTS.md → Code comments](AGENTS.md#code-comments)
 - Deleting a test alongside an unrelated change. Removing coverage is its own commit with its own reason, not a side effect
 - Parallel `Insert*Options` / fixture interfaces that duplicate Kysely `New*` or shared event types
