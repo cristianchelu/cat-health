@@ -8,10 +8,12 @@ import {
   createDefaultSettingsResponse,
   type GetEventListItemDTO,
   type GetPetResponseDTO,
+  type LitterboxUseEliminationType,
 } from 'shared';
 
 import AnnotationTab from '../AnnotationTab.tsx';
 import apiClient from '@/api/apiClient';
+import { getBooleanValue, getNumberValue, isRecord } from '@/lib/utils';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
 import { TooltipProvider } from '@/components/ui/Tooltip';
 import { renderWithProviders } from '@/test/render.tsx';
@@ -20,12 +22,13 @@ import { renderWithProviders } from '@/test/render.tsx';
    the URL remembers about that. */
 
 const queryClients: QueryClient[] = [];
-const requests: { url?: string; params?: unknown }[] = [];
+const requests: { url?: string; params: EventsParams }[] = [];
 
 /* Installed for the life of the process — see LogFoodSheet's test for why a
    restore mid-run lets a late refetch escape to the network. */
 apiClient.defaults.adapter = async (config) => {
-  requests.push({ url: config.url, params: config.params });
+  const params = eventsParams(config.params);
+  requests.push({ url: config.url, params });
   const url = config.url ?? '';
   /* Answered by route, not seeded: the tab refetches the page whenever the
      reviewed filter changes, and a seeded cache would not see that happen. */
@@ -35,7 +38,7 @@ apiClient.defaults.adapter = async (config) => {
       ? createDefaultSettingsResponse()
       : url.endsWith('/media')
         ? []
-        : pageFor(config.params as EventsParams);
+        : pageFor(params);
   return { data, status: 200, statusText: 'OK', headers: {}, config };
 };
 
@@ -50,6 +53,15 @@ afterEach(() => {
 interface EventsParams {
   offset?: number;
   human_reviewed?: boolean;
+}
+
+/** The parts of a list query the mock server honours. */
+function eventsParams(params: unknown): EventsParams {
+  if (!isRecord(params)) return {};
+  return {
+    offset: getNumberValue(params, 'offset'),
+    human_reviewed: getBooleanValue(params, 'human_reviewed'),
+  };
 }
 
 const PETS: GetPetResponseDTO[] = [
@@ -70,7 +82,7 @@ function visit(
   id: number,
   overrides: {
     reviewed?: boolean;
-    eliminationType?: string;
+    eliminationType?: LitterboxUseEliminationType;
     petId?: number | null;
     hour?: number;
   } = {},
@@ -95,7 +107,7 @@ function visit(
     recorded_at: null,
     data: {
       type: 'litterbox_use',
-      elimination_type: eliminationType as 'urination',
+      elimination_type: eliminationType,
       elimination_weight: 30,
       duration: 40,
     },
@@ -118,7 +130,7 @@ const MAINTENANCE: GetEventListItemDTO = {
   timestamp: '2026-08-20T10:00:00.000Z',
   timestamp_precision: null,
   recorded_at: null,
-  data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' } as never,
+  data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
   human_reviewed: true,
 };
 
@@ -183,10 +195,11 @@ function rows() {
 function selectOffering(option: string): HTMLSelectElement {
   const found = screen
     .getAllByRole('combobox')
-    .find((el) => within(el).queryByRole('option', { name: option })) as
-    | HTMLSelectElement
-    | undefined;
-  assert.ok(found, `no select offers "${option}"`);
+    .find((el) => within(el).queryByRole('option', { name: option }));
+  assert.ok(
+    found instanceof window.HTMLSelectElement,
+    `no select offers "${option}"`,
+  );
   return found;
 }
 
@@ -225,15 +238,8 @@ describe('AnnotationTab', () => {
 
     await waitFor(() => assert.equal(rows().length, 1));
     assert.match(rows()[0].textContent ?? '', /Defecation/);
-    /* The reviewed filter is a server query, not a client one — the page of
-       200 would otherwise hide older unreviewed visits behind reviewed ones. */
     await waitFor(() =>
-      assert.ok(
-        requests.some(
-          (r) =>
-            (r.params as EventsParams | undefined)?.human_reviewed === false,
-        ),
-      ),
+      assert.ok(requests.some((r) => r.params.human_reviewed === false)),
     );
   });
 

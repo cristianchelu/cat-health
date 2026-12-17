@@ -9,6 +9,7 @@ import {
   LITTERBOX_RAW_DATA_VERSION_2,
   type GetEventListItemDTO,
   type GetPetResponseDTO,
+  type PatchEventRequestDTO,
 } from 'shared';
 
 import AnnotationWorkspace from '../AnnotationWorkspace.tsx';
@@ -20,19 +21,20 @@ import { renderWithProviders } from '@/test/render.tsx';
    covered here. */
 
 const queryClients: QueryClient[] = [];
-const writes: { method?: string; url?: string; body: unknown }[] = [];
+const writes: {
+  method?: string;
+  url?: string;
+  body: PatchEventRequestDTO;
+}[] = [];
 
 /* Installed for the life of the process — see LogFoodSheet's test for why a
    restore mid-run lets a late refetch escape to the network. */
 apiClient.defaults.adapter = async (config) => {
   const method = config.method?.toLowerCase();
   if (method !== 'get') {
-    writes.push({
-      method,
-      url: config.url,
-      body:
-        typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
-    });
+    const body: PatchEventRequestDTO =
+      typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+    writes.push({ method, url: config.url, body });
   }
   const url = config.url ?? '';
   const data = url.includes('/pets')
@@ -153,10 +155,11 @@ async function renderWorkspace(
 function selectOffering(option: string): HTMLSelectElement {
   const found = screen
     .getAllByRole('combobox')
-    .find((el) => within(el).queryByRole('option', { name: option })) as
-    | HTMLSelectElement
-    | undefined;
-  assert.ok(found, `no select offers "${option}"`);
+    .find((el) => within(el).queryByRole('option', { name: option }));
+  assert.ok(
+    found instanceof window.HTMLSelectElement,
+    `no select offers "${option}"`,
+  );
   return found;
 }
 
@@ -206,26 +209,15 @@ describe('AnnotationWorkspace', () => {
     await waitFor(() => assert.equal(writes.length, 1));
     assert.equal(writes[0].method, 'patch');
     assert.equal(writes[0].url, '/events/55');
-    const body = writes[0].body as {
-      pet_id: number;
-      caused_by: string;
-      human_reviewed: boolean;
-      data: {
-        elimination_type: string;
-        straining: boolean;
-        segments: unknown;
-        annotation: { bouts: unknown[]; excluded: boolean };
-      };
-    };
+    const { body } = writes[0];
     assert.equal(body.pet_id, 2);
     assert.equal(body.caused_by, 'pet');
+    assert.ok(body.data?.type === 'litterbox_use');
     assert.equal(body.data.elimination_type, 'defecation');
     assert.equal(body.data.straining, true);
     /* The type changed, so the analyzer's segments no longer describe it. */
     assert.equal(body.data.segments, null);
-    assert.deepEqual(body.data.annotation.bouts, []);
-    /* Saving an edit is not the same as saying a human reviewed it — that is
-       the review button's job. */
+    assert.deepEqual(body.data.annotation?.bouts, []);
     assert.equal(body.human_reviewed, false);
   });
 
@@ -239,7 +231,6 @@ describe('AnnotationWorkspace', () => {
 
     await user.selectOptions(selectOffering('Defecation'), 'defecation');
 
-    /* Both write the event server-side; either would overwrite the draft. */
     await waitFor(() => assert.equal(review.hasAttribute('disabled'), true));
     assert.equal(analyze.hasAttribute('disabled'), true);
   });
