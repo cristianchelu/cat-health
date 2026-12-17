@@ -29,7 +29,7 @@ describe('IotMqttListener', () => {
     mock.restoreAll();
   });
 
-  /** A listener on a fake broker, connected, and the topic it subscribed to. */
+  /** A listener on a mock broker, connected, and the topic it subscribed to. */
   async function connectedListener(
     options: Omit<IotMqttListenerOptions, 'iotConfig' | 'createClient'> = {},
   ) {
@@ -111,8 +111,6 @@ describe('IotMqttListener', () => {
     await listener.start();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    // Messages arriving faster than the debounce window must not starve the
-    // refresh forever — the max-wait caps the total deferral.
     const topic = `/${iotConfig.productKey}/${iotConfig.deviceName}/user/get`;
     const stream = setInterval(() => {
       broker.publish(topic, JSON.stringify(messageFixture));
@@ -156,8 +154,6 @@ describe('IotMqttListener', () => {
     await new Promise((resolve) => setTimeout(resolve, 40));
     assert.equal(refreshCount, 1);
 
-    // A message landing while the first refresh is still running must produce
-    // a trailing refresh once it finishes, not be silently skipped.
     broker.publish(topic, JSON.stringify(messageFixture));
     await new Promise((resolve) => setTimeout(resolve, 40));
     releaseFirst();
@@ -189,6 +185,37 @@ describe('IotMqttListener', () => {
     assert.equal(listener.getConnectionStatus(), 'connected');
 
     await listener.stop();
+  });
+
+  it('leaves a will on the topic PetKit reads device updates from', async () => {
+    const broker = new FakeMqttBroker();
+    const iotConfig = fixtureIotConfig();
+    const createClient = broker.createClientFactory();
+    const willTopics: Array<string | undefined> = [];
+    const listener = new IotMqttListener({
+      iotConfig,
+      createClient: (url, options) => {
+        willTopics.push(options.will?.topic);
+        return createClient(url, options);
+      },
+    });
+
+    await listener.start();
+    await listener.stop();
+
+    assert.deepEqual(willTopics, [
+      `/${iotConfig.productKey}/${iotConfig.deviceName}/user/update`,
+    ]);
+  });
+
+  it('marks the listener failed when its mqtt host names no host', async () => {
+    const listener = new IotMqttListener({
+      iotConfig: { ...fixtureIotConfig(), mqttHost: ':1883' },
+      createClient: () => assert.fail('no broker should be dialled'),
+    });
+
+    await listener.start();
+    assert.equal(listener.getConnectionStatus(), 'failed');
   });
 
   it('marks the listener failed when IoT config is incomplete', async () => {

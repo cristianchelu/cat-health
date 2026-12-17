@@ -18,24 +18,19 @@ describe('H264AnnexBCollector', () => {
     assert.equal(out[4], 0x65);
   });
 
-  it('reassembles FU-A fragments into one Annex-B NAL', () => {
+  it('drops a fragmented NAL whose end was lost when the next one starts', () => {
     const collector = new H264AnnexBCollector();
 
-    // FU indicator: F=0 NRI=3 type=28 → 0x7c
-    // FU header start: S=1 E=0 type=5 → 0x85
-    const fuStart = Buffer.from([0x7c, 0x85, 0xaa, 0xbb]);
-    assert.equal(collector.push(fuStart), null);
+    // FU indicator 0x7c (NRI 3, type 28); FU headers 0x85 start and 0x45 end
+    // of an IDR slice. The first NAL's end packet never arrives.
+    collector.push(Buffer.from([0x7c, 0x85, 0xaa, 0xbb]));
+    collector.push(Buffer.from([0x7c, 0x85, 0xcc, 0xdd]));
+    const out = collector.push(Buffer.from([0x7c, 0x45, 0xee, 0xff]));
 
-    // FU header end: S=0 E=1 type=5 → 0x45
-    const fuEnd = Buffer.from([0x7c, 0x45, 0xcc, 0xdd]);
-    const out = collector.push(fuEnd);
-    assert.ok(out);
-
-    assert.deepEqual(out.subarray(0, 4), Buffer.from([0, 0, 0, 1]));
-    const nalHeader = out[4];
-    assert.ok(nalHeader !== undefined);
-    assert.equal(nalHeader & 0x1f, 5);
-    assert.deepEqual(out.subarray(5), Buffer.from([0xaa, 0xbb, 0xcc, 0xdd]));
+    assert.deepEqual(
+      out,
+      Buffer.from([0, 0, 0, 1, 0x65, 0xcc, 0xdd, 0xee, 0xff]),
+    );
   });
 });
 
@@ -86,9 +81,7 @@ describe('createWeriftLiveFramePeer', () => {
   it('createOffer produces an H264 recvonly SDP', async () => {
     const peer = createWeriftLiveFramePeer();
     try {
-      const sdp = await peer.createOffer([
-        { urls: 'stun:stun.l.google.com:19302' },
-      ]);
+      const sdp = await peer.createOffer([]);
       assert.match(sdp, /a=rtpmap:\d+ h264\/90000/i);
       assert.match(sdp, /a=recvonly/);
     } finally {

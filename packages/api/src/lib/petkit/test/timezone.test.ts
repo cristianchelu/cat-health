@@ -4,8 +4,7 @@ import { describe, it } from 'node:test';
 import { getTimezoneOffsetHours } from '../utils/timezone.ts';
 
 describe('getTimezoneOffsetHours', () => {
-  // Mirror upstream `str(offset.total_seconds() / 3600)`: always at least one
-  // decimal place. Use DST-free zones so the values are stable year-round.
+  // DST-free zones, so the values hold year-round.
   it('formats whole-hour offsets with a trailing .0', () => {
     assert.equal(getTimezoneOffsetHours('UTC'), '0.0');
     assert.equal(getTimezoneOffsetHours('Etc/GMT-2'), '2.0'); // Etc sign is inverted → +2

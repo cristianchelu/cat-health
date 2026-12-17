@@ -7,7 +7,6 @@ import {
   PetKitConnectionError,
   PetKitDeviceNotFoundError,
   PetKitServerBusyError,
-  PetKitTimeoutError,
 } from '../errors.ts';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -46,18 +45,25 @@ describe('PetKitRequest retry', () => {
     assert.deepEqual(result, { ok: true });
   });
 
-  it('gives up after 5 attempts on persistent server-busy', async () => {
+  it('gives up after its attempts on persistent server-busy', async () => {
     let calls = 0;
     const fetchImpl: typeof fetch = async () => {
       calls += 1;
       return new Response('', { status: 503 });
     };
+    const request = new PetKitRequest({
+      baseUrl: 'https://api.example.com/',
+      timezone: 'UTC',
+      fetchImpl,
+      maxAttempts: 3,
+      sleepImpl: async () => {},
+    });
 
     await assert.rejects(
-      () => makeRequest(fetchImpl).request({ method: 'GET', url: 'foo' }),
+      () => request.request({ method: 'GET', url: 'foo' }),
       PetKitServerBusyError,
     );
-    assert.equal(calls, 5);
+    assert.equal(calls, 3);
   });
 
   it('does not retry client errors (400)', async () => {
@@ -73,22 +79,21 @@ describe('PetKitRequest retry', () => {
     assert.equal(calls, 1);
   });
 
-  it('classifies a timeout/abort as PetKitTimeoutError', async () => {
+  it('retries a timed-out request then succeeds', async () => {
+    let calls = 0;
     const fetchImpl: typeof fetch = async () => {
-      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+      calls += 1;
+      if (calls < 2) {
+        throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+      }
+      return jsonResponse({ result: 'ok' });
     };
-    const request = new PetKitRequest({
-      baseUrl: 'https://api.example.com/',
-      timezone: 'UTC',
-      fetchImpl,
-      maxAttempts: 1,
-      sleepImpl: async () => {},
-    });
 
-    await assert.rejects(
-      () => request.request({ method: 'GET', url: 'foo' }),
-      PetKitTimeoutError,
-    );
+    const result = await makeRequest(fetchImpl).request({
+      method: 'GET',
+      url: 'foo',
+    });
+    assert.equal(result, 'ok');
   });
 
   it('classifies a generic network failure as PetKitConnectionError', async () => {

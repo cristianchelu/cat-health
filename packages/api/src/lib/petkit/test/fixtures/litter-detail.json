@@ -5,9 +5,13 @@
   "hardware": 1,
   "firmware": "120",
   "state": {
+    "pim": 1,
     "petInTime": 0,
     "cameraStatus": 1,
     "battery": 4,
+    "sandLack": true,
+    "boxFull": false,
+    "boxState": 1,
     "workState": {
       "petInTime": 0,
       "workMode": 1,

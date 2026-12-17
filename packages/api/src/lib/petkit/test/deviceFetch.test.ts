@@ -70,16 +70,34 @@ describe('PetKitClient device model fetches', () => {
     mock.restoreAll();
   });
 
-  it('fetches and normalizes feeder detail', async () => {
-    const fetchImpl = mock.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      assert.match(url, /d4h\/device_detail/);
-      return jsonResponse({ result: loadFixture('feeder-detail.json') });
-    });
-    const client = createAuthenticatedClient(fetchImpl);
+  it("reads a feeder's power, hoppers and desiccant from its detail", async () => {
+    const asked: URL[] = [];
+    const client = createAuthenticatedClient(
+      mock.fn(async (input: string | URL | Request) => {
+        asked.push(new URL(String(input)));
+        return jsonResponse({ result: loadFixture('feeder-detail.json') });
+      }),
+    );
 
-    const feeder = await client.getFeeder(feederDevice);
-    assert.equal(feeder.state.feeding, 0);
+    const { state } = await client.getFeeder(feederDevice);
+
+    assert.deepEqual(
+      asked.map((url) => [
+        url.pathname.endsWith('/d4h/device_detail'),
+        url.searchParams.get('id'),
+      ]),
+      [[true, String(feederDevice.deviceId)]],
+    );
+    assert.deepEqual(
+      [
+        state.pim,
+        state.batteryPower,
+        state.food1,
+        state.food2,
+        state.desiccantLeftDays,
+      ],
+      [2, 4, 2, 1, 18],
+    );
   });
 
   it('reads eating windows and dispenses from the feeder records', async () => {
@@ -105,10 +123,11 @@ describe('PetKitClient device model fetches', () => {
     );
   });
 
-  /** A cloud answering the litter box fixtures by route. */
-  const litterCloud = () =>
+  /** A cloud answering the litter box fixtures by route, and the URLs it was asked. */
+  const litterCloud = (asked: URL[] = []) =>
     mock.fn(async (input: string | URL | Request) => {
       const url = String(input);
+      asked.push(new URL(url));
       if (url.includes('device_detail')) {
         return jsonResponse({ result: loadFixture('litter-detail.json') });
       }
@@ -123,12 +142,15 @@ describe('PetKitClient device model fetches', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
-  it("reads a litter box's detail", async () => {
+  it("reads a litter box's power, litter and bin from its detail", async () => {
     const client = createAuthenticatedClient(litterCloud());
 
-    const litter = await client.getLitter(litterDevice);
+    const { state } = await client.getLitter(litterDevice);
 
-    assert.equal(litter.state.workState?.workMode, 1);
+    assert.deepEqual(
+      [state.pim, state.sandLack, state.boxFull, state.boxState],
+      [1, true, false, 1],
+    );
   });
 
   it("reads a litter box's visit records", async () => {
@@ -145,6 +167,26 @@ describe('PetKitClient device model fetches', () => {
     const graph = await client.getLitterPetOutGraph(litterDevice);
 
     assert.equal(graph[0]?.petName, 'Mochi');
+  });
+
+  it('names the litter box, and its type, in its record requests', async () => {
+    const asked: URL[] = [];
+    const client = createAuthenticatedClient(litterCloud(asked));
+
+    await client.getLitterVisitRecords(litterDevice);
+    await client.getLitterPetOutGraph(litterDevice);
+
+    assert.deepEqual(
+      asked.map((url) => [
+        url.pathname.split('/').slice(-2).join('/'),
+        url.searchParams.get('deviceId'),
+        url.searchParams.get('type'),
+      ]),
+      [
+        ['t5/getDeviceRecordRelease', String(litterDevice.deviceId), '0'],
+        ['t5/getPetOutGraph', String(litterDevice.deviceId), null],
+      ],
+    );
   });
 });
 
@@ -320,6 +362,7 @@ describe('PetKitClient feed record routes', () => {
     });
 
   for (const [deviceType, route] of [
+    ['d4h', 'd4h/getDeviceRecord'],
     ['d4', 'd4/dailyFeeds'],
     ['feeder', 'feeder/dailyfeeds'],
     ['feedermini', 'feedermini/dailyfeeds'],

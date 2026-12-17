@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  buildPetkitSubscribeTopic,
-  buildPetkitWillTopic,
   parseMqttHost,
   signAliyunMqttCredentials,
 } from '../mqtt/aliyunSign.ts';
@@ -39,17 +37,5 @@ describe('aliyunSign', () => {
         { host: 'broker.example.com', port: 9883 },
       ],
     );
-  });
-
-  it('rejects empty or invalid mqtt hosts', () => {
-    assert.throws(() => parseMqttHost(''), /Empty mqtt host/);
-    assert.throws(() => parseMqttHost('   '), /Empty mqtt host/);
-    assert.throws(() => parseMqttHost(':1883'), /Invalid mqtt host/);
-  });
-
-  it('builds PetKit subscribe and will topics', () => {
-    const iot = { productKey: 'pk', deviceName: 'dn' };
-    assert.equal(buildPetkitSubscribeTopic(iot), '/pk/dn/user/get');
-    assert.equal(buildPetkitWillTopic(iot), '/pk/dn/user/update');
   });
 });

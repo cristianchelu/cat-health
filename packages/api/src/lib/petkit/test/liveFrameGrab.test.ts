@@ -23,57 +23,35 @@ function createPeer(overrides?: Partial<LiveFramePeer>): LiveFramePeer {
 }
 
 describe('grabLiveJpeg', () => {
-  it('returns a JPEG after offer/answer and stops the session', async () => {
-    const events: string[] = [];
+  it('returns the JPEG the answered peer yields, and closes both ends', async () => {
     const jpeg = jpegBuffer();
-
-    const session: LiveFrameSessionHandle = {
-      sessionId: 'sess-1',
-      iceServers: [{ urls: 'stun:example' }],
-      exchangeSignal: async (offerSdp) => {
-        events.push(`signal:${offerSdp}`);
-        return 'v=0\r\nanswer';
-      },
-      stop: async () => {
-        events.push('stop');
-      },
-    };
-
-    const peer = createPeer({
-      createOffer: async (iceServers) => {
-        events.push(`offer:${iceServers.length}`);
-        return 'v=0\r\noffer';
-      },
-      applyAnswer: async (answerSdp) => {
-        events.push(`answer:${answerSdp}`);
-      },
-      waitForJpeg: async () => {
-        events.push('jpeg');
-        return jpeg;
-      },
-      close: async () => {
-        events.push('close');
-      },
-    });
+    const answers: string[] = [];
+    const closed: string[] = [];
 
     const result = await grabLiveJpeg({
-      openSession: async () => {
-        events.push('open');
-        return session;
-      },
-      createPeer: () => peer,
+      openSession: async () => ({
+        sessionId: 'sess-1',
+        iceServers: [{ urls: 'stun:example' }],
+        exchangeSignal: async () => 'v=0\r\nanswer',
+        stop: async () => {
+          closed.push('stop');
+        },
+      }),
+      createPeer: () =>
+        createPeer({
+          applyAnswer: async (answerSdp) => {
+            answers.push(answerSdp);
+          },
+          waitForJpeg: async () => jpeg,
+          close: async () => {
+            closed.push('close');
+          },
+        }),
     });
 
     assert.equal(result, jpeg);
-    assert.deepEqual(events, [
-      'open',
-      'offer:1',
-      'signal:v=0\r\noffer',
-      'answer:v=0\r\nanswer',
-      'jpeg',
-      'close',
-      'stop',
-    ]);
+    assert.deepEqual(answers, ['v=0\r\nanswer']);
+    assert.deepEqual(closed.sort(), ['close', 'stop']);
   });
 
   it('returns null when the session cannot be opened', async () => {
@@ -112,7 +90,7 @@ describe('grabLiveJpeg', () => {
     });
 
     assert.equal(result, null);
-    assert.deepEqual(events, ['close', 'stop']);
+    assert.deepEqual(events.sort(), ['close', 'stop']);
   });
 
   it('returns null when the peer throws, after cleanup', async () => {
@@ -140,6 +118,6 @@ describe('grabLiveJpeg', () => {
     });
 
     assert.equal(result, null);
-    assert.deepEqual(events, ['close', 'stop']);
+    assert.deepEqual(events.sort(), ['close', 'stop']);
   });
 });

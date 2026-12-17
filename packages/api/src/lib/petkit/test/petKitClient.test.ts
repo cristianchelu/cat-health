@@ -316,12 +316,6 @@ describe('PetKitClient', () => {
       region: 'DE',
     });
 
-    await assert.rejects(
-      () => client.login(),
-      (error: unknown) => {
-        assert.ok(error instanceof PetKitAuthenticationError);
-        return true;
-      },
-    );
+    await assert.rejects(() => client.login(), PetKitAuthenticationError);
   });
 });

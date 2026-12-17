@@ -1,15 +1,17 @@
 {
   "id": 70009001,
   "name": "YumShare",
-  "sn": "FAKESN00000001",
+  "sn": "MOCKSN00000001",
   "hardware": 1,
   "firmware": "733",
   "state": {
+    "pim": 2,
     "batteryPower": 4,
     "cameraStatus": 1,
+    "desiccantLeftDays": 18,
     "eating": 0,
     "feeding": 0,
     "food1": 2,
-    "food2": 2
+    "food2": 1
   }
 }
