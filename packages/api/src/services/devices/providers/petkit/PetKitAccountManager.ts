@@ -8,7 +8,6 @@ import {
   isCameraLitter,
   PetKitClient,
   type PetKitCloudDevice,
-  type LiveFramePeer,
 } from '../../../../lib/petkit/index.ts';
 import type { IotMqttListenerOptions } from '../../../../lib/petkit/mqtt/iotMqttListener.ts';
 import { ResponseShapeError } from '../../../../lib/responseShape.ts';
@@ -44,13 +43,6 @@ import { mapPetKitCloudDeviceToDiscovery } from './discovery.ts';
 export interface PetKitAccountManagerOptions {
   client?: PetKitClient;
   createMqttListener?: (options: IotMqttListenerOptions) => IotMqttListener;
-  /**
-   * When set, snapshots try a live frame from a short WebRTC session before
-   * the cloud's image. The provider leaves it unset: on a small host, decoding
-   * video for every snapshot costs more than the image is worth, and live
-   * video is for the viewer someone opens.
-   */
-  createLiveFramePeer?: () => LiveFramePeer;
 }
 
 export class PetKitAccountManager implements AccountManager {
@@ -60,7 +52,6 @@ export class PetKitAccountManager implements AccountManager {
   private readonly createMqttListener: (
     options: IotMqttListenerOptions,
   ) => IotMqttListener;
-  private readonly createLiveFramePeer?: () => LiveFramePeer;
 
   private mqttListener: IotMqttListener | null = null;
   private readonly activityBridge: ActivityBridge;
@@ -82,7 +73,6 @@ export class PetKitAccountManager implements AccountManager {
     this.createMqttListener =
       options?.createMqttListener ??
       ((listenerOptions) => new IotMqttListener(listenerOptions));
-    this.createLiveFramePeer = options?.createLiveFramePeer;
     this.activityBridge = new ActivityBridge(deps.eventBus);
     this.session = new PetKitSessionStore({
       db: deps.db,
@@ -98,7 +88,6 @@ export class PetKitAccountManager implements AccountManager {
     this.liveFeed = new PetKitLiveFeedManager({
       getClient: () => this.session.ensureClient(),
       getCloudDevice: (deviceId) => this.cloudDevices.get(deviceId),
-      createLiveFramePeer: this.createLiveFramePeer,
     });
     this.ingest = new PetKitIngestCoordinator({
       deps,

@@ -7,10 +7,8 @@ import {
   AgoraRtmSignaling,
   AgoraWebSocketHandler,
   buildLiveFeedSession,
-  grabLiveJpeg,
   type AgoraWebSocketHandlerOptions,
   type PetKitCloudDevice,
-  type LiveFramePeer,
   type PetKitClient,
 } from '../../../../lib/petkit/index.ts';
 import {
@@ -26,9 +24,6 @@ import {
 export interface PetKitLiveFeedManagerDeps {
   getClient: () => Promise<Pick<PetKitClient, 'getLiveFeed'>>;
   getCloudDevice: (deviceId: number) => PetKitCloudDevice | undefined;
-  createLiveFramePeer?: () => LiveFramePeer;
-  /** Max distinct-device live-frame grabs running at once. Defaults to 2. */
-  maxConcurrentFrameGrabs?: number;
   /** Test seams; production uses the real Agora implementations. */
   buildLiveFeedSession?: typeof buildLiveFeedSession;
   createRtmSignaling?: (appId: string) => LiveFeedSignaling;
@@ -39,8 +34,7 @@ export interface PetKitLiveFeedManagerDeps {
 
 /**
  * Owns the Agora/WebRTC live-feed lifecycle for one PetKit account: RTM
- * signaling per device, the opaque session store, WebRTC signal exchange, and
- * the short-lived activity-start frame grab.
+ * signaling per device, the opaque session store and WebRTC signal exchange.
  */
 export class PetKitLiveFeedManager implements PetKitLiveFeedDelegate {
   private readonly rtmSignaling = new Map<number, LiveFeedSignaling>();
@@ -51,17 +45,9 @@ export class PetKitLiveFeedManager implements PetKitLiveFeedDelegate {
   private readonly createWebSocketHandler: (
     options: AgoraWebSocketHandlerOptions,
   ) => LiveFeedWebSocket;
-  private readonly maxConcurrentFrameGrabs: number;
-  private readonly inFlightFrameGrabs = new Map<
-    number,
-    Promise<Buffer | null>
-  >();
-  private activeFrameGrabs = 0;
-  private readonly frameGrabWaiters: Array<() => void> = [];
 
   constructor(deps: PetKitLiveFeedManagerDeps) {
     this.deps = deps;
-    this.maxConcurrentFrameGrabs = deps.maxConcurrentFrameGrabs ?? 2;
     this.buildSession = deps.buildLiveFeedSession ?? buildLiveFeedSession;
     this.createRtmSignaling =
       deps.createRtmSignaling ?? ((appId) => new AgoraRtmSignaling(appId));
@@ -161,90 +147,6 @@ export class PetKitLiveFeedManager implements PetKitLiveFeedDelegate {
 
     stored.webSocket = handler;
     return { answer_sdp: answerSdp };
-  }
-
-  /**
-   * A live JPEG from a short WebRTC session, for a snapshot. Nothing unless a
-   * `createLiveFramePeer` factory was injected, which the provider does not
-   * do; skipped while a viewer's live session is open for the device.
-   */
-  async grabLiveFrame(deviceId: number): Promise<Buffer | null> {
-    const createLiveFramePeer = this.deps.createLiveFramePeer;
-    if (!createLiveFramePeer) {
-      return null;
-    }
-
-    const inFlight = this.inFlightFrameGrabs.get(deviceId);
-    if (inFlight) {
-      return inFlight;
-    }
-
-    if (this.liveFeedSessions.getByDeviceId(deviceId)) {
-      return null;
-    }
-
-    const grab = this.runFrameGrab(deviceId, createLiveFramePeer).finally(
-      () => {
-        this.inFlightFrameGrabs.delete(deviceId);
-      },
-    );
-    this.inFlightFrameGrabs.set(deviceId, grab);
-    return grab;
-  }
-
-  private async runFrameGrab(
-    deviceId: number,
-    createLiveFramePeer: () => LiveFramePeer,
-  ): Promise<Buffer | null> {
-    await this.acquireFrameGrabSlot();
-    try {
-      return await grabLiveJpeg({
-        openSession: async () => {
-          const dto = await this.getLiveFeedSession(deviceId);
-          if (!dto || dto.mode !== 'webrtc') {
-            return null;
-          }
-
-          return {
-            sessionId: dto.session_id,
-            iceServers: dto.ice_servers,
-            exchangeSignal: async (offerSdp) => {
-              const answer = await this.exchangeLiveFeedSignal(deviceId, {
-                session_id: dto.session_id,
-                offer_sdp: offerSdp,
-              });
-              return answer?.answer_sdp ?? null;
-            },
-            stop: async () => {
-              await this.stopLiveFeed(deviceId);
-            },
-          };
-        },
-        createPeer: createLiveFramePeer,
-      });
-    } finally {
-      this.releaseFrameGrabSlot();
-    }
-  }
-
-  private async acquireFrameGrabSlot(): Promise<void> {
-    if (this.activeFrameGrabs < this.maxConcurrentFrameGrabs) {
-      this.activeFrameGrabs += 1;
-      return;
-    }
-    await new Promise<void>((resolve) => {
-      this.frameGrabWaiters.push(resolve);
-    });
-  }
-
-  private releaseFrameGrabSlot(): void {
-    const next = this.frameGrabWaiters.shift();
-    if (next) {
-      // Hand the slot to the next waiter; the active count stays the same.
-      next();
-      return;
-    }
-    this.activeFrameGrabs -= 1;
   }
 
   async shutdown(): Promise<void> {

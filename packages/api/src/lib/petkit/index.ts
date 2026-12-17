@@ -105,17 +105,6 @@ export {
   type LiveFeedSession,
 } from './streaming/liveFeedSession.ts';
 export {
-  grabLiveJpeg,
-  type GrabLiveJpegOptions,
-  type LiveFrameIceServer,
-  type LiveFramePeer,
-  type LiveFrameSessionHandle,
-} from './streaming/liveFrameGrab.ts';
-export {
-  createWeriftLiveFramePeer,
-  type WeriftLiveFramePeerOptions,
-} from './streaming/weriftLiveFramePeer.ts';
-export {
   PETKIT_FEEDER_RECORD_TYPES,
   PetKitRecordType,
   type PetKitFeederMediaItem,

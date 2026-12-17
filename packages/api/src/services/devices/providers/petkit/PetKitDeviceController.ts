@@ -24,7 +24,7 @@ import { flagSignal, timestampSignal } from '../../signalBuilders.ts';
 import { isDispensing, isPetEating, isPetInBox } from './occupancy.ts';
 import type { PetKitSnapshotCandidate } from './snapshotCandidate.ts';
 import type { PetKitLiveFeedDelegate } from './liveFeedDelegate.ts';
-import { getPetKitSnapshotBufferWithLiveFallback } from './liveSnapshot.ts';
+import { getPetKitSnapshotBuffer } from './cameraSnapshot.ts';
 
 /** What every PetKit device's detail says about its power, as `PetKitPowerMode` names it. */
 interface PoweredState {
@@ -185,14 +185,7 @@ export abstract class PetKitDeviceController<TState extends PoweredState>
       return undefined;
     }
 
-    return getPetKitSnapshotBufferWithLiveFallback({
-      deviceId: this.deviceId,
-      candidate: this.snapshotCandidate,
-      apiBaseUrl: this.apiBaseUrl,
-      grabLiveFrame: this.liveFeedDelegate?.grabLiveFrame?.bind(
-        this.liveFeedDelegate,
-      ),
-    });
+    return getPetKitSnapshotBuffer(this.snapshotCandidate, this.apiBaseUrl);
   }
 
   hasLiveFeed(): boolean {

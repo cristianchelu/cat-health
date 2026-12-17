@@ -43,8 +43,7 @@
     "mqtt": "^5.15.2",
     "shared": "*",
     "sharp": "^0.35.6",
-    "typebox": "^1.0.81",
-    "werift": "^0.23.0"
+    "typebox": "^1.0.81"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

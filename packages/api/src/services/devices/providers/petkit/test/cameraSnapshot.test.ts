@@ -3,8 +3,6 @@ import { createCipheriv } from 'node:crypto';
 import { after, before, describe, it, type TestContext } from 'node:test';
 
 import { LitterController } from '../LitterController.ts';
-import type { PetKitLiveFeedDelegate } from '../liveFeedDelegate.ts';
-import { getPetKitSnapshotBufferWithLiveFallback } from '../liveSnapshot.ts';
 import type { PetKitSnapshotCandidate } from '../snapshotCandidate.ts';
 import type { Device } from '../../../types.ts';
 import { testAccountDeps } from '../../../../../../test/helpers/accountDeps.ts';
@@ -27,7 +25,6 @@ after(async () => {
 const GATEWAY = 'https://api.eu-pet.com/latest/';
 const AES_KEY = '0123456789abcdef';
 const PREVIEW = Buffer.from('the cloud preview');
-const LIVE_FRAME = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
 
 /** How PetKit stores a media file: AES-128-CBC under the record's key, with an IV of sixteen 'a's. */
 function encryptedAsPetKit(plain: Buffer): Buffer {
@@ -70,30 +67,10 @@ function litterDevice(): Device {
   };
 }
 
-function grabbingDelegate(
-  grabLiveFrame: PetKitLiveFeedDelegate['grabLiveFrame'],
-): PetKitLiveFeedDelegate {
-  return {
-    getLiveFeedSession: async () => null,
-    stopLiveFeed: async () => {},
-    exchangeLiveFeedSignal: async () => null,
-    grabLiveFrame,
-  };
-}
-
 async function connectedLitterBox(
-  options: {
-    candidate?: PetKitSnapshotCandidate;
-    liveFeedDelegate?: PetKitLiveFeedDelegate;
-  } = {},
+  options: { candidate?: PetKitSnapshotCandidate } = {},
 ) {
-  const controller = new LitterController(
-    litterDevice(),
-    testAccountDeps(ctx),
-    options.liveFeedDelegate
-      ? { liveFeedDelegate: options.liveFeedDelegate }
-      : undefined,
-  );
+  const controller = new LitterController(litterDevice(), testAccountDeps(ctx));
   await controller.connect();
   if (options.candidate) {
     controller.setSnapshotCandidate(options.candidate, GATEWAY);
@@ -122,37 +99,15 @@ describe('PetKit camera snapshot', () => {
     );
   });
 
-  it('falls back to the decrypted cloud preview when the live grab has no frame', async (t) => {
+  it('shows the decrypted cloud preview', async (t) => {
     serveEncryptedPreview(t);
     const controller = await connectedLitterBox({
       candidate: {
         imageUrl: 'https://media.example.com/70301.jpg',
         aesKey: AES_KEY,
       },
-      liveFeedDelegate: grabbingDelegate(async () => null),
     });
 
     assert.deepEqual(await controller.getSnapshotBuffer(), PREVIEW);
-  });
-
-  it('ignores live grab errors and falls back to cloud absence', async () => {
-    const buffer = await getPetKitSnapshotBufferWithLiveFallback({
-      deviceId: 7,
-      candidate: null,
-      apiBaseUrl: null,
-      grabLiveFrame: async () => {
-        throw new Error('peer failed');
-      },
-    });
-
-    assert.equal(buffer, undefined);
-  });
-
-  it('shows the live frame when the delegate grabs one', async () => {
-    const controller = await connectedLitterBox({
-      liveFeedDelegate: grabbingDelegate(async () => LIVE_FRAME),
-    });
-
-    assert.equal(await controller.getSnapshotBuffer(), LIVE_FRAME);
   });
 });

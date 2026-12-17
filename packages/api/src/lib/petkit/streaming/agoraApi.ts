@@ -3,7 +3,6 @@
 import { createHash, randomInt } from 'node:crypto';
 
 import { requireShape } from '../../responseShape.ts';
-import type { LiveFrameIceServer } from './liveFrameGrab.ts';
 import {
   ChooseServerResponseCheck,
   DetailCheck,
@@ -206,13 +205,20 @@ function getAgoraTurnAddresses(response: AgoraResponse): AgoraEdgeAddress[] {
   return [];
 }
 
+/** A TURN server as a WebRTC peer takes it. */
+export interface AgoraIceServer {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
 export function getAgoraIceServers(
   response: AgoraResponse,
   options?: {
     useAllTurnServers?: boolean;
     newTurnMode?: 1 | 2 | 3 | 4;
   },
-): LiveFrameIceServer[] {
+): AgoraIceServer[] {
   const turnAddresses = getAgoraTurnAddresses(response);
   const addresses =
     turnAddresses.length > 0 ? turnAddresses : response.addresses;
@@ -222,7 +228,7 @@ export function getAgoraIceServers(
     ? addresses
     : addresses.slice(0, 1);
   const newTurnMode = options?.newTurnMode ?? 4;
-  const servers: LiveFrameIceServer[] = [];
+  const servers: AgoraIceServer[] = [];
 
   for (const address of selected) {
     const username = address.username ?? undefined;

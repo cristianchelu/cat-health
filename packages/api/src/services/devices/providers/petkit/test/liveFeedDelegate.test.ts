@@ -7,7 +7,6 @@ import type {
   AgoraWebSocketHandlerOptions,
   LiveFeed,
   LiveFeedSession,
-  LiveFramePeer,
   PetKitCloudDevice,
 } from '../../../../../lib/petkit/index.ts';
 import { toWebRtcLiveFeedSessionDto } from '../liveFeedDelegate.ts';
@@ -89,19 +88,12 @@ function flushAsync(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function createLiveFeedManagerHarness(
-  options: {
-    createLiveFramePeer?: () => LiveFramePeer;
-    maxConcurrentFrameGrabs?: number;
-  } = {},
-) {
+function createLiveFeedManagerHarness() {
   const capturedWsOptions: AgoraWebSocketHandlerOptions[] = [];
 
   const manager = new PetKitLiveFeedManager({
     getClient: async () => ({ getLiveFeed: async () => mockLiveFeed('chan') }),
     getCloudDevice: cloudDevice,
-    createLiveFramePeer: options.createLiveFramePeer,
-    maxConcurrentFrameGrabs: options.maxConcurrentFrameGrabs,
     buildLiveFeedSession: async () => mockLiveFeedSession('chan'),
     createRtmSignaling: mockSignaling,
     createWebSocketHandler: (wsOptions) => {
@@ -111,27 +103,6 @@ function createLiveFeedManagerHarness(
   });
 
   return { manager, capturedWsOptions };
-}
-
-/**
- * A frame peer whose every grab yields a fresh JPEG one turn after it starts
- * streaming, counting how many stream at once.
- */
-function countingFramePeers() {
-  const streams = { open: 0, peak: 0 };
-  const createPeer = (): LiveFramePeer => ({
-    createOffer: async () => 'v=0\r\noffer',
-    applyAnswer: async () => {},
-    waitForJpeg: async () => {
-      streams.open += 1;
-      streams.peak = Math.max(streams.peak, streams.open);
-      await flushAsync();
-      streams.open -= 1;
-      return Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
-    },
-    close: async () => {},
-  });
-  return { streams, createPeer };
 }
 
 function agoraSession(): LiveFeedSession {
@@ -302,48 +273,5 @@ describe('PetKitLiveFeedManager connection loss', () => {
     await flushAsync();
 
     assert.equal(await harness.manager.exchangeLiveFeedSignal(7, signal), null);
-  });
-});
-
-describe('PetKitLiveFeedManager grabLiveFrame concurrency', () => {
-  it('hands concurrent grabs on the same device one frame', async () => {
-    const peers = countingFramePeers();
-    const harness = createLiveFeedManagerHarness({
-      createLiveFramePeer: peers.createPeer,
-    });
-
-    const [first, second] = await Promise.all([
-      harness.manager.grabLiveFrame(7),
-      harness.manager.grabLiveFrame(7),
-    ]);
-
-    assert.ok(first);
-    assert.equal(second, first);
-  });
-
-  it('streams from no more cameras at once than the cap', async () => {
-    const peers = countingFramePeers();
-    const harness = createLiveFeedManagerHarness({
-      maxConcurrentFrameGrabs: 2,
-      createLiveFramePeer: peers.createPeer,
-    });
-
-    await Promise.all([1, 2, 3].map((id) => harness.manager.grabLiveFrame(id)));
-
-    assert.equal(peers.streams.peak, 2);
-  });
-
-  it('serves a grab that waited for a free slot', async () => {
-    const peers = countingFramePeers();
-    const harness = createLiveFeedManagerHarness({
-      maxConcurrentFrameGrabs: 2,
-      createLiveFramePeer: peers.createPeer,
-    });
-
-    const frames = await Promise.all(
-      [1, 2, 3].map((id) => harness.manager.grabLiveFrame(id)),
-    );
-
-    assert.ok(frames[2]);
   });
 });

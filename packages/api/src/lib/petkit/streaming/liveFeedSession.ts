@@ -8,10 +8,10 @@ import {
   getAgoraIceServers,
   toAgoraApResponse,
   type AgoraEdgeAddress,
+  type AgoraIceServer,
   type AgoraFetch,
   type AgoraResponse,
 } from './agoraApi.ts';
-import type { LiveFrameIceServer } from './liveFrameGrab.ts';
 
 export interface LiveFeedSession {
   channelId: string;
@@ -20,7 +20,7 @@ export interface LiveFeedSession {
   rtcToken: string;
   rtmToken: string;
   uid: number;
-  iceServers: LiveFrameIceServer[];
+  iceServers: AgoraIceServer[];
   gatewayAddresses: AgoraEdgeAddress[];
   signalingAppId: string;
   apResponse: Record<string, unknown>;

@@ -12,11 +12,6 @@ export interface PetKitLiveFeedDelegate {
     deviceId: number,
     request: PostLiveFeedSignalBodyDTO,
   ): Promise<PostLiveFeedSignalResponseDTO | null>;
-  /**
-   * Optional: grab one JPEG from a short-lived live WebRTC session.
-   * Returns null when unsupported or unavailable (caller falls back to cloud).
-   */
-  grabLiveFrame?(deviceId: number): Promise<Buffer | null>;
 }
 
 export function toWebRtcLiveFeedSessionDto(
