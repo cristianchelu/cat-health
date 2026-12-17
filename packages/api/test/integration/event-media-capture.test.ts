@@ -48,7 +48,7 @@ const settle = async () => {
  * timers stay the only clock a test has to drive; removing a frame takes a
  * turn, as unlinking a real file does.
  */
-function fakeSnapshots(deviceId: number, dir: string) {
+function mockSnapshots(deviceId: number, dir: string) {
   let taken = 0;
   const camera: Camera = {
     deviceId,
@@ -78,7 +78,7 @@ describe('event media capture', () => {
   let bus: EventBus;
   let coordinator: EventMediaCoordinator;
   let fountain: Device;
-  let frames: ReturnType<typeof fakeSnapshots>;
+  let frames: ReturnType<typeof mockSnapshots>;
   let tempRoot: string;
   let mediaRoot: string;
   const previous = {
@@ -150,7 +150,7 @@ describe('event media capture', () => {
       })
       .execute();
 
-    frames = fakeSnapshots(cameraDevice.id, tempRoot);
+    frames = mockSnapshots(cameraDevice.id, tempRoot);
     const directory: DeviceDirectory = {
       instantiateController: async (deviceId) =>
         deviceId === cameraDevice.id ? frames.camera : undefined,

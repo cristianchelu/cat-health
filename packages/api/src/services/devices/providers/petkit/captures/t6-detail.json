@@ -38,7 +38,7 @@
     "petOutTips": [],
     "purificationTip": 0,
     "phErrorPopup": 0,
-    "secret": "fake-secret",
+    "secret": "mock-secret",
     "serviceStatus": 0,
     "settings": {
       "autoIntervalMin": 0,
@@ -136,7 +136,7 @@
     },
     "shareOpen": 0,
     "signupAt": "",
-    "sn": "FAKET6000002",
+    "sn": "MOCKT6000002",
     "state": {
       "baggingState": 0,
       "battery": 0,

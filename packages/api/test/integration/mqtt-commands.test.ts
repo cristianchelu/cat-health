@@ -12,9 +12,9 @@ import { EventBus } from '../../src/services/devices/EventBus.ts';
 import type { DeviceCommands } from '../../src/services/devices/types.ts';
 import { MqttAccountManager } from '../../src/services/devices/providers/mqtt/MqttAccountManager.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+  startMockBroker,
+  type MockBroker,
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 
 type Written =
   | { kind: 'setting'; deviceId: number; patch: Record<string, unknown> }
@@ -27,7 +27,7 @@ type Written =
 
 describe('MqttAccountManager commands', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
   const eventBus = new EventBus();
   const managers: MqttAccountManager[] = [];
@@ -58,7 +58,7 @@ describe('MqttAccountManager commands', () => {
     assert.ok(condition(), `${what} did not happen in time`);
   };
 
-  // One account per test, each under its own prefix, since the fake broker
+  // One account per test, each under its own prefix, since the mock broker
   // delivers every message to every client.
   const startAccount = async (
     prefix: string,
@@ -104,7 +104,7 @@ describe('MqttAccountManager commands', () => {
 
   before(async () => {
     ctx = await createTestDb();
-    broker = await startFakeBroker({ answer: () => 0 });
+    broker = await startMockBroker({ answer: () => 0 });
     integrationManager = createTestIntegrationManager(ctx.db, { eventBus });
     integrationManager.bindDeviceControl(controls);
     eventBus.subscribe('record.changed', () => {

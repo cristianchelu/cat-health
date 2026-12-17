@@ -1,7 +1,7 @@
 {
   "result": {
     "session": {
-      "id": "fake-session",
+      "id": "mock-session",
       "userId": "70001",
       "expiresIn": 3600,
       "region": "de",

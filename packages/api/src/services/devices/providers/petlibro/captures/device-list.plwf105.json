@@ -3,7 +3,7 @@
   "msg": null,
   "data": [
     {
-      "deviceSn": "WF0101FAKE000003",
+      "deviceSn": "WF0101MOCK000003",
       "name": "Kitchen fountain",
       "icon": "https://oss.us.petlibro.com/dlcloud/platform/product_icon/product_icon_66b4a84f048e592c7e3a75dc.png",
       "productIdentifier": "PLWF105",
@@ -67,7 +67,7 @@
       "whetherInSleepMode": null,
       "imageId": "00000000000000000000000000000000",
       "imageName": "White",
-      "cameraAuthInfo": "FAKE-CAMERA-AUTH-INFO"
+      "cameraAuthInfo": "MOCK-CAMERA-AUTH-INFO"
     }
   ]
 }

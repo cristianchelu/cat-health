@@ -3,7 +3,7 @@
  *
  * The lib stays transport-agnostic: callers inject session open/signal/stop and
  * a WebRTC peer that can produce JPEG bytes. Production may use werift+ffmpeg
- * or go2rtc later; tests inject fakes.
+ * or go2rtc later; tests inject mocks.
  */
 
 export interface LiveFrameIceServer {

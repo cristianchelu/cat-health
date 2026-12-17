@@ -9,13 +9,13 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+  startMockBroker,
+  type MockBroker,
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 
 describe('IntegrationManager account overrides', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
   let overridden: number;
   let broken: number;
@@ -29,7 +29,7 @@ describe('IntegrationManager account overrides', () => {
 
   before(async () => {
     ctx = await createTestDb();
-    broker = await startFakeBroker({ answer: () => 0 });
+    broker = await startMockBroker({ answer: () => 0 });
     overridden = (
       await insertProviderAccount(ctx.db, {
         provider: 'mqtt',

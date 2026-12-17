@@ -9,8 +9,8 @@ import {
   type IotMqttListenerOptions,
 } from '../mqtt/iotMqttListener.ts';
 import { readIotConfig, type IotInfo } from '../types/iot.ts';
-import { FakeMqttBroker } from './FakeMqttBroker.ts';
-import { startFakeBroker } from '../../../services/devices/providers/mqtt/test/fakeBroker.ts';
+import { MockMqttBroker } from './MockMqttBroker.ts';
+import { startMockBroker } from '../../../services/devices/providers/mqtt/test/mockBroker.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -33,7 +33,7 @@ describe('IotMqttListener', () => {
   async function connectedListener(
     options: Omit<IotMqttListenerOptions, 'iotConfig' | 'createClient'> = {},
   ) {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     const iotConfig = fixtureIotConfig();
     const listener = new IotMqttListener({
       ...options,
@@ -93,7 +93,7 @@ describe('IotMqttListener', () => {
   });
 
   it('still fires a refresh within the max-wait under a continuous message stream', async () => {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     const iotConfig = fixtureIotConfig();
     const messageFixture = loadFixture('iot-mqtt-message.json');
 
@@ -127,7 +127,7 @@ describe('IotMqttListener', () => {
   });
 
   it('reschedules the trailing refresh instead of dropping it while one is in flight', async () => {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     const iotConfig = fixtureIotConfig();
     const messageFixture = loadFixture('iot-mqtt-message.json');
 
@@ -165,7 +165,7 @@ describe('IotMqttListener', () => {
   });
 
   it('recovers from a failed subscribe once a reconnect round succeeds', async () => {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     const iotConfig = fixtureIotConfig();
 
     const listener = new IotMqttListener({
@@ -188,7 +188,7 @@ describe('IotMqttListener', () => {
   });
 
   it('leaves a will on the topic PetKit reads device updates from', async () => {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     const iotConfig = fixtureIotConfig();
     const createClient = broker.createClientFactory();
     const willTopics: Array<string | undefined> = [];
@@ -228,7 +228,7 @@ describe('IotMqttListener', () => {
   });
 
   it('drops a frame that is not a JSON object, without a refresh', async () => {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     const iotConfig = fixtureIotConfig();
     let refreshCount = 0;
     const listener = new IotMqttListener({
@@ -260,7 +260,7 @@ describe('IotMqttListener over TLS', () => {
 
   /** A broker on loopback whose certificate the test root signed. */
   const startTlsBroker = () =>
-    startFakeBroker({
+    startMockBroker({
       answer: () => 0,
       tls: {
         key: tlsFixture('broker-key.pem'),

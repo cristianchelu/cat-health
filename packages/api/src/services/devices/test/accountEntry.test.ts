@@ -19,7 +19,7 @@ const ACCOUNT: ProviderAccount = {
 };
 
 /** Timers that only fire when a test says so. */
-function fakeClock() {
+function mockClock() {
   let now = 1_000_000;
   const pending = new Map<number, () => void>();
   let nextId = 1;
@@ -58,7 +58,7 @@ interface Built {
  * succeeds. `onDown` can be held open to widen the failure's teardown.
  */
 function setup(starts: Array<'ok' | Error> = []) {
-  const time = fakeClock();
+  const time = mockClock();
   const built: Built[] = [];
   let downGate: Promise<void> = Promise.resolve();
 

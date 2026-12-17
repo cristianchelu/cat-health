@@ -9,7 +9,7 @@
         {
           "id": "00000000000000000000000000000001",
           "productIdentifier": null,
-          "deviceSn": "AF0601FAKE000001",
+          "deviceSn": "AF0601MOCK000001",
           "type": "DETECTION_EVENT",
           "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
           "expectGrainNum": null,
@@ -26,7 +26,7 @@
         {
           "id": "00000000000000000000000000000002",
           "productIdentifier": null,
-          "deviceSn": "AF0601FAKE000001",
+          "deviceSn": "AF0601MOCK000001",
           "type": "DETECTION_EVENT",
           "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
           "expectGrainNum": null,
@@ -43,7 +43,7 @@
         {
           "id": "00000000000000000000000000000003",
           "productIdentifier": null,
-          "deviceSn": "AF0601FAKE000001",
+          "deviceSn": "AF0601MOCK000001",
           "type": "GRAIN_OUTPUT_SUCCESS",
           "eventType": "FEEDING_PLAN_SUCCESS",
           "expectGrainNum": 1,
@@ -60,7 +60,7 @@
         {
           "id": "00000000000000000000000000000004",
           "productIdentifier": null,
-          "deviceSn": "AF0601FAKE000001",
+          "deviceSn": "AF0601MOCK000001",
           "type": "DETECTION_EVENT",
           "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
           "expectGrainNum": null,
@@ -77,7 +77,7 @@
         {
           "id": "00000000000000000000000000000005",
           "productIdentifier": null,
-          "deviceSn": "AF0601FAKE000001",
+          "deviceSn": "AF0601MOCK000001",
           "type": "DETECTION_EVENT",
           "eventType": "PET_IDENTIFY_LEAVE_EVENT_BIND_PET",
           "expectGrainNum": null,

@@ -42,7 +42,7 @@ function installAtlasDecode(options?: { decode?: () => Promise<void> }) {
   })) as unknown as typeof fetch;
   URL.createObjectURL = () => `blob:atlas-${++blobs}`;
   URL.revokeObjectURL = () => undefined;
-  globalThis.Image = class FakeImage {
+  globalThis.Image = class MockImage {
     src = '';
     decode = options?.decode ?? (() => Promise.resolve());
     onload: (() => void) | null = null;

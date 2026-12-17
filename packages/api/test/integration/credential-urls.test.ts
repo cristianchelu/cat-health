@@ -7,9 +7,9 @@ import type { GetDeviceResponseDTO, ProviderAccountDTO } from 'shared';
 
 import type { IntegrationManager } from '../../src/services/devices/IntegrationManager.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+  startMockBroker,
+  type MockBroker,
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 import { insertProviderAccount, storedConfig } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import {
@@ -26,7 +26,7 @@ describe('credentials written into a URL', () => {
   let ctx: TestDbContext;
   let app: FastifyInstance;
   let integrationManager: IntegrationManager;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let camera: Server;
   let cameraOrigin: string;
   let runningCameras: number;
@@ -36,7 +36,7 @@ describe('credentials written into a URL', () => {
   before(async () => {
     ctx = await createTestDb();
     // Accepts only the broker credentials, so a saved account proves they arrived.
-    broker = await startFakeBroker({
+    broker = await startMockBroker({
       answer: (packet) =>
         packet.username === 'hub' &&
         packet.password?.toString() === BROKER_SECRET

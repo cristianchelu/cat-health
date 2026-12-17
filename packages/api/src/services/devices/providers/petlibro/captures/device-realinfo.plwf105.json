@@ -2,7 +2,7 @@
   "code": 0,
   "msg": null,
   "data": {
-    "deviceSn": "WF0101FAKE000003",
+    "deviceSn": "WF0101MOCK000003",
     "mac": "00:00:5E:00:53:01",
     "timezone": "America/Chicago",
     "hardwareVersion": "1.0.1",
@@ -58,6 +58,6 @@
     "runningState": "WATER_NORMAL",
     "doorErrorState": "NORMAL",
     "whetherInSleepMode": false,
-    "cameraAuthInfo": "FAKE-CAMERA-AUTH-INFO"
+    "cameraAuthInfo": "MOCK-CAMERA-AUTH-INFO"
   }
 }

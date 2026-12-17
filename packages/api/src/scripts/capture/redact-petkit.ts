@@ -1,7 +1,7 @@
 /**
  * Rewrites the raw replies `capture/petkit.ts` recorded into the committed
  * captures, with every id, serial, MAC, email, token, name, place and IP
- * replaced by an invention. One real value maps to one fake value across all
+ * replaced by an invention. One real value maps to one mock value across all
  * files, so a device id in the roster still matches its detail reply.
  *
  *   npm run redact:petkit -w api -- <raw dir> [<out dir>]
@@ -47,41 +47,41 @@ const SUSPICIOUS = /\b\d{7,}\b|\b[A-Za-z0-9]{16,}\b/g;
 
 const PET_NAMES = ['Pixel', 'Biscuit', 'Mochi', 'Pepper', 'Tofu', 'Nori'];
 
-const fakes = new Map<string, string | number>();
+const mocks = new Map<string, string | number>();
 const originals = new Set<string>();
 let nextNumber = 70001;
 let nextString = 1;
 let nextName = 1;
 let nextPet = 0;
 
-function fakeId(value: string | number): string | number {
-  const known = fakes.get(String(value));
+function mockId(value: string | number): string | number {
+  const known = mocks.get(String(value));
   if (known !== undefined) return known;
-  let fake: string | number;
+  let mock: string | number;
   if (typeof value === 'number') {
-    fake = nextNumber++;
+    mock = nextNumber++;
   } else if (/^\d+$/.test(value)) {
-    fake = String(nextNumber++);
+    mock = String(nextNumber++);
   } else if (IS_MAC.test(value)) {
-    fake = `00:00:5E:00:53:${(nextString++ % 256).toString(16).padStart(2, '0')}`;
+    mock = `00:00:5E:00:53:${(nextString++ % 256).toString(16).padStart(2, '0')}`;
   } else {
-    const tag = `FAKE${nextString++}`;
-    fake = value.length > tag.length ? tag.padEnd(value.length, '0') : tag;
+    const tag = `MOCK${nextString++}`;
+    mock = value.length > tag.length ? tag.padEnd(value.length, '0') : tag;
   }
-  fakes.set(String(value), fake);
+  mocks.set(String(value), mock);
   originals.add(String(value));
-  return fake;
+  return mock;
 }
 
-function fakeName(key: string, value: string): string {
-  const known = fakes.get(value);
+function mockName(key: string, value: string): string {
+  const known = mocks.get(value);
   if (typeof known === 'string') return known;
-  const fake = /pet/i.test(key)
+  const mock = /pet/i.test(key)
     ? (PET_NAMES[nextPet++ % PET_NAMES.length] ?? 'Pet')
-    : `Fake name ${nextName++}`;
-  fakes.set(value, fake);
+    : `Mock name ${nextName++}`;
+  mocks.set(value, mock);
   originals.add(value);
-  return fake;
+  return mock;
 }
 
 /** First pass: learn every identifying value, so the second can replace it anywhere. */
@@ -97,9 +97,9 @@ function collect(value: unknown, key = ''): void {
   if (KEEP_KEY.test(key) || value === '' || value == null) return;
   if (typeof value !== 'string' && typeof value !== 'number') return;
   // Small ids (a plan's 1, a slot's 3) identify nobody and recur as counts.
-  if (ID_KEY.test(key) && String(value).length >= 5) fakeId(value);
+  if (ID_KEY.test(key) && String(value).length >= 5) mockId(value);
   else if (typeof value === 'string' && NAME_KEY.test(key)) {
-    fakeName(key, value);
+    mockName(key, value);
   }
 }
 
@@ -113,14 +113,14 @@ function scrubString(value: string): string {
   let out = value
     .replace(EMAIL, 'cat@example.com')
     .replace(IPV4, '192.0.2.1')
-    .replace(MAC, (mac) => String(fakeId(mac)));
+    .replace(MAC, (mac) => String(mockId(mac)));
   // Longest first, so a shorter id inside a longer one cannot split it.
-  const known = [...fakes.keys()]
+  const known = [...mocks.keys()]
     .filter((real) => real.length >= 5)
     .sort((a, b) => b.length - a.length);
   for (const real of known) {
     if (out.includes(real))
-      out = out.replace(token(real), String(fakes.get(real)));
+      out = out.replace(token(real), String(mocks.get(real)));
   }
   return out;
 }
@@ -134,15 +134,15 @@ function redact(value: unknown, key = ''): unknown {
   }
   if (value == null || value === '') return value;
   if (!KEEP_KEY.test(key)) {
-    if (typeof value === 'number' && fakes.has(String(value))) {
-      return fakes.get(String(value));
+    if (typeof value === 'number' && mocks.has(String(value))) {
+      return mocks.get(String(value));
     }
     if (typeof value === 'string' && PLACE_KEY.test(key)) {
-      if (/url|avatar|head/i.test(key)) return 'https://example.com/fake.jpg';
+      if (/url|avatar|head/i.test(key)) return 'https://example.com/mock.jpg';
       return /mail/i.test(key) ? 'cat@example.com' : 'redacted';
     }
-    if (typeof value === 'string' && fakes.has(value)) {
-      return fakes.get(value);
+    if (typeof value === 'string' && mocks.has(value)) {
+      return mocks.get(value);
     }
   }
   if (typeof value === 'string') return scrubString(value);
@@ -177,15 +177,15 @@ for (const [file, capture] of raw) {
 
 const leaks: string[] = [];
 const unclassified = new Set<string>();
-const fakeValues = new Set([...fakes.values()].map(String));
+const mockValues = new Set([...mocks.values()].map(String));
 for (const [file, text] of written) {
   for (const real of originals) {
-    if (!fakeValues.has(real) && token(real).test(text)) {
+    if (!mockValues.has(real) && token(real).test(text)) {
       leaks.push(`${file}: ${real.slice(0, 3)}…`);
     }
   }
   for (const match of text.match(SUSPICIOUS) ?? []) {
-    if (!fakeValues.has(match) && !/^FAKE/.test(match)) unclassified.add(match);
+    if (!mockValues.has(match) && !/^MOCK/.test(match)) unclassified.add(match);
   }
 }
 
@@ -198,7 +198,7 @@ if (leaks.length > 0) {
 mkdirSync(outDir, { recursive: true });
 for (const [file, text] of written) writeFileSync(resolve(outDir, file), text);
 console.log(`${written.size} redacted captures in ${outDir}`);
-console.log(`${fakes.size} values replaced`);
+console.log(`${mocks.size} values replaced`);
 if (unclassified.size > 0) {
   console.log('\nRead these before committing (long numbers or tokens kept):');
   for (const value of unclassified) console.log(`  ${value}`);

@@ -9,21 +9,21 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+  startMockBroker,
+  type MockBroker,
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 
 /** CONNACK 5 in MQTT 3.1.1: not authorized. */
 const NOT_AUTHORIZED = 5;
 
 describe('MQTT account health', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
 
   before(async () => {
     ctx = await createTestDb();
-    broker = await startFakeBroker({
+    broker = await startMockBroker({
       answer: (packet) => (packet.username === 'intruder' ? NOT_AUTHORIZED : 0),
     });
     integrationManager = createTestIntegrationManager(ctx.db);

@@ -48,7 +48,7 @@ Notes on individual files:
 
 Every serial, MAC, member, pet and record id, RFID tag, Wi-Fi name, device or
 pet name, share id, image id, custom audio URL and `cameraAuthInfo` was
-replaced with an obvious invention: serials read `…FAKE…`, the MAC is from the
+replaced with an obvious invention: serials read `…MOCK…`, the MAC is from the
 documentation range `00:00:5E:00:53:xx`, member ids start at `70001`, and pets
 are Pixel and Biscuit (also inside the work records' `content` text). Time
 zones, firmware versions, timestamps and the product icon URLs are kept as

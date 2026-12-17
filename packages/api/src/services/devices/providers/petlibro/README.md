@@ -50,7 +50,7 @@ browser shows the state.
 | `/__mock/refuse-commands` (`?on=false` to undo) | every device command answers 1403, as a busy device does               |
 
 ```bash
-curl -X POST 'http://127.0.0.1:8120/petlibro/__mock/offline?sn=AF0601FAKE000001&minutes=10'
+curl -X POST 'http://127.0.0.1:8120/petlibro/__mock/offline?sn=AF0601MOCK000001&minutes=10'
 ```
 
 The same switches work at start, prefixed with the cloud: `--petlibro-offline=<sn>`, `--petlibro-reshape`, `--petlibro-refuse-login`.

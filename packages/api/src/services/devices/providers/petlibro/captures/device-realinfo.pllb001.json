@@ -2,7 +2,7 @@
   "code": 0,
   "msg": null,
   "data": {
-    "deviceSn": "LB01FAKE00000004",
+    "deviceSn": "LB01MOCK00000004",
     "online": true,
     "lastOnlineTime": 1790934075566,
     "hardwareVersion": "0.9",

@@ -7,7 +7,7 @@ The mocks answer from captured replies (see each provider's `captures/README.md`
 | Cloud    | Devices                                                                                                             |
 | -------- | ------------------------------------------------------------------------------------------------------------------- |
 | PetKit   | T5 and T6 litter boxes, D4H and D4SH camera feeders, a D4S feeder and an Eversweet 3 Pro fountain (`70301`–`70306`) |
-| PETLIBRO | One RFID feeder, Granary 2 Vision feeder, Dockstream fountain and Luma litter box (serials with `FAKE` in them)     |
+| PETLIBRO | One RFID feeder, Granary 2 Vision feeder, Dockstream fountain and Luma litter box (serials with `MOCK` in them)     |
 
 PetKit's MQTT and Agora live video are not mocked.
 

@@ -44,7 +44,7 @@ interface LogFoodSheetProps {
   petId: number;
   petName: string;
   dateRange: DateRange;
-  /** Overridable so tests do not have to fake browser APIs to see the action. */
+  /** Overridable so tests do not have to mock browser APIs to see the action. */
   scanSupported?: boolean;
 }
 

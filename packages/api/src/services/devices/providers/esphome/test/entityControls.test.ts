@@ -106,7 +106,7 @@ describe('buildEntityBindings', () => {
 });
 
 describe('createEntityChannel', () => {
-  function fakeClient(awaitResult: () => Promise<unknown>) {
+  function mockClient(awaitResult: () => Promise<unknown>) {
     const calls: Array<{ method: string; id: string; options: unknown }> = [];
     const client = {
       command: (id: string, options: unknown) => {
@@ -121,7 +121,7 @@ describe('createEntityChannel', () => {
   }
 
   it('waits for a state entity to echo before calling it applied', async () => {
-    const { client, calls } = fakeClient(async () => ({ state: true }));
+    const { client, calls } = mockClient(async () => ({ state: true }));
 
     const acceptance = await createEntityChannel(client).submit({
       type: 'switch',
@@ -140,7 +140,7 @@ describe('createEntityChannel', () => {
   });
 
   it('presses a button without waiting for an echo', async () => {
-    const { client, calls } = fakeClient(async () => {
+    const { client, calls } = mockClient(async () => {
       throw new Error('not expected');
     });
 
@@ -157,7 +157,7 @@ describe('createEntityChannel', () => {
   });
 
   it('reports a missing echo as a timeout', async () => {
-    const { client } = fakeClient(async () => {
+    const { client } = mockClient(async () => {
       throw new DOMException('timed out', 'TimeoutError');
     });
 
@@ -174,7 +174,7 @@ describe('createEntityChannel', () => {
   });
 
   it('reports a dropped connection as offline', async () => {
-    const { client } = fakeClient(async () => {
+    const { client } = mockClient(async () => {
       throw new NotConnectedError('closed');
     });
 

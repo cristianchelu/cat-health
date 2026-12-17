@@ -29,7 +29,7 @@ import {
  * network; the seam exists so these tests can answer for it and assert on
  * whether it was reached at all.
  */
-function fakeIdentify(result: PetIdentificationResult): {
+function mockIdentify(result: PetIdentificationResult): {
   identify: IdentifyFn;
   calls: number[];
 } {
@@ -126,7 +126,7 @@ describe('RecognitionService', () => {
   });
 
   it('never calls the model for a device with no recognition', async () => {
-    const { identify, calls } = fakeIdentify(verdict(petId, 'Mochi'));
+    const { identify, calls } = mockIdentify(verdict(petId, 'Mochi'));
     const service = new RecognitionService(ctx.db, new EventBus(), identify);
     const { eventId } = await eventWithSnapshot();
 
@@ -141,7 +141,7 @@ describe('RecognitionService', () => {
     await insertDeviceRecognition(ctx.db, device.id, account.id, {
       auto_identify: false,
     });
-    const { identify, calls } = fakeIdentify(verdict(petId, 'Mochi'));
+    const { identify, calls } = mockIdentify(verdict(petId, 'Mochi'));
     const service = new RecognitionService(ctx.db, new EventBus(), identify);
     const { eventId } = await eventWithSnapshot();
 
@@ -152,7 +152,7 @@ describe('RecognitionService', () => {
 
   it('never calls the model when the account is switched off', async () => {
     await insertDeviceRecognition(ctx.db, device.id, disabledAccount.id);
-    const { identify, calls } = fakeIdentify(verdict(petId, 'Mochi'));
+    const { identify, calls } = mockIdentify(verdict(petId, 'Mochi'));
     const service = new RecognitionService(ctx.db, new EventBus(), identify);
     const { eventId } = await eventWithSnapshot();
 
@@ -163,7 +163,7 @@ describe('RecognitionService', () => {
 
   it('identifies the snapshot and attributes the event', async () => {
     await insertDeviceRecognition(ctx.db, device.id, account.id);
-    const { identify, calls } = fakeIdentify(verdict(petId, 'Mochi'));
+    const { identify, calls } = mockIdentify(verdict(petId, 'Mochi'));
     const service = new RecognitionService(ctx.db, new EventBus(), identify);
     const { eventId, mediaId } = await eventWithSnapshot();
 
@@ -240,7 +240,7 @@ describe('RecognitionService', () => {
   });
 
   it('reports why a manual test cannot run, and runs it when it can', async () => {
-    const { identify } = fakeIdentify(verdict(petId, 'Mochi'));
+    const { identify } = mockIdentify(verdict(petId, 'Mochi'));
     const service = new RecognitionService(ctx.db, new EventBus(), identify);
 
     assert.deepEqual(await service.testIdentify(device.id, 1), {
@@ -261,7 +261,7 @@ describe('RecognitionService', () => {
     await insertDeviceRecognition(ctx.db, device.id, account.id, {
       auto_identify: false,
     });
-    const { identify, calls } = fakeIdentify(verdict(petId, 'Mochi'));
+    const { identify, calls } = mockIdentify(verdict(petId, 'Mochi'));
     const service = new RecognitionService(ctx.db, new EventBus(), identify);
 
     const outcome = await service.testIdentify(device.id, 42);

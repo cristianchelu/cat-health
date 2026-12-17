@@ -4,21 +4,21 @@ import { sql } from 'kysely';
 
 import { FountainController } from '../FountainController.ts';
 import {
-  benchFakeEspHomeDevice,
-  type FakeDeviceBench,
-  type FakeEntity,
-} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+  benchMockEspHomeDevice,
+  type MockDeviceBench,
+  type MockEntity,
+} from '../../../../../../test/helpers/mockEspHomeDevice.ts';
 import {
   createTestDb,
   destroyTestDb,
   type TestDbContext,
 } from '../../../../../../test/helpers/testDb.ts';
 
-const CAMERA: FakeEntity = { type: 'camera', key: 1, name: 'Camera' };
+const CAMERA: MockEntity = { type: 'camera', key: 1, name: 'Camera' };
 
 describe('FountainController camera flag', () => {
   let ctx: TestDbContext;
-  const benches: FakeDeviceBench[] = [];
+  const benches: MockDeviceBench[] = [];
 
   before(async () => {
     ctx = await createTestDb();
@@ -35,10 +35,10 @@ describe('FountainController camera flag', () => {
   });
 
   const bench = async (
-    entities: FakeEntity[],
+    entities: MockEntity[],
     config: Record<string, unknown> = {},
   ) => {
-    const created = await benchFakeEspHomeDevice(ctx, {
+    const created = await benchMockEspHomeDevice(ctx, {
       type: 'water_fountain',
       entities,
       config: { filterIntervalDays: 30, ...config },

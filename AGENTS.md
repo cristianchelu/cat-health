@@ -124,7 +124,7 @@ The bar a senior reviewer holds every change to.
 
 **Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test pins what a user or API consumer would notice, **never how the code is written** — [TESTING.md → Anti-patterns](TESTING.md#anti-patterns) owns the list, query plans and storage layout included. A test named for a regression must fail when that regression is put back; [TESTING.md → Can it fail?](TESTING.md#can-it-fail) lists how tests go blind.
 
-**Test data is made up.** The repository is public, and a cloud id is enough to aim at someone's devices. **NEVER** put a real account's identifiers in a test, fixture or captured payload: pet, chip, household, device and user ids, serial numbers, MAC addresses, emails, tokens. Invent obviously fake ones (`70001`, `cat@example.com`) and rewrite a captured response before it is committed.
+**Test data is made up.** The repository is public, and a cloud id is enough to aim at someone's devices. **NEVER** put a real account's identifiers in a test, fixture or captured payload: pet, chip, household, device and user ids, serial numbers, MAC addresses, emails, tokens. Invent obviously made-up ones (`70001`, `cat@example.com`) and rewrite a captured response before it is committed.
 
 ### CSS Architecture
 
@@ -338,7 +338,7 @@ export default ComponentName;
 
 #### Forms
 
-**Contract:** draft locally → primary **Save** persists → **Cancel** discards. Never auto-save (on change / blur / debounce) on anything that looks like a form — including a page of switches, which gets the same row with the primary disabled until dirty. Cancel must not be a fake “back” after already saving.
+**Contract:** draft locally → primary **Save** persists → **Cancel** discards. Never auto-save (on change / blur / debounce) on anything that looks like a form — including a page of switches, which gets the same row with the primary disabled until dirty. Cancel must not act as a “back” after already saving.
 
 **The commit row** — the reference build is _Form Actions.dc.html_ in the Pet Assistant design project, and a screen that disagrees with it is wrong:
 

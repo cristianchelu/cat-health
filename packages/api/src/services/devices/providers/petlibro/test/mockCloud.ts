@@ -71,10 +71,10 @@ const FEEDERS_FILING_WORK_RECORDS: ReadonlySet<string> = new Set([
   'Granary 2 Vision',
 ]);
 
-export const MOCK_FEEDER_SN = 'AF0601FAKE000001';
-export const MOCK_VISION_FEEDER_SN = 'AF0001FAKE000002';
-export const MOCK_FOUNTAIN_SN = 'WF0101FAKE000003';
-export const MOCK_LITTER_BOX_SN = 'LB01FAKE00000004';
+export const MOCK_FEEDER_SN = 'AF0601MOCK000001';
+export const MOCK_VISION_FEEDER_SN = 'AF0001MOCK000002';
+export const MOCK_FOUNTAIN_SN = 'WF0101MOCK000003';
+export const MOCK_LITTER_BOX_SN = 'LB01MOCK00000004';
 
 interface MockDevice {
   /** The device's `/device/device/list` entry. */

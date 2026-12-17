@@ -2,6 +2,6 @@
   "code": 0,
   "msg": null,
   "data": {
-    "token": "fake-token"
+    "token": "mock-token"
   }
 }

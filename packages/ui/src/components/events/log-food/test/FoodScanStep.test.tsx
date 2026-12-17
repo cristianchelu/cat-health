@@ -47,7 +47,7 @@ function food(id: number, name: string, barcode: string | null): GetFoodDTO {
 
 const FOODS = [food(1, 'Tuna in Gravy', '4002052003456')];
 
-function fakeStream() {
+function mockStream() {
   const stopped: string[] = [];
   const stream = {
     getTracks: () => [{ stop: () => stopped.push('stopped') }],
@@ -56,7 +56,7 @@ function fakeStream() {
 }
 
 /** A detector that reports whatever the queue hands it, then nothing. */
-function fakeDetector(codes: string[]) {
+function mockDetector(codes: string[]) {
   const queue = [...codes];
   return {
     detect: async () => {
@@ -69,13 +69,13 @@ function fakeDetector(codes: string[]) {
 describe('FoodScanStep', () => {
   it('hands the food on the moment it reads the code', async () => {
     const matched: GetFoodDTO[] = [];
-    const { stream, stopped } = fakeStream();
+    const { stream, stopped } = mockStream();
 
     await renderWithProviders(
       <FoodScanStep
         foods={FOODS}
         onMatch={(f) => matched.push(f)}
-        createDetector={() => fakeDetector(['4002052003456'])}
+        createDetector={() => mockDetector(['4002052003456'])}
         requestCamera={async () => stream}
       />,
     );
@@ -92,14 +92,14 @@ describe('FoodScanStep', () => {
        every render, a match would tear down the very timer meant to report
        it — the step would sit on the viewport forever. */
     let opened = 0;
-    const { stream } = fakeStream();
+    const { stream } = mockStream();
     const matched: GetFoodDTO[] = [];
 
     await renderWithProviders(
       <FoodScanStep
         foods={FOODS}
         onMatch={(f) => matched.push(f)}
-        createDetector={() => fakeDetector(['1111111111116', '4002052003456'])}
+        createDetector={() => mockDetector(['1111111111116', '4002052003456'])}
         requestCamera={async () => {
           opened += 1;
           return stream;
@@ -117,13 +117,13 @@ describe('FoodScanStep', () => {
 
   it('says so for a code the library does not hold, and rescans on request', async () => {
     const matched: GetFoodDTO[] = [];
-    const { stream } = fakeStream();
+    const { stream } = mockStream();
 
     await renderWithProviders(
       <FoodScanStep
         foods={FOODS}
         onMatch={(f) => matched.push(f)}
-        createDetector={() => fakeDetector(['1111111111116'])}
+        createDetector={() => mockDetector(['1111111111116'])}
         requestCamera={async () => stream}
       />,
     );
@@ -142,7 +142,7 @@ describe('FoodScanStep', () => {
       <FoodScanStep
         foods={FOODS}
         onMatch={() => {}}
-        createDetector={() => fakeDetector([])}
+        createDetector={() => mockDetector([])}
         requestCamera={async () => {
           throw new Error('NotAllowedError');
         }}
@@ -155,13 +155,13 @@ describe('FoodScanStep', () => {
   });
 
   it('releases the camera when it goes away', async () => {
-    const { stream, stopped } = fakeStream();
+    const { stream, stopped } = mockStream();
 
     const { unmount } = await renderWithProviders(
       <FoodScanStep
         foods={FOODS}
         onMatch={() => {}}
-        createDetector={() => fakeDetector([])}
+        createDetector={() => mockDetector([])}
         requestCamera={async () => stream}
       />,
     );

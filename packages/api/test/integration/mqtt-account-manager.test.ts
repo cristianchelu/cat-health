@@ -13,13 +13,13 @@ import {
   type MqttMessageEvent,
 } from '../../src/services/devices/EventBus.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+  startMockBroker,
+  type MockBroker,
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 
 describe('MqttAccountManager client identity', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
   const eventBus = new EventBus();
   const accountIds: number[] = [];
@@ -44,7 +44,7 @@ describe('MqttAccountManager client identity', () => {
 
   before(async () => {
     ctx = await createTestDb();
-    broker = await startFakeBroker({ answer: () => 0 });
+    broker = await startMockBroker({ answer: () => 0 });
     integrationManager = createTestIntegrationManager(ctx.db, { eventBus });
   });
 
@@ -104,7 +104,7 @@ describe('MqttAccountManager client identity', () => {
     assert.ok(broker.subscriptions.includes('hub-a/#'));
 
     broker.publish('hub-a/litterbox-1/last_event', '{"id":1}', true);
-    // The fake broker pushes to every connected client, so the accounts from
+    // The mock broker pushes to every connected client, so the accounts from
     // the earlier tests hear it too, each under its own id.
     const mine = () => heard.filter((event) => event.accountId === account.id);
     for (let i = 0; i < 50 && mine().length === 0; i++) {

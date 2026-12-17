@@ -14,14 +14,14 @@ import {
 } from '../../src/services/devices/EventBus.ts';
 import { MqttAccountManager } from '../../src/services/devices/providers/mqtt/MqttAccountManager.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
+  startMockBroker,
+  type MockBroker,
   type ReceivedPublish,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 
 describe('MqttAccountManager publishing', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
   const eventBus = new EventBus();
   const managers: MqttAccountManager[] = [];
@@ -36,7 +36,7 @@ describe('MqttAccountManager publishing', () => {
   const receivedOn = (topic: string): ReceivedPublish[] =>
     broker.received.filter((message) => message.topic === topic);
 
-  // One account per test, each under its own prefix: the fake broker keeps
+  // One account per test, each under its own prefix: the mock broker keeps
   // every client's publishes in one list, and the prefix tells them apart.
   const startAccount = async (prefix: string): Promise<MqttAccountManager> => {
     const account = await insertProviderAccount(ctx.db, {
@@ -57,7 +57,7 @@ describe('MqttAccountManager publishing', () => {
 
   before(async () => {
     ctx = await createTestDb();
-    broker = await startFakeBroker({ answer: () => 0 });
+    broker = await startMockBroker({ answer: () => 0 });
     integrationManager = createTestIntegrationManager(ctx.db, { eventBus });
   });
 

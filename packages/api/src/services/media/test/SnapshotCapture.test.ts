@@ -17,7 +17,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
  * A camera whose frames live in `held` rather than on disk: a frame is there
  * from the moment it is taken until its `cleanup` runs.
  */
-function fakeCamera() {
+function mockCamera() {
   const held = new Set<string>();
   let taken = 0;
   const takeSnapshot = async (): Promise<PendingMedia> => {
@@ -40,7 +40,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('takes the first frame after the delay, then one per interval', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     const capture = new SnapshotCapture(camera.takeSnapshot, {
       intervalSec: 2,
       firstFrameDelaySec: 1,
@@ -64,7 +64,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('takes a single frame when there is no interval', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     const capture = new SnapshotCapture(camera.takeSnapshot, {
       intervalSec: 0,
       firstFrameDelaySec: 0,
@@ -80,7 +80,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('skips a tick while the previous frame is still being taken', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     let release = () => {};
     const slowSnapshot = async () => {
       await new Promise<void>((resolve) => {
@@ -102,7 +102,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('takes nothing more once stopped, and keeps what it took', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     const capture = new SnapshotCapture(camera.takeSnapshot, {
       intervalSec: 1,
       firstFrameDelaySec: 0,
@@ -120,7 +120,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('never starts when stopped before its first frame', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     const capture = new SnapshotCapture(camera.takeSnapshot, {
       intervalSec: 1,
       firstFrameDelaySec: 5,
@@ -135,7 +135,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('discards every frame, the one still being taken included', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     const capture = new SnapshotCapture(camera.takeSnapshot, {
       intervalSec: 1,
       firstFrameDelaySec: 0,
@@ -153,7 +153,7 @@ describe('SnapshotCapture', () => {
   });
 
   it('keeps taking frames after one fails', async () => {
-    const camera = fakeCamera();
+    const camera = mockCamera();
     let calls = 0;
     const flakySnapshot = async () => {
       calls += 1;

@@ -3,10 +3,10 @@ import { after, afterEach, before, describe, it } from 'node:test';
 
 import { FountainController } from '../FountainController.ts';
 import {
-  benchFakeEspHomeDevice,
-  type FakeDeviceBench,
-  type FakeEntity,
-} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+  benchMockEspHomeDevice,
+  type MockDeviceBench,
+  type MockEntity,
+} from '../../../../../../test/helpers/mockEspHomeDevice.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -15,7 +15,7 @@ import {
 
 describe('ESPHome entity state', () => {
   let ctx: TestDbContext;
-  const benches: FakeDeviceBench[] = [];
+  const benches: MockDeviceBench[] = [];
 
   before(async () => {
     ctx = await createTestDb();
@@ -31,8 +31,8 @@ describe('ESPHome entity state', () => {
     await destroyTestDb(ctx);
   });
 
-  const connected = async (entities: FakeEntity[]) => {
-    const bench = await benchFakeEspHomeDevice(ctx, {
+  const connected = async (entities: MockEntity[]) => {
+    const bench = await benchMockEspHomeDevice(ctx, {
       type: 'water_fountain',
       entities,
     });
@@ -42,7 +42,7 @@ describe('ESPHome entity state', () => {
     return { controller, device: bench.device };
   };
 
-  const listed = async (entity: FakeEntity) => {
+  const listed = async (entity: MockEntity) => {
     const { controller } = await connected([entity]);
     const [dto] = controller.getState().entities;
     assert.ok(dto, 'expected the entity in state');
@@ -84,21 +84,21 @@ describe('ESPHome entity state', () => {
   });
 
   describe('readings', () => {
-    const SELECT: FakeEntity = {
+    const SELECT: MockEntity = {
       type: 'select',
       key: 11,
       name: 'Mode',
       fields: { options: ['Eco', 'Normal'] },
     };
-    const TEXT_SENSOR: FakeEntity = {
+    const TEXT_SENSOR: MockEntity = {
       type: 'text_sensor',
       key: 12,
       name: 'Firmware',
     };
-    const TEXT: FakeEntity = { type: 'text', key: 13, name: 'Greeting' };
+    const TEXT: MockEntity = { type: 'text', key: 13, name: 'Greeting' };
 
     const readingAfter = async (
-      entity: FakeEntity,
+      entity: MockEntity,
       ...states: Array<string | null>
     ): Promise<unknown> => {
       const { controller, device } = await connected([entity]);

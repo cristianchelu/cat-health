@@ -20,7 +20,7 @@ describe('esphome-client service execution', () => {
 
   function execute(options?: ExecuteServiceOptions): string | undefined {
     const sent: string[] = [];
-    // ServiceRegistry is not exported and has private fields, so a fake of
+    // ServiceRegistry is not exported and has private fields, so a mock of
     // its two lookups can only be passed through a cast.
     const serviceRegistry = {
       byKey: () => service,

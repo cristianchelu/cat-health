@@ -3,10 +3,10 @@ import { after, afterEach, before, describe, it } from 'node:test';
 
 import { FountainController } from '../FountainController.ts';
 import {
-  benchFakeEspHomeDevice,
-  type FakeDeviceBench,
-  type FakeDeviceBenchOptions,
-} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+  benchMockEspHomeDevice,
+  type MockDeviceBench,
+  type MockDeviceBenchOptions,
+} from '../../../../../../test/helpers/mockEspHomeDevice.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -21,7 +21,7 @@ const CONNECTS = { timeout: 10_000 };
 
 describe('ESPHome connection options', () => {
   let ctx: TestDbContext;
-  const benches: FakeDeviceBench[] = [];
+  const benches: MockDeviceBench[] = [];
 
   before(async () => {
     ctx = await createTestDb();
@@ -38,9 +38,9 @@ describe('ESPHome connection options', () => {
   });
 
   const connected = async (
-    options: Omit<FakeDeviceBenchOptions, 'type'> = {},
+    options: Omit<MockDeviceBenchOptions, 'type'> = {},
   ) => {
-    const bench = await benchFakeEspHomeDevice(ctx, {
+    const bench = await benchMockEspHomeDevice(ctx, {
       type: 'water_fountain',
       ...options,
     });

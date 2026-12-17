@@ -8,41 +8,41 @@ import {
 
 import { LitterboxController } from '../LitterboxController.ts';
 import {
-  benchFakeEspHomeDevice,
-  type FakeDeviceBench,
-  type FakeEntity,
-  type FakeState,
-} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+  benchMockEspHomeDevice,
+  type MockDeviceBench,
+  type MockEntity,
+  type MockState,
+} from '../../../../../../test/helpers/mockEspHomeDevice.ts';
 import {
   createTestDb,
   destroyTestDb,
   type TestDbContext,
 } from '../../../../../../test/helpers/testDb.ts';
 
-const REMAINING: FakeEntity = {
+const REMAINING: MockEntity = {
   type: 'sensor',
   key: 51,
   name: 'Litter Remaining',
 };
-const LEVEL: FakeEntity = { type: 'sensor', key: 52, name: 'Litter Level' };
-const FULL: FakeEntity = {
+const LEVEL: MockEntity = { type: 'sensor', key: 52, name: 'Litter Level' };
+const FULL: MockEntity = {
   type: 'number',
   key: 53,
   name: 'Full Litter Weight',
 };
-const WASTE: FakeEntity = { type: 'sensor', key: 54, name: 'Waste Weight' };
+const WASTE: MockEntity = { type: 'sensor', key: 54, name: 'Waste Weight' };
 
 interface BoxOptions {
   /** Older firmware exposes the weight but no percentage. */
   reportsLevel?: boolean;
   config?: Record<string, unknown>;
   /** The state dump the box sends on connect. */
-  states?: Array<[FakeEntity, FakeState]>;
+  states?: Array<[MockEntity, MockState]>;
 }
 
 describe('LitterboxController signals', () => {
   let ctx: TestDbContext;
-  const benches: FakeDeviceBench[] = [];
+  const benches: MockDeviceBench[] = [];
 
   before(async () => {
     ctx = await createTestDb();
@@ -63,7 +63,7 @@ describe('LitterboxController signals', () => {
     config = {},
     states = [],
   }: BoxOptions = {}) => {
-    const bench = await benchFakeEspHomeDevice(ctx, {
+    const bench = await benchMockEspHomeDevice(ctx, {
       type: 'litterbox',
       config,
       entities: reportsLevel

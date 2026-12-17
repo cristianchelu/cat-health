@@ -6,11 +6,11 @@ import { CameraPreviewService } from '../../src/services/devices/cameraPreview/C
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import type { IntegrationManager } from '../../src/services/devices/IntegrationManager.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
-  type FakeBrokerOptions,
+  startMockBroker,
+  type MockBroker,
+  type MockBrokerOptions,
   type ReceivedPublish,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 import {
   insertDevice,
   insertPet,
@@ -34,12 +34,12 @@ async function waitFor(condition: () => boolean, what: string): Promise<void> {
 
 describe('Home Assistant account health', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: IntegrationManager;
   let eventBus: EventBus;
 
-  const useBroker = async (options: FakeBrokerOptions) => {
-    broker = await startFakeBroker(options);
+  const useBroker = async (options: MockBrokerOptions) => {
+    broker = await startMockBroker(options);
   };
 
   const on = (topic: string): ReceivedPublish[] =>

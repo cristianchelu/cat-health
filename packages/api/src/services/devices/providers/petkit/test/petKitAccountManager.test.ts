@@ -17,7 +17,7 @@ import {
 } from '../../../../../../test/helpers/testDb.ts';
 import { PetKitClient } from '../../../../../lib/petkit/client/PetKitClient.ts';
 import { IotMqttListener } from '../../../../../lib/petkit/mqtt/iotMqttListener.ts';
-import { FakeMqttBroker } from '../../../../../lib/petkit/test/FakeMqttBroker.ts';
+import { MockMqttBroker } from '../../../../../lib/petkit/test/MockMqttBroker.ts';
 import { ResponseShapeError } from '../../../../../lib/responseShape.ts';
 import type { AccountDeps, Device, ProviderAccount } from '../../../types.ts';
 import { PetKitAccountManager } from '../PetKitAccountManager.ts';
@@ -227,7 +227,7 @@ describe('PetKitAccountManager', () => {
 
   /** Starts the manager on a live MQTT connection, past its first poll. */
   async function startConnected() {
-    const broker = new FakeMqttBroker();
+    const broker = new MockMqttBroker();
     cloud.iotConfig = loadFixture('iot-device-info.json');
     mock.timers.enable({ apis: ['setInterval'] });
     await start({

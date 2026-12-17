@@ -25,7 +25,7 @@ import { testAccountDeps } from './accountDeps.ts';
 import { insertDevice, insertProviderAccount } from './fixtures.ts';
 import type { TestDbContext } from './testDb.ts';
 
-export type FakeEntityType =
+export type MockEntityType =
   | 'sensor'
   | 'binary_sensor'
   | 'number'
@@ -37,28 +37,28 @@ export type FakeEntityType =
   | 'camera';
 
 /** A scalar or repeated ListEntities field, named as `ENTITY_SCHEMAS` names it. */
-export type FakeEntityField = string | number | boolean | readonly string[];
+export type MockEntityField = string | number | boolean | readonly string[];
 
-export interface FakeEntity {
-  type: FakeEntityType;
+export interface MockEntity {
+  type: MockEntityType;
   key: number;
   name: string;
   /** Left out, the wire carries none, as ESPHome ≥2025.10 does when the name derives it. */
   objectId?: string;
-  fields?: Record<string, FakeEntityField>;
+  fields?: Record<string, MockEntityField>;
 }
 
 /** `null` is a publish with `missing_state` set: ESPHome's "unknown". */
-export type FakeState = string | number | boolean | null;
+export type MockState = string | number | boolean | null;
 
-export interface FakeDeviceOptions {
+export interface MockDeviceOptions {
   /** Answer the handshake with this API major version. */
   helloMajor?: number;
   /** Speak Noise with this base64 key, as a device with `api: encryption:` does. */
   encryptionKey?: string;
-  entities?: readonly FakeEntity[];
+  entities?: readonly MockEntity[];
   /** The state dump the device sends when a client subscribes. */
-  states?: ReadonlyMap<number, FakeState>;
+  states?: ReadonlyMap<number, MockState>;
 }
 
 interface Frame {
@@ -84,27 +84,27 @@ const NO_AD = Buffer.alloc(0);
  * answers pings. Its sockets can be dropped at will, which is what a rebooting
  * device looks like from the client's side.
  */
-export class FakeEspHomeDevice {
+export class MockEspHomeDevice {
   readonly sockets = new Set<Socket>();
   connections = 0;
   private server: Server | null = null;
-  private readonly options: FakeDeviceOptions;
+  private readonly options: MockDeviceOptions;
   private readonly pongWaiters = new Map<Socket, Array<() => void>>();
   /** Sessions that have subscribed to states, the only ones a device publishes to. */
   private readonly subscribed = new Set<Socket>();
   private readonly subscribeWaiters: Array<() => void> = [];
   private readonly noise = new Map<Socket, NoiseSession>();
 
-  private constructor(options: FakeDeviceOptions) {
+  private constructor(options: MockDeviceOptions) {
     this.options = options;
   }
 
   static async listen(
-    options: FakeDeviceOptions = {},
+    options: MockDeviceOptions = {},
     port = 0,
     host = '127.0.0.1',
-  ): Promise<FakeEspHomeDevice> {
-    const device = new FakeEspHomeDevice(options);
+  ): Promise<MockEspHomeDevice> {
+    const device = new MockEspHomeDevice(options);
     await device.start(port, host);
     return device;
   }
@@ -124,7 +124,7 @@ export class FakeEspHomeDevice {
       address === undefined ||
       typeof address === 'string'
     ) {
-      throw new Error('fake device is not listening');
+      throw new Error('mock device is not listening');
     }
     return address;
   }
@@ -142,7 +142,7 @@ export class FakeEspHomeDevice {
   }
 
   /** Publish a state to every subscribed session, resolving once handled. */
-  async publish(key: number, state: FakeState): Promise<void> {
+  async publish(key: number, state: MockState): Promise<void> {
     for (const socket of this.subscribed) {
       this.sendState(socket, key, state);
     }
@@ -230,7 +230,7 @@ export class FakeEspHomeDevice {
         this.noise.set(socket, { phase: 'handshake' });
         this.writeNoise(
           socket,
-          Buffer.concat([Buffer.from([0x01]), Buffer.from('fake\0')]),
+          Buffer.concat([Buffer.from([0x01]), Buffer.from('mock\0')]),
         );
         return;
       case 'handshake': {
@@ -310,9 +310,9 @@ export class FakeEspHomeDevice {
     );
   }
 
-  private sendState(socket: Socket, key: number, state: FakeState): void {
+  private sendState(socket: Socket, key: number, state: MockState): void {
     const entity = this.options.entities?.find((entry) => entry.key === key);
-    assert.ok(entity, `fake device lists no entity with key ${key}`);
+    assert.ok(entity, `mock device lists no entity with key ${key}`);
     const schema: EntitySchema = ENTITY_SCHEMAS[entity.type];
     const fields: ProtoField[] = [
       {
@@ -369,8 +369,8 @@ export class FakeEspHomeDevice {
               wireType: WireType.VARINT,
             },
             { fieldNumber: 2, value: 14, wireType: WireType.VARINT },
-            ...encodeString(3, 'fake 2025.10.0'),
-            ...encodeString(4, 'fake'),
+            ...encodeString(3, 'mock 2025.10.0'),
+            ...encodeString(4, 'mock'),
           ]),
         );
         break;
@@ -382,7 +382,7 @@ export class FakeEspHomeDevice {
           socket,
           MessageType.DEVICE_INFO_RESPONSE,
           encodeProtoFields([
-            ...encodeString(2, 'fake'),
+            ...encodeString(2, 'mock'),
             ...encodeString(3, 'AA:BB:CC:DD:EE:FF'),
             ...encodeString(4, '2025.10.0'),
           ]),
@@ -416,7 +416,7 @@ export class FakeEspHomeDevice {
 
 function readFrame(buffer: Buffer): Frame | null {
   if (buffer.length < 3) return null;
-  assert.equal(buffer[0], 0x00, 'client must speak plaintext to the fake');
+  assert.equal(buffer[0], 0x00, 'client must speak plaintext to the mock');
   try {
     const [length, lengthBytes] = readVarint(buffer, 1);
     const [type, typeBytes] = readVarint(buffer, 1 + lengthBytes);
@@ -456,7 +456,7 @@ function encodeString(fieldNumber: number, value: string): ProtoField[] {
  */
 function encodeField(
   spec: FieldSpec | RepeatedFieldSpec,
-  value: FakeEntityField,
+  value: MockEntityField,
 ): ProtoField[] {
   const { fieldNumber, valueType } = spec;
   if (typeof value === 'object') {
@@ -481,41 +481,41 @@ function encodeField(
   }
   assert.ok(
     valueType === 'varint' || valueType === 'enum',
-    `fake device cannot encode a ${valueType} number`,
+    `mock device cannot encode a ${valueType} number`,
   );
-  assert.ok(value >= 0, 'fake device encodes non-negative varints only');
+  assert.ok(value >= 0, 'mock device encodes non-negative varints only');
   return value === 0 ? [] : [{ fieldNumber, value, wireType: WireType.VARINT }];
 }
 
-export interface FakeDeviceBench {
-  device: FakeEspHomeDevice;
-  /** The device's row, its config pointing at the fake. */
+export interface MockDeviceBench {
+  device: MockEspHomeDevice;
+  /** The device's row, its config pointing at the mock. */
   row: Device;
   deps: AccountDeps;
   /** Connects, and resolves once the controller has handled the entity list and the state dump. */
   connect(controller: DeviceController): Promise<void>;
-  /** Disconnects every controller `connect` was given, then stops the fake. */
+  /** Disconnects every controller `connect` was given, then stops the mock. */
   close(): Promise<void>;
 }
 
-export type FakeDeviceBenchOptions = FakeDeviceOptions & {
+export type MockDeviceBenchOptions = MockDeviceOptions & {
   type: DeviceType;
   config?: Record<string, unknown>;
   /**
-   * Listen on this port, at a loopback address of the fake's own so parallel
+   * Listen on this port, at a loopback address of the mock's own so parallel
    * runs cannot collide, and leave the port out of the device config.
    */
   listenPort?: number;
 };
 
-/** A fake device on loopback with a device row in `ctx.db` addressing it. */
-export async function benchFakeEspHomeDevice(
+/** A mock device on loopback with a device row in `ctx.db` addressing it. */
+export async function benchMockEspHomeDevice(
   ctx: TestDbContext,
-  { type, config = {}, listenPort, ...options }: FakeDeviceBenchOptions,
-): Promise<FakeDeviceBench> {
+  { type, config = {}, listenPort, ...options }: MockDeviceBenchOptions,
+): Promise<MockDeviceBench> {
   const device =
     listenPort === undefined
-      ? await FakeEspHomeDevice.listen(options)
+      ? await MockEspHomeDevice.listen(options)
       : await listenOnOwnLoopbackAddress(options, listenPort);
   const address =
     listenPort === undefined
@@ -524,8 +524,8 @@ export async function benchFakeEspHomeDevice(
   const account = await insertProviderAccount(ctx.db, { provider: 'esphome' });
   const row = await insertDevice(ctx.db, {
     provider_account_id: account.id,
-    external_id: `fake-${device.host}-${device.port}`,
-    name: 'Fake',
+    external_id: `mock-${device.host}-${device.port}`,
+    name: 'Mock',
     type,
     config: { ...address, ...config },
   });
@@ -550,14 +550,14 @@ export async function benchFakeEspHomeDevice(
 
 /** Linux routes all of 127.0.0.0/8 to loopback, so an address of its own frees a fixed port. */
 async function listenOnOwnLoopbackAddress(
-  options: FakeDeviceOptions,
+  options: MockDeviceOptions,
   port: number,
-): Promise<FakeEspHomeDevice> {
+): Promise<MockEspHomeDevice> {
   const octet = () => 1 + Math.floor(Math.random() * 254);
   for (let attempt = 0; attempt < 20; attempt++) {
     const host = `127.${octet()}.${octet()}.${octet()}`;
     try {
-      return await FakeEspHomeDevice.listen(options, port, host);
+      return await MockEspHomeDevice.listen(options, port, host);
     } catch (error) {
       const inUse =
         error instanceof Error &&

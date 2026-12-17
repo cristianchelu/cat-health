@@ -4,10 +4,10 @@ import { DEVICE_SIGNAL_KEYS } from 'shared';
 
 import { FountainController } from '../FountainController.ts';
 import {
-  benchFakeEspHomeDevice,
-  type FakeDeviceBench,
-  type FakeEntity,
-} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+  benchMockEspHomeDevice,
+  type MockDeviceBench,
+  type MockEntity,
+} from '../../../../../../test/helpers/mockEspHomeDevice.ts';
 import {
   createTestDb,
   destroyTestDb,
@@ -17,12 +17,12 @@ import {
 const WATER_LEVEL_KEY = 42;
 const BOWL_MISSING_KEY = 43;
 
-const WATER_LEVEL: FakeEntity = {
+const WATER_LEVEL: MockEntity = {
   type: 'sensor',
   key: WATER_LEVEL_KEY,
   name: 'Water Level',
 };
-const BOWL_MISSING: FakeEntity = {
+const BOWL_MISSING: MockEntity = {
   type: 'binary_sensor',
   key: BOWL_MISSING_KEY,
   name: 'Bowl Missing',
@@ -30,7 +30,7 @@ const BOWL_MISSING: FakeEntity = {
 
 describe('FountainController signals', () => {
   let ctx: TestDbContext;
-  const benches: FakeDeviceBench[] = [];
+  const benches: MockDeviceBench[] = [];
 
   before(async () => {
     ctx = await createTestDb();
@@ -47,10 +47,10 @@ describe('FountainController signals', () => {
   });
 
   const connectedFountain = async (
-    entities: FakeEntity[] = [WATER_LEVEL, BOWL_MISSING],
+    entities: MockEntity[] = [WATER_LEVEL, BOWL_MISSING],
     config: Record<string, unknown> = {},
   ) => {
-    const bench = await benchFakeEspHomeDevice(ctx, {
+    const bench = await benchMockEspHomeDevice(ctx, {
       type: 'water_fountain',
       entities,
       config,
@@ -144,7 +144,7 @@ describe('FountainController signals', () => {
 
   describe('filter life', () => {
     it('draws the countdown against the configured interval when the device states none', async () => {
-      const filterRemaining: FakeEntity = {
+      const filterRemaining: MockEntity = {
         type: 'sensor',
         key: 44,
         name: 'Filter Days Remaining',

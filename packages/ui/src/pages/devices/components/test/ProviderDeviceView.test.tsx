@@ -73,7 +73,7 @@ function device(
     recognition: null,
     live_feed: false,
     provider: 'petlibro',
-    external_id: 'WF0101FAKE000003',
+    external_id: 'WF0101MOCK000003',
     name: 'Kitchen fountain',
     type: 'water_fountain',
     config: { product_name: 'Dockstream Smart Fountain' },

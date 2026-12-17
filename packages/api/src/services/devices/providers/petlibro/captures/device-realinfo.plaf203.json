@@ -2,7 +2,7 @@
   "code": 0,
   "msg": null,
   "data": {
-    "deviceSn": "AF0301FAKE000009",
+    "deviceSn": "AF0301MOCK000009",
     "mac": "00:00:5E:00:53:01",
     "timezone": "America/New_York",
     "hardwareVersion": "1.0.7",
@@ -80,6 +80,6 @@
     "ringerMode": "NORMAL",
     "ringerInterval": 2,
     "ringerDuration": 10,
-    "cameraAuthInfo": "FAKE-CAMERA-AUTH-INFO"
+    "cameraAuthInfo": "MOCK-CAMERA-AUTH-INFO"
   }
 }

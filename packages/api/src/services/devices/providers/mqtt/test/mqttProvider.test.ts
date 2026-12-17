@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 
 import { MqttProvider } from '../MqttProvider.ts';
 import { buildMqttClientOptions } from '../mqttConnection.ts';
-import { startFakeBroker, type FakeBroker } from './fakeBroker.ts';
+import { startMockBroker, type MockBroker } from './mockBroker.ts';
 
 describe('MqttProvider', () => {
   const provider = new MqttProvider();
@@ -115,10 +115,10 @@ describe('buildMqttClientOptions', () => {
 
 describe('MqttProvider.probeAccountConfig', () => {
   const provider = new MqttProvider();
-  let broker: FakeBroker;
+  let broker: MockBroker;
 
   before(async () => {
-    broker = await startFakeBroker({
+    broker = await startMockBroker({
       answer: (packet) =>
         packet.username === 'hub' && packet.password?.toString() === 'secret'
           ? 0

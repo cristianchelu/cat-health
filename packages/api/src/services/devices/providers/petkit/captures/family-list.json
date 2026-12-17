@@ -2,7 +2,7 @@
   "result": [
     {
       "groupId": 70100,
-      "name": "Fake home",
+      "name": "Mock home",
       "owner": 70001,
       "expired": false,
       "deviceList": [

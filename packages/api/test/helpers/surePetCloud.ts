@@ -26,7 +26,7 @@ export type SurePetCloudMode =
   | 'reshaped-feeder'
   | 'reshaped-timeline';
 
-export interface FakeSurePetCloud {
+export interface MockSurePetCloud {
   mode: SurePetCloudMode;
   /** Served newest first and paged by `since_id` / `before_id`, as the cloud does. */
   timeline: SurePetTimelineEntry[];
@@ -53,9 +53,9 @@ function timelinePage(
 
 /** Replaces global `fetch` with the SurePet cloud; undone by `mock.restoreAll()`. */
 export function mockSurePetCloud(
-  initial: Partial<Pick<FakeSurePetCloud, 'mode' | 'timeline'>> = {},
-): FakeSurePetCloud {
-  const cloud: FakeSurePetCloud = {
+  initial: Partial<Pick<MockSurePetCloud, 'mode' | 'timeline'>> = {},
+): MockSurePetCloud {
+  const cloud: MockSurePetCloud = {
     mode: initial.mode ?? 'up',
     timeline: initial.timeline ?? [],
     requests: [],

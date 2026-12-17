@@ -5,20 +5,20 @@ import { afterEach, describe, it } from 'node:test';
 import { BaseESPHomeController } from '../BaseESPHomeController.ts';
 import type { Device, ProviderDeps } from '../../../types.ts';
 import {
-  FakeEspHomeDevice,
-  type FakeDeviceOptions,
-} from '../../../../../../test/helpers/fakeEspHomeDevice.ts';
+  MockEspHomeDevice,
+  type MockDeviceOptions,
+} from '../../../../../../test/helpers/mockEspHomeDevice.ts';
 
 /** One sensor reading 42, which is what "connected and reading" looks like here. */
-const WATER_LEVEL: FakeDeviceOptions = {
+const WATER_LEVEL: MockDeviceOptions = {
   entities: [
     { type: 'sensor', key: 1, name: 'Water Level', objectId: 'water_level' },
   ],
   states: new Map([[1, 42]]),
 };
 
-const listen = (options: FakeDeviceOptions = {}, port?: number) =>
-  FakeEspHomeDevice.listen({ ...WATER_LEVEL, ...options }, port);
+const listen = (options: MockDeviceOptions = {}, port?: number) =>
+  MockEspHomeDevice.listen({ ...WATER_LEVEL, ...options }, port);
 
 /** Grab a free loopback port and release it, so a test can start closed. */
 async function reservePort(): Promise<number> {
@@ -35,7 +35,7 @@ class TestController extends BaseESPHomeController {
   constructor(port: number) {
     const device = {
       id: 1,
-      name: 'Fake',
+      name: 'Mock',
       type: 'water_fountain',
       config: { host: '127.0.0.1', port },
     } as unknown as Device;
@@ -58,7 +58,7 @@ class TestController extends BaseESPHomeController {
   }
 
   protected get deviceTypeName(): string {
-    return 'fake';
+    return 'mock';
   }
   protected onConnected(): void {}
   protected onEntitiesReceived(): void {}

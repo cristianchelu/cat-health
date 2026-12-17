@@ -5,7 +5,7 @@ import mqttPacket, {
   type ISubscribePacket,
 } from 'mqtt-packet';
 
-export interface FakeBrokerOptions {
+export interface MockBrokerOptions {
   /** Returns the CONNACK return code for a CONNECT; 0 accepts. */
   answer: (packet: IConnectPacket) => number;
   /** Whether a QoS 1 PUBLISH gets its PUBACK; defaults to true. */
@@ -21,7 +21,7 @@ export interface ReceivedPublish {
   qos: number;
 }
 
-export interface FakeBroker {
+export interface MockBroker {
   url: string;
   port: number;
   /** Every CONNECT, will included. */
@@ -41,9 +41,9 @@ export interface FakeBroker {
  * matching, routing or will delivery: the client under test hears only what
  * `publish` sends.
  */
-export async function startFakeBroker(
-  options: FakeBrokerOptions,
-): Promise<FakeBroker> {
+export async function startMockBroker(
+  options: MockBrokerOptions,
+): Promise<MockBroker> {
   const connects: IConnectPacket[] = [];
   const subscriptions: string[] = [];
   const received: ReceivedPublish[] = [];
@@ -111,7 +111,7 @@ export async function startFakeBroker(
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (address == null || typeof address === 'string') {
-    throw new Error('the fake broker is not listening on a TCP port');
+    throw new Error('the mock broker is not listening on a TCP port');
   }
 
   return {

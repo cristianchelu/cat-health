@@ -53,7 +53,7 @@
     },
     "name": "Kitchen feeder",
     "p2pType": 0,
-    "secret": "fake-secret",
+    "secret": "mock-secret",
     "serviceStatus": 0,
     "settings": {
       "attireId": 0,
@@ -120,7 +120,7 @@
     },
     "shareOpen": 0,
     "signupAt": "",
-    "sn": "FAKED4H00003",
+    "sn": "MOCKD4H00003",
     "state": {
       "batteryPower": 4,
       "batteryStatus": 0,

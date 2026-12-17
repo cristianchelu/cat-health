@@ -9,12 +9,12 @@ import type {
 } from '../mqtt/iotMqttListener.ts';
 
 /** One client the broker handed out; its `options` are the listener's own. */
-class FakeMqttClient extends EventEmitter implements IotMqttClient {
+class MockMqttClient extends EventEmitter implements IotMqttClient {
   connected = false;
   readonly options: IClientOptions;
-  private readonly broker: FakeMqttBroker;
+  private readonly broker: MockMqttBroker;
 
-  constructor(broker: FakeMqttBroker, options: IClientOptions) {
+  constructor(broker: MockMqttBroker, options: IClientOptions) {
     super();
     this.broker = broker;
     this.options = options;
@@ -36,10 +36,10 @@ class FakeMqttClient extends EventEmitter implements IotMqttClient {
   }
 }
 
-export class FakeMqttBroker {
+export class MockMqttBroker {
   readonly url: string;
-  private readonly clients = new Set<FakeMqttClient>();
-  private readonly subscriptions = new Map<FakeMqttClient, Set<string>>();
+  private readonly clients = new Set<MockMqttClient>();
+  private readonly subscriptions = new Map<MockMqttClient, Set<string>>();
   private nextSubscribeError: Error | null = null;
 
   constructor(host = '127.0.0.1', port = 0) {
@@ -48,7 +48,7 @@ export class FakeMqttBroker {
 
   createClientFactory(): MqttClientFactory {
     return (_url, options) => {
-      const client = new FakeMqttClient(this, options);
+      const client = new MockMqttClient(this, options);
       this.clients.add(client);
       queueMicrotask(() => {
         client.connected = true;
@@ -60,7 +60,7 @@ export class FakeMqttBroker {
 
   /** Real mqtt.js delivers the SUBACK through the subscribe callback; so does this. */
   subscribe(
-    client: FakeMqttClient,
+    client: MockMqttClient,
     topic: string,
     callback: (error: Error | null) => void,
   ): void {
@@ -77,7 +77,7 @@ export class FakeMqttBroker {
     queueMicrotask(() => callback(null));
   }
 
-  forget(client: FakeMqttClient): void {
+  forget(client: MockMqttClient): void {
     this.clients.delete(client);
     this.subscriptions.delete(client);
   }

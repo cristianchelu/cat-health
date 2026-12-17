@@ -1,5 +1,5 @@
 {
-  "deviceSn": "AF0601FAKE000001",
+  "deviceSn": "AF0601MOCK000001",
   "name": "Hallway feeder",
   "icon": "https://oss.us.petlibro.com/dlcloud/platform/product_icon/product_icon_66b4a757048e592c7e3a75d4.png",
   "productIdentifier": "PLAF301",
@@ -52,7 +52,7 @@
   "secondCategoryId": 2,
   "secondCategoryName": "喂食器",
   "secondCategoryNameI18n": "Feeder",
-  "cameraAuthInfo": "FAKE-CAMERA-AUTH-INFO",
+  "cameraAuthInfo": "MOCK-CAMERA-AUTH-INFO",
   "garbageWarehouseState": "NORMAL",
   "garbageWarehouseLeaveState": "NORMAL",
   "throwMode": "NORMAL",

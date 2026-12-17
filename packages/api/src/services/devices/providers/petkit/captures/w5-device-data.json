@@ -2,8 +2,8 @@
   "result": {
     "id": 70306,
     "mac": "00:00:5E:00:53:a2",
-    "sn": "FAKEW5000006",
-    "secret": "fake-secret",
+    "sn": "MOCKW5000006",
+    "secret": "mock-secret",
     "createdAt": "2026-01-01T00:00:00.000Z",
     "name": "Living room fountain",
     "hardware": 1,

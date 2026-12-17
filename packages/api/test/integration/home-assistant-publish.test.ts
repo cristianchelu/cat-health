@@ -18,10 +18,10 @@ import { DeviceControl } from '../../src/services/devices/control/DeviceControl.
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { PublishingWithdrawRefused } from '../../src/services/devices/providerFailure.ts';
 import {
-  startFakeBroker,
-  type FakeBroker,
+  startMockBroker,
+  type MockBroker,
   type ReceivedPublish,
-} from '../../src/services/devices/providers/mqtt/test/fakeBroker.ts';
+} from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 import type {
   AccountManager,
   DeviceController,
@@ -83,7 +83,7 @@ interface DiscoveryConfig {
 
 describe('Home Assistant publishing', () => {
   let ctx: TestDbContext;
-  let broker: FakeBroker;
+  let broker: MockBroker;
   let integrationManager: ReturnType<typeof createTestIntegrationManager>;
   const eventBus = new EventBus();
   const started: number[] = [];
@@ -168,7 +168,7 @@ describe('Home Assistant publishing', () => {
 
   before(async () => {
     ctx = await createTestDb();
-    broker = await startFakeBroker({ answer: () => 0 });
+    broker = await startMockBroker({ answer: () => 0 });
     integrationManager = createTestIntegrationManager(ctx.db, {
       eventBus,
       inertProviders: new Map([
