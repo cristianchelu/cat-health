@@ -18,7 +18,7 @@ import {
 } from '../liveFeedSessions.ts';
 import { PetKitLiveFeedManager } from '../PetKitLiveFeedManager.ts';
 
-function fakeLiveFeed(channelId: string): LiveFeed {
+function mockLiveFeed(channelId: string): LiveFeed {
   return {
     channelId,
     appRtmUserId: 'app',
@@ -29,7 +29,7 @@ function fakeLiveFeed(channelId: string): LiveFeed {
   };
 }
 
-function fakeLiveFeedSession(channelId: string): LiveFeedSession {
+function mockLiveFeedSession(channelId: string): LiveFeedSession {
   return {
     channelId,
     participantId: 'app',
@@ -58,7 +58,7 @@ function cloudDevice(deviceId: number): PetKitCloudDevice {
 }
 
 /** Signaling that is live until it is stopped. */
-function fakeSignaling(): LiveFeedSignaling & { live: boolean } {
+function mockSignaling(): LiveFeedSignaling & { live: boolean } {
   const signaling = {
     live: true,
     startLive: async () => {
@@ -74,7 +74,7 @@ function fakeSignaling(): LiveFeedSignaling & { live: boolean } {
 }
 
 /** A camera-side WebSocket that is connected until it is disconnected. */
-function fakeWebSocket(): LiveFeedWebSocket & { connected: boolean } {
+function mockWebSocket(): LiveFeedWebSocket & { connected: boolean } {
   const webSocket = {
     connected: true,
     connectAndJoin: async () => 'v=0\r\nanswer',
@@ -98,15 +98,15 @@ function createLiveFeedManagerHarness(
   const capturedWsOptions: AgoraWebSocketHandlerOptions[] = [];
 
   const manager = new PetKitLiveFeedManager({
-    getClient: async () => ({ getLiveFeed: async () => fakeLiveFeed('chan') }),
+    getClient: async () => ({ getLiveFeed: async () => mockLiveFeed('chan') }),
     getCloudDevice: cloudDevice,
     createLiveFramePeer: options.createLiveFramePeer,
     maxConcurrentFrameGrabs: options.maxConcurrentFrameGrabs,
-    buildLiveFeedSession: async () => fakeLiveFeedSession('chan'),
-    createRtmSignaling: fakeSignaling,
+    buildLiveFeedSession: async () => mockLiveFeedSession('chan'),
+    createRtmSignaling: mockSignaling,
     createWebSocketHandler: (wsOptions) => {
       capturedWsOptions.push(wsOptions);
-      return fakeWebSocket();
+      return mockWebSocket();
     },
   });
 
@@ -206,18 +206,18 @@ describe('liveFeedDelegate', () => {
 describe('PetKitLiveFeedSessionStore', () => {
   it('replaces prior session when the same device starts again', () => {
     const store = new PetKitLiveFeedSessionStore();
-    const signaling = fakeSignaling();
+    const signaling = mockSignaling();
 
     const firstId = store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('a'),
-      session: fakeLiveFeedSession('a'),
+      liveFeed: mockLiveFeed('a'),
+      session: mockLiveFeedSession('a'),
       signaling,
     });
     const secondId = store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('b'),
-      session: fakeLiveFeedSession('b'),
+      liveFeed: mockLiveFeed('b'),
+      session: mockLiveFeedSession('b'),
       signaling,
     });
 
@@ -228,20 +228,20 @@ describe('PetKitLiveFeedSessionStore', () => {
 
   it("disconnects a displaced session's camera connection", () => {
     const store = new PetKitLiveFeedSessionStore();
-    const webSocket = fakeWebSocket();
+    const webSocket = mockWebSocket();
 
     store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('a'),
-      session: fakeLiveFeedSession('a'),
-      signaling: fakeSignaling(),
+      liveFeed: mockLiveFeed('a'),
+      session: mockLiveFeedSession('a'),
+      signaling: mockSignaling(),
       webSocket,
     });
     store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('b'),
-      session: fakeLiveFeedSession('b'),
-      signaling: fakeSignaling(),
+      liveFeed: mockLiveFeed('b'),
+      session: mockLiveFeedSession('b'),
+      signaling: mockSignaling(),
     });
 
     assert.equal(webSocket.connected, false);
@@ -249,19 +249,19 @@ describe('PetKitLiveFeedSessionStore', () => {
 
   it("stops a displaced session's own signaling", () => {
     const store = new PetKitLiveFeedSessionStore();
-    const signaling = fakeSignaling();
+    const signaling = mockSignaling();
 
     store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('a'),
-      session: fakeLiveFeedSession('a'),
+      liveFeed: mockLiveFeed('a'),
+      session: mockLiveFeedSession('a'),
       signaling,
     });
     store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('b'),
-      session: fakeLiveFeedSession('b'),
-      signaling: fakeSignaling(),
+      liveFeed: mockLiveFeed('b'),
+      session: mockLiveFeedSession('b'),
+      signaling: mockSignaling(),
     });
 
     assert.equal(signaling.live, false);
@@ -269,18 +269,18 @@ describe('PetKitLiveFeedSessionStore', () => {
 
   it('keeps signaling the replacement session shares live', () => {
     const store = new PetKitLiveFeedSessionStore();
-    const signaling = fakeSignaling();
+    const signaling = mockSignaling();
 
     store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('a'),
-      session: fakeLiveFeedSession('a'),
+      liveFeed: mockLiveFeed('a'),
+      session: mockLiveFeedSession('a'),
       signaling,
     });
     store.store({
       deviceId: 7,
-      liveFeed: fakeLiveFeed('b'),
-      session: fakeLiveFeedSession('b'),
+      liveFeed: mockLiveFeed('b'),
+      session: mockLiveFeedSession('b'),
       signaling,
     });
 

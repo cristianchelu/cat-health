@@ -64,7 +64,7 @@ function occupiedLitterDetail(petInTime: number) {
  * fixtures: one T5 litter box in one family. Each field is what the next
  * request for it answers, so a test can change the cloud between polls.
  */
-class FakePetKitCloud {
+class MockPetKitCloud {
   familyList: unknown = readResult(loadFixture('family-list-response.json'));
   litterDetail: unknown = loadFixture('litter-detail.json');
   visits: unknown = [];
@@ -126,7 +126,7 @@ describe('PetKitAccountManager', () => {
   let deps: AccountDeps;
   let account: ProviderAccount;
   let litterBox: Device;
-  let cloud: FakePetKitCloud;
+  let cloud: MockPetKitCloud;
   let healthFailures: unknown[];
   const managers: PetKitAccountManager[] = [];
 
@@ -149,7 +149,7 @@ describe('PetKitAccountManager', () => {
       type: 'litterbox',
       config: { device_type: 't5', type: 7, type_code: 0, group_id: 1001 },
     });
-    cloud = new FakePetKitCloud();
+    cloud = new MockPetKitCloud();
   });
 
   afterEach(async () => {
@@ -237,7 +237,7 @@ describe('PetKitAccountManager', () => {
           createClient: broker.createClientFactory(),
         }),
     }).initialize();
-    // Let the fake broker's connect and SUBACK land.
+    // Let the mock broker's connect and SUBACK land.
     await until('the MQTT connection', () => broker.getConnectedClients() > 0);
     for (let turn = 0; turn < 20; turn++) await nextTurn();
     return { broker, afterStart: cloud.litterDetailRequests };
