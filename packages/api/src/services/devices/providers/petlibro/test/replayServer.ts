@@ -88,10 +88,8 @@ export function petLibroControls(
       },
     },
     'dispense-every': {
-      label: 'Dispense every',
-      params: [
-        { name: 'minutes', kind: 'number', placeholder: 'minutes, 0 stops' },
-      ],
+      label: 'Dispense every (0 stops)',
+      params: [{ name: 'minutes', kind: 'number', placeholder: 'minutes' }],
       run: (params) => {
         const sn = params.get('sn') ?? undefined;
         const minutes = numberParam(params, 'minutes') ?? 0;

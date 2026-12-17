@@ -242,6 +242,11 @@ export async function serveMockClouds(
       res.end(JSON.stringify(body));
     };
 
+    if (req.method === 'HEAD' && url.pathname === '/') {
+      res.writeHead(200);
+      res.end();
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/') {
       if (req.headers.accept?.includes('text/html')) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });

@@ -565,10 +565,8 @@ export function petKitControls(
       },
     },
     'feed-every': {
-      label: 'Dispense every',
-      params: [
-        { name: 'minutes', kind: 'number', placeholder: 'minutes, 0 stops' },
-      ],
+      label: 'Dispense every (0 stops)',
+      params: [{ name: 'minutes', kind: 'number', placeholder: 'minutes' }],
       run: (params) => {
         const minutes = numberParam(params, 'minutes') ?? 0;
         const target = id(params);
