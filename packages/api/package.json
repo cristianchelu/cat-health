@@ -28,7 +28,7 @@
   "dependencies": {
     "@fastify/ajv-compiler": "^4.0.9",
     "@fastify/cors": "^11.2.0",
-    "@fastify/fast-json-stringify-compiler": "~5.0.2",
+    "@fastify/fast-json-stringify-compiler": "^5.2.0",
     "@fastify/multipart": "^9.4.0",
     "@fastify/static": "^9.0.0",
     "@fastify/type-provider-typebox": "^6.1.0",
