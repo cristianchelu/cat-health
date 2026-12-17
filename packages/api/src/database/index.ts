@@ -1,3 +1,4 @@
+import { mkdirSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import SQLite from 'better-sqlite3';
@@ -35,6 +36,8 @@ function getDefaultDbPath(): string {
 
 export function createDb(path?: string): Kysely<Database> {
   const dbPath = path ?? process.env.SQLITE_PATH ?? getDefaultDbPath();
+  // A fresh clone has no data directory, and SQLite creates the file but never its folder.
+  if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   return new Kysely<Database>({
     dialect: new SqliteDialect({
       database: new SQLite(dbPath, { readonly: false, fileMustExist: false }),

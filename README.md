@@ -61,11 +61,10 @@ The provider architecture is designed so adding a new brand means writing one ad
 git clone https://github.com/cristianchelu/cat-health.git
 cd cat-health
 npm install
-npm run migrate
 npm run dev
 ```
 
-The API starts on `:3000` and Vite serves the UI with hot reload. Open `http://localhost:5173`.
+The API starts on `:3000` and Vite serves the UI with hot reload. Open `http://localhost:5173`. On first start the API creates `data/database.sqlite` and applies the migrations.
 
 ### With Docker (production)
 
