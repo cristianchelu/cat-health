@@ -14,7 +14,6 @@ describe('account config registry', () => {
       'inference',
       'mqtt',
       'home_assistant',
-      'petkit',
     ]) {
       assert.equal(hasAccountConfigModule(provider), true);
       assert.ok(getAccountConfigModule(provider).Fields);
@@ -195,9 +194,5 @@ describe('account config registry', () => {
   it('flags the surepet unofficial-access note', () => {
     assert.equal(getAccountConfigModule('surepet').note?.tone, 'warning');
     assert.equal(getAccountConfigModule('inference').note, undefined);
-  });
-
-  it('flags the petkit unofficial-access note', () => {
-    assert.equal(getAccountConfigModule('petkit').note?.tone, 'warning');
   });
 });

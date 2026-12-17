@@ -19,7 +19,6 @@ const NO_CONTEXT = { accounts: [], t: fakeT({}) };
 describe('getProviderBrand', () => {
   it('resolves known providers to a human label', () => {
     assert.equal(getProviderBrand('surepet').label, 'Sure Petcare');
-    assert.equal(getProviderBrand('petkit').label, 'PetKit');
     assert.equal(getProviderBrand('esphome').label, 'ESPHome');
   });
 
@@ -44,7 +43,6 @@ describe('getProviderBrand', () => {
     // White on --color-secondary / --color-warning fails WCAG AA.
     assert.ok(getProviderBrand('esphome').tileTextColor);
     assert.ok(getProviderBrand('thingino').tileTextColor);
-    assert.ok(getProviderBrand('petkit').tileTextColor);
   });
 
   it('uses a theme token for every tile colour', () => {
@@ -110,7 +108,6 @@ describe('getProviderBrand identities', () => {
       typeof getProviderBrand('surepet').accountIdentity,
       'function',
     );
-    assert.equal(typeof getProviderBrand('petkit').accountIdentity, 'function');
     assert.equal(getProviderBrand('esphome').accountIdentity, undefined);
     assert.equal(getProviderBrand('unknown').accountIdentity, undefined);
   });

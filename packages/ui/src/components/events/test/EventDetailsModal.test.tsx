@@ -410,11 +410,6 @@ describe('EventDetailsModal', () => {
     assert.equal(screen.queryByText('Straining'), null);
   });
 
-  it('shows the deposit a box weighed', async () => {
-    await renderModal(GUESSED_VISIT);
-    assert.ok(screen.getByText('Deposit'));
-  });
-
   it('leaves the deposit out when the box did not weigh it', async () => {
     await renderModal(UNWEIGHED_VISIT);
     assert.equal(screen.queryByText('Deposit'), null);

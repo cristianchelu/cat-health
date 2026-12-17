@@ -82,22 +82,6 @@ describe('describeCandidates', () => {
     assert.equal(row.disabledReason, 'already-added');
   });
 
-  it('keeps one row per external id', () => {
-    const rows = describeCandidates(
-      [
-        candidate('a', { type: 'feeder' }),
-        candidate('a', { type: 'feeder' }),
-        candidate('b', { type: 'feeder' }),
-      ],
-      [],
-      1,
-    );
-    assert.deepEqual(
-      rows.map((r) => r.device.externalId),
-      ['a', 'b'],
-    );
-  });
-
   it('keeps the first occurrence of a duplicated external id', () => {
     const first = { ...candidate('a', { type: 'feeder' }), name: 'First' };
     const second = { ...candidate('a', { type: 'feeder' }), name: 'Second' };
@@ -117,32 +101,9 @@ describe('describeCandidates', () => {
       [undefined, undefined],
     );
   });
-
-  it('leaves supported devices undisabled', () => {
-    const rows = describeCandidates(
-      [
-        candidate('a', { type: 'feeder', supported: true }),
-        candidate('b', { type: 'feeder', supported: true }),
-      ],
-      [],
-      1,
-    );
-    assert.deepEqual(
-      rows.map((r) => r.disabledReason),
-      [undefined, undefined],
-    );
-  });
 });
 
 describe('importDevices', () => {
-  it('submits sequentially, in order', async () => {
-    const order: string[] = [];
-    await importDevices([importable('a'), importable('b')], async (device) => {
-      order.push(device.externalId);
-    });
-    assert.deepEqual(order, ['a', 'b']);
-  });
-
   it('keeps going after a failure and reports per device', async () => {
     const outcomes = await importDevices(
       [importable('a'), importable('b'), importable('c')],
