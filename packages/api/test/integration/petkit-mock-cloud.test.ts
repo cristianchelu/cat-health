@@ -7,16 +7,16 @@ import {
 } from 'shared';
 
 import {
-  FAKE_PETKIT_DEVICE_IDS,
-  createPetKitFakeCloud,
+  MOCK_PETKIT_DEVICE_IDS,
+  createPetKitMockCloud,
   petKitControls,
   petKitPanel,
-} from '../../src/services/devices/providers/petkit/test/fakeCloud.ts';
+} from '../../src/services/devices/providers/petkit/test/mockCloud.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import {
   ControlTimers,
-  serveFakeClouds,
-} from '../helpers/fakeCloud/fakeCloudServer.ts';
+  serveMockClouds,
+} from '../helpers/mockCloud/mockCloudServer.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import {
   createTestApp,
@@ -24,7 +24,7 @@ import {
   destroyTestDb,
 } from '../helpers/testDb.ts';
 
-describe('PetKit through the fake cloud', () => {
+describe('PetKit through the mock cloud', () => {
   const cleanups: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
@@ -32,14 +32,14 @@ describe('PetKit through the fake cloud', () => {
   });
 
   /**
-   * A PetKit account whose requests go to the fake over HTTP, mounted at
+   * A PetKit account whose requests go to the mock over HTTP, mounted at
    * `/petkit` as the dev server mounts it, so the gateway the region lookup
    * hands back has to keep the prefix.
    */
   const setup = async () => {
-    const cloud = createPetKitFakeCloud();
+    const cloud = createPetKitMockCloud();
     const timers = new ControlTimers();
-    const server = await serveFakeClouds(
+    const server = await serveMockClouds(
       [
         {
           slug: 'petkit',
@@ -79,7 +79,7 @@ describe('PetKit through the fake cloud', () => {
     const register = (type: 't6' | 'd4h', deviceType: 'litterbox' | 'feeder') =>
       insertDevice(ctx.db, {
         provider_account_id: account.id,
-        external_id: String(FAKE_PETKIT_DEVICE_IDS[type]),
+        external_id: String(MOCK_PETKIT_DEVICE_IDS[type]),
         type: deviceType,
         config: { device_type: type },
       });
@@ -148,7 +148,7 @@ describe('PetKit through the fake cloud', () => {
 
   it('stops offering a device taken off the account', async () => {
     const { app, account, manager, control } = await setup();
-    control('account', { id: String(FAKE_PETKIT_DEVICE_IDS.d4h), on: 'false' });
+    control('account', { id: String(MOCK_PETKIT_DEVICE_IDS.d4h), on: 'false' });
     await manager.initializeAccount(account.id);
 
     const res = await app.inject({
@@ -167,7 +167,7 @@ describe('PetKit through the fake cloud', () => {
   it("shows a feeder's hopper as low when the cloud says so", async () => {
     const { account, manager, register, shown, control } = await setup();
     const feeder = await register('d4h', 'feeder');
-    control('state', { id: String(FAKE_PETKIT_DEVICE_IDS.d4h), food: '1' });
+    control('state', { id: String(MOCK_PETKIT_DEVICE_IDS.d4h), food: '1' });
 
     await manager.initializeAccount(account.id);
 

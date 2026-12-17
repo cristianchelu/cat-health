@@ -1,4 +1,4 @@
-import type { FakeCloudVendor } from '../../../test/helpers/fakeCloud/fakeCloudServer.ts';
+import type { MockCloudVendor } from '../../../test/helpers/mockCloud/mockCloudServer.ts';
 import { createPetLibroReplayCloud } from '../../services/devices/providers/petlibro/test/replayCloud.ts';
 import {
   petLibroControls,
@@ -6,7 +6,7 @@ import {
 } from '../../services/devices/providers/petlibro/test/replayServer.ts';
 
 /** The PetLibro replay cloud, mounted at `/petlibro`. Scenarios are in `src/services/devices/providers/petlibro/README.md`. */
-export const petLibroFake: FakeCloudVendor = {
+export const petLibroMock: MockCloudVendor = {
   slug: 'petlibro',
   create: (timers) => {
     const cloud = createPetLibroReplayCloud();

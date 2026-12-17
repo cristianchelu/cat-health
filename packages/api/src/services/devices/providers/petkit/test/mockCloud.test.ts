@@ -6,15 +6,15 @@ import { PetKitAuthenticationError } from '../../../../../lib/petkit/errors.ts';
 import type { PetKitCloudDevice } from '../../../../../lib/petkit/types/device.ts';
 import type { SkippedItem } from '../../../../../lib/responseShape.ts';
 import { mapPetKitCloudDeviceToDiscovery } from '../discovery.ts';
-import { FAKE_PETKIT_DEVICE_IDS, createPetKitFakeCloud } from './fakeCloud.ts';
+import { MOCK_PETKIT_DEVICE_IDS, createPetKitMockCloud } from './mockCloud.ts';
 
-const PASSPORT = 'http://petkit.fake/';
+const PASSPORT = 'http://petkit.mock/';
 
 /** Noon today, so the replayed records and the client's "today" share a day. */
 const NOON = new Date().setHours(12, 0, 0, 0);
 
-function fakeAccount() {
-  const cloud = createPetKitFakeCloud({ now: () => NOON });
+function mockAccount() {
+  const cloud = createPetKitMockCloud({ now: () => NOON });
   mock.method(globalThis, 'fetch', cloud.fetchImpl);
   const skipped: SkippedItem[] = [];
   const client = new PetKitClient({
@@ -32,7 +32,7 @@ async function deviceOfType(client: PetKitClient, type: string) {
   const device = client
     .listDevices()
     .find((candidate) => candidate.deviceType === type);
-  assert.ok(device, `no fake ${type}`);
+  assert.ok(device, `no mock ${type}`);
   return device;
 }
 
@@ -40,15 +40,15 @@ describe('PetKit replies built from the upstream models', () => {
   afterEach(() => mock.restoreAll());
 
   it('logs in at the gateway the region lookup names', async () => {
-    const { client } = fakeAccount();
+    const { client } = mockAccount();
 
     await client.login();
 
-    assert.equal(client.getBaseUrl(), 'http://petkit.fake/latest/');
+    assert.equal(client.getBaseUrl(), 'http://petkit.mock/latest/');
   });
 
   it('lists every device on the account, the fountain from the roster', async () => {
-    const { client, skipped } = fakeAccount();
+    const { client, skipped } = mockAccount();
 
     await client.getAccountData();
 
@@ -60,7 +60,7 @@ describe('PetKit replies built from the upstream models', () => {
   });
 
   it('offers the camera litter boxes and feeders, and no other device', async () => {
-    const { client } = fakeAccount();
+    const { client } = mockAccount();
     await client.getAccountData();
     const catalog = await client.getDeviceModels();
 
@@ -80,7 +80,7 @@ describe('PetKit replies built from the upstream models', () => {
   });
 
   it("reads each litter box's and feeder's detail", async () => {
-    const { client } = fakeAccount();
+    const { client } = mockAccount();
     await client.getAccountData();
     const devices = client.listDevices();
     const of = (type: string): PetKitCloudDevice => {
@@ -100,19 +100,19 @@ describe('PetKit replies built from the upstream models', () => {
     assert.deepEqual(
       details.map((detail) => detail.id),
       [
-        FAKE_PETKIT_DEVICE_IDS.t5,
-        FAKE_PETKIT_DEVICE_IDS.t6,
-        FAKE_PETKIT_DEVICE_IDS.d4h,
-        FAKE_PETKIT_DEVICE_IDS.d4sh,
-        FAKE_PETKIT_DEVICE_IDS.d4s,
+        MOCK_PETKIT_DEVICE_IDS.t5,
+        MOCK_PETKIT_DEVICE_IDS.t6,
+        MOCK_PETKIT_DEVICE_IDS.d4h,
+        MOCK_PETKIT_DEVICE_IDS.d4sh,
+        MOCK_PETKIT_DEVICE_IDS.d4s,
       ],
     );
   });
 
   it("reads a feeder's records for today, a scripted dispense included", async () => {
-    const { cloud, client, skipped } = fakeAccount();
+    const { cloud, client, skipped } = mockAccount();
     const feeder = await deviceOfType(client, 'd4h');
-    cloud.feed({ id: FAKE_PETKIT_DEVICE_IDS.d4h, amount: 20 });
+    cloud.feed({ id: MOCK_PETKIT_DEVICE_IDS.d4h, amount: 20 });
 
     const records = await client.getFeederRecords(feeder);
 
@@ -124,9 +124,9 @@ describe('PetKit replies built from the upstream models', () => {
   });
 
   it("reads a litter box's visits and pet-out graph", async () => {
-    const { cloud, client, skipped } = fakeAccount();
+    const { cloud, client, skipped } = mockAccount();
     const litter = await deviceOfType(client, 't6');
-    cloud.visit({ id: FAKE_PETKIT_DEVICE_IDS.t6 });
+    cloud.visit({ id: MOCK_PETKIT_DEVICE_IDS.t6 });
 
     const [visits, graph] = await Promise.all([
       client.getLitterVisitRecords(litter),
@@ -138,13 +138,13 @@ describe('PetKit replies built from the upstream models', () => {
   });
 
   it('logs in again when another login ended the session', async () => {
-    const { cloud, client } = fakeAccount();
+    const { cloud, client } = mockAccount();
     const feeder = await deviceOfType(client, 'd4h');
     cloud.expireSessions();
 
     const detail = await client.getFeeder(feeder);
 
-    assert.equal(detail.id, FAKE_PETKIT_DEVICE_IDS.d4h);
+    assert.equal(detail.id, MOCK_PETKIT_DEVICE_IDS.d4h);
     assert.equal(
       cloud.seen.filter((request) => request.path === '/latest/user/login')
         .length,
@@ -153,7 +153,7 @@ describe('PetKit replies built from the upstream models', () => {
   });
 
   it('stops at a refused login', async () => {
-    const { cloud, client } = fakeAccount();
+    const { cloud, client } = mockAccount();
     cloud.setRefusingLogin(true);
 
     await assert.rejects(client.login(), PetKitAuthenticationError);

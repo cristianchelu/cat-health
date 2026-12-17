@@ -20,11 +20,11 @@
       "port": 5173
     },
     {
-      "name": "fake-clouds",
+      "name": "mock-clouds",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
-        "fake-clouds",
+        "mock-clouds",
         "-w",
         "api",
         "--",

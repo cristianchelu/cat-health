@@ -1,4 +1,4 @@
-import { createFakeCloud } from '../../../../../../test/helpers/fakeCloud/fakeCloud.ts';
+import { createMockCloud } from '../../../../../../test/helpers/mockCloud/mockCloud.ts';
 
 /**
  * Synthesized PetLibro payloads. Nobody here has an account, so these are
@@ -68,12 +68,12 @@ export type PetLibroHandler = (
 ) => Response;
 
 /**
- * A `fetch` that answers by path, on the shared fake cloud. A path without a
+ * A `fetch` that answers by path, on the shared mock cloud. A path without a
  * handler fails the test loudly instead of letting a request the test did not
  * plan for through.
  */
 export function petLibroCloud(handlers: Record<string, PetLibroHandler>) {
-  return createFakeCloud(
+  return createMockCloud(
     'PetLibro',
     Object.entries(handlers).map(([path, handler]) => ({
       path,

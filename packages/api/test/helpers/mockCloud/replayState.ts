@@ -1,4 +1,4 @@
-import type { Json } from './fakeCloud.ts';
+import type { Json } from './mockCloud.ts';
 
 /**
  * How far captured times move so the newest lands at `now`. Times and `now`
@@ -23,7 +23,7 @@ export function shifted(
 }
 
 /**
- * Each fake device's live state by id, which a scenario changes the way a
+ * Each mock device's live state by id, which a scenario changes the way a
  * sensor reading or a lost connection would.
  */
 export class LiveStates {

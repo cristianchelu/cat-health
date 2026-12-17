@@ -3,25 +3,25 @@ import { getISODay, format } from 'date-fns';
 import { isRecord } from 'shared';
 
 import {
-  createFakeCloud,
+  createMockCloud,
   jsonResponse,
   objects,
   readCapture,
-  type FakeRequest,
-  type FakeRoute,
+  type MockRequest,
+  type MockRoute,
   type Json,
-} from '../../../../../../test/helpers/fakeCloud/fakeCloud.ts';
+} from '../../../../../../test/helpers/mockCloud/mockCloud.ts';
 import {
   LiveStates,
   shifted,
   shiftToNow,
-} from '../../../../../../test/helpers/fakeCloud/replayState.ts';
+} from '../../../../../../test/helpers/mockCloud/replayState.ts';
 import { PetLibroCode } from '../constants.ts';
 
 /**
  * A PetLibro cloud that answers from the redacted community captures in
  * `../captures/`, for tests and for the dev server in
- * `src/scripts/fake-clouds/petlibro.ts`, on the shared fake cloud. Where a
+ * `src/scripts/mock-clouds/petlibro.ts`, on the shared mock cloud. Where a
  * model has no capture of an endpoint it borrows the nearest one;
  * `../captures/README.md` lists which.
  */
@@ -207,7 +207,7 @@ function workRecordDays(device: ReplayDevice, body: Json): Json[] | null {
 
 export interface PetLibroReplayCloud {
   /** The answer for one request, for the dev server. */
-  handle(request: FakeRequest): Response | undefined;
+  handle(request: MockRequest): Response | undefined;
   /** A `fetch` over the same routes, for `mock.method(globalThis, 'fetch', …)`. */
   readonly fetchImpl: typeof fetch;
   /** Serials of the devices the account lists. */
@@ -271,7 +271,7 @@ export function createPetLibroReplayCloud(
   /** Answers with `answer` for a token a login minted, else as an expired session. */
   const authed =
     (answer: (body: Json) => Response) =>
-    ({ body, headers }: FakeRequest) => {
+    ({ body, headers }: MockRequest) => {
       const token = headers.get('token');
       if (!token || !tokens.has(token)) {
         return refused(PetLibroCode.NOT_YET_LOGIN, 'NOT_YET_LOGIN');
@@ -292,7 +292,7 @@ export function createPetLibroReplayCloud(
       return answer(sn, device, body);
     });
 
-  const routes: FakeRoute[] = [
+  const routes: MockRoute[] = [
     {
       path: '/member/auth/login',
       answer: () => {
@@ -343,7 +343,7 @@ export function createPetLibroReplayCloud(
       }),
     },
   ];
-  const cloud = createFakeCloud('PetLibro', routes);
+  const cloud = createMockCloud('PetLibro', routes);
 
   const known = (sn: string) => {
     if (!devices.has(sn)) throw new Error(`no replayed device ${sn}`);

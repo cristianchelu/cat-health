@@ -18,7 +18,7 @@
     "seed:demo": "node --experimental-strip-types src/scripts/seed-demo/index.ts",
     "capture:petkit": "node --experimental-strip-types src/scripts/capture/petkit.ts",
     "redact:petkit": "node --experimental-strip-types src/scripts/capture/redact-petkit.ts",
-    "fake-clouds": "node --experimental-strip-types src/scripts/fake-clouds/index.ts",
+    "mock-clouds": "node --experimental-strip-types src/scripts/mock-clouds/index.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc -b --force --noEmit"

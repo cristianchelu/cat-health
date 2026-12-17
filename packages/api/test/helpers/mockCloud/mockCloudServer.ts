@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { parseArgs } from 'node:util';
 
-import { parseBody, type FakeRequest, type Json } from './fakeCloud.ts';
+import { parseBody, type MockRequest, type Json } from './mockCloud.ts';
 import { PANEL_HTML } from './panel.ts';
 
 const MINUTE = 60_000;
@@ -24,7 +24,7 @@ export interface ControlParam {
  * A scenario switch, given its parameters as strings (a query string or a CLI
  * flag). `run` answers what it did, or `undefined` when it could not.
  */
-export interface FakeCloudControl {
+export interface MockCloudControl {
   label: string;
   /** The parameter naming the device it acts on; the panel offers it on each device's card. */
   device?: string;
@@ -37,7 +37,7 @@ export interface FakeCloudControl {
 }
 
 /** Scenario switches by action name, as the control route and CLI call them. */
-export type FakeCloudControls = Record<string, FakeCloudControl>;
+export type MockCloudControls = Record<string, MockCloudControl>;
 
 /** A device as the panel draws it. */
 export interface PanelDevice {
@@ -57,7 +57,7 @@ export interface PanelDevice {
 }
 
 /** What the panel needs beyond the controls: the devices, and which controls edit them. */
-export interface FakeCloudPanel {
+export interface MockCloudPanel {
   title: string;
   devices(): PanelDevice[];
   /** Takes the device and the fields to lay over its state. */
@@ -66,7 +66,7 @@ export interface FakeCloudPanel {
   accountControl: string;
   /** A toggle that brings the device online or takes it offline. */
   onlineControl: string;
-  /** The variable that points the provider at a fake, which the panel shows with the fake's address. */
+  /** The variable that points the provider at a mock, which the panel shows with the mock's address. */
   baseUrlEnv: string;
 }
 
@@ -135,26 +135,26 @@ export function fieldParams(params: URLSearchParams, skip: string): Json {
   );
 }
 
-/** What a vendor's fake hands the server. */
-export interface ServedFakeCloud {
-  handle(request: FakeRequest): Response | undefined;
+/** What a vendor's mock hands the server. */
+export interface ServedMockCloud {
+  handle(request: MockRequest): Response | undefined;
   /** What the scenarios have changed, answered at `GET /` to anything but a browser. */
   state(): Json;
-  controls: FakeCloudControls;
-  panel: FakeCloudPanel;
+  controls: MockCloudControls;
+  panel: MockCloudPanel;
 }
 
 /** How many requests and control results the panel's log keeps. */
 const LOG_LINES = 80;
 
-/** A vendor's fake, served under `/<slug>`; the empty slug serves it at the root, as a test's own server does. */
-export interface MountedFakeCloud {
+/** A vendor's mock, served under `/<slug>`; the empty slug serves it at the root, as a test's own server does. */
+export interface MountedMockCloud {
   slug: string;
-  cloud: ServedFakeCloud;
+  cloud: ServedMockCloud;
 }
 
 /** The panel's view of one cloud: its controls without their code, and its devices. */
-function panelModel({ slug, cloud }: MountedFakeCloud) {
+function panelModel({ slug, cloud }: MountedMockCloud) {
   return {
     slug,
     title: cloud.panel.title,
@@ -195,9 +195,9 @@ function headersOf(req: IncomingMessage): Headers {
 
 /** The mount a path falls under, and the path within it. */
 function mountFor(
-  mounts: readonly MountedFakeCloud[],
+  mounts: readonly MountedMockCloud[],
   pathname: string,
-): { mount: MountedFakeCloud; path: string } | undefined {
+): { mount: MountedMockCloud; path: string } | undefined {
   for (const mount of mounts) {
     if (mount.slug === '') return { mount, path: pathname };
     const prefix = `/${mount.slug}`;
@@ -209,13 +209,13 @@ function mountFor(
 }
 
 /**
- * Fake clouds over HTTP on 127.0.0.1, all on one port: each vendor's paths
+ * Mock clouds over HTTP on 127.0.0.1, all on one port: each vendor's paths
  * answer under `/<slug>`, `POST /<slug>/__replay/<action>?…` switches one of
  * its scenarios, and `GET /` is the control panel in a browser and every
  * cloud's state as JSON otherwise. Port 0 picks a free one.
  */
-export async function serveFakeClouds(
-  mounts: readonly MountedFakeCloud[],
+export async function serveMockClouds(
+  mounts: readonly MountedMockCloud[],
   options: {
     port?: number;
     log?: (line: string) => void;
@@ -236,7 +236,7 @@ export async function serveFakeClouds(
     Object.fromEntries(mounts.map(({ slug, cloud }) => [slug, cloud.state()]));
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://fake.invalid');
+    const url = new URL(req.url ?? '/', 'http://mock.invalid');
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
@@ -265,7 +265,7 @@ export async function serveFakeClouds(
     const found = mountFor(mounts, url.pathname);
     if (!found) {
       log(`${req.method} ${url.pathname} → no cloud there`);
-      send(404, { error: `no fake cloud at ${url.pathname}` });
+      send(404, { error: `no mock cloud at ${url.pathname}` });
       return;
     }
     const { mount, path } = found;
@@ -283,7 +283,7 @@ export async function serveFakeClouds(
     }
 
     const host = `http://${req.headers.host ?? '127.0.0.1'}`;
-    const request: FakeRequest = {
+    const request: MockRequest = {
       origin: mount.slug ? `${host}/${mount.slug}` : host,
       method: (req.method ?? 'GET').toUpperCase(),
       path,
@@ -294,7 +294,7 @@ export async function serveFakeClouds(
     const response = mount.cloud.handle(request);
     if (!response) {
       log(`${tag}${request.method} ${path} → 404`);
-      send(404, { error: `no fake ${request.method} ${path}` });
+      send(404, { error: `no mock ${request.method} ${path}` });
       return;
     }
     const text = await response.text();
@@ -321,12 +321,12 @@ export async function serveFakeClouds(
   };
 }
 
-/** One vendor's fake on a server of its own, at the root: what a test points its provider at. */
-export async function serveFakeCloud(
-  cloud: ServedFakeCloud,
+/** One vendor's mock on a server of its own, at the root: what a test points its provider at. */
+export async function serveMockCloud(
+  cloud: ServedMockCloud,
   options: { port?: number; timers?: ControlTimers } = {},
 ) {
-  const server = await serveFakeClouds([{ slug: '', cloud }], options);
+  const server = await serveMockClouds([{ slug: '', cloud }], options);
   return {
     url: server.url,
     control: (action: string, params: URLSearchParams) =>
@@ -336,26 +336,26 @@ export async function serveFakeCloud(
 }
 
 /** A command-line flag that runs one of a vendor's controls at start. */
-export type FakeCloudFlag =
+export type MockCloudFlag =
   | { type: 'string'; action: string; param: string }
   | { type: 'boolean'; action: string };
 
 /** A vendor the dev server can start: where it mounts, how it is built, and its start flags. */
-export interface FakeCloudVendor {
+export interface MockCloudVendor {
   slug: string;
-  create: (timers: ControlTimers) => ServedFakeCloud & { devices: string[] };
-  flags: Record<string, FakeCloudFlag>;
+  create: (timers: ControlTimers) => ServedMockCloud & { devices: string[] };
+  flags: Record<string, MockCloudFlag>;
 }
 
 /**
- * Starts every vendor's fake on one port from the command line: `--port`,
+ * Starts every vendor's mock on one port from the command line: `--port`,
  * plus each vendor flag as `--<slug>-<flag>`, which runs that control at
  * start. A string flag's value goes to the control as the parameter `param`
  * names.
  */
-export async function runFakeCloudServers(options: {
+export async function runMockCloudServers(options: {
   defaultPort: number;
-  vendors: readonly FakeCloudVendor[];
+  vendors: readonly MockCloudVendor[];
 }): Promise<void> {
   const flagOptions = Object.fromEntries(
     options.vendors.flatMap((vendor) =>
@@ -378,11 +378,11 @@ export async function runFakeCloudServers(options: {
     vendor,
     cloud: vendor.create(timers),
   }));
-  const server = await serveFakeClouds(
+  const server = await serveMockClouds(
     built.map(({ vendor, cloud }) => ({ slug: vendor.slug, cloud })),
     {
       port: Number(parsed.port),
-      log: (line) => console.log(`[fake-clouds] ${line}`),
+      log: (line) => console.log(`[mock-clouds] ${line}`),
       timers,
     },
   );
@@ -406,7 +406,7 @@ export async function runFakeCloudServers(options: {
     );
     console.log(`${prefix} devices: ${cloud.devices.join(', ')}`);
   }
-  console.log(`[fake-clouds] control panel on ${server.url}`);
+  console.log(`[mock-clouds] control panel on ${server.url}`);
 
   const shutdown = () => {
     void server.close().then(() => process.exit(0));

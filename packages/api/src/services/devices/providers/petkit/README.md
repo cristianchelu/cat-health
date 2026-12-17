@@ -6,19 +6,19 @@ py-petkit-api in `src/lib/petkit/`.
 
 ## Developing without PetKit devices
 
-The fake cloud answers the region lookup, login and every read the provider
+The mock cloud answers the region lookup, login and every read the provider
 polls, from the replies in [`captures/`](captures/README.md). It has two litter
 boxes (T5, T6), three feeders (D4H and D4SH with cameras, D4S without) and an
-Eversweet 3 Pro UVC fountain. MQTT and Agora live video are not faked.
+Eversweet 3 Pro UVC fountain. MQTT and Agora live video are not mocked.
 
-1. Start the fake clouds (port 8120), with a dispense on every camera feeder
+1. Start the mock clouds (port 8120), with a dispense on every camera feeder
    every 5 minutes:
 
    ```bash
-   npm run fake-clouds -w api -- --petkit-feed-every=5
+   npm run mock-clouds -w api -- --petkit-feed-every=5
    ```
 
-   It is also the `fake-clouds` entry in `.claude/launch.json`.
+   It is also the `mock-clouds` entry in `.claude/launch.json`.
 
 2. Point the dev API at it, in `packages/api/.env`, and restart the API:
 
@@ -26,7 +26,7 @@ Eversweet 3 Pro UVC fountain. MQTT and Agora live video are not faked.
    PETKIT_API_BASE_URL=http://127.0.0.1:8120/petkit
    ```
 
-   While this is set, PetKit accounts log in afresh at the fake instead of
+   While this is set, PetKit accounts log in afresh at the mock instead of
    reusing a stored session, and the API logs a warning for each.
 
 3. In the UI, add a PetKit account with any email and password and register
@@ -53,4 +53,4 @@ shows the state. The requests below go to `http://127.0.0.1:8120/petkit`. `id` i
 | `/__replay/refuse-login` (`?on=false`)       | sessions end and logins are refused              |
 | `/__replay/reshape` (`?on=false`)            | records arrive as objects where lists were       |
 
-Tests drive the same cloud through `fetch` (`test/fakeCloud.ts`).
+Tests drive the same cloud through `fetch` (`test/mockCloud.ts`).

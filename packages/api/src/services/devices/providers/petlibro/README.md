@@ -9,14 +9,14 @@ The replay cloud answers PetLibro's endpoints from the community captures in
 [`captures/`](captures/README.md): a One RFID feeder, a Granary 2 Vision, a
 Dockstream fountain and a Luma litter box.
 
-1. Start the fake clouds (port 8120), dispensing on every feeder every 5
+1. Start the mock clouds (port 8120), dispensing on every feeder every 5
    minutes:
 
    ```bash
-   npm run fake-clouds -w api -- --petlibro-dispense-every=5
+   npm run mock-clouds -w api -- --petlibro-dispense-every=5
    ```
 
-   It is also the `fake-clouds` entry in `.claude/launch.json`.
+   It is also the `mock-clouds` entry in `.claude/launch.json`.
 
 2. Point the dev API at it, in `packages/api/.env`, and restart the API:
 

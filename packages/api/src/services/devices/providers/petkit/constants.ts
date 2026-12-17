@@ -1,6 +1,6 @@
 /**
  * Where every PetKit account's region lookup starts: `PETKIT_API_BASE_URL`
- * when set, which points a dev install at the fake cloud, else `undefined` for
+ * when set, which points a dev install at the mock cloud, else `undefined` for
  * PetKit's own passport host.
  */
 export function petKitPassportOverride(

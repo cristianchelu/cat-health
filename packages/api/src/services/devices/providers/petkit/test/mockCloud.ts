@@ -3,34 +3,34 @@ import { format } from 'date-fns';
 import { isRecord } from 'shared';
 
 import {
-  createFakeCloud,
+  createMockCloud,
   jsonResponse,
   objects,
   readCapture,
-  type FakeRequest,
-  type FakeRoute,
+  type MockRequest,
+  type MockRoute,
   type Json,
-} from '../../../../../../test/helpers/fakeCloud/fakeCloud.ts';
+} from '../../../../../../test/helpers/mockCloud/mockCloud.ts';
 import {
   ControlTimers,
   fieldParams,
   numberParam,
   onParam,
-  type FakeCloudControls,
-  type FakeCloudPanel,
+  type MockCloudControls,
+  type MockCloudPanel,
   type PanelDevice,
-} from '../../../../../../test/helpers/fakeCloud/fakeCloudServer.ts';
+} from '../../../../../../test/helpers/mockCloud/mockCloudServer.ts';
 import {
   LiveStates,
   shifted,
   shiftToNow,
-} from '../../../../../../test/helpers/fakeCloud/replayState.ts';
+} from '../../../../../../test/helpers/mockCloud/replayState.ts';
 
 /**
  * A PetKit cloud built from py-petkit-api's response models and the PetKit
- * fixtures, for tests and the dev server in `src/scripts/fake-clouds/petkit.ts`.
+ * fixtures, for tests and the dev server in `src/scripts/mock-clouds/petkit.ts`.
  * `../captures/README.md` says where each reply comes from. Region lookup and
- * login are faked; MQTT and Agora are not, so those requests go unanswered.
+ * login are mocked; MQTT and Agora are not, so those requests go unanswered.
  */
 
 const CAPTURES = new URL('../captures/', import.meta.url);
@@ -55,8 +55,8 @@ const DEVICE_NOT_FOUND = 703;
 /** A session lasts a week, so the client never logs in again on its own clock. */
 const SESSION_SECONDS = 7 * 24 * 3600;
 
-export const FAKE_PETKIT_PETS = [70201, 70202] as const;
-export const FAKE_PETKIT_DEVICE_IDS = {
+export const MOCK_PETKIT_PETS = [70201, 70202] as const;
+export const MOCK_PETKIT_DEVICE_IDS = {
   t5: 70301,
   t6: 70302,
   d4h: 70303,
@@ -77,7 +77,7 @@ const FEEDER_TIMES = [
 const LITTER_TIMES = ['timestamp', 'time'];
 const CONTENT_TIMES = ['timeIn', 'timeOut'];
 
-interface FakeDevice {
+interface MockDevice {
   type: string;
   /** Today's feeder events by list (`eat`, `feed`), or a litter's visits. */
   eat: Json[];
@@ -122,13 +122,13 @@ function asDevicesRecord(record: Json, deviceId: number, petKey: string): Json {
   return {
     ...record,
     ...('deviceId' in record ? { deviceId } : {}),
-    ...(petKey in record ? { [petKey]: String(FAKE_PETKIT_PETS[0]) } : {}),
+    ...(petKey in record ? { [petKey]: String(MOCK_PETKIT_PETS[0]) } : {}),
     ...('petName' in record ? { petName: 'Pixel' } : {}),
     eventId: `${deviceId}-${String(record.eventId ?? randomUUID())}`,
   };
 }
 
-function household(nowSeconds: number): Map<number, FakeDevice> {
+function household(nowSeconds: number): Map<number, MockDevice> {
   const feederReplies = reply('feeder-records.json');
   const feederRecords = isRecord(feederReplies) ? feederReplies : {};
   const eat = itemsOf(feederRecords.eat);
@@ -144,8 +144,8 @@ function household(nowSeconds: number): Map<number, FakeDevice> {
   );
 
   return new Map(
-    Object.entries(FAKE_PETKIT_DEVICE_IDS).map(([type, id]) => {
-      const device: FakeDevice = {
+    Object.entries(MOCK_PETKIT_DEVICE_IDS).map(([type, id]) => {
+      const device: MockDevice = {
         type,
         eat: [],
         feed: [],
@@ -187,10 +187,10 @@ function sessionTimestamp(at: Date): string {
   return `${at.toISOString().slice(0, 23)}+0000`;
 }
 
-export interface PetKitFakeCloud {
-  handle(request: FakeRequest): Response | undefined;
+export interface PetKitMockCloud {
+  handle(request: MockRequest): Response | undefined;
   fetchImpl: typeof fetch;
-  seen: FakeRequest[];
+  seen: MockRequest[];
   deviceIds: readonly number[];
   /** A dispense finished now on one feeder, or on every feeder that keeps records. */
   feed(options?: { id?: number; amount?: number }): void;
@@ -212,9 +212,9 @@ export interface PetKitFakeCloud {
   state(): Json;
 }
 
-export function createPetKitFakeCloud(
+export function createPetKitMockCloud(
   options: { now?: () => number } = {},
-): PetKitFakeCloud {
+): PetKitMockCloud {
   const now = options.now ?? Date.now;
   const seconds = () => Math.floor(now() / 1000);
   const devices = household(seconds());
@@ -234,7 +234,7 @@ export function createPetKitFakeCloud(
   let reshaped = false;
 
   const authed =
-    (answer: (request: FakeRequest) => Response) => (request: FakeRequest) => {
+    (answer: (request: MockRequest) => Response) => (request: MockRequest) => {
       const session =
         request.headers.get('f-session') ?? request.headers.get('x-session');
       if (!session || !sessions.has(session)) {
@@ -245,7 +245,7 @@ export function createPetKitFakeCloud(
 
   /** Answers for the device a request names by `id` or `deviceId`. */
   const forDevice = (
-    answer: (id: number, device: FakeDevice, request: FakeRequest) => Response,
+    answer: (id: number, device: MockDevice, request: MockRequest) => Response,
   ) =>
     authed((request) => {
       const id = Number(
@@ -281,7 +281,7 @@ export function createPetKitFakeCloud(
     };
   };
 
-  const routes: FakeRoute[] = [
+  const routes: MockRoute[] = [
     {
       method: 'GET',
       path: '/v1/regionservers',
@@ -304,7 +304,7 @@ export function createPetKitFakeCloud(
         const login = reply('login.json');
         const session =
           isRecord(login) && isRecord(login.session) ? login.session : {};
-        const id = `fake-${randomUUID()}`;
+        const id = `mock-${randomUUID()}`;
         sessions.add(id);
         return ok({
           session: {
@@ -363,7 +363,7 @@ export function createPetKitFakeCloud(
       answer: forDevice((_id, device) => ok({ list: device.graph })),
     },
   ];
-  const cloud = createFakeCloud('PetKit', routes);
+  const cloud = createMockCloud('PetKit', routes);
 
   const pick = (types: ReadonlySet<string>, id?: number) =>
     [...devices].filter(
@@ -391,7 +391,7 @@ export function createPetKitFakeCloud(
         });
       }
     },
-    eat({ id, pet = FAKE_PETKIT_PETS[0], seconds: lasted = 60 } = {}) {
+    eat({ id, pet = MOCK_PETKIT_PETS[0], seconds: lasted = 60 } = {}) {
       const at = seconds();
       for (const [deviceId, device] of pick(FEEDERS_WITH_RECORDS, id)) {
         device.eat.push({
@@ -405,7 +405,7 @@ export function createPetKitFakeCloud(
         });
       }
     },
-    visit({ id, pet = FAKE_PETKIT_PETS[0], weight = 4300 } = {}) {
+    visit({ id, pet = MOCK_PETKIT_PETS[0], weight = 4300 } = {}) {
       const at = seconds();
       for (const [deviceId, device] of pick(LITTERS_WITH_RECORDS, id)) {
         const content = { timeIn: at - 90, timeOut: at, petWeight: weight };
@@ -425,12 +425,12 @@ export function createPetKitFakeCloud(
     },
     setState(id, fields) {
       const current = details.get(String(id));
-      if (!current) throw new Error(`no fake PetKit device ${id}`);
+      if (!current) throw new Error(`no mock PetKit device ${id}`);
       const state = isRecord(current.state) ? current.state : {};
       details.patch(String(id), { state: { ...state, ...fields } });
     },
     setOnAccount(id, onAccount) {
-      if (!devices.has(id)) throw new Error(`no fake PetKit device ${id}`);
+      if (!devices.has(id)) throw new Error(`no mock PetKit device ${id}`);
       if (onAccount) removed.delete(id);
       else removed.add(id);
     },
@@ -536,8 +536,8 @@ function actionsFor(type: string): string[] {
   return [];
 }
 
-/** The control panel's view of a PetKit fake: devices by id, edited through `state`. */
-export function petKitPanel(cloud: PetKitFakeCloud): FakeCloudPanel {
+/** The control panel's view of a PetKit mock: devices by id, edited through `state`. */
+export function petKitPanel(cloud: PetKitMockCloud): MockCloudPanel {
   return {
     title: 'PetKit',
     devices: () => cloud.panelDevices(),
@@ -550,9 +550,9 @@ export function petKitPanel(cloud: PetKitFakeCloud): FakeCloudPanel {
 
 /** PetKit's scenario switches, by the name the control route and CLI use. */
 export function petKitControls(
-  cloud: PetKitFakeCloud,
+  cloud: PetKitMockCloud,
   timers: ControlTimers,
-): FakeCloudControls {
+): MockCloudControls {
   const id = (params: URLSearchParams) => numberParam(params, 'id');
   return {
     feed: {

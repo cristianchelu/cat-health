@@ -3,11 +3,11 @@ import {
   fieldParams,
   numberParam,
   onParam,
-  serveFakeCloud,
-  type FakeCloudControls,
-  type FakeCloudPanel,
+  serveMockCloud,
+  type MockCloudControls,
+  type MockCloudPanel,
   type PanelDevice,
-} from '../../../../../../test/helpers/fakeCloud/fakeCloudServer.ts';
+} from '../../../../../../test/helpers/mockCloud/mockCloudServer.ts';
 import type { PetLibroReplayCloud } from './replayCloud.ts';
 
 type Presets = PanelDevice['presets'];
@@ -50,7 +50,7 @@ const PRESETS: Record<string, Presets> = {
 };
 
 /** The control panel's view of the replay cloud: devices by serial, edited through `real-info`. */
-export function petLibroPanel(cloud: PetLibroReplayCloud): FakeCloudPanel {
+export function petLibroPanel(cloud: PetLibroReplayCloud): MockCloudPanel {
   return {
     title: 'PETLIBRO',
     devices: () =>
@@ -75,7 +75,7 @@ export function petLibroPanel(cloud: PetLibroReplayCloud): FakeCloudPanel {
 export function petLibroControls(
   cloud: PetLibroReplayCloud,
   timers: ControlTimers,
-): FakeCloudControls {
+): MockCloudControls {
   return {
     dispense: {
       label: 'Dispense',
@@ -177,7 +177,7 @@ export async function serveReplayCloud(
   options: { port?: number } = {},
 ) {
   const timers = new ControlTimers();
-  return serveFakeCloud(
+  return serveMockCloud(
     {
       handle: cloud.handle,
       state: cloud.state,

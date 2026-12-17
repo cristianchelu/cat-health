@@ -1,4 +1,4 @@
-# PetKit fake cloud replies
+# PetKit mock cloud replies
 
 No PetKit reply has been captured from a real account here. These are built
 from two sources the PetKit port already trusts, and every identifier in them is
@@ -20,8 +20,8 @@ have to agree between the roster, the family list and the catalog.
 
 | File                        | Endpoint                                 | Source                                                                                               |
 | --------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `region-servers.json`       | `GET v1/regionservers`                   | fixture `region-servers.json`; the fake points every gateway at itself                               |
-| `login.json`                | `POST user/login`                        | fixture `login-response.json`; the fake mints the session id and its time                            |
+| `region-servers.json`       | `GET v1/regionservers`                   | fixture `region-servers.json`; the mock points every gateway at itself                               |
+| `login.json`                | `POST user/login`                        | fixture `login-response.json`; the mock mints the session id and its time                            |
 | `family-list.json`          | `GET group/family/list`                  | fixture `family-list-response.json` shape; devices and pets per `containers.py` `Device` / `Pet`     |
 | `device-roster.json`        | `POST discovery/device_roster_v2`        | fixture `device-roster-v2-response.json` shape; lists the fountain, which the family list leaves out |
 | `device-catalog.json`       | `GET device/getPetkitDevices`            | model `containers.py` `DeviceModelInfo`; labels are the products' marketing names                    |
@@ -43,7 +43,7 @@ Eversweet Ultra AI's, plus the camera, heater, tank and flush settings that
 only reads on the Ultra (`only_for_types=[W7H]`). Which of the kept fields a W5
 actually sends is not known.
 
-The fake moves record times forward so the newest lands when it starts, and
+The mock moves record times forward so the newest lands when it starts, and
 files each record under the device that is asked.
 
 ## A live capture

@@ -1,15 +1,15 @@
-import type { FakeCloudVendor } from '../../../test/helpers/fakeCloud/fakeCloudServer.ts';
+import type { MockCloudVendor } from '../../../test/helpers/mockCloud/mockCloudServer.ts';
 import {
-  createPetKitFakeCloud,
+  createPetKitMockCloud,
   petKitControls,
   petKitPanel,
-} from '../../services/devices/providers/petkit/test/fakeCloud.ts';
+} from '../../services/devices/providers/petkit/test/mockCloud.ts';
 
-/** The PetKit fake, mounted at `/petkit`. Scenarios are in `src/services/devices/providers/petkit/README.md`. */
-export const petKitFake: FakeCloudVendor = {
+/** The PetKit mock, mounted at `/petkit`. Scenarios are in `src/services/devices/providers/petkit/README.md`. */
+export const petKitMock: MockCloudVendor = {
   slug: 'petkit',
   create: (timers) => {
-    const cloud = createPetKitFakeCloud();
+    const cloud = createPetKitMockCloud();
     return {
       handle: cloud.handle,
       state: cloud.state,

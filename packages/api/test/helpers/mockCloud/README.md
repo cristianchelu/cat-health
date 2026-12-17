@@ -1,18 +1,18 @@
-# Fake clouds
+# Mock clouds
 
-A vendor's cloud, faked once and used two ways: by tests through `fetch`, and
+A vendor's cloud, mocked once and used two ways: by tests through `fetch`, and
 by a dev API through a local HTTP server. PetLibro's
 (`providers/petlibro/test/replayCloud.ts`) and PetKit's
-(`providers/petkit/test/fakeCloud.ts`) are built on this.
+(`providers/petkit/test/mockCloud.ts`) are built on this.
 
 What this folder owns:
 
-- `fakeCloud.ts`: routing a request (method, path or pattern) to an answer,
+- `mockCloud.ts`: routing a request (method, path or pattern) to an answer,
   over `fetch` or HTTP alike; recording requests for tests; parsing JSON or
   form bodies; loading capture files.
 - `replayState.ts`: moving captured times to now; per-device live state a
   scenario changes.
-- `fakeCloudServer.ts`: the HTTP server (`POST /__replay/<scenario>`,
+- `mockCloudServer.ts`: the HTTP server (`POST /__replay/<scenario>`,
   `GET /` for state), timers a scenario starts, and the dev server's startup
   with `--port` and the vendor's flags.
 - `panel.html`: the control panel the server shows a browser at `GET /`. It
@@ -20,7 +20,7 @@ What this folder owns:
   or removed, online, events, sensor presets and every field), from
   `GET /__panel/model`.
 
-What a vendor's fake supplies:
+What a vendor's mock supplies:
 
 - its controls, each with the label the panel shows, the parameter naming its
   device, and whether it is a switch;
@@ -30,13 +30,13 @@ What a vendor's fake supplies:
 - its auth: which header carries a session, what a refused or expired one
   answers;
 - its literals: paths, error codes, ids. Never the provider's constants, so a
-  change to the provider cannot quietly change what the fake answers;
+  change to the provider cannot quietly change what the mock answers;
 - its captures, with a README saying where each came from;
 - its scenarios, as named controls;
-- a `src/scripts/fake-clouds/<vendor>.ts` exporting its `FakeCloudVendor`,
-  listed in `src/scripts/fake-clouds/index.ts`, and a base-URL seam in the
+- a `src/scripts/mock-clouds/<vendor>.ts` exporting its `MockCloudVendor`,
+  listed in `src/scripts/mock-clouds/index.ts`, and a base-URL seam in the
   provider.
 
-`npm run fake-clouds -w api` serves every vendor on one port (8120), each under
+`npm run mock-clouds -w api` serves every vendor on one port (8120), each under
 `/<slug>`, with the panel at the root. A vendor's start flags take its slug:
 `--petkit-feed-every=5`.

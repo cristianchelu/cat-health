@@ -2,18 +2,18 @@ import { readFileSync } from 'node:fs';
 import { isRecord } from 'shared';
 
 /**
- * The parts every vendor's fake cloud shares: routing a request to an answer,
- * recording what was asked, and loading captured replies. A vendor's fake
+ * The parts every vendor's mock cloud shares: routing a request to an answer,
+ * recording what was asked, and loading captured replies. A vendor's mock
  * supplies its routes, its envelope, its auth and its literals; the same
  * routes serve tests through `fetchImpl` and the dev server through
- * `serveFakeCloud`.
+ * `serveMockCloud`.
  */
 
 export type Json = Record<string, unknown>;
 
 /** One request as a route sees it, whichever transport it came over. */
-export interface FakeRequest {
-  /** Scheme, host and port the request was sent to, for a reply that names the fake itself. */
+export interface MockRequest {
+  /** Scheme, host and port the request was sent to, for a reply that names the mock itself. */
   origin: string;
   method: string;
   path: string;
@@ -23,14 +23,14 @@ export interface FakeRequest {
   headers: Headers;
 }
 
-export type FakeAnswer = (request: FakeRequest) => Response;
+export type MockAnswer = (request: MockRequest) => Response;
 
-export interface FakeRoute {
+export interface MockRoute {
   /** Any method when left out. */
   method?: 'GET' | 'POST';
   /** The whole path, or a pattern for paths that carry a segment of their own. */
   path: string | RegExp;
-  answer: FakeAnswer;
+  answer: MockAnswer;
 }
 
 export function jsonResponse(body: unknown, status = 200): Response {
@@ -70,26 +70,26 @@ function bodyText(body: RequestInit['body']): string {
   return '';
 }
 
-export interface FakeCloud {
+export interface MockCloud {
   /** The answer for a request, or `undefined` when no route takes it. */
-  handle(request: FakeRequest): Response | undefined;
+  handle(request: MockRequest): Response | undefined;
   /** A `fetch` over the routes, for `mock.method(globalThis, 'fetch', …)`. */
   fetchImpl: typeof fetch;
   /** Every request `fetchImpl` was given, oldest first. */
-  seen: FakeRequest[];
+  seen: MockRequest[];
 }
 
 /**
  * Routes requests to answers. `fetchImpl` throws on a request no route
  * takes, so a test fails loudly at a call it did not plan for.
  */
-export function createFakeCloud(
+export function createMockCloud(
   vendor: string,
-  routes: readonly FakeRoute[],
-): FakeCloud {
-  const seen: FakeRequest[] = [];
+  routes: readonly MockRoute[],
+): MockCloud {
+  const seen: MockRequest[] = [];
 
-  const handle = (request: FakeRequest) => {
+  const handle = (request: MockRequest) => {
     for (const route of routes) {
       if (route.method && route.method !== request.method) continue;
       const matches =
@@ -105,7 +105,7 @@ export function createFakeCloud(
     const url = new URL(
       input instanceof Request ? input.url : input.toString(),
     );
-    const request: FakeRequest = {
+    const request: MockRequest = {
       origin: url.origin,
       method: (init?.method ?? 'GET').toUpperCase(),
       path: url.pathname,
