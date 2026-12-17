@@ -99,17 +99,16 @@ describe('resolvePetId', () => {
     assert.equal(result.identification, 'cloud');
   });
 
-  it('uses weight when links are missing and exactly one pet matches', () => {
+  it('names no pet by weight when two pets weigh what the box read', () => {
     const result = resolvePetId({
       config: { username: 'user', password: 'pass' },
       identity: { cloudPetId: null, petWeightGrams: 4300 },
       localPetWeights: new Map([
-        [1, 3000],
-        [2, 4280],
+        [1, 4290],
+        [2, 4310],
       ]),
     });
-    assert.equal(result.petId, 2);
-    assert.equal(result.identification, 'weight');
+    assert.equal(result.petId, null);
   });
 });
 
@@ -204,7 +203,6 @@ describe('mapFeedRecord', () => {
     assert.ok(event);
     assert.equal(event.pet_id, 2);
     assert.equal(event.data.type, 'food_intake');
-    // No scale → no grams, duration carries the consumption signal.
     assert.equal(event.data.amount, undefined);
     assert.equal(event.data.duration, 120);
   });
@@ -246,7 +244,7 @@ describe('mapDispenseRecordToEvent', () => {
 
   it('maps nothing for a skipped meal', () => {
     const event = mapDispenseRecordToEvent({
-      record: dispense({ outcome: 'skipped', dispensedAmount: 0 }),
+      record: dispense({ outcome: 'skipped' }),
       localDeviceId: 11,
     });
     assert.equal(event, null);

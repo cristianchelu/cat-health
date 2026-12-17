@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { PetKitCloudDevice } from '../../../../../lib/petkit/types/device.ts';
-import {
-  mapPetKitCloudDeviceToDiscovery,
-  resolvePetKitModelName,
-} from '../discovery.ts';
+import type {
+  DeviceModelInfo,
+  PetKitCloudDevice,
+} from '../../../../../lib/petkit/types/device.ts';
+import { mapPetKitCloudDeviceToDiscovery } from '../discovery.ts';
 import { PetKitProvider } from '../PetKitProvider.ts';
 
 function cloudDevice(
@@ -22,6 +22,18 @@ function cloudDevice(
     ...overrides,
   };
 }
+
+const CATALOG_ENTRY: DeviceModelInfo = {
+  deviceTypeId: 12,
+  typeId: 0,
+  category: 'fountain',
+  labelName: 'Eversweet 3 Pro UVC',
+  labelUrl: '',
+  seqId: 0,
+  typeCode: 0,
+};
+
+const CATALOG = [CATALOG_ENTRY];
 
 describe('mapPetKitCloudDeviceToDiscovery', () => {
   it('marks camera litter and feeder models importable', () => {
@@ -71,51 +83,14 @@ describe('mapPetKitCloudDeviceToDiscovery', () => {
     assert.equal(t3.supported, false);
   });
 
-  it('resolves marketing names from the PetKit device catalog', () => {
-    const device = cloudDevice({
-      deviceId: 3,
-      deviceType: 'w5',
-      type: 12,
-      typeCode: 0,
-    });
-    const modelName = resolvePetKitModelName(device, [
-      {
-        deviceTypeId: 12,
-        typeId: 0,
-        category: 'fountain',
-        labelName: 'eversweet 3 pro uvc',
-        labelUrl: '',
-        seqId: 0,
-        typeCode: 0,
-      },
-    ]);
-    assert.equal(modelName, 'Eversweet 3 Pro Uvc');
+  it('title-cases a catalog model the catalog spells in lower case', () => {
+    const row = mapPetKitCloudDeviceToDiscovery(
+      cloudDevice({ deviceId: 3, deviceType: 'w5', type: 12, typeCode: 0 }),
+      [{ ...CATALOG_ENTRY, labelName: 'eversweet 3 pro uvc' }],
+    );
 
-    const row = mapPetKitCloudDeviceToDiscovery(device, [
-      {
-        deviceTypeId: 12,
-        typeId: 0,
-        category: 'fountain',
-        labelName: 'Eversweet 3 Pro UVC',
-        labelUrl: '',
-        seqId: 0,
-        typeCode: 0,
-      },
-    ]);
-    assert.equal(row.modelName, 'Eversweet 3 Pro UVC');
+    assert.equal(row.modelName, 'Eversweet 3 Pro Uvc');
   });
-
-  const CATALOG = [
-    {
-      deviceTypeId: 12,
-      typeId: 0,
-      category: 'fountain',
-      labelName: 'Eversweet 3 Pro UVC',
-      labelUrl: '',
-      seqId: 0,
-      typeCode: 0,
-    },
-  ];
 
   it('keeps the catalog model, so the device reports it once registered', () => {
     const row = mapPetKitCloudDeviceToDiscovery(

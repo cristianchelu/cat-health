@@ -147,7 +147,7 @@ function agoraSession(): LiveFeedSession {
           cert: 'ticket',
           cid: 1,
           cname: 'channel-abc',
-          edges_services: [{ ip: '1.2.3.4', port: 4700 }],
+          edges_services: [{ ip: '192.0.2.10', port: 4700 }],
           detail: { '8': '900001', '4': 'pw' },
         },
       },
@@ -159,7 +159,7 @@ function agoraSession(): LiveFeedSession {
           cert: 'turn',
           cid: 1,
           cname: 'channel-abc',
-          edges_services: [{ ip: '5.6.7.8', port: 3478 }],
+          edges_services: [{ ip: '192.0.2.20', port: 3478 }],
           detail: { '8': '900001', '4': 'pw' },
         },
       },
@@ -195,9 +195,11 @@ describe('liveFeedDelegate', () => {
   it("keeps Agora's tokens and gateway reply out of the session it offers", () => {
     const dto = toWebRtcLiveFeedSessionDto('session-uuid', agoraSession());
 
-    assert.equal('rtc_token' in dto, false);
-    assert.equal('ap_response' in dto, false);
-    assert.equal('signaling_app_id' in dto, false);
+    assert.deepEqual(Object.keys(dto).sort(), [
+      'ice_servers',
+      'mode',
+      'session_id',
+    ]);
   });
 });
 

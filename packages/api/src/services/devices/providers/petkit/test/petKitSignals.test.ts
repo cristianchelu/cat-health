@@ -205,7 +205,9 @@ describe('PetKit feeder sensors', () => {
     );
   });
 
-  it("draws each D4SH hopper on the feeder's empty, low and sufficient steps", () => {
+  it('draws each D4SH hopper as a D4H draws the same reading', () => {
+    const d4hFill = (food: number) =>
+      feederSensor('d4h', { food }, DEVICE_SIGNAL_KEYS.FEEDER_FILL)?.display;
     const fill = feederSensor(
       'd4sh',
       { food1: 1, food2: 2 },
@@ -213,16 +215,9 @@ describe('PetKit feeder sensors', () => {
     );
     assert.deepEqual(
       fill?.display.kind === 'split'
-        ? fill.display.cells.map((cell) =>
-            cell.display.kind === 'segments'
-              ? [cell.display.lit, cell.display.of]
-              : null,
-          )
+        ? fill.display.cells.map((cell) => cell.display)
         : null,
-      [
-        [2, 3],
-        [3, 3],
-      ],
+      [d4hFill(1), d4hFill(2)],
     );
   });
 

@@ -89,16 +89,29 @@ async function failInsertsOf(ctx: TestDbContext, eventId: string) {
   return () => sql`DROP TRIGGER fail_petkit_ingest`.execute(ctx.db);
 }
 
-/** The device's stored events, keyed by the epoch second they were filed at. */
-async function storedBySecond(h: Harness) {
+/** The device's top-level events, oldest first; a visit's weight child is left out. */
+async function storedEvents(h: Harness) {
   const rows = await h.ctx.db
     .selectFrom('event')
     .select(['timestamp', 'pet_id', 'attributed_by', 'human_verified'])
     .where('device_id', '=', h.device.id)
+    .where('parent_event_id', 'is', null)
+    .orderBy('timestamp')
     .execute();
-  return new Map(
-    rows.map((row) => [Math.round(row.timestamp.getTime() / 1000), row]),
-  );
+  return rows.map((row) => ({
+    second: Math.round(row.timestamp.getTime() / 1000),
+    petId: row.pet_id,
+    attributedBy: row.attributed_by,
+    humanVerified: row.human_verified,
+  }));
+}
+
+async function storedSeconds(h: Harness): Promise<number[]> {
+  return (await storedEvents(h)).map((event) => event.second);
+}
+
+async function storedPets(h: Harness): Promise<[number, number | null][]> {
+  return (await storedEvents(h)).map((event) => [event.second, event.petId]);
 }
 
 function graphEntry(options: {
@@ -179,7 +192,7 @@ describe('PetKit record ingest', () => {
     await h.coordinator.ingestLitterRecords(h.device, [entry], [], new Map());
     await h.coordinator.ingestLitterRecords(h.device, [entry], [], new Map());
 
-    assert.equal((await storedBySecond(h)).size, 1);
+    assert.deepEqual(await storedSeconds(h), [T_BASE + 60]);
   });
 
   it('stores a button feed the cloud gives no event id once across refreshes', async () => {
@@ -202,10 +215,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
-      T_BASE,
-      T_BASE + 3600,
-    ]);
+    assert.deepEqual(await storedSeconds(h), [T_BASE, T_BASE + 3600]);
   });
 
   it("records the cat's weight under its visit", async () => {
@@ -244,7 +254,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, h.petId);
+    assert.deepEqual(await storedPets(h), [[T_BASE + 60, h.petId]]);
   });
 
   it('leaves a stored record a person reviewed without a pet', async () => {
@@ -267,7 +277,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, null);
+    assert.deepEqual(await storedPets(h), [[T_BASE + 60, null]]);
   });
 
   it('leaves a stored record a person attributed without a pet', async () => {
@@ -290,7 +300,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, null);
+    assert.deepEqual(await storedPets(h), [[T_BASE + 60, null]]);
   });
 
   it('stores a visit the records and the graph both list once, from the record', async () => {
@@ -312,7 +322,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()], [T_BASE + 60]);
+    assert.deepEqual(await storedSeconds(h), [T_BASE + 60]);
   });
 
   it("names a stored visit's pet from the graph's copy", async () => {
@@ -333,7 +343,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.equal((await storedBySecond(h)).get(T_BASE + 60)?.pet_id, h.petId);
+    assert.deepEqual(await storedPets(h), [[T_BASE + 60, h.petId]]);
   });
 
   it('leaves a visit the cloud named for a person to verify', async () => {
@@ -344,11 +354,14 @@ describe('PetKit record ingest', () => {
 
     await h.coordinator.ingestLitterRecords(h.device, [], [named], new Map());
 
-    const stored = (await storedBySecond(h)).get(T_BASE + 60);
-    assert.deepEqual(
-      [stored?.pet_id, stored?.attributed_by, stored?.human_verified],
-      [h.petId, 'recognizer', false],
-    );
+    assert.deepEqual(await storedEvents(h), [
+      {
+        second: T_BASE + 60,
+        petId: h.petId,
+        attributedBy: 'recognizer',
+        humanVerified: false,
+      },
+    ]);
   });
 
   it('retries a litter graph record whose insert failed on the next refresh', async () => {
@@ -378,10 +391,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
-      T_BASE + 60,
-      T_BASE + 3660,
-    ]);
+    assert.deepEqual(await storedSeconds(h), [T_BASE + 60, T_BASE + 3660]);
   });
 
   it('retries a litter visit record whose insert failed on the next refresh', async () => {
@@ -411,10 +421,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
-      T_BASE + 60,
-      T_BASE + 3660,
-    ]);
+    assert.deepEqual(await storedSeconds(h), [T_BASE + 60, T_BASE + 3660]);
   });
 
   it('retries a meal whose insert failed on the next refresh', async () => {
@@ -444,10 +451,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()].sort(), [
-      T_BASE + 30,
-      T_BASE + 3630,
-    ]);
+    assert.deepEqual(await storedSeconds(h), [T_BASE + 30, T_BASE + 3630]);
   });
 
   // A meal set for later today and cancelled now carries its planned time.
@@ -476,7 +480,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.deepEqual([...(await storedBySecond(h)).keys()], [T_BASE + 60]);
+    assert.deepEqual(await storedSeconds(h), [T_BASE + 60]);
   });
 
   it('still stores a meal dispensed before a cancelled later one', async () => {
@@ -499,7 +503,7 @@ describe('PetKit record ingest', () => {
       new Map(),
     );
 
-    assert.ok((await storedBySecond(h)).has(T_BASE + 3600));
+    assert.ok((await storedSeconds(h)).includes(T_BASE + 3600));
   });
 });
 
@@ -529,10 +533,7 @@ describe('PetKit session attribution', () => {
 
     await h.coordinator.ingestLitterRecords(h.device, [live], [], new Map());
 
-    assert.equal(
-      (await storedBySecond(h)).get(sessionStart + 65)?.pet_id,
-      h.petId,
-    );
+    assert.deepEqual(await storedPets(h), [[sessionStart + 65, h.petId]]);
   });
 
   it('keeps a session pet found by weight attributed to weight', async () => {
@@ -550,31 +551,29 @@ describe('PetKit session attribution', () => {
 
     await h.coordinator.ingestLitterRecords(h.device, [live], [], new Map());
 
-    assert.equal(
-      (await storedBySecond(h)).get(sessionStart + 65)?.attributed_by,
-      'weight',
+    assert.deepEqual(
+      (await storedEvents(h)).map((event) => event.attributedBy),
+      ['weight'],
     );
   });
 
-  it('leaves an older litter record in the window unnamed', async () => {
+  it('leaves a visit that began well before the session unnamed', async () => {
     const sessionStart = Math.floor(Date.now() / 1000) - 60;
     h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
     h.bridge.setResolvedPet(h.device.id, {
       petId: h.petId,
       identification: 'cloud',
     });
-    const older = graphEntry({
-      eventId: 'g-old',
-      timeIn: sessionStart - 3600,
-      timeOut: sessionStart - 3540,
+    // The previous cat's long visit, which the cloud closes just after the next cat steps in.
+    const earlier = graphEntry({
+      eventId: 'g-earlier',
+      timeIn: sessionStart - 600,
+      timeOut: sessionStart + 5,
     });
 
-    await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
+    await h.coordinator.ingestLitterRecords(h.device, [earlier], [], new Map());
 
-    assert.equal(
-      (await storedBySecond(h)).get(sessionStart - 3540)?.pet_id,
-      null,
-    );
+    assert.deepEqual(await storedPets(h), [[sessionStart + 5, null]]);
   });
 
   it('does not name a stored record after the session pet when it comes round again', async () => {
@@ -593,10 +592,7 @@ describe('PetKit session attribution', () => {
 
     await h.coordinator.ingestLitterRecords(h.device, [older], [], new Map());
 
-    assert.equal(
-      (await storedBySecond(h)).get(sessionStart - 3540)?.pet_id,
-      null,
-    );
+    assert.deepEqual(await storedPets(h), [[sessionStart - 3540, null]]);
   });
 
   it('names the session pet only on the open-session meal', async () => {
@@ -624,13 +620,9 @@ describe('PetKit session attribution', () => {
       new Map(),
     );
 
-    const stored = await storedBySecond(h);
-    assert.deepEqual(
-      [
-        stored.get(nowSeconds + 30)?.pet_id,
-        stored.get(nowSeconds - 3570)?.pet_id,
-      ],
-      [h.petId, null],
-    );
+    assert.deepEqual(await storedPets(h), [
+      [nowSeconds - 3570, null],
+      [nowSeconds + 30, h.petId],
+    ]);
   });
 });

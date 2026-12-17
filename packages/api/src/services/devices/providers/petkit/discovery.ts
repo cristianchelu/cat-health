@@ -51,7 +51,7 @@ function formatPetKitCatalogLabel(labelName: string): string {
   return trimmed;
 }
 
-export function resolvePetKitModelName(
+function resolvePetKitModelName(
   device: PetKitCloudDevice,
   catalog: readonly DeviceModelInfo[],
 ): string | undefined {

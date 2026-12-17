@@ -71,22 +71,44 @@ describe('PetKitSessionStore', () => {
       clientOverride,
     });
 
-  it('keeps the session in runtime state and leaves the config as the user saved it', async () => {
+  /** A store built from the account row as it is now stored, as after a restart. */
+  const reopened = async () => {
+    const row = await ctx.db
+      .selectFrom('provider_account')
+      .select(['config', 'runtime_state'])
+      .where('id', '=', accountId)
+      .executeTakeFirstOrThrow();
+    return new PetKitSessionStore({
+      db: ctx.db,
+      accountId,
+      config: row.config,
+      runtimeState: row.runtime_state,
+    });
+  };
+
+  it('leaves the config as the user saved it', async () => {
     await store(restoredClient()).ensureClient();
 
-    const { config, runtime } = await storedAccount();
-    assert.deepEqual(config, CONFIG);
-    assert.deepEqual(
-      [runtime?.session_id, runtime?.region],
-      ['session-token', 'de'],
-    );
+    assert.deepEqual((await storedAccount()).config, CONFIG);
   });
 
-  it('keeps ingest cursors in runtime state', async () => {
+  it('restores the session after a restart without logging in again', async (t) => {
+    await store(restoredClient()).ensureClient();
+    t.mock.method(globalThis, 'fetch', async () =>
+      assert.fail('a restored session needs no request'),
+    );
+
+    const client = await (await reopened()).ensureClient();
+
+    assert.equal(client.getSession()?.id, 'session-token');
+  });
+
+  it('keeps ingest cursors across a restart', async () => {
     await store().persistCursor('litter', '501', 1_750_000_000);
 
-    const { runtime } = await storedAccount();
-    assert.equal(runtime?.sync?.litter_cursors?.['501'], 1_750_000_000);
+    const sync = (await reopened()).getSync();
+
+    assert.equal(sync?.litter_cursors?.['501'], 1_750_000_000);
   });
 
   it('writes nothing once retired', async () => {
