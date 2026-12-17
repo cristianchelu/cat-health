@@ -7,9 +7,9 @@
   "scripts": {
     "start": "node --watch --experimental-strip-types src/main.ts",
     "test": "npm run test:unit && npm run test:integration",
-    "test:unit": "node ../../scripts/test-guard.mjs node --experimental-strip-types --test 'src/**/test/*.test.ts' 'test/contracts/**/*.test.ts'",
-    "test:integration": "node ../../scripts/test-guard.mjs node --experimental-strip-types --test 'test/integration/**/*.test.ts'",
-    "test:file": "node ../../scripts/test-guard.mjs node --experimental-strip-types --test",
+    "test:unit": "node ../../scripts/test-guard.mjs node --import ../../scripts/test-module-hooks.mjs --experimental-strip-types --test 'src/**/test/*.test.ts' 'test/contracts/**/*.test.ts'",
+    "test:integration": "node ../../scripts/test-guard.mjs node --import ../../scripts/test-module-hooks.mjs --experimental-strip-types --test 'test/integration/**/*.test.ts'",
+    "test:file": "node ../../scripts/test-guard.mjs node --import ../../scripts/test-module-hooks.mjs --experimental-strip-types --test",
     "migrate": "node --experimental-strip-types src/database/migrate.ts",
     "migrate:down": "node --experimental-strip-types src/database/migrate.ts --down",
     "reset-db": "node --experimental-strip-types src/database/migrate.ts --reset",

@@ -1,10 +1,7 @@
-import { register } from 'node:module';
 import { JSDOM } from 'jsdom';
 
 import { installDomSafeAssert } from './domSafeAssert';
 import { installMatchMedia } from './matchMedia';
-
-register('./css-hooks.mjs', import.meta.url);
 
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
   url: 'http://localhost/',

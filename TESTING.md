@@ -48,12 +48,15 @@ Business / persistence rules stay on **API unit + `inject()` integration** — d
 
 ## UI React unit harness
 
-`packages/ui` runs `tsx --tsconfig ./tsconfig.app.json --import ./src/test/register.ts --test` on `**/test/*.test.ts` and `**/test/*.test.tsx`.
+`packages/ui` runs `tsx --tsconfig ./tsconfig.app.json --test` on `**/test/*.test.ts` and `**/test/*.test.tsx`, preloading three files:
 
-- [`src/test/register.ts`](packages/ui/src/test/register.ts) — jsdom globals, jsdom `Event` constructors (override Node’s), CSS import stub
+- [`scripts/test-module-hooks.mjs`](scripts/test-module-hooks.mjs) — module resolution shortcuts every test process shares (the API preloads it too)
+- [`src/test/css-hooks.mjs`](packages/ui/src/test/css-hooks.mjs) — CSS import stub
+- [`src/test/register.ts`](packages/ui/src/test/register.ts) — jsdom globals, jsdom `Event` constructors (override Node’s)
 - [`src/test/render.tsx`](packages/ui/src/test/render.tsx) — `renderWithProviders` (minimal i18n; optional `MemoryRouter`)
 - [`src/test/domSafeAssert.ts`](packages/ui/src/test/domSafeAssert.ts) — installed by `register.ts`; a failing `node:assert/strict` comparison on a DOM node reports a short markup preview instead of exhausting memory
 - Stay on `node:test` + `assert` — no Vitest/Jest
+- Module hooks use the in-thread `registerHooks`, never `register()`: an off-thread loader puts a worker round trip on every module every test file imports
 
 Focused UI run:
 
