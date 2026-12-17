@@ -33,6 +33,24 @@ export function buildDeviceDetailRequest(
 }
 
 /**
+ * The hoppers a refill covers, as `noRemind` names them: 1 and 2 for one
+ * hopper of a dual-hopper feeder, 3 for both or for a single hopper.
+ */
+export type RefilledHoppers = 1 | 2 | 3;
+
+/** Tells a feeder its food was topped up, clearing the empty it noted. */
+export function buildFoodAddedRequest(
+  device: PetKitCloudDevice,
+  hoppers: RefilledHoppers,
+): DeviceApiRequest {
+  return {
+    method: 'POST',
+    path: deviceScopedPath(device, PETKIT_API_PATHS.foodAdded),
+    params: { deviceId: device.deviceId, noRemind: hoppers },
+  };
+}
+
+/**
  * The route a feeder lists its day on. D4 and D4s list it as the app's home
  * screen loads it, since feedStatistic carries only totals; Feeder and Feeder
  * Mini have no getDeviceRecord route and spell the day list in lowercase.

@@ -26,6 +26,8 @@ import {
 } from '../types/device.ts';
 import {
   buildDeviceDetailRequest,
+  buildFoodAddedRequest,
+  type RefilledHoppers,
   buildFeederRecordsRequest,
   buildLitterRecordsRequest,
   buildPetOutGraphRequest,
@@ -454,6 +456,14 @@ export class PetKitClient {
       requestLabel(request.method, request.path),
       device.deviceId,
     );
+  }
+
+  /** Tells a feeder the named hoppers were refilled; the cloud answers with no data. */
+  async markFoodAdded(
+    device: PetKitCloudDevice,
+    hoppers: RefilledHoppers,
+  ): Promise<void> {
+    await this.fetchDeviceResource(buildFoodAddedRequest(device, hoppers));
   }
 
   async getLitter(device: PetKitCloudDevice): Promise<LitterDevice> {

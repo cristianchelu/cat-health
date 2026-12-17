@@ -891,7 +891,8 @@
         }
       },
       "actions": {
-        "tare": "Zero scale"
+        "tare": "Zero scale",
+        "food_refilled": "Food refilled"
       },
       "args": {
         "tare": {

@@ -16,6 +16,7 @@ const KNOWN_NAMES: Record<KnownSettingKey | KnownActionKey, string> = {
   bowls: 'Bowls',
   pets: 'Pets',
   tare: 'Tare',
+  food_refilled: 'Food refilled',
 };
 
 /** Bounds for a number the device leaves open; Home Assistant needs some. */

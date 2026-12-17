@@ -34,6 +34,7 @@ import {
   tryParsePetKitDeviceConfig,
 } from './deviceConfig.ts';
 import { FeederController } from './FeederController.ts';
+import type { PetKitFeederWriter } from './feederControls.ts';
 import { LitterController } from './LitterController.ts';
 import { PetKitLiveFeedManager } from './PetKitLiveFeedManager.ts';
 import { PetKitIngestCoordinator } from './PetKitIngestCoordinator.ts';
@@ -274,7 +275,10 @@ export class PetKitAccountManager implements AccountManager {
     if (device.type === 'litterbox') {
       controller = new LitterController(device, this.deps, liveFeedOptions);
     } else if (device.type === 'feeder') {
-      controller = new FeederController(device, this.deps, liveFeedOptions);
+      controller = new FeederController(device, this.deps, {
+        ...liveFeedOptions,
+        writer: this.feederWriter(device.id),
+      });
     } else {
       throw new Error(
         `Unsupported device type for PetKit provider: ${device.type}`,
@@ -283,6 +287,32 @@ export class PetKitAccountManager implements AccountManager {
 
     this.controllers.set(device.id, controller);
     return controller;
+  }
+
+  /** One feeder's writes, against whatever the cloud knows it as when they run. */
+  private feederWriter(deviceId: number): PetKitFeederWriter {
+    return {
+      markFoodAdded: async (hoppers) => {
+        const cloudDevice = this.cloudDevices.get(deviceId);
+        if (!cloudDevice) throw new Error(`PetKit device ${deviceId} is gone`);
+        const client = await this.session.ensureClient();
+        await client.markFoodAdded(cloudDevice, hoppers);
+      },
+      refresh: async () => {
+        const device = await this.deps.db
+          .selectFrom('device')
+          .selectAll()
+          .where('id', '=', deviceId)
+          .executeTakeFirst();
+        if (!device) return;
+        const client = await this.session.ensureClient();
+        await this.refreshDevice(
+          device,
+          client,
+          await this.loadLocalPetWeights(),
+        );
+      },
+    };
   }
 
   async validateDeviceConfig(device: {

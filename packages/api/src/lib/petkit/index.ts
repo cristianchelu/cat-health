@@ -78,10 +78,12 @@ export { groupRegionServers, matchRegion } from './utils/regionServers.ts';
 export {
   buildDeviceDetailRequest,
   buildFeederRecordsRequest,
+  buildFoodAddedRequest,
   buildLitterRecordsRequest,
   buildPetOutGraphRequest,
   isCameraFeeder,
   isCameraLitter,
+  type RefilledHoppers,
 } from './devices/apiRoutes.ts';
 export { decryptPetKitData } from './media/decrypt.ts';
 export {

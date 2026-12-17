@@ -4,6 +4,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
+  type DeviceControlsDTO,
   type DeviceSignal,
   type GetDeviceResponseDTO,
 } from 'shared';
@@ -61,7 +62,10 @@ const offline: DeviceSignal = {
   category: 'primary',
 };
 
-function device(signals: DeviceSignal[]): GetDeviceResponseDTO {
+function device(
+  signals: DeviceSignal[],
+  controls?: DeviceControlsDTO,
+): GetDeviceResponseDTO {
   return {
     id: 7,
     provider_account_id: 1,
@@ -83,12 +87,16 @@ function device(signals: DeviceSignal[]): GetDeviceResponseDTO {
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
     signals,
+    ...(controls ? { controls } : {}),
   };
 }
 
 /* Readings format through the regional preferences, which read settings from
    the query cache. */
-async function renderView(signals: DeviceSignal[]) {
+async function renderView(
+  signals: DeviceSignal[],
+  controls?: DeviceControlsDTO,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -97,7 +105,7 @@ async function renderView(signals: DeviceSignal[]) {
   await renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
-        <ProviderDeviceView device={device(signals)} />
+        <ProviderDeviceView device={device(signals, controls)} />
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
@@ -123,6 +131,25 @@ describe('a device no provider draws a view for', () => {
       ],
       ['Food · Hopper 1Sufficient', 'Food · Hopper 2Low'],
     );
+  });
+
+  it('offers the actions its provider declares', async () => {
+    await renderView([waterLevel], {
+      settings: [],
+      actions: [
+        {
+          key: 'food_refilled',
+          label: { i18n: 'devices.controls.actions.food_refilled' },
+          args: {},
+          confirm: false,
+          available: true,
+          group: 'primary',
+        },
+      ],
+      procedures: [],
+    });
+
+    assert.ok(screen.getByRole('button', { name: /Food refilled/ }));
   });
 
   it('says it has no readings when it reports none', async () => {

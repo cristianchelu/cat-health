@@ -977,7 +977,8 @@
         }
       },
       "actions": {
-        "tare": "Tarează cântarul"
+        "tare": "Tarează cântarul",
+        "food_refilled": "Am pus mâncare"
       },
       "args": {
         "tare": {

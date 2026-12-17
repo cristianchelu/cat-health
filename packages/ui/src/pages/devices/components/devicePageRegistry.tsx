@@ -12,6 +12,7 @@ import {
   type SignalValue,
 } from 'shared';
 import { isOffline } from '@/lib/deviceSignalRanking';
+import { DeviceActions } from '@/components/devices/controls/DeviceActions';
 import { DeviceSignalsView } from './DeviceSignalsView';
 import { ESPHomeView } from './ESPHomeView';
 import { SureFeederView } from './SureFeederView';
@@ -73,6 +74,7 @@ function readingsOf(
 const SignalsDevicePage: DevicePageComponent = ({ device }) => {
   const { t } = useTranslation();
   const signals = device.signals ?? [];
+  const actions = device.controls?.actions ?? [];
   return (
     <DeviceSignalsView
       readings={signals
@@ -80,7 +82,11 @@ const SignalsDevicePage: DevicePageComponent = ({ device }) => {
         .flatMap((signal, index) => readingsOf(signal, index, t))}
       stale={isOffline(signals)}
       emptyMessage={t('devices.signals.no_readings')}
-    />
+    >
+      {actions.length > 0 && (
+        <DeviceActions deviceId={device.id} actions={actions} />
+      )}
+    </DeviceSignalsView>
   );
 };
 

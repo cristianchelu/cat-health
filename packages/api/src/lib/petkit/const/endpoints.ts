@@ -17,6 +17,7 @@ export const PETKIT_API_PATHS = {
   deviceCatalog: 'device/getPetkitDevices',
   liveFeed: 'start/live',
   deviceDetail: 'device_detail',
+  foodAdded: 'added',
   deviceRecords: 'getDeviceRecord',
   deviceRecordsRelease: 'getDeviceRecordRelease',
   petOutGraph: 'getPetOutGraph',

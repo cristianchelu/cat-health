@@ -18,6 +18,8 @@ interface DeviceSignalsViewProps {
   /** The device is unreachable, so each value is drawn as unknown. */
   stale: boolean;
   emptyMessage: string;
+  /** More tiles for the same grid, such as the device's actions. */
+  children?: React.ReactNode;
 }
 
 /** A device's readings as tiles, for a device no provider draws a view of its own for. */
@@ -25,9 +27,10 @@ export const DeviceSignalsView: React.FC<DeviceSignalsViewProps> = ({
   readings,
   stale,
   emptyMessage,
+  children,
 }) => (
   <div className="device-signals-view">
-    {readings.length === 0 ? (
+    {readings.length === 0 && !children ? (
       <EmptyState message={emptyMessage} />
     ) : (
       <ResponsiveTileGrid>
@@ -43,6 +46,7 @@ export const DeviceSignalsView: React.FC<DeviceSignalsViewProps> = ({
             />
           </DashboardTile>
         ))}
+        {children}
       </ResponsiveTileGrid>
     )}
   </div>

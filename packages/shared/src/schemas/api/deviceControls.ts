@@ -74,6 +74,8 @@ const KNOWN_SETTING_KEYS = keysOf(KNOWN_SETTINGS);
 export const KNOWN_ACTIONS = {
   /** Zero a feeder's scale, for one bowl or all of them. */
   tare: { side: ['left', 'right', 'both'] },
+  /** Tell a feeder its food was topped up, clearing an empty it cannot see refilled. */
+  food_refilled: {},
 } as const;
 
 export type KnownActionKey = keyof typeof KNOWN_ACTIONS;

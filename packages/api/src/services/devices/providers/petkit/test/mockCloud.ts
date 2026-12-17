@@ -117,6 +117,18 @@ function moved(record: Json, keys: readonly string[], shift: number): Json {
   return out;
 }
 
+/**
+ * What a refill sets on a feeder: the D4H's one hopper, or the D4SH hoppers
+ * `noRemind` names (1, 2, or 3 for both), back to sufficient.
+ */
+function refilledFields(type: string, hoppers: number): Json {
+  if (type !== 'd4sh') return { food: 2 };
+  return {
+    ...(hoppers === 1 || hoppers === 3 ? { food1: 2 } : {}),
+    ...(hoppers === 2 || hoppers === 3 ? { food2: 2 } : {}),
+  };
+}
+
 /** A record as one device files it: its id, the account's first pet, a unique event id. */
 function asDevicesRecord(record: Json, deviceId: number, petKey: string): Json {
   return {
@@ -260,6 +272,13 @@ export function createPetKitMockCloud(
 
   const detail = forDevice((id) => ok(details.get(String(id))));
 
+  const setDetailState = (id: number, fields: Json) => {
+    const current = details.get(String(id));
+    if (!current) throw new Error(`no mock PetKit device ${id}`);
+    const state = isRecord(current.state) ? current.state : {};
+    details.patch(String(id), { state: { ...state, ...fields } });
+  };
+
   const listed = (entry: Json, idKey: string) =>
     !removed.has(Number(entry[idKey]));
 
@@ -333,6 +352,15 @@ export function createPetKitMockCloud(
     },
     { method: 'POST', path: /^\/latest\/\w+\/device_detail$/, answer: detail },
     { method: 'POST', path: '/latest/w5/deviceData', answer: detail },
+    {
+      method: 'POST',
+      path: /^\/latest\/d4s?h\/added$/,
+      answer: forDevice((id, device, request) => {
+        const hoppers = Number(request.query.get('noRemind'));
+        setDetailState(id, refilledFields(device.type, hoppers));
+        return ok('success');
+      }),
+    },
     {
       method: 'POST',
       path: /^\/latest\/d4s?h\/getDeviceRecord$/,
@@ -423,12 +451,7 @@ export function createPetKitMockCloud(
         });
       }
     },
-    setState(id, fields) {
-      const current = details.get(String(id));
-      if (!current) throw new Error(`no mock PetKit device ${id}`);
-      const state = isRecord(current.state) ? current.state : {};
-      details.patch(String(id), { state: { ...state, ...fields } });
-    },
+    setState: setDetailState,
     setOnAccount(id, onAccount) {
       if (!devices.has(id)) throw new Error(`no mock PetKit device ${id}`);
       if (onAccount) removed.delete(id);

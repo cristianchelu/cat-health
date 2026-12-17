@@ -12,6 +12,7 @@ import {
   petKitControls,
   petKitPanel,
 } from '../../src/services/devices/providers/petkit/test/mockCloud.ts';
+import { DeviceControl } from '../../src/services/devices/control/DeviceControl.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import {
   ControlTimers,
@@ -69,14 +70,20 @@ describe('PetKit through the mock cloud', () => {
       runtime_state: {},
     });
     const manager = createTestIntegrationManager(ctx.db);
-    const app = await createTestApp(ctx, { integrationManager: manager });
+    const app = await createTestApp(ctx, {
+      integrationManager: manager,
+      deviceControl: new DeviceControl({ context: manager }),
+    });
     cleanups.push(async () => {
       await manager.shutdown();
       await app.close();
       await destroyTestDb(ctx);
     });
 
-    const register = (type: 't6' | 'd4h', deviceType: 'litterbox' | 'feeder') =>
+    const register = (
+      type: 't6' | 'd4h' | 'd4sh',
+      deviceType: 'litterbox' | 'feeder',
+    ) =>
       insertDevice(ctx.db, {
         provider_account_id: account.id,
         external_id: String(MOCK_PETKIT_DEVICE_IDS[type]),
@@ -178,5 +185,48 @@ describe('PetKit through the mock cloud', () => {
       kind: 'text',
       key: 'devices.signals.values.food_low',
     });
+  });
+
+  it('sets an empty D4SH hopper back to sufficient once it is refilled', async () => {
+    const { app, account, manager, register, shown, control } = await setup();
+    const feeder = await register('d4sh', 'feeder');
+    control('state', { id: String(MOCK_PETKIT_DEVICE_IDS.d4sh), food1: '0' });
+    await manager.initializeAccount(account.id);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/devices/${feeder.id}/actions/food_refilled`,
+      payload: {},
+    });
+
+    const fill = (await shown(feeder.id)).signals?.find(
+      (signal) => signal.key === DEVICE_SIGNAL_KEYS.FEEDER_FILL,
+    );
+    assert.deepEqual(
+      [
+        res.statusCode,
+        fill?.display.kind === 'split'
+          ? fill.display.cells.map((cell) => cell.value)
+          : null,
+      ],
+      [
+        200,
+        [
+          { kind: 'text', key: 'devices.signals.values.food_sufficient' },
+          { kind: 'text', key: 'devices.signals.values.food_sufficient' },
+        ],
+      ],
+    );
+  });
+
+  it('offers no refill while every hopper has food', async () => {
+    const { account, manager, register, shown } = await setup();
+    const feeder = await register('d4sh', 'feeder');
+    await manager.initializeAccount(account.id);
+
+    const refill = (await shown(feeder.id)).controls?.actions.find(
+      (action) => action.key === 'food_refilled',
+    );
+    assert.equal(refill?.available, false);
   });
 });
