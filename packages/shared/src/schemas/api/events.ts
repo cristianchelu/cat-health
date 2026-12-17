@@ -161,7 +161,6 @@ export const PostEventRequestSchema = Type.Intersect([
     ),
     /** Omit to let `pet_id` speak: a pet if present, otherwise unresolved. */
     caused_by: Type.Optional(EventCauseSchema),
-    attributed_by: Type.Optional(EventAttributionSourceSchema),
     /** Held uploads to attach, committed with the event. */
     attachments: Type.Optional(
       Type.Array(NewAttachmentSchema, { maxItems: ATTACHMENTS_PER_EVENT }),
@@ -184,7 +183,6 @@ export const PatchEventRequestSchema = Type.Object({
   pet_id: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
   /** A non-pet cause clears `pet_id`; a `pet_id` in the same body implies `pet`. */
   caused_by: Type.Optional(EventCauseSchema),
-  attributed_by: Type.Optional(EventAttributionSourceSchema),
   data: Type.Optional(EventDataSchema),
   /** Only on an event whose time `isStatedTime`; either may be sent alone. */
   timestamp: Type.Optional(Type.String({ format: 'date-time' })),

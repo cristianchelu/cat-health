@@ -60,10 +60,6 @@ describe('attributionColumns', () => {
 describe('attributionColumnsFromRequest', () => {
   it('leaves the columns alone when the body says nothing', () => {
     assert.equal(attributionColumnsFromRequest({}), undefined);
-    assert.equal(
-      attributionColumnsFromRequest({ attributed_by: 'manual' }),
-      undefined,
-    );
   });
 
   it('reads a bare pet_id as the pet cause', () => {
@@ -111,25 +107,14 @@ describe('attributionColumnsFromRequest', () => {
     }
   });
 
-  it('applies the default source only to a settled cause', () => {
+  it('credits the source only with a settled cause', () => {
     assert.deepEqual(
-      attributionColumnsFromRequest({ pet_id: 4, defaultSource: 'manual' }),
+      attributionColumnsFromRequest({ pet_id: 4, source: 'manual' }),
       { pet_id: 4, caused_by: 'pet', attributed_by: 'manual' },
     );
     assert.deepEqual(
-      attributionColumnsFromRequest({ pet_id: null, defaultSource: 'manual' }),
+      attributionColumnsFromRequest({ pet_id: null, source: 'manual' }),
       { pet_id: null, caused_by: 'unknown', attributed_by: null },
-    );
-  });
-
-  it('lets an explicit source beat the default', () => {
-    assert.deepEqual(
-      attributionColumnsFromRequest({
-        pet_id: 4,
-        attributed_by: 'microchip',
-        defaultSource: 'manual',
-      }),
-      { pet_id: 4, caused_by: 'pet', attributed_by: 'microchip' },
     );
   });
 

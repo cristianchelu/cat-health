@@ -2,7 +2,6 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import type { NewEvent } from '../../database/types/EventTable.ts';
 import type { PetPresenceEventData } from '../../domain/events.ts';
-import type { EventAttributionSourceDTO } from 'shared';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
 
 export interface RecordPetPresenceEventDeps {
@@ -13,10 +12,9 @@ export interface RecordPetPresenceEventInput {
   petId: number;
   data: PetPresenceEventData;
   timestamp?: Date;
-  /** Presence is something a person records, unless a caller knows better. */
-  attributed_by?: EventAttributionSourceDTO;
 }
 
+/** Records a presence change a person made, which is reviewed as it lands. */
 export async function recordPetPresenceEvent(
   deps: RecordPetPresenceEventDeps,
   input: RecordPetPresenceEventInput,
@@ -24,14 +22,13 @@ export async function recordPetPresenceEvent(
   const timestamp = input.timestamp ?? new Date();
 
   const event: NewEvent<PetPresenceEventData> = {
-    ...attributionColumns('pet', input.petId, input.attributed_by ?? 'manual'),
+    ...attributionColumns('pet', input.petId, 'manual'),
     device_id: null,
     parent_event_id: null,
     timestamp,
     recorded_at: new Date(),
     data: input.data,
     raw_data: null,
-    // A person entered it, so it is reviewed as it lands.
     human_reviewed: true,
   };
 

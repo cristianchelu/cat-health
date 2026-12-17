@@ -61,17 +61,12 @@ export function attributionColumns(
 export function attributionColumnsFromRequest(input: {
   pet_id?: number | null;
   caused_by?: EventCauseDTO;
-  attributed_by?: EventAttributionSourceDTO;
-  /** Applied when the body settles a cause without naming a source. */
-  defaultSource?: EventAttributionSourceDTO;
+  /** Who settled the cause the body states. A client never names it: the event routes pass `manual`. */
+  source?: EventAttributionSourceDTO;
 }): EventAttributionColumns | 'invalid' | undefined {
-  const { pet_id, caused_by, attributed_by, defaultSource } = input;
+  const { pet_id, caused_by, source } = input;
 
-  if (pet_id === undefined && caused_by === undefined) {
-    // `attributed_by` alone says how we know something the caller isn't
-    // restating; there is no decision here to normalise.
-    return undefined;
-  }
+  if (pet_id === undefined && caused_by === undefined) return undefined;
 
   // Only a real pet row id counts. 0 / NaN / negatives are not pets and must
   // never reach the foreign key, so they read as "no pet named".
@@ -89,14 +84,13 @@ export function attributionColumnsFromRequest(input: {
     return {
       pet_id: null,
       caused_by: 'pet',
-      attributed_by: attributed_by ?? defaultSource ?? null,
+      attributed_by: source ?? null,
     };
   }
 
   const cause: EventCauseDTO =
     caused_by ?? (namedPet !== null ? 'pet' : 'unknown');
-  const source =
-    attributed_by ?? (isResolvedCause(cause) ? defaultSource : undefined);
+  const settledBy = isResolvedCause(cause) ? source : undefined;
 
-  return attributionColumns(cause, namedPet, source ?? null);
+  return attributionColumns(cause, namedPet, settledBy ?? null);
 }

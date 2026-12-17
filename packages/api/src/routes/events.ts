@@ -468,24 +468,22 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const {
         pet_id,
         caused_by,
-        attributed_by,
         device_id,
         data,
         parent_event_id,
         timestamp: bodyTimestamp,
         timestamp_precision: bodyPrecision,
-        human_reviewed: bodyHumanReviewed,
+        human_reviewed,
         note,
         attachments = [],
       } = request.body;
 
-      // Anything posted through the API is someone entering it by hand unless
-      // they say otherwise — device paths write their own events directly.
+      // Anything posted through the API is someone entering it by hand;
+      // device paths write their own events directly.
       const attribution = attributionColumnsFromRequest({
         pet_id,
         caused_by,
-        attributed_by,
-        defaultSource: 'manual',
+        source: 'manual',
       });
       if (attribution === 'invalid') {
         return reply.code(400).send({
@@ -514,13 +512,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const eventTimestamp =
         bodyTimestamp != null ? new Date(bodyTimestamp) : new Date();
-      const humanReviewed =
-        bodyHumanReviewed ??
-        (storedEventData.type === 'food_intake'
-          ? true
-          : storedEventData.type === 'pet_presence'
-            ? storedEventData.context === 'manual'
-            : false);
 
       // `pet_id` is required on POST, so the body always states a decision.
       const columns = attribution ?? attributionColumns('unknown', null, null);
@@ -551,7 +542,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
               timestamp_precision: timestampPrecision,
               data: storedEventData,
               raw_data: null,
-              human_reviewed: humanReviewed,
+              human_reviewed,
               ...(note ? { note, note_updated_at: new Date() } : {}),
             })
             .returningAll()
@@ -791,8 +782,9 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       // body separately or a half-update can contradict itself. A PATCH is a
       // person editing an event, so a cause they settle here is `manual`.
       const attribution = attributionColumnsFromRequest({
-        ...body,
-        defaultSource: 'manual',
+        pet_id: body.pet_id,
+        caused_by: body.caused_by,
+        source: 'manual',
       });
       if (attribution === 'invalid') {
         return reply.code(400).send({
@@ -824,7 +816,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const {
         data: patchEventData,
         human_reviewed,
-        attributed_by,
         note,
         timestamp: patchTimestamp,
         timestamp_precision: patchPrecision,
@@ -870,12 +861,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
             ? { note, note_updated_at: new Date() }
             : { note: null, note_updated_at: null };
 
-      // `attributed_by` on its own restates how we know something the body is
-      // not otherwise changing, so it applies without a full re-decision.
-      const attributionUpdate =
-        attribution ??
-        (attributed_by !== undefined ? { attributed_by } : undefined);
-
       // One transaction: a failed reconcile rolls the whole patch back rather
       // than durably landing new grams under old calories.
       const result = await db.transaction().execute(async (trx) => {
@@ -884,7 +869,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .set({
             ...fkRepair,
             ...(human_reviewed !== undefined ? { human_reviewed } : {}),
-            ...(attributionUpdate ?? {}),
+            ...(attribution ?? {}),
             ...(patchEventData !== undefined
               ? { data: eventDataFromDto(patchEventData) }
               : {}),
@@ -909,11 +894,11 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
         // Reconcile off the row's *final* state — but only when the patch
         // touched the grams, the food link or the attribution. A note or a
-        // verify says nothing about nutrition, and re-deriving on it would
+        // review says nothing about nutrition, and re-deriving on it would
         // let a later food-catalog edit silently rewrite historical meals.
         const touchesDerived =
           patchEventData !== undefined ||
-          attributionUpdate !== undefined ||
+          attribution !== undefined ||
           fkRepair.pet_id !== undefined;
         if (row.data.type === 'food_intake' && touchesDerived) {
           const previousData = parseStoredEventData(existing.data);
