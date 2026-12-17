@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,11 +16,32 @@ export interface TestDbContext {
   tmpDir: string;
 }
 
+let migratedTemplate: Promise<string> | undefined;
+
+/** Runs the migrations once per test process; every test database is a copy. */
+function migratedTemplatePath(): Promise<string> {
+  migratedTemplate ??= (async () => {
+    const tmpDir = await mkdtemp(join(tmpdir(), 'cat-health-template-'));
+    process.once('exit', () =>
+      rmSync(tmpDir, { recursive: true, force: true }),
+    );
+    const templatePath = join(tmpDir, 'template.sqlite');
+    const db = createDb(templatePath);
+    await migrateToLatest(db);
+    await db.destroy();
+    return templatePath;
+  })();
+  return migratedTemplate;
+}
+
 export async function createTestDb(): Promise<TestDbContext> {
-  const tmpDir = await mkdtemp(join(tmpdir(), 'cat-health-test-'));
+  const [templatePath, tmpDir] = await Promise.all([
+    migratedTemplatePath(),
+    mkdtemp(join(tmpdir(), 'cat-health-test-')),
+  ]);
   const dbPath = join(tmpDir, 'test.sqlite');
+  await copyFile(templatePath, dbPath);
   const db = createDb(dbPath);
-  await migrateToLatest(db);
   return { db, dbPath, tmpDir };
 }
 
