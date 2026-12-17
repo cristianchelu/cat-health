@@ -2,7 +2,7 @@
 
 A vendor's cloud, mocked once and used two ways: by tests through `fetch`, and
 by a dev API through a local HTTP server. PetLibro's
-(`providers/petlibro/test/replayCloud.ts`) and PetKit's
+(`providers/petlibro/test/mockCloud.ts`) and PetKit's
 (`providers/petkit/test/mockCloud.ts`) are built on this.
 
 What this folder owns:
@@ -12,7 +12,7 @@ What this folder owns:
   form bodies; loading capture files.
 - `replayState.ts`: moving captured times to now; per-device live state a
   scenario changes.
-- `mockCloudServer.ts`: the HTTP server (`POST /__replay/<scenario>`,
+- `mockCloudServer.ts`: the HTTP server (`POST /__mock/<scenario>`,
   `GET /` for state), timers a scenario starts, and the dev server's startup
   with `--port` and the vendor's flags.
 - `panel.html`: the control panel the server shows a browser at `GET /`. It
@@ -40,3 +40,6 @@ What a vendor's mock supplies:
 `npm run mock-clouds -w api` serves every vendor on one port (8120), each under
 `/<slug>`, with the panel at the root. A vendor's start flags take its slug:
 `--petkit-feed-every=5`.
+
+Running them against a dev API or a throwaway demo is in
+[`docs/mock-clouds.md`](../../../../../docs/mock-clouds.md).

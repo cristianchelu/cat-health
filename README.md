@@ -66,6 +66,8 @@ npm run dev
 
 The API starts on `:3000` and Vite serves the UI with hot reload. Open `http://localhost:5173`. On first start the API creates `data/database.sqlite` and applies the migrations.
 
+To try PetKit and PETLIBRO devices without the hardware, run the mock vendor clouds: see [docs/mock-clouds.md](docs/mock-clouds.md).
+
 ### With Docker (production)
 
 ```bash
