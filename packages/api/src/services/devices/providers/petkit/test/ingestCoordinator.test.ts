@@ -346,7 +346,7 @@ describe('PetKit record ingest', () => {
     assert.deepEqual(await storedPets(h), [[T_BASE + 60, h.petId]]);
   });
 
-  it('leaves a visit the cloud named for a person to verify', async () => {
+  it('leaves a visit the cloud named for a person to review', async () => {
     const named = {
       ...visitRecord({ eventId: 'v-1', timeIn: T_BASE, timeOut: T_BASE + 60 }),
       petId: CLOUD_PET_ID,

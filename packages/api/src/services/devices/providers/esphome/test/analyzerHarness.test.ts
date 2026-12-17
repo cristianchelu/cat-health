@@ -2,7 +2,7 @@
  * StateAnalyzer fixture harness (Wave 3).
  *
  * Loads fixture exports (gitignored): visits.csv, streams/*.txt, bouts.csv.
- * Produce them with exportHumanReviewedLitterboxFixtures.ts (--selection verified |
+ * Produce them with exportHumanReviewedLitterboxFixtures.ts (--selection reviewed |
  * annotated | any); see that script for column definitions.
  *
  * Baseline workflow (guard against silent regressions; optional, not committed):

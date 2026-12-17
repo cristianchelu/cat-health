@@ -10,9 +10,9 @@
  *   --limit <n>   Max visits to export (default: 50)
  *   --db <path>   SQLite file (default: SQLITE_PATH env or repo data/database.sqlite)
  *   --no-clean    Do not delete existing streams/*.txt (and legacy *.csv) before writing
- *   --selection verified|annotated|any
- *                 verified (default): human_reviewed litterbox_use rows only
- *                 annotated: rows with persisted data.annotation (may be unverified)
+ *   --selection reviewed|annotated|any
+ *                 reviewed (default): human_reviewed litterbox_use rows only
+ *                 annotated: rows with persisted data.annotation (may be unreviewed)
  *                 any: human_reviewed OR annotation present
  *
  * When annotation.bouts is non-empty, rows are written to bouts.csv and
@@ -42,14 +42,14 @@ function csvEscape(value: string | number | boolean): string {
   return s;
 }
 
-type FixtureSelection = 'verified' | 'annotated' | 'any';
+type FixtureSelection = 'reviewed' | 'annotated' | 'any';
 
 function parseArgs(argv: string[]) {
   let outDir = DEFAULT_OUT;
   let limit = 50;
   let clean = true;
   let dbPath: string | undefined;
-  let selection: FixtureSelection = 'verified';
+  let selection: FixtureSelection = 'reviewed';
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--out' && argv[i + 1]) {
@@ -62,10 +62,10 @@ function parseArgs(argv: string[]) {
       clean = false;
     } else if (a === '--selection' && argv[i + 1]) {
       const v = argv[++i].toLowerCase();
-      if (v === 'verified' || v === 'annotated' || v === 'any') {
+      if (v === 'reviewed' || v === 'annotated' || v === 'any') {
         selection = v;
       } else {
-        console.warn(`Unknown --selection ${v}; using verified`);
+        console.warn(`Unknown --selection ${v}; using reviewed`);
       }
     }
   }
@@ -158,7 +158,7 @@ async function exportFixtures(
     .where('parent_event_id', 'is', null);
 
   const events =
-    selection === 'verified'
+    selection === 'reviewed'
       ? await base
           .where('human_reviewed', '=', true)
           .orderBy('timestamp', 'desc')

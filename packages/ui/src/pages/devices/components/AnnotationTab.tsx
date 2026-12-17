@@ -27,7 +27,7 @@ import { Select } from '@/components/ui/form';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
 
-type VerifiedFilter = 'all' | 'verified' | 'unverified';
+type ReviewedFilter = 'all' | 'reviewed' | 'unreviewed';
 type EliminationFilter = LitterboxUseEliminationType | 'all';
 
 const ELIMINATION_TYPES: LitterboxUseEliminationType[] = [
@@ -64,7 +64,7 @@ interface AnnotationTabProps {
 const EVENT_QUERY_KEY = 'event';
 /** `video=1` — media panel open (shareable with `event` id). */
 const VIDEO_QUERY_KEY = 'video';
-const VERIFIED_QUERY_KEY = 'verified';
+const REVIEWED_QUERY_KEY = 'reviewed';
 const ELIM_QUERY_KEY = 'elim';
 const PAGE_QUERY_KEY = 'page';
 
@@ -77,8 +77,8 @@ function parseEventIdParam(raw: string | null): number | null {
   return id;
 }
 
-function parseVerifiedFilterParam(raw: string | null): VerifiedFilter {
-  if (raw === 'verified' || raw === 'unverified') return raw;
+function parseReviewedFilterParam(raw: string | null): ReviewedFilter {
+  if (raw === 'reviewed' || raw === 'unreviewed') return raw;
   return 'all';
 }
 
@@ -204,15 +204,15 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
     }
   }, [searchParams, setSearchParams]);
 
-  /** Remove unknown `verified` query values */
+  /** Remove unknown `reviewed` query values */
   React.useEffect(() => {
-    const raw = searchParams.get(VERIFIED_QUERY_KEY);
+    const raw = searchParams.get(REVIEWED_QUERY_KEY);
     if (raw == null || raw === '') return;
-    if (raw !== 'verified' && raw !== 'unverified' && raw !== 'all') {
+    if (raw !== 'reviewed' && raw !== 'unreviewed' && raw !== 'all') {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          next.delete(VERIFIED_QUERY_KEY);
+          next.delete(REVIEWED_QUERY_KEY);
           return next;
         },
         { replace: true },
@@ -256,10 +256,10 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
     }
   }, [searchParams, setSearchParams]);
 
-  const verifiedFilterOptions = [
+  const reviewedFilterOptions = [
     { value: 'all', label: t('annotation.filter_all') },
-    { value: 'verified', label: t('annotation.filter_verified_only') },
-    { value: 'unverified', label: t('annotation.filter_unverified_only') },
+    { value: 'reviewed', label: t('annotation.filter_reviewed_only') },
+    { value: 'unreviewed', label: t('annotation.filter_unreviewed_only') },
   ];
 
   const elimFilterOptions = [
@@ -270,20 +270,20 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
     })),
   ];
 
-  const verifiedFilter = parseVerifiedFilterParam(
-    searchParams.get(VERIFIED_QUERY_KEY),
+  const reviewedFilter = parseReviewedFilterParam(
+    searchParams.get(REVIEWED_QUERY_KEY),
   );
   const elimFilter = parseElimFilterParam(searchParams.get(ELIM_QUERY_KEY));
   const page = parsePageParam(searchParams.get(PAGE_QUERY_KEY));
   const offset = (page - 1) * LIMIT;
 
-  const setVerifiedFilter = React.useCallback(
-    (v: VerifiedFilter) => {
+  const setReviewedFilter = React.useCallback(
+    (v: ReviewedFilter) => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (v === 'all') next.delete(VERIFIED_QUERY_KEY);
-          else next.set(VERIFIED_QUERY_KEY, v);
+          if (v === 'all') next.delete(REVIEWED_QUERY_KEY);
+          else next.set(REVIEWED_QUERY_KEY, v);
           next.delete(PAGE_QUERY_KEY);
           return next;
         },
@@ -351,10 +351,10 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
       limit: LIMIT,
       offset,
     };
-    if (verifiedFilter === 'verified') opts.human_reviewed = true;
-    if (verifiedFilter === 'unverified') opts.human_reviewed = false;
+    if (reviewedFilter === 'reviewed') opts.human_reviewed = true;
+    if (reviewedFilter === 'unreviewed') opts.human_reviewed = false;
     return opts;
-  }, [verifiedFilter, offset]);
+  }, [reviewedFilter, offset]);
 
   const { data: eventsPage, isLoading } = useDeviceAnnotationEvents(
     deviceId,
@@ -541,7 +541,7 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
       if (lower === 'v') {
         e.preventDefault();
         if (e.shiftKey) {
-          void workspaceActionsRef.current?.toggleVerified();
+          void workspaceActionsRef.current?.toggleReviewed();
         } else {
           workspaceActionsRef.current?.toggleVideo();
         }
@@ -574,7 +574,7 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
 
       if (lower === 'g' || (e.ctrlKey && key === 'Enter')) {
         e.preventDefault();
-        void workspaceActionsRef.current?.setVerified(true).then(() => {
+        void workspaceActionsRef.current?.setReviewed(true).then(() => {
           handleNavigate('next');
         });
         return;
@@ -688,10 +688,10 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
         <div className="annotation-list-filters">
           <Select
             inputSize="sm"
-            options={verifiedFilterOptions}
-            value={verifiedFilter}
+            options={reviewedFilterOptions}
+            value={reviewedFilter}
             onChange={(e) => {
-              setVerifiedFilter(e.target.value as VerifiedFilter);
+              setReviewedFilter(parseReviewedFilterParam(e.target.value));
             }}
           />
           <Select

@@ -794,7 +794,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      // A note or verification flag leaves who and what alone, so only a
+      // A note or review flag leaves who and what alone, so only a
       // change to the data or the pet goes through the presence guard.
       if (body.data !== undefined || attribution !== undefined) {
         checkTargetWrite(

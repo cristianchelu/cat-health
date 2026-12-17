@@ -225,22 +225,22 @@ describe('AnnotationWorkspace', () => {
     assert.equal(body.data.segments, null);
     assert.deepEqual(body.data.annotation.bouts, []);
     /* Saving an edit is not the same as saying a human reviewed it — that is
-       the verify button's job. */
+       the review button's job. */
     assert.equal(body.human_reviewed, false);
   });
 
-  it('puts verifying and re-analyzing out of reach while there are unsaved edits', async () => {
+  it('puts reviewing and re-analyzing out of reach while there are unsaved edits', async () => {
     const user = userEvent.setup();
     await renderWorkspace();
 
-    const verify = screen.getByRole('button', { name: 'Mark as Verified' });
+    const review = screen.getByRole('button', { name: 'Mark as Reviewed' });
     const analyze = screen.getByRole('button', { name: 'Analyze' });
-    assert.equal(verify.hasAttribute('disabled'), false);
+    assert.equal(review.hasAttribute('disabled'), false);
 
     await user.selectOptions(selectOffering('Defecation'), 'defecation');
 
     /* Both write the event server-side; either would overwrite the draft. */
-    await waitFor(() => assert.equal(verify.hasAttribute('disabled'), true));
+    await waitFor(() => assert.equal(review.hasAttribute('disabled'), true));
     assert.equal(analyze.hasAttribute('disabled'), true);
   });
 

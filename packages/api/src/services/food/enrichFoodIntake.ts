@@ -94,7 +94,7 @@ export function enrichFoodIntakeEventData(
  *
  * Both write paths (POST and PATCH) call this after the row lands — and only
  * when the write actually touched the amount, the food link, or the
- * attribution. A note or a verify is not a nutritional statement, so it must
+ * attribution. A note or a review is not a nutritional statement, so it must
  * never move numbers: without that gate, editing a food's catalog entry would
  * silently rewrite every historical meal the next time one was annotated.
  *

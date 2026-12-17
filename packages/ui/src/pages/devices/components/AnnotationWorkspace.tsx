@@ -121,10 +121,10 @@ export interface AnnotationWorkspaceActions {
   toggleVideo: () => void;
   toggleStraining: () => void;
   /** Immediately persists (not part of the draft flow — see AnnotationWorkspace module docs). */
-  toggleVerified: () => Promise<void>;
+  toggleReviewed: () => Promise<void>;
   toggleExcluded: () => void;
   /** Immediately persists (not part of the draft flow — see AnnotationWorkspace module docs). */
-  setVerified: (next: boolean) => Promise<void>;
+  setReviewed: (next: boolean) => Promise<void>;
   deleteSelectedBout: () => void;
   selectAdjacentBout: (direction: -1 | 1) => void;
   clearAllBouts: () => void;
@@ -402,7 +402,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     setStraining(e.target.checked);
   };
 
-  const handleToggleVerified = async () => {
+  const handleToggleReviewed = async () => {
     if (isDirty) return;
     const next = !event.human_reviewed;
     await flushSave(
@@ -677,7 +677,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     actionsRef.current = {
       toggleVideo,
       toggleStraining: () => setStraining((prev) => !prev),
-      toggleVerified: async () => {
+      toggleReviewed: async () => {
         if (isDirty) return;
         await flushSave(
           localBouts,
@@ -689,7 +689,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
         );
       },
       toggleExcluded: () => setExcluded((prev) => !prev),
-      setVerified: async (next) => {
+      setReviewed: async (next) => {
         if (isDirty) return;
         await flushSave(
           localBouts,
@@ -932,19 +932,19 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
                 type="button"
                 variant={event.human_reviewed ? 'primary' : 'secondary'}
                 size="sm"
-                onClick={handleToggleVerified}
+                onClick={handleToggleReviewed}
                 disabled={isDirty || isSaving}
                 icon
                 className="annotation-icon-action-btn"
                 aria-label={
                   event.human_reviewed
-                    ? t('annotation.verified')
-                    : t('annotation.mark_verified')
+                    ? t('annotation.reviewed')
+                    : t('annotation.mark_reviewed')
                 }
                 title={
                   event.human_reviewed
-                    ? t('annotation.verified')
-                    : t('annotation.mark_verified')
+                    ? t('annotation.reviewed')
+                    : t('annotation.mark_reviewed')
                 }
               >
                 <CheckCheck size={16} aria-hidden />

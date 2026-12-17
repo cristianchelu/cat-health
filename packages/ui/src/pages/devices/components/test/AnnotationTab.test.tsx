@@ -28,7 +28,7 @@ apiClient.defaults.adapter = async (config) => {
   requests.push({ url: config.url, params: config.params });
   const url = config.url ?? '';
   /* Answered by route, not seeded: the tab refetches the page whenever the
-     verified filter changes, and a seeded cache would not see that happen. */
+     reviewed filter changes, and a seeded cache would not see that happen. */
   const data = url.includes('/pets')
     ? PETS
     : url.includes('/settings')
@@ -69,14 +69,14 @@ const PETS: GetPetResponseDTO[] = [
 function visit(
   id: number,
   overrides: {
-    verified?: boolean;
+    reviewed?: boolean;
     eliminationType?: string;
     petId?: number | null;
     hour?: number;
   } = {},
 ): GetEventListItemDTO {
   const {
-    verified = false,
+    reviewed = false,
     eliminationType = 'urination',
     petId = 1,
     hour = 9,
@@ -99,12 +99,12 @@ function visit(
       elimination_weight: 30,
       duration: 40,
     },
-    human_reviewed: verified,
+    human_reviewed: reviewed,
   };
 }
 
-const VERIFIED = visit(101, { verified: true, hour: 8 });
-const UNVERIFIED = visit(102, { eliminationType: 'defecation', hour: 9 });
+const REVIEWED = visit(101, { reviewed: true, hour: 8 });
+const UNREVIEWED = visit(102, { eliminationType: 'defecation', hour: 9 });
 /* Something that is not a visit at all — the tab lists litterbox use only. */
 const MAINTENANCE: GetEventListItemDTO = {
   id: 103,
@@ -122,7 +122,7 @@ const MAINTENANCE: GetEventListItemDTO = {
   human_reviewed: true,
 };
 
-const ALL = [VERIFIED, UNVERIFIED, MAINTENANCE];
+const ALL = [REVIEWED, UNREVIEWED, MAINTENANCE];
 
 /** The server's answer, honouring the filter and offset the tab asked for. */
 function pageFor(params: EventsParams = {}) {
@@ -207,13 +207,13 @@ describe('AnnotationTab', () => {
     const reviewed = rows().find((r) =>
       within(r).queryByLabelText('Session annotated'),
     );
-    assert.ok(reviewed, 'the verified visit is marked as reviewed');
+    assert.ok(reviewed, 'the reviewed visit is marked as reviewed');
     assert.match(reviewed.textContent ?? '', /Luna/);
 
     const untouched = rows().find((r) =>
       within(r).queryByLabelText('Not annotated'),
     );
-    assert.ok(untouched, 'the unverified visit is marked as untouched');
+    assert.ok(untouched, 'the unreviewed visit is marked as untouched');
     assert.match(untouched.textContent ?? '', /Defecation/);
   });
 
@@ -221,11 +221,11 @@ describe('AnnotationTab', () => {
     const user = userEvent.setup();
     await renderTab();
 
-    await user.selectOptions(selectOffering('Unverified only'), 'unverified');
+    await user.selectOptions(selectOffering('Unreviewed only'), 'unreviewed');
 
     await waitFor(() => assert.equal(rows().length, 1));
     assert.match(rows()[0].textContent ?? '', /Defecation/);
-    /* The verified filter is a server query, not a client one — the page of
+    /* The reviewed filter is a server query, not a client one — the page of
        200 would otherwise hide older unreviewed visits behind reviewed ones. */
     await waitFor(() =>
       assert.ok(
