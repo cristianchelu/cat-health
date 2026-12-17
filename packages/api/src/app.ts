@@ -21,6 +21,7 @@ import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
 import uploadRoutes from './routes/uploads.ts';
 import { Http403ForbiddenSchema } from './routes/httpErrorSchemas.ts';
+import { schemaCompilers } from './schemaCompilers.ts';
 import {
   allowedHostsFromEnv,
   corsAllowedOrigins,
@@ -79,6 +80,7 @@ export async function buildApp({
   const fastify = Fastify({
     logger,
     trustProxy: true,
+    schemaController: { compilersFactory: schemaCompilers },
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   fastify.decorate('db', db);
