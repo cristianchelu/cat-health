@@ -39,12 +39,12 @@ const hoppers: DeviceSignal = {
       {
         label_key: 'devices.signals.values.hopper_1',
         value: { kind: 'text', key: 'devices.signals.values.food_sufficient' },
-        fill: 1,
+        display: { kind: 'segments', lit: 3, of: 3, weights: [5, 20, 75] },
       },
       {
         label_key: 'devices.signals.values.hopper_2',
         value: { kind: 'text', key: 'devices.signals.values.food_low' },
-        fill: 0.5,
+        display: { kind: 'segments', lit: 2, of: 3, weights: [5, 20, 75] },
       },
     ],
   },

@@ -202,7 +202,11 @@ export class FeederController implements DeviceController {
         percent == null
           ? { kind: 'none' }
           : { kind: 'percent', value: Math.round(percent) },
-      fill: percent == null ? 0 : Math.min(1, Math.max(0, percent / 100)),
+      display: {
+        kind: 'bar',
+        fill: percent == null ? 0 : Math.min(1, Math.max(0, percent / 100)),
+      },
+      severity: bowlSeverity([percent]),
     };
   }
 

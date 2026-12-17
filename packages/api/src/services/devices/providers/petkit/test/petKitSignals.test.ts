@@ -189,7 +189,7 @@ describe('PetKit feeder sensors', () => {
     );
   });
 
-  it("shows each of a D4SH's hoppers as empty or not, in its own cell", () => {
+  it("shows each of a D4SH's hoppers in its own cell", () => {
     assert.deepEqual(
       wordsOf(
         feederSensor(
@@ -199,23 +199,26 @@ describe('PetKit feeder sensors', () => {
         ),
       ),
       [
-        'devices.signals.values.food_not_empty',
+        'devices.signals.values.food_sufficient',
         'devices.signals.values.food_empty',
       ],
     );
   });
 
-  it("draws an empty D4SH hopper's bar as a sliver", () => {
+  it("draws each D4SH hopper on the feeder's empty, low and sufficient steps", () => {
     const fill = feederSensor(
       'd4sh',
-      { food1: 0, food2: 2 },
+      { food1: 1, food2: 2 },
       DEVICE_SIGNAL_KEYS.FEEDER_FILL,
     );
     assert.deepEqual(
       fill?.display.kind === 'split'
-        ? fill.display.cells.map((cell) => cell.fill)
+        ? fill.display.cells.map((cell) => cell.display)
         : null,
-      [0.05, 1],
+      [
+        { kind: 'segments', lit: 2, of: 3, weights: [5, 20, 75] },
+        { kind: 'segments', lit: 3, of: 3, weights: [5, 20, 75] },
+      ],
     );
   });
 

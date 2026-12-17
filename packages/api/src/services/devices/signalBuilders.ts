@@ -4,6 +4,8 @@ import {
   type DeviceSignalKey,
   type SignalCategory,
   type SignalIcon,
+  type SignalLevelDisplay,
+  type SignalSeverity,
   type SignalTextKey,
 } from 'shared';
 import { rssiBars, type RssiLadder } from './signalStrength.ts';
@@ -149,20 +151,11 @@ export const TWO_STEP_WEIGHTS: readonly number[] = [5, 95];
  */
 export const EMPTY_LOW_SUFFICIENT_WEIGHTS: readonly number[] = [5, 20, 75];
 
-/** How much of the track a step lights, its own share included: what a bar draws for it. */
-export function stepFill(step: number, weights: readonly number[]): number {
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const lit = weights
-    .slice(0, step + 1)
-    .reduce((sum, weight) => sum + weight, 0);
-  return total > 0 ? lit / total : 0;
-}
-
 /**
  * A level a sensor reports in steps, such as a hopper with a beam at its
  * sufficient line and another in its chute. `step` counts up from empty (0)
  * to `weights.length - 1`, one weight per step for the share of the track it
- * stands for; the empty step keeps one segment lit, so its tone still shows.
+ * stands for, drawn as `steppedLevel` draws it.
  */
 export function steppedLevelSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
@@ -180,14 +173,30 @@ export function steppedLevelSignal(
     key,
     label_key: labelKeyFor(key, labelKey),
     value: { kind: 'text', key: valueKey },
+    ...steppedLevel(step, weights),
+    icon,
+    category,
+  };
+}
+
+/**
+ * A step's gauge and its severity, for a whole signal or one half of a split.
+ * The empty step keeps one segment lit, so its tone still shows.
+ */
+export function steppedLevel(
+  step: number,
+  weights: readonly number[],
+): {
+  display: Extract<SignalLevelDisplay, { kind: 'segments' }>;
+  severity: SignalSeverity;
+} {
+  return {
     display: {
       kind: 'segments',
       lit: step + 1,
       of: weights.length,
       weights: [...weights],
     },
-    icon,
-    category,
     severity: {
       kind: 'step',
       value: weights.length > 1 ? step / (weights.length - 1) : 1,

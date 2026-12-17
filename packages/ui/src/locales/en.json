@@ -1062,7 +1062,6 @@
         "food_sufficient": "Sufficient",
         "food_low": "Low",
         "food_empty": "Empty",
-        "food_not_empty": "Not empty",
         "bin_full": "Bin full",
         "bin_not_full": "Bin not full",
         "litter_sufficient": "Sufficient",

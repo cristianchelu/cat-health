@@ -25,7 +25,7 @@
    * The same size as a whole-width primary value. A split is still the card's
    * one headline reading, and shrinking it because there are two of them makes
    * a dual-bowl feeder look like it says less than a single-bowl one. It fits
-   * because these cells only ever carry a percentage.
+   * because these cells carry a percentage or a one-word level.
    */
   .split-meter-value {
     font-size: var(--text-lg);

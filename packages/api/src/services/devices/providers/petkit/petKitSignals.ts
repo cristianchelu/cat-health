@@ -14,7 +14,7 @@ import {
   TWO_STEP_WEIGHTS,
   signalStrengthSignal,
   statusSignal,
-  stepFill,
+  steppedLevel,
   steppedLevelSignal,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
@@ -29,7 +29,13 @@ type HopperStep = 0 | 1 | 2;
 
 const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
 
-/** A D4H's hopper on the empty, low and sufficient scale: its `food` reads 0 as empty and 1 as low. */
+/**
+ * A hopper on the empty, low and sufficient scale: 0 is empty and 1 low. A
+ * D4H reads its one hopper as `food`, a D4SH each of its two as `food1` and
+ * `food2`. A D4SH sees no level: a hopper reads empty once a dispense from it
+ * finds no food, and sufficient again once the feeder is told it was refilled
+ * (`food_refilled`).
+ */
 function hopperStep(value: number | null): HopperStep | undefined {
   if (value == null) return undefined;
   if (value === 0) return 0;
@@ -49,27 +55,12 @@ function singleHopperSignal(step: HopperStep): DeviceSignal {
   );
 }
 
-/**
- * Whether a D4SH hopper is empty. Its hoppers have no level sensor: one reads
- * empty (`food1` or `food2` of 0) once a dispense from it finds no food, and
- * stays empty until the owner tells the feeder it was refilled. Nothing on it
- * reads as low.
- */
-function isHopperEmpty(value: number | null): boolean | undefined {
-  return value == null ? undefined : value === 0;
-}
-
-/** The D4SH's two hoppers sharing one slot, as a dual-bowl scale's bowls do. */
-function dualHopperSignal(empty: [boolean, boolean]): DeviceSignal {
-  const cell = (isEmpty: boolean, labelKey: SignalTextKey) => ({
+/** The D4SH's two hoppers sharing one slot, each on its own steps. */
+function dualHopperSignal(steps: [HopperStep, HopperStep]): DeviceSignal {
+  const cell = (step: HopperStep, labelKey: SignalTextKey) => ({
     label_key: labelKey,
-    value: {
-      kind: 'text' as const,
-      key: isEmpty
-        ? ('devices.signals.values.food_empty' as const)
-        : ('devices.signals.values.food_not_empty' as const),
-    },
-    fill: stepFill(isEmpty ? 0 : 1, TWO_STEP_WEIGHTS),
+    value: { kind: 'text' as const, key: foodWord(step) },
+    ...steppedLevel(step, EMPTY_LOW_SUFFICIENT_WEIGHTS),
   });
   return {
     key: DEVICE_SIGNAL_KEYS.FEEDER_FILL,
@@ -78,13 +69,14 @@ function dualHopperSignal(empty: [boolean, boolean]): DeviceSignal {
     display: {
       kind: 'split',
       cells: [
-        cell(empty[0], 'devices.signals.values.hopper_1'),
-        cell(empty[1], 'devices.signals.values.hopper_2'),
+        cell(steps[0], 'devices.signals.values.hopper_1'),
+        cell(steps[1], 'devices.signals.values.hopper_2'),
       ],
     },
     icon: 'food',
     category: 'primary',
-    severity: { kind: 'step', value: empty.some(Boolean) ? 0 : 1 },
+    severity: steppedLevel(Math.min(...steps), EMPTY_LOW_SUFFICIENT_WEIGHTS)
+      .severity,
   };
 }
 
@@ -93,8 +85,8 @@ function feederFillSignal(
   state: FeederState,
 ): DeviceSignal | undefined {
   if (deviceType === 'd4sh') {
-    const first = isHopperEmpty(state.food1);
-    const second = isHopperEmpty(state.food2);
+    const first = hopperStep(state.food1);
+    const second = hopperStep(state.food2);
     if (first === undefined || second === undefined) return undefined;
     return dualHopperSignal([first, second]);
   }

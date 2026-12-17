@@ -1,13 +1,18 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { scoreDeviceSignal, type SignalDisplay } from 'shared';
+import {
+  scoreDeviceSignal,
+  type SignalDisplay,
+  type SignalLevelDisplay,
+  type SignalSplitCell,
+} from 'shared';
 import { DepositPips } from '@/components/ui/DepositPips';
 import { Meter, type MeterTone } from '@/components/ui/Meter';
 import { SegmentMeter } from '@/components/ui/SegmentMeter';
-import { SplitMeter } from '@/components/ui/SplitMeter';
+import { SplitMeter, type SplitMeterCell } from '@/components/ui/SplitMeter';
 import { SignalValue } from '@/components/devices/SignalValue';
 
-type LevelDisplay = Extract<SignalDisplay, { kind: 'bar' | 'segments' }>;
+type LevelDisplay = SignalLevelDisplay;
 
 /** A level with nothing lit, for readings that are only last-known. */
 const emptied = (display: LevelDisplay): LevelDisplay =>
@@ -85,11 +90,27 @@ export const SignalGauge: React.FC<SignalGaugeProps> = ({
 }) => {
   const { t } = useTranslation();
   const effectiveTone: MeterTone = stale ? 'stale' : tone;
-  const cellTone = (fill: number): MeterTone =>
-    scoreDeviceSignal({
-      key: signalKey,
-      severity: { kind: 'percent', value: fill * 100 },
-    }).tone;
+  /* Each half is scored on its own: one empty bowl beside a full one is a
+   * real alarm, and averaging the pair would hide it. */
+  const splitCell = (half: SignalSplitCell): SplitMeterCell => {
+    const cellLabel = t(half.label_key);
+    const cellTone: MeterTone | undefined = stale
+      ? 'stale'
+      : half.severity &&
+        scoreDeviceSignal({ key: signalKey, severity: half.severity }).tone;
+    return {
+      label: cellLabel,
+      value: <SignalValue value={half.value} stale={stale} />,
+      tone: cellTone,
+      gauge: (
+        <LevelGauge
+          display={stale ? emptied(half.display) : half.display}
+          tone={cellTone ?? effectiveTone}
+          label={cellLabel}
+        />
+      ),
+    };
+  };
 
   switch (display.kind) {
     case 'bar':
@@ -114,31 +135,11 @@ export const SignalGauge: React.FC<SignalGaugeProps> = ({
         />
       );
 
-    case 'split':
-      /* Each half is scored on its own: one empty bowl beside a full one is a
-       * real alarm, and averaging the pair would hide it. */
-      return (
-        <SplitMeter
-          cells={[
-            {
-              label: t(display.cells[0].label_key),
-              value: (
-                <SignalValue value={display.cells[0].value} stale={stale} />
-              ),
-              fill: stale ? 0 : display.cells[0].fill,
-              tone: stale ? 'stale' : cellTone(display.cells[0].fill),
-            },
-            {
-              label: t(display.cells[1].label_key),
-              value: (
-                <SignalValue value={display.cells[1].value} stale={stale} />
-              ),
-              fill: stale ? 0 : display.cells[1].fill,
-              tone: stale ? 'stale' : cellTone(display.cells[1].fill),
-            },
-          ]}
-        />
-      );
+    case 'split': {
+      const [first, second] = display.cells;
+      if (!first || !second) return null;
+      return <SplitMeter cells={[splitCell(first), splitCell(second)]} />;
+    }
 
     case 'none':
       /* An empty track. A device with nothing to draw still holds the slot, so

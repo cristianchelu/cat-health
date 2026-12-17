@@ -1,13 +1,13 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { Meter, type MeterTone } from './Meter';
+import type { MeterTone } from './Meter';
 import './SplitMeter.css';
 
 interface SplitMeterCell {
   label: string;
   value: React.ReactNode;
-  /** Fill fraction, 0 to 1. */
-  fill: number;
+  /** The meter under the label: a bar or a sensor's steps, drawn by the caller. */
+  gauge: React.ReactNode;
   tone?: MeterTone;
 }
 
@@ -19,8 +19,8 @@ interface SplitMeterProps extends Omit<
 }
 
 /**
- * Two labelled meters sharing one slot, for hardware that weighs two bowls
- * independently. They answer the same question about one device, so they take
+ * Two labelled meters sharing one slot, for hardware that reads two bowls or
+ * hoppers independently. They answer the same question about one device, so they take
  * one slot between them rather than one each.
  */
 const SplitMeter = React.forwardRef<HTMLDivElement, SplitMeterProps>(
@@ -34,7 +34,7 @@ const SplitMeter = React.forwardRef<HTMLDivElement, SplitMeterProps>(
               {cell.value}
             </span>
           </div>
-          <Meter value={cell.fill} tone={cell.tone} label={cell.label} />
+          {cell.gauge}
         </div>
       ))}
     </div>

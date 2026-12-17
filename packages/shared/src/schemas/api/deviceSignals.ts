@@ -61,7 +61,6 @@ export const SIGNAL_VALUE_WORDS = [
   'food_sufficient',
   'food_low',
   'food_empty',
-  'food_not_empty',
   'bin_full',
   'bin_not_full',
   'litter_sufficient',
@@ -126,63 +125,6 @@ export const SignalValueSchema = Type.Union([
 ]);
 export type SignalValue = Static<typeof SignalValueSchema>;
 
-// --- Display ---
-
-/**
- * The gauge vocabulary, fixed at five kinds. A signal declares how it can be
- * drawn, so a provider whose sensor fits an existing kind needs no client
- * change.
- */
-
-export const SignalPipToneSchema = Type.Union([
-  Type.Literal('urination'),
-  Type.Literal('defecation'),
-  Type.Literal('unknown'),
-]);
-export type SignalPipTone = Static<typeof SignalPipToneSchema>;
-
-export const SignalSplitCellSchema = Type.Object({
-  label_key: SignalTextKeySchema,
-  value: SignalValueSchema,
-  /** 0..1 */
-  fill: Type.Number(),
-});
-export type SignalSplitCell = Static<typeof SignalSplitCellSchema>;
-
-export const SignalDisplaySchema = Type.Union([
-  /** Continuous bar: drawer %, water %, filter life, storage. */
-  Type.Object({ kind: Type.Literal('bar'), fill: Type.Number() }),
-  /** Beam sensors, which resolve only to Normal, Low or Empty. */
-  Type.Object({
-    kind: Type.Literal('segments'),
-    lit: Type.Number(),
-    of: Type.Number(),
-    /**
-     * Relative track width per segment, defaulting to even. Steps are not
-     * always equal shares of the thing measured: a hopper's beams sit near the
-     * base, so its "empty" step is the last few grams rather than a third of
-     * the tank, and drawing it as a third overstates what is left. Only the
-     * controller knows where its sensor's steps actually fall, so it is the
-     * one that says — an evenly-stepped scale such as an RSSI ladder omits it.
-     */
-    weights: Type.Optional(Type.Array(Type.Number())),
-  }),
-  /** Deposit pips in visit order; `of` is the track length. */
-  Type.Object({
-    kind: Type.Literal('pips'),
-    of: Type.Number(),
-    pips: Type.Array(SignalPipToneSchema),
-  }),
-  /** Two independently filled cells in one slot, for dual-bowl scales. */
-  Type.Object({
-    kind: Type.Literal('split'),
-    cells: Type.Array(SignalSplitCellSchema, { minItems: 2, maxItems: 2 }),
-  }),
-  /** No gauge. Text statuses, and the empty track shown when offline. */
-  Type.Object({ kind: Type.Literal('none') }),
-]);
-export type SignalDisplay = Static<typeof SignalDisplaySchema>;
-
 // --- Severity ---
 
 /**
@@ -217,6 +159,82 @@ export const SignalSeveritySchema = Type.Object({
   value: Type.Number(),
 });
 export type SignalSeverity = Static<typeof SignalSeveritySchema>;
+
+// --- Display ---
+
+/**
+ * The gauge vocabulary, fixed at five kinds. A signal declares how it can be
+ * drawn, so a provider whose sensor fits an existing kind needs no client
+ * change.
+ */
+
+export const SignalPipToneSchema = Type.Union([
+  Type.Literal('urination'),
+  Type.Literal('defecation'),
+  Type.Literal('unknown'),
+]);
+export type SignalPipTone = Static<typeof SignalPipToneSchema>;
+
+/** Continuous bar: drawer %, water %, filter life, storage. */
+const SignalBarDisplaySchema = Type.Object({
+  kind: Type.Literal('bar'),
+  fill: Type.Number(),
+});
+
+/** Beam sensors, which resolve only to Normal, Low or Empty. */
+const SignalSegmentsDisplaySchema = Type.Object({
+  kind: Type.Literal('segments'),
+  lit: Type.Number(),
+  of: Type.Number(),
+  /**
+   * Relative track width per segment, defaulting to even. Steps are not
+   * always equal shares of the thing measured: a hopper's beams sit near the
+   * base, so its "empty" step is the last few grams rather than a third of
+   * the tank, and drawing it as a third overstates what is left. Only the
+   * controller knows where its sensor's steps actually fall, so it is the
+   * one that says — an evenly-stepped scale such as an RSSI ladder omits it.
+   */
+  weights: Type.Optional(Type.Array(Type.Number())),
+});
+
+/** How a level is drawn: a bar, or the sensor's own steps. */
+export const SignalLevelDisplaySchema = Type.Union([
+  SignalBarDisplaySchema,
+  SignalSegmentsDisplaySchema,
+]);
+export type SignalLevelDisplay = Static<typeof SignalLevelDisplaySchema>;
+
+/** One half of a split: its own reading, gauge and score. */
+export const SignalSplitCellSchema = Type.Object({
+  label_key: SignalTextKeySchema,
+  value: SignalValueSchema,
+  display: SignalLevelDisplaySchema,
+  /** Each half is scored on its own: one empty bowl beside a full one is a real alarm. */
+  severity: Type.Optional(SignalSeveritySchema),
+});
+export type SignalSplitCell = Static<typeof SignalSplitCellSchema>;
+
+export const SignalDisplaySchema = Type.Union([
+  SignalBarDisplaySchema,
+  SignalSegmentsDisplaySchema,
+  /** Deposit pips in visit order; `of` is the track length. */
+  Type.Object({
+    kind: Type.Literal('pips'),
+    of: Type.Number(),
+    pips: Type.Array(SignalPipToneSchema),
+  }),
+  /**
+   * Two readings of one thing sharing one slot: a dual-bowl scale's bowls, a
+   * dual-hopper feeder's hoppers.
+   */
+  Type.Object({
+    kind: Type.Literal('split'),
+    cells: Type.Array(SignalSplitCellSchema, { minItems: 2, maxItems: 2 }),
+  }),
+  /** No gauge. Text statuses, and the empty track shown when offline. */
+  Type.Object({ kind: Type.Literal('none') }),
+]);
+export type SignalDisplay = Static<typeof SignalDisplaySchema>;
 
 // --- Signal ---
 
