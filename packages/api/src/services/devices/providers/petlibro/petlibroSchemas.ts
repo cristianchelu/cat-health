@@ -63,6 +63,8 @@ export const PetLibroRealInfoResponseSchema = Type.Object({
   powerMode: Maybe(Type.Number()),
   /** The backup battery's charge, 0 to 100 (PETLIBRO API specification). */
   electricQuantity: Maybe(Type.Number()),
+  /** The most portions one feeding command dispenses (PETLIBRO API specification). */
+  maxGrainOut: Maybe(Type.Number()),
   /** A feeder's hopper: true while it holds enough food (PETLIBRO API specification). */
   surplusGrain: Maybe(Type.Boolean()),
   /** A feeder's food outlet: true while it is clear, false once it is blocked (PETLIBRO API specification). */

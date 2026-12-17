@@ -5,7 +5,9 @@ import {
   type SignalCategory,
   type SignalIcon,
   type SignalLevelDisplay,
+  scoreDeviceSignal,
   type SignalSeverity,
+  type SignalSplitCell,
   type SignalTextKey,
 } from 'shared';
 import { rssiBars, type RssiLadder } from './signalStrength.ts';
@@ -139,21 +141,20 @@ export function measureSignal(
 }
 
 /**
- * For a sensor that tells two states apart and nothing else, such as litter
- * low or sufficient, or a hopper empty or not: the lower step a sliver of the
- * track, as the device card draws a level's last.
+ * For a sensor that tells low from sufficient and nothing else: the low step
+ * a sliver of the track, as the device card draws a level's last.
  */
-export const TWO_STEP_WEIGHTS: readonly number[] = [5, 95];
+const LOW_OR_SUFFICIENT_WEIGHTS: readonly number[] = [5, 95];
 
 /**
- * For a hopper read as empty, low or sufficient. Its sensors sit near the
- * bottom, so empty and low are the last of the track, not two thirds of it.
+ * For a hopper read as empty, low or sufficient. Empty and low are its last
+ * food, so they take a sliver of the track rather than two thirds of it.
  */
-export const EMPTY_LOW_SUFFICIENT_WEIGHTS: readonly number[] = [5, 20, 75];
+const EMPTY_LOW_SUFFICIENT_WEIGHTS: readonly number[] = [5, 20, 75];
 
 /**
- * A level a sensor reports in steps, such as a hopper with a beam at its
- * sufficient line and another in its chute. `step` counts up from empty (0)
+ * A level a sensor reports in steps, such as a hopper read as empty, low or
+ * sufficient. `step` counts up from empty (0)
  * to `weights.length - 1`, one weight per step for the share of the track it
  * stands for, drawn as `steppedLevel` draws it.
  */
@@ -237,6 +238,83 @@ export function statusSignal(
     icon,
     category,
     severity: { kind: 'flag', value: faulted ? 1 : 0 },
+  };
+}
+
+/** A hopper's step: 0 empty, 1 low, 2 sufficient. */
+export type HopperStep = 0 | 1 | 2;
+
+const HOPPER_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
+
+/** A hopper's reading and gauge on the empty, low and sufficient track, for a whole signal or one cell of a split. */
+export function hopperLevel(step: HopperStep) {
+  return {
+    value: {
+      kind: 'text' as const,
+      key: `devices.signals.values.${HOPPER_WORDS[step]}` as const,
+    },
+    ...steppedLevel(step, EMPTY_LOW_SUFFICIENT_WEIGHTS),
+  };
+}
+
+/** A feeder's one hopper. */
+export function hopperLevelSignal(step: HopperStep): DeviceSignal {
+  return {
+    key: DEVICE_SIGNAL_KEYS.FEEDER_FILL,
+    label_key: `devices.signals.${DEVICE_SIGNAL_KEYS.FEEDER_FILL}`,
+    ...hopperLevel(step),
+    icon: 'food',
+    category: 'primary',
+  };
+}
+
+/** A litter box's litter, where the box tells only low from sufficient. */
+export function litterLevelSignal(low: boolean): DeviceSignal {
+  return steppedLevelSignal(
+    { key: DEVICE_SIGNAL_KEYS.LITTER_REMAINING, icon: 'litter' },
+    {
+      step: low ? 0 : 1,
+      weights: LOW_OR_SUFFICIENT_WEIGHTS,
+      valueKey: low
+        ? 'devices.signals.values.litter_low'
+        : 'devices.signals.values.litter_sufficient',
+    },
+  );
+}
+
+/** A litter box's waste bin, which the box judges itself: full or not. */
+export function binFullSignal(full: boolean): DeviceSignal {
+  return statusSignal(
+    { key: DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP, icon: 'waste' },
+    full
+      ? 'devices.signals.values.bin_full'
+      : 'devices.signals.values.bin_not_full',
+    full,
+  );
+}
+
+/**
+ * Two readings of one thing in one slot, such as a dual feeder's hoppers or
+ * bowls. The signal is as urgent as its more urgent cell.
+ */
+export function splitSignal(
+  { key, icon, labelKey, category = 'primary' }: SignalBase,
+  cells: readonly [SignalSplitCell, SignalSplitCell],
+): DeviceSignal {
+  const urgencyOf = (cell: SignalSplitCell) =>
+    cell.severity
+      ? scoreDeviceSignal({ key, severity: cell.severity }).urgency
+      : -Infinity;
+  const worst =
+    urgencyOf(cells[0]) >= urgencyOf(cells[1]) ? cells[0] : cells[1];
+  return {
+    key,
+    label_key: labelKeyFor(key, labelKey),
+    value: { kind: 'none' },
+    display: { kind: 'split', cells: [...cells] },
+    icon,
+    category,
+    ...(worst.severity ? { severity: worst.severity } : {}),
   };
 }
 

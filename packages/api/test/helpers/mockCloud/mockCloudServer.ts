@@ -1,14 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { parseArgs } from 'node:util';
 
 import { parseBody, type MockRequest, type Json } from './mockCloud.ts';
-import { PANEL_HTML } from './panel.ts';
 
 const MINUTE = 60_000;
 
 /** The prefix of the routes that switch scenarios; no vendor has such a path. */
-export const CONTROL_PREFIX = '/__replay/';
+export const CONTROL_PREFIX = '/__mock/';
+
+/** The control panel served at `/` to a browser; it reads `PANEL_MODEL_PATH` and posts controls. */
+const PANEL_HTML = readFileSync(
+  new URL('./panel.html', import.meta.url),
+  'utf8',
+);
 
 /** Where the panel reads the devices, controls and log it draws. */
 const PANEL_MODEL_PATH = '/__panel/model';
@@ -210,7 +216,7 @@ function mountFor(
 
 /**
  * Mock clouds over HTTP on 127.0.0.1, all on one port: each vendor's paths
- * answer under `/<slug>`, `POST /<slug>/__replay/<action>?…` switches one of
+ * answer under `/<slug>`, `POST /<slug>/__mock/<action>?…` switches one of
  * its scenarios, and `GET /` is the control panel in a browser and every
  * cloud's state as JSON otherwise. Port 0 picks a free one.
  */
@@ -348,7 +354,7 @@ export type MockCloudFlag =
 /** A vendor the dev server can start: where it mounts, how it is built, and its start flags. */
 export interface MockCloudVendor {
   slug: string;
-  create: (timers: ControlTimers) => ServedMockCloud & { devices: string[] };
+  create: (timers: ControlTimers) => ServedMockCloud;
   flags: Record<string, MockCloudFlag>;
 }
 
@@ -409,7 +415,12 @@ export async function runMockCloudServers(options: {
     console.log(
       `${prefix} ${cloud.panel.baseUrlEnv}=${server.url}/${vendor.slug}`,
     );
-    console.log(`${prefix} devices: ${cloud.devices.join(', ')}`);
+    console.log(
+      `${prefix} devices: ${cloud.panel
+        .devices()
+        .map((device) => device.id)
+        .join(', ')}`,
+    );
   }
   console.log(`[mock-clouds] control panel on ${server.url}`);
 

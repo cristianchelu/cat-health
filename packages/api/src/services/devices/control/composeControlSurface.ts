@@ -31,6 +31,12 @@ interface ControlSurfaceParts<W, S, R> {
   channel: WriteChannel<W, R>;
   /** Required as soon as the channel can answer `pending`. */
   confirmer?: Confirmer<R>;
+  /**
+   * Reads the device again once a write has ended, applied or not, so what it
+   * changed shows without waiting for the next poll. A failed read is ignored:
+   * the write's own outcome stands.
+   */
+  refresh?: () => Promise<void>;
 }
 
 /**
@@ -126,6 +132,24 @@ export function composeControlSurface<W, S, R = never>(
     return { status: 'applied' };
   };
 
+  const refreshQuietly = () => parts.refresh?.().catch(() => {});
+
+  /** The submission, with the device read again once it has ended. */
+  const afterRefresh = async (submission: Submission): Promise<Submission> => {
+    if (submission.status !== 'pending') {
+      await refreshQuietly();
+      return submission;
+    }
+    return {
+      status: 'pending',
+      settle: async (signal) => {
+        const settlement = await submission.settle(signal);
+        await refreshQuietly();
+        return settlement;
+      },
+    };
+  };
+
   return {
     manifest() {
       const state = parts.state();
@@ -171,7 +195,7 @@ export function composeControlSurface<W, S, R = never>(
       } catch (error) {
         return failure(error);
       }
-      return run(writes ?? []);
+      return afterRefresh(await run(writes ?? []));
     },
   };
 }

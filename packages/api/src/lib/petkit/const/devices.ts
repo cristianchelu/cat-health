@@ -68,3 +68,10 @@ export function isV1PetKitDeviceType(deviceType: string): boolean {
     V1_FEEDER_TYPES.some((type) => type === normalized)
   );
 }
+
+/** A device's `pim`: offline, or how it is powered (PetKit app 13.9.2). */
+export const PetKitPowerMode = {
+  OFFLINE: 0,
+  MAINS: 1,
+  BATTERY: 2,
+} as const;

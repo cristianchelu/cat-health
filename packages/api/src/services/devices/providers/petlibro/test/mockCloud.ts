@@ -16,7 +16,16 @@ import {
   shifted,
   shiftToNow,
 } from '../../../../../../test/helpers/mockCloud/replayState.ts';
-import { PetLibroCode } from '../constants.ts';
+import {
+  ControlTimers,
+  fieldParams,
+  numberParam,
+  onParam,
+  serveMockCloud,
+  type MockCloudControls,
+  type MockCloudPanel,
+  type PanelDevice,
+} from '../../../../../../test/helpers/mockCloud/mockCloudServer.ts';
 
 /**
  * A PetLibro cloud that answers from the redacted community captures in
@@ -36,8 +45,12 @@ function dataObject(envelope: Json): Json {
   return isRecord(envelope.data) ? envelope.data : {};
 }
 
+/** PETLIBRO's envelope codes the mock answers with; its own literals, never the provider's constants. */
+const OK = 0;
+const NOT_YET_LOGIN = 1009;
+
 function ok(data: unknown): Response {
-  return jsonResponse({ code: PetLibroCode.OK, msg: null, data });
+  return jsonResponse({ code: OK, msg: null, data });
 }
 
 function refused(code: number, msg: string): Response {
@@ -58,12 +71,12 @@ const FEEDERS_FILING_WORK_RECORDS: ReadonlySet<string> = new Set([
   'Granary 2 Vision',
 ]);
 
-export const REPLAY_FEEDER_SN = 'AF0601FAKE000001';
-export const REPLAY_VISION_FEEDER_SN = 'AF0001FAKE000002';
-export const REPLAY_FOUNTAIN_SN = 'WF0101FAKE000003';
-export const REPLAY_LITTER_BOX_SN = 'LB01FAKE00000004';
+export const MOCK_FEEDER_SN = 'AF0601FAKE000001';
+export const MOCK_VISION_FEEDER_SN = 'AF0001FAKE000002';
+export const MOCK_FOUNTAIN_SN = 'WF0101FAKE000003';
+export const MOCK_LITTER_BOX_SN = 'LB01FAKE00000004';
 
-interface ReplayDevice {
+interface MockDevice {
   /** The device's `/device/device/list` entry. */
   listing: Json;
   /** `/device/device/realInfo` data, with the serial put back as this device's. */
@@ -101,38 +114,38 @@ function moved(record: Json, shift: number): Json {
   return out;
 }
 
-function household(now: number): Map<string, ReplayDevice> {
+function household(now: number): Map<string, MockDevice> {
   const fountainListing = objects(capture('device-list.plwf105.json').data)[0];
   const cameraFeederInfo = dataObject(capture('device-realinfo.plaf203.json'));
 
-  const devices: Array<[string, ReplayDevice]> = [
+  const devices: Array<[string, MockDevice]> = [
     [
-      REPLAY_FEEDER_SN,
+      MOCK_FEEDER_SN,
       {
         listing: capture('device-list-item.plaf301.json'),
-        realInfo: asDevice(cameraFeederInfo, REPLAY_FEEDER_SN),
+        realInfo: asDevice(cameraFeederInfo, MOCK_FEEDER_SN),
         dataRealInfo: null,
         workRecords: replayedRecords(now),
       },
     ],
     [
-      REPLAY_VISION_FEEDER_SN,
+      MOCK_VISION_FEEDER_SN,
       {
         // Assembled: no account has posted a Granary 2 Vision listing.
         listing: {
-          deviceSn: REPLAY_VISION_FEEDER_SN,
+          deviceSn: MOCK_VISION_FEEDER_SN,
           name: 'Study feeder',
           productIdentifier: 'PLAF205',
           productName: 'Granary 2 Vision',
           online: true,
         },
-        realInfo: asDevice(cameraFeederInfo, REPLAY_VISION_FEEDER_SN),
+        realInfo: asDevice(cameraFeederInfo, MOCK_VISION_FEEDER_SN),
         dataRealInfo: dataObject(capture('data-realinfo.plaf205.json')),
         workRecords: [],
       },
     ],
     [
-      REPLAY_FOUNTAIN_SN,
+      MOCK_FOUNTAIN_SN,
       {
         listing: fountainListing ?? {},
         realInfo: dataObject(capture('device-realinfo.plwf105.json')),
@@ -141,11 +154,11 @@ function household(now: number): Map<string, ReplayDevice> {
       },
     ],
     [
-      REPLAY_LITTER_BOX_SN,
+      MOCK_LITTER_BOX_SN,
       {
         // Assembled: no account has posted a Luma listing.
         listing: {
-          deviceSn: REPLAY_LITTER_BOX_SN,
+          deviceSn: MOCK_LITTER_BOX_SN,
           name: 'Bathroom litter box',
           productIdentifier: 'PLLB001',
           productName: 'Luma Smart Litter Box',
@@ -168,7 +181,7 @@ function household(now: number): Map<string, ReplayDevice> {
 }
 
 /** Whether a device files a work record for each dispense. */
-function dispenses(device: ReplayDevice): boolean {
+function dispenses(device: MockDevice): boolean {
   const product = device.listing.productName;
   return (
     typeof product === 'string' && FEEDERS_FILING_WORK_RECORDS.has(product)
@@ -179,7 +192,7 @@ function dispenses(device: ReplayDevice): boolean {
  * Records in the window a request names, newest first and at most `size`
  * of them, in day buckets, counting `size` in records as the client expects.
  */
-function workRecordDays(device: ReplayDevice, body: Json): Json[] | null {
+function workRecordDays(device: MockDevice, body: Json): Json[] | null {
   const { startTime, endTime, size } = body;
   if (typeof startTime !== 'number' || typeof endTime !== 'number') {
     return null;
@@ -207,7 +220,7 @@ function workRecordDays(device: ReplayDevice, body: Json): Json[] | null {
   }));
 }
 
-export interface PetLibroReplayCloud {
+export interface PetLibroMockCloud {
   /** The answer for one request, for the dev server. */
   handle(request: MockRequest): Response | undefined;
   /** A `fetch` over the same routes, for `mock.method(globalThis, 'fetch', …)`. */
@@ -219,16 +232,8 @@ export interface PetLibroReplayCloud {
   setOnline(sn: string, online: boolean): void;
   /** Lists the device on the account again, or takes it off as removing it in the app does. */
   setOnAccount(sn: string, onAccount: boolean): void;
-  /** Each device's product, name, and whether the account and the cloud see it, for the control panel. */
-  devices(): Array<{
-    sn: string;
-    name: string;
-    productIdentifier: string;
-    onAccount: boolean;
-    online: boolean;
-    realInfo: Json;
-    dispenses: boolean;
-  }>;
+  /** The devices as the control panel draws them. */
+  panelDevices(): PanelDevice[];
   /** Overrides fields of one device's `realInfo`, as a changed sensor would. */
   setRealInfo(sn: string, fields: Json): void;
   /** The same, for its `/data/data/realInfo`. */
@@ -243,9 +248,9 @@ export interface PetLibroReplayCloud {
   state(): Json;
 }
 
-export function createPetLibroReplayCloud(
+export function createPetLibroMockCloud(
   options: { now?: () => number } = {},
-): PetLibroReplayCloud {
+): PetLibroMockCloud {
   const now = options.now ?? Date.now;
   const devices = household(now());
   const live = new LiveStates(
@@ -279,14 +284,14 @@ export function createPetLibroReplayCloud(
     ({ body, headers }: MockRequest) => {
       const token = headers.get('token');
       if (!token || !tokens.has(token)) {
-        return refused(PetLibroCode.NOT_YET_LOGIN, 'NOT_YET_LOGIN');
+        return refused(NOT_YET_LOGIN, 'NOT_YET_LOGIN');
       }
       return answer(body);
     };
 
   /** Answers for the device a request names. */
   const forDevice = (
-    answer: (sn: string, device: ReplayDevice, body: Json) => Response,
+    answer: (sn: string, device: MockDevice, body: Json) => Response,
   ) =>
     authed((body) => {
       const sn = String(body.deviceSn ?? body.id);
@@ -334,7 +339,7 @@ export function createPetLibroReplayCloud(
         if (refusingLogin) {
           return jsonResponse(capture('login.illegal-password.json'));
         }
-        const token = `replay-${randomUUID()}`;
+        const token = `mock-${randomUUID()}`;
         tokens.add(token);
         const login = capture('login.json');
         return jsonResponse({
@@ -403,7 +408,7 @@ export function createPetLibroReplayCloud(
   const cloud = createMockCloud('PetLibro', routes);
 
   const known = (sn: string) => {
-    if (!devices.has(sn)) throw new Error(`no replayed device ${sn}`);
+    if (!devices.has(sn)) throw new Error(`no mock device ${sn}`);
     return sn;
   };
   const feeders = (sn?: string) =>
@@ -426,21 +431,22 @@ export function createPetLibroReplayCloud(
       if (onAccount) removed.delete(known(sn));
       else removed.add(known(sn));
     },
-    devices() {
+    panelDevices() {
       return [...devices].map(([sn, device]) => {
-        const realInfo = Object.fromEntries(
-          Object.entries(live.get(sn) ?? {}).filter(
-            ([key]) => key !== 'online',
-          ),
-        );
+        const product = String(device.listing.productIdentifier ?? '');
         return {
-          sn,
+          id: sn,
           name: String(device.listing.name ?? sn),
-          productIdentifier: String(device.listing.productIdentifier ?? ''),
+          model: product,
           onAccount: !removed.has(sn),
           online: online(sn),
-          realInfo,
-          dispenses: dispenses(device),
+          fields: Object.fromEntries(
+            Object.entries(live.get(sn) ?? {}).filter(
+              ([key]) => key !== 'online',
+            ),
+          ),
+          presets: PRESETS[product.slice(0, 4)] ?? [],
+          actions: dispenses(device) ? ['dispense'] : [],
         };
       });
     },
@@ -475,4 +481,176 @@ export function createPetLibroReplayCloud(
       };
     },
   };
+}
+
+type Presets = PanelDevice['presets'];
+
+/** Ready-made sensor changes by product line, in the `realInfo` fields the provider reads. */
+const PRESETS: Record<string, Presets> = {
+  PLAF: [
+    { label: 'Food low', fields: { surplusGrain: false } },
+    { label: 'Food full', fields: { surplusGrain: true } },
+    { label: 'Food jammed', fields: { grainOutletState: false } },
+    { label: 'Jam cleared', fields: { grainOutletState: true } },
+    { label: 'On battery', fields: { powerMode: 2, electricQuantity: 40 } },
+    { label: 'On mains', fields: { powerMode: 1 } },
+    { label: 'Desiccant due', fields: { remainingDesiccantDays: 0 } },
+    { label: 'Fresh desiccant', fields: { remainingDesiccantDays: 30 } },
+  ],
+  PLWF: [
+    { label: 'Water low', fields: { weightPercent: 8 } },
+    { label: 'Water full', fields: { weightPercent: 95 } },
+    { label: 'Filter due', fields: { remainingReplacementDays: 0 } },
+    { label: 'Clean due', fields: { remainingCleaningDays: 0 } },
+  ],
+  PLLB: [
+    { label: 'Litter low', fields: { warehouseSurplusGrain: 'LOW' } },
+    { label: 'Litter refilled', fields: { warehouseSurplusGrain: 'GOOD' } },
+    { label: 'Bin full', fields: { rubbishFullState: true } },
+    { label: 'Bin emptied', fields: { rubbishFullState: false } },
+    { label: 'Bin out', fields: { rubbishInplaceState: false } },
+    { label: 'Bin back', fields: { rubbishInplaceState: true } },
+    { label: 'Door error', fields: { barnDoorError: true } },
+    { label: 'Stopped working', fields: { deviceStoppedWorking: true } },
+    {
+      label: 'Clear faults',
+      fields: { barnDoorError: false, deviceStoppedWorking: false },
+    },
+  ],
+};
+
+/** The control panel's view of the mock cloud: devices by serial, edited through `real-info`. */
+export function petLibroPanel(cloud: PetLibroMockCloud): MockCloudPanel {
+  return {
+    title: 'PETLIBRO',
+    devices: () => cloud.panelDevices(),
+    fieldsControl: 'real-info',
+    accountControl: 'account',
+    onlineControl: 'online',
+    baseUrlEnv: 'PETLIBRO_API_BASE_URL',
+  };
+}
+
+/** PetLibro's scenario switches, by the name the control route and CLI use. */
+export function petLibroControls(
+  cloud: PetLibroMockCloud,
+  timers: ControlTimers,
+): MockCloudControls {
+  return {
+    dispense: {
+      label: 'Dispense',
+      device: 'sn',
+      params: [{ name: 'portions', kind: 'number', placeholder: 'portions' }],
+      run: (params) => {
+        const sn = params.get('sn') ?? undefined;
+        cloud.dispense({ sn, portions: numberParam(params, 'portions') });
+        return `dispensed on ${sn ?? 'every feeder'}`;
+      },
+    },
+    'dispense-every': {
+      label: 'Dispense every (0 stops)',
+      params: [{ name: 'minutes', kind: 'number', placeholder: 'minutes' }],
+      run: (params) => {
+        const sn = params.get('sn') ?? undefined;
+        const minutes = numberParam(params, 'minutes') ?? 0;
+        const portions = numberParam(params, 'portions');
+        timers.every('dispense', minutes, () =>
+          cloud.dispense({ sn, portions }),
+        );
+        if (minutes <= 0) return 'stopped dispensing';
+        return `dispensing every ${minutes} min on ${sn ?? 'every feeder'}`;
+      },
+    },
+    offline: {
+      label: 'Offline for',
+      device: 'sn',
+      params: [{ name: 'minutes', kind: 'number', placeholder: 'minutes' }],
+      run: (params) => {
+        const target = params.get('sn') ?? cloud.serials[0];
+        if (!target) return undefined;
+        cloud.setOnline(target, false);
+        const minutes = numberParam(params, 'minutes');
+        if (minutes == null) return `${target} offline`;
+        timers.after(minutes, () => cloud.setOnline(target, true));
+        return `${target} offline for ${minutes} min`;
+      },
+    },
+    online: {
+      label: 'Online',
+      device: 'sn',
+      toggle: true,
+      run: (params) => {
+        const target = params.get('sn') ?? cloud.serials[0];
+        if (!target) return undefined;
+        cloud.setOnline(target, onParam(params));
+        return `${target} ${onParam(params) ? 'online' : 'offline'}`;
+      },
+    },
+    account: {
+      label: 'On the account',
+      device: 'sn',
+      toggle: true,
+      run: (params) => {
+        const sn = params.get('sn');
+        if (!sn) return undefined;
+        cloud.setOnAccount(sn, onParam(params));
+        return `${sn} ${onParam(params) ? 'added to' : 'removed from'} the account`;
+      },
+    },
+    'real-info': {
+      label: 'Set fields',
+      device: 'sn',
+      run: (params) => {
+        const sn = params.get('sn');
+        if (!sn) return undefined;
+        const fields = fieldParams(params, 'sn');
+        cloud.setRealInfo(sn, fields);
+        return `${sn} realInfo ${JSON.stringify(fields)}`;
+      },
+    },
+    reshape: {
+      label: 'Reshape records',
+      toggle: true,
+      isOn: () => cloud.state().reshaped === true,
+      run: (params) => {
+        cloud.setReshaped(onParam(params));
+        return `reshaped work records ${onParam(params) ? 'on' : 'off'}`;
+      },
+    },
+    'refuse-commands': {
+      label: 'Refuse commands',
+      toggle: true,
+      isOn: () => cloud.state().refusingCommands === true,
+      run: (params) => {
+        cloud.setRefusingCommands(onParam(params));
+        return `refusing commands ${onParam(params) ? 'on' : 'off'}`;
+      },
+    },
+    'refuse-login': {
+      label: 'Refuse login',
+      toggle: true,
+      isOn: () => cloud.state().refusingLogin === true,
+      run: (params) => {
+        cloud.setRefusingLogin(onParam(params));
+        return `refusing login ${onParam(params) ? 'on' : 'off'}`;
+      },
+    },
+  };
+}
+
+/** The mock cloud over HTTP, for tests that go through a real socket. */
+export async function servePetLibroMockCloud(
+  cloud: PetLibroMockCloud,
+  options: { port?: number } = {},
+) {
+  const timers = new ControlTimers();
+  return serveMockCloud(
+    {
+      handle: cloud.handle,
+      state: cloud.state,
+      controls: petLibroControls(cloud, timers),
+      panel: petLibroPanel(cloud),
+    },
+    { port: options.port, timers },
+  );
 }

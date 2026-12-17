@@ -1,6 +1,6 @@
 /**
  * Records what PetKit's cloud answers for the account in PETKIT_USERNAME /
- * PETKIT_PASSWORD / PETKIT_REGION, for the replay cloud. Every call is a
+ * PETKIT_PASSWORD / PETKIT_REGION, for the mock cloud. Every call is a
  * read; the raw replies land in the gitignored `data/petkit-captures/<time>/`
  * and go through `redact-petkit.ts` before anything is committed.
  *

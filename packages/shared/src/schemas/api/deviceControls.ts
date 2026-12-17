@@ -67,9 +67,10 @@ function keysOf<T extends object>(table: T): (keyof T & string)[] {
 const KNOWN_SETTING_KEYS = keysOf(KNOWN_SETTINGS);
 
 /**
- * Actions the app understands, each with its arguments and the words their
- * options are labelled by. A device may declare fewer arguments than listed
- * when its hardware leaves nothing to choose.
+ * Actions the app understands, each with its arguments: the words their
+ * options are labelled by, or `count` for an argument whose options are
+ * numbers the device bounds, labelled by one plural. A device may declare
+ * fewer arguments than listed when its hardware leaves nothing to choose.
  */
 export const KNOWN_ACTIONS = {
   /** Zero a feeder's scale, for one bowl or all of them. */
@@ -77,7 +78,7 @@ export const KNOWN_ACTIONS = {
   /** Tell a feeder its food was topped up, clearing an empty it cannot see refilled. */
   food_refilled: {},
   /** Dispense a few portions now, outside the feeding plan. */
-  feed: { portions: ['1', '2', '3', '4'] },
+  feed: { portions: 'count' },
   /** Start a feeder's desiccant countdown again, once a fresh pack is in. */
   desiccant_replaced: {},
 } as const;
@@ -88,7 +89,10 @@ const KNOWN_ACTION_KEYS = keysOf(KNOWN_ACTIONS);
 
 type KnownActionArgText = {
   [K in KnownActionKey]: {
-    [A in keyof (typeof KNOWN_ACTIONS)[K]]: `devices.controls.args.${K}.${A & string}.${(typeof KNOWN_ACTIONS)[K][A] extends readonly (infer V extends string)[] ? V : never}`;
+    [A in keyof (typeof KNOWN_ACTIONS)[K]]: (typeof KNOWN_ACTIONS)[K][A] extends readonly (infer V extends
+      string)[]
+      ? `devices.controls.args.${K}.${A & string}.${V}`
+      : `devices.controls.args.${K}.${A & string}`;
   }[keyof (typeof KNOWN_ACTIONS)[K]];
 }[KnownActionKey];
 
@@ -178,12 +182,16 @@ const CONTROL_TEXT_KEYS: string[] = [
     ),
   ]),
   ...KNOWN_ACTION_KEYS.flatMap((key) => {
-    const args: Readonly<Record<string, readonly string[]>> =
+    const args: Readonly<Record<string, readonly string[] | 'count'>> =
       KNOWN_ACTIONS[key];
     return [
       `devices.controls.actions.${key}`,
       ...Object.entries(args).flatMap(([arg, values]) =>
-        values.map((value) => `devices.controls.args.${key}.${arg}.${value}`),
+        values === 'count'
+          ? [`devices.controls.args.${key}.${arg}`]
+          : values.map(
+              (value) => `devices.controls.args.${key}.${arg}.${value}`,
+            ),
       ),
     ];
   }),
@@ -213,6 +221,8 @@ export const ControlLabelSchema = Type.Union([
     i18n: Type.Unsafe<ControlTextKey>(
       Type.Union(CONTROL_TEXT_KEYS.map((key) => Type.Literal(key))),
     ),
+    /** For a plural label, such as a `count` argument's option. */
+    count: Type.Optional(Type.Integer()),
   }),
   Type.Object({ text: Type.String() }),
 ]);

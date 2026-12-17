@@ -12,10 +12,20 @@ import { SegmentMeter } from '@/components/ui/SegmentMeter';
 import { SplitMeter, type SplitMeterCell } from '@/components/ui/SplitMeter';
 import { SignalValue } from '@/components/devices/SignalValue';
 
-type LevelDisplay = SignalLevelDisplay;
+/** A split cell's tone: stale with the reading, its own score where it has one, else the signal's. */
+function cellTone(
+  signalKey: string,
+  half: SignalSplitCell,
+  stale: boolean | undefined,
+  signalTone: MeterTone,
+): MeterTone {
+  if (stale) return 'stale';
+  if (!half.severity) return signalTone;
+  return scoreDeviceSignal({ key: signalKey, severity: half.severity }).tone;
+}
 
 /** A level with nothing lit, for readings that are only last-known. */
-const emptied = (display: LevelDisplay): LevelDisplay =>
+const emptied = (display: SignalLevelDisplay): SignalLevelDisplay =>
   display.kind === 'bar' ? { ...display, fill: 0 } : { ...display, lit: 0 };
 
 interface LevelGaugeProps {
@@ -90,22 +100,17 @@ export const SignalGauge: React.FC<SignalGaugeProps> = ({
 }) => {
   const { t } = useTranslation();
   const effectiveTone: MeterTone = stale ? 'stale' : tone;
-  /* Each half is scored on its own: one empty bowl beside a full one is a
-   * real alarm, and averaging the pair would hide it. */
   const splitCell = (half: SignalSplitCell): SplitMeterCell => {
     const cellLabel = t(half.label_key);
-    const cellTone: MeterTone | undefined = stale
-      ? 'stale'
-      : half.severity &&
-        scoreDeviceSignal({ key: signalKey, severity: half.severity }).tone;
+    const halfTone = cellTone(signalKey, half, stale, effectiveTone);
     return {
       label: cellLabel,
       value: <SignalValue value={half.value} stale={stale} />,
-      tone: cellTone,
+      tone: halfTone,
       gauge: (
         <LevelGauge
           display={stale ? emptied(half.display) : half.display}
-          tone={cellTone ?? effectiveTone}
+          tone={halfTone}
           label={cellLabel}
         />
       ),

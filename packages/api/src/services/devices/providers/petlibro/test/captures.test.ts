@@ -7,17 +7,17 @@ import { PetLibroClient } from '../PetLibroClient.ts';
 import { dispensesFromRecords, gramsPerPortion } from '../workRecords.ts';
 import type { SkippedItem } from '../../../../../lib/responseShape.ts';
 import {
-  REPLAY_FEEDER_SN,
-  REPLAY_VISION_FEEDER_SN,
-  createPetLibroReplayCloud,
-} from './replayCloud.ts';
+  MOCK_FEEDER_SN,
+  MOCK_VISION_FEEDER_SN,
+  createPetLibroMockCloud,
+} from './mockCloud.ts';
 
 const NOW = Date.UTC(2026, 11, 16, 12);
 const DAY = 86_400_000;
 
-/** A client on the replay cloud, collecting what it skips. */
-function replayClient() {
-  const cloud = createPetLibroReplayCloud({ now: () => NOW });
+/** A client on the mock cloud, collecting what it skips. */
+function mockClient() {
+  const cloud = createPetLibroMockCloud({ now: () => NOW });
   mock.method(globalThis, 'fetch', cloud.fetchImpl);
   const skipped: SkippedItem[] = [];
   const client = new PetLibroClient({
@@ -35,7 +35,7 @@ describe('PetLibro captured replies', () => {
   afterEach(() => mock.restoreAll());
 
   it('offers every captured device for registration', async () => {
-    const { client, skipped } = replayClient();
+    const { client, skipped } = mockClient();
 
     const offered = discoverPetLibroDevices(await client.listDevices());
 
@@ -52,7 +52,7 @@ describe('PetLibro captured replies', () => {
   });
 
   it('reads every captured device as online', async () => {
-    const { cloud, client } = replayClient();
+    const { cloud, client } = mockClient();
 
     const online = await Promise.all(
       cloud.serials.map(async (sn) => (await client.realInfo(sn)).online),
@@ -62,10 +62,10 @@ describe('PetLibro captured replies', () => {
   });
 
   it('reads the captured dispense out of the work records', async () => {
-    const { client, skipped } = replayClient();
+    const { client, skipped } = mockClient();
 
     const records = await client.dispensesBetween(
-      REPLAY_FEEDER_SN,
+      MOCK_FEEDER_SN,
       NOW - DAY,
       NOW,
     );
@@ -78,15 +78,15 @@ describe('PetLibro captured replies', () => {
   });
 
   it("reads the Granary 2 Vision's documented portion weight", async () => {
-    const { client } = replayClient();
+    const { client } = mockClient();
 
-    const info = await client.dataRealInfo(REPLAY_VISION_FEEDER_SN);
+    const info = await client.dataRealInfo(MOCK_VISION_FEEDER_SN);
 
     assert.equal(gramsPerPortion(undefined, info.portionToGramRatio).grams, 8);
   });
 
   it('reads the captured pets with their tags', async () => {
-    const { client, skipped } = replayClient();
+    const { client, skipped } = mockClient();
 
     const pets = remotePetsFromCloud(await client.listPets());
 
@@ -101,7 +101,7 @@ describe('PetLibro captured replies', () => {
   });
 
   it('stops at the captured login refusal', async () => {
-    const { cloud, client } = replayClient();
+    const { cloud, client } = mockClient();
     cloud.setRefusingLogin(true);
 
     await assert.rejects(client.login(), ProviderPermanentError);

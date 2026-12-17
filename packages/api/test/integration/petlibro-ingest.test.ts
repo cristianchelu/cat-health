@@ -14,10 +14,10 @@ import {
   workRecordDay,
 } from '../../src/services/devices/providers/petlibro/test/petLibroFixtures.ts';
 import {
-  REPLAY_FEEDER_SN,
-  createPetLibroReplayCloud,
-} from '../../src/services/devices/providers/petlibro/test/replayCloud.ts';
-import { serveReplayCloud } from '../../src/services/devices/providers/petlibro/test/replayServer.ts';
+  MOCK_FEEDER_SN,
+  createPetLibroMockCloud,
+} from '../../src/services/devices/providers/petlibro/test/mockCloud.ts';
+import { servePetLibroMockCloud } from '../../src/services/devices/providers/petlibro/test/mockCloud.ts';
 import type { IntegrationManager } from '../../src/services/devices/IntegrationManager.ts';
 import {
   insertDevice,
@@ -347,11 +347,11 @@ describe('PetLibro dispense ingest', () => {
   });
 
   it('marks the account unavailable when a reply has an unexpected shape', async () => {
-    const cloud = createPetLibroReplayCloud();
+    const cloud = createPetLibroMockCloud();
     cloud.setReshaped(true);
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
     const { account, manager, servings } = await setup({
-      sn: REPLAY_FEEDER_SN,
+      sn: MOCK_FEEDER_SN,
     });
 
     await manager.initializeAccount(account.id);
@@ -363,12 +363,12 @@ describe('PetLibro dispense ingest', () => {
   });
 
   it('stops the account when its token is revoked and the login refused', async () => {
-    const cloud = createPetLibroReplayCloud();
+    const cloud = createPetLibroMockCloud();
     cloud.setRefusingLogin(true);
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
     const { account, manager, servings } = await setup({
       token: 'stored',
-      sn: REPLAY_FEEDER_SN,
+      sn: MOCK_FEEDER_SN,
     });
 
     await manager.initializeAccount(account.id);
@@ -378,14 +378,14 @@ describe('PetLibro dispense ingest', () => {
   });
 
   it('stores the captured dispense and a scripted one as food served', async () => {
-    const cloud = createPetLibroReplayCloud();
+    const cloud = createPetLibroMockCloud();
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
     const { account, manager, servings } = await setup({
-      sn: REPLAY_FEEDER_SN,
+      sn: MOCK_FEEDER_SN,
     });
     await manager.initializeAccount(account.id);
 
-    cloud.dispense({ sn: REPLAY_FEEDER_SN, portions: 2 });
+    cloud.dispense({ sn: MOCK_FEEDER_SN, portions: 2 });
     await manager.initializeAccount(account.id);
 
     assert.deepEqual(
@@ -397,16 +397,16 @@ describe('PetLibro dispense ingest', () => {
   });
 
   it('reports a feeder offline while the cloud says so, and online after', async () => {
-    const cloud = createPetLibroReplayCloud();
+    const cloud = createPetLibroMockCloud();
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
     const { account, manager, deviceStatus } = await setup({
-      sn: REPLAY_FEEDER_SN,
+      sn: MOCK_FEEDER_SN,
     });
 
-    cloud.setOnline(REPLAY_FEEDER_SN, false);
+    cloud.setOnline(MOCK_FEEDER_SN, false);
     await manager.initializeAccount(account.id);
     const whileOffline = await deviceStatus();
-    cloud.setOnline(REPLAY_FEEDER_SN, true);
+    cloud.setOnline(MOCK_FEEDER_SN, true);
     await manager.initializeAccount(account.id);
 
     assert.deepEqual(
@@ -415,10 +415,10 @@ describe('PetLibro dispense ingest', () => {
     );
   });
 
-  /** The replay cloud behind the dev server, with the account pointed at it. */
+  /** The mock cloud behind the dev server, with the account pointed at it. */
   const devServer = async () => {
-    const cloud = createPetLibroReplayCloud();
-    const server = await serveReplayCloud(cloud);
+    const cloud = createPetLibroMockCloud();
+    const server = await servePetLibroMockCloud(cloud);
     const previous = process.env.PETLIBRO_API_BASE_URL;
     process.env.PETLIBRO_API_BASE_URL = server.url;
     cleanups.push(async () => {
@@ -432,7 +432,7 @@ describe('PetLibro dispense ingest', () => {
   it('discovers the replayed devices through the dev server', async () => {
     const { cloud } = await devServer();
     const { account, manager, discovered } = await setup({
-      sn: REPLAY_FEEDER_SN,
+      sn: MOCK_FEEDER_SN,
     });
     await manager.initializeAccount(account.id);
 
@@ -445,7 +445,7 @@ describe('PetLibro dispense ingest', () => {
   it('stores a dispense scripted through the dev server', async () => {
     const { server } = await devServer();
     const { account, manager, servings } = await setup({
-      sn: REPLAY_FEEDER_SN,
+      sn: MOCK_FEEDER_SN,
     });
     await manager.initializeAccount(account.id);
 

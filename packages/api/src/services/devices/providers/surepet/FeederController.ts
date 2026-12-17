@@ -26,6 +26,7 @@ import { normalizeFeederBowls } from './normalizeFeederBowls.ts';
 import {
   batterySignal,
   signalStrengthSignal,
+  splitSignal,
   timestampSignal,
 } from '../../signalBuilders.ts';
 
@@ -45,20 +46,9 @@ function normalizeFill(percent: number | null | undefined): number | null {
   return Math.min(100, percent);
 }
 
-/**
- * The emptiest bowl decides, since one empty bowl beside a full one still
- * needs filling. Bowls with no usable reading are skipped rather than counted
- * as empty; if none are usable there is nothing to judge.
- */
-function bowlSeverity(
-  percents: ReadonlyArray<number | null>,
-): DeviceSignal['severity'] {
-  const usable = percents.filter(
-    (percent): percent is number => percent != null,
-  );
-  return usable.length > 0
-    ? { kind: 'percent', value: Math.min(...usable) }
-    : undefined;
+/** A bowl's fill as the score table reads it; a bowl with no usable reading has nothing to judge. */
+function bowlSeverity(percent: number | null): DeviceSignal['severity'] {
+  return percent == null ? undefined : { kind: 'percent', value: percent };
 }
 
 export class FeederController implements DeviceController {
@@ -132,21 +122,12 @@ export class FeederController implements DeviceController {
     /* Two bowls share one slot rather than taking one each: the pair is a
      * single question ("is there food?") that a dual-scale answers twice. */
     if (perBowl.length === 2) {
-      signals.push({
-        key: DEVICE_SIGNAL_KEYS.FEEDER_FILL,
-        label_key: `devices.signals.${DEVICE_SIGNAL_KEYS.FEEDER_FILL}`,
-        value: { kind: 'none' },
-        display: {
-          kind: 'split',
-          cells: [
-            this.bowlCell(perBowl[0][0], perBowl[0][1]),
-            this.bowlCell(perBowl[1][0], perBowl[1][1]),
-          ],
-        },
-        icon: 'food',
-        category: 'primary',
-        severity: bowlSeverity(perBowl.map(([, percent]) => percent)),
-      });
+      signals.push(
+        splitSignal({ key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' }, [
+          this.bowlCell(perBowl[0][0], perBowl[0][1]),
+          this.bowlCell(perBowl[1][0], perBowl[1][1]),
+        ]),
+      );
     } else {
       const total = normalizeFill(fill?.total ?? null);
       signals.push({
@@ -159,7 +140,7 @@ export class FeederController implements DeviceController {
         display: { kind: 'bar', fill: (total ?? 0) / 100 },
         icon: 'food',
         category: 'primary',
-        severity: bowlSeverity([total]),
+        severity: bowlSeverity(total),
       });
     }
 
@@ -191,10 +172,10 @@ export class FeederController implements DeviceController {
     const foodType = this.feederState.bowl_settings?.[index]?.food_type;
     const labelKey =
       foodType === SurePetFoodType.WET
-        ? 'devices.signals.values.food_wet'
+        ? 'devices.signals.cells.food_wet'
         : foodType === SurePetFoodType.DRY
-          ? 'devices.signals.values.food_dry'
-          : 'devices.signals.values.bowl';
+          ? 'devices.signals.cells.food_dry'
+          : 'devices.signals.cells.bowl';
 
     return {
       label_key: labelKey,
@@ -206,7 +187,7 @@ export class FeederController implements DeviceController {
         kind: 'bar',
         fill: percent == null ? 0 : Math.min(1, Math.max(0, percent / 100)),
       },
-      severity: bowlSeverity([percent]),
+      severity: bowlSeverity(percent),
     };
   }
 

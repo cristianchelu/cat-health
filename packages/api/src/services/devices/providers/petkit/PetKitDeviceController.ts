@@ -19,23 +19,24 @@ import type {
   LiveStreamCapable,
   ProviderDeps,
 } from '../../types.ts';
+import { PetKitPowerMode } from '../../../../lib/petkit/const/devices.ts';
 import { flagSignal, timestampSignal } from '../../signalBuilders.ts';
 import { isDispensing, isPetEating, isPetInBox } from './occupancy.ts';
 import type { PetKitSnapshotCandidate } from './snapshotCandidate.ts';
 import type { PetKitLiveFeedDelegate } from './liveFeedDelegate.ts';
 import { getPetKitSnapshotBufferWithLiveFallback } from './liveSnapshot.ts';
 
-/**
- * Shared PetKit controller plumbing (presence, snapshot, live-feed delegation).
- * Subclasses supply only the device-family specifics: the config label, the
- * camera-model check, and how the wire state is shaped from cloud detail.
- */
-/** What every PetKit device's detail says about its power: 0 is offline. */
+/** What every PetKit device's detail says about its power, as `PetKitPowerMode` names it. */
 interface PoweredState {
   pim: number | null;
 }
 
-const PIM_OFFLINE = 0;
+/**
+ * Shared PetKit controller plumbing (presence, snapshot, live-feed delegation).
+ * Subclasses supply only the device-family specifics: the config label, the
+ * camera-model check, how the wire state is shaped from cloud detail, and the
+ * sensors that detail carries.
+ */
 
 export abstract class PetKitDeviceController<TState extends PoweredState>
   implements DeviceController, Camera, LiveStreamCapable
@@ -161,7 +162,7 @@ export abstract class PetKitDeviceController<TState extends PoweredState>
   updateFromCloud(detail: { state: TState }): void {
     this.detail = detail.state;
     this.wireState = this.buildWireState(detail.state);
-    if (detail.state.pim === PIM_OFFLINE) {
+    if (detail.state.pim === PetKitPowerMode.OFFLINE) {
       this.status = 'offline';
       this.deps.presence.reportOffline(this.deviceId);
       return;

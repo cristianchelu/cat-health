@@ -40,17 +40,17 @@ their sensors. The same switches answer a POST; `GET /` without a browser
 shows the state. The requests below go to `http://127.0.0.1:8120/petkit`. `id` is a device id
 (`70301`–`70306`); leaving it out acts on every device of that kind.
 
-| Request                                      | What happens                                     |
-| -------------------------------------------- | ------------------------------------------------ |
-| `/__replay/feed?id=…&amount=20`              | a feeder finishes a dispense now                 |
-| `/__replay/feed-every?minutes=2`             | one every 2 minutes; `minutes=0` stops           |
-| `/__replay/eat?id=…&pet=70201&seconds=60`    | a pet ate at a feeder, ending now                |
-| `/__replay/visit?id=…&pet=70201&weight=4300` | a pet left a litter box now                      |
-| `/__replay/state?id=…&food1=0`               | sets fields of a device's detail `state`         |
-| `/__replay/account?id=…&on=false`            | takes a device off the account (`on=true` back)  |
-| `/__replay/online?id=…&on=false`             | the device reports offline (`pim` 0)             |
-| `/__replay/expire-session`                   | ends every session, as a login on the phone does |
-| `/__replay/refuse-login` (`?on=false`)       | sessions end and logins are refused              |
-| `/__replay/reshape` (`?on=false`)            | records arrive as objects where lists were       |
+| Request                                    | What happens                                     |
+| ------------------------------------------ | ------------------------------------------------ |
+| `/__mock/feed?id=…&amount=20`              | a feeder finishes a dispense now                 |
+| `/__mock/feed-every?minutes=2`             | one every 2 minutes; `minutes=0` stops           |
+| `/__mock/eat?id=…&pet=70201&seconds=60`    | a pet ate at a feeder, ending now                |
+| `/__mock/visit?id=…&pet=70201&weight=4300` | a pet left a litter box now                      |
+| `/__mock/state?id=…&food1=0`               | sets fields of a device's detail `state`         |
+| `/__mock/account?id=…&on=false`            | takes a device off the account (`on=true` back)  |
+| `/__mock/online?id=…&on=false`             | the device reports offline (`pim` 0)             |
+| `/__mock/expire-session`                   | ends every session, as a login on the phone does |
+| `/__mock/refuse-login` (`?on=false`)       | sessions end and logins are refused              |
+| `/__mock/reshape` (`?on=false`)            | records arrive as objects where lists were       |
 
 Tests drive the same cloud through `fetch` (`test/mockCloud.ts`).

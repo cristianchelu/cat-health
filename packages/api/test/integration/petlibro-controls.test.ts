@@ -8,11 +8,11 @@ import type {
 
 import { DeviceControl } from '../../src/services/devices/control/DeviceControl.ts';
 import {
-  REPLAY_FEEDER_SN,
-  REPLAY_VISION_FEEDER_SN,
-  createPetLibroReplayCloud,
-  type PetLibroReplayCloud,
-} from '../../src/services/devices/providers/petlibro/test/replayCloud.ts';
+  MOCK_FEEDER_SN,
+  MOCK_VISION_FEEDER_SN,
+  createPetLibroMockCloud,
+  type PetLibroMockCloud,
+} from '../../src/services/devices/providers/petlibro/test/mockCloud.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import {
@@ -22,8 +22,8 @@ import {
 } from '../helpers/testDb.ts';
 
 const REPLAYED: Record<string, { type: DeviceType; product: string }> = {
-  [REPLAY_FEEDER_SN]: { type: 'feeder', product: 'One RFID Smart Feeder' },
-  [REPLAY_VISION_FEEDER_SN]: { type: 'feeder', product: 'Granary 2 Vision' },
+  [MOCK_FEEDER_SN]: { type: 'feeder', product: 'One RFID Smart Feeder' },
+  [MOCK_VISION_FEEDER_SN]: { type: 'feeder', product: 'Granary 2 Vision' },
 };
 
 describe('PetLibro feeder actions', () => {
@@ -34,12 +34,12 @@ describe('PetLibro feeder actions', () => {
     while (cleanups.length) await cleanups.pop()?.();
   });
 
-  /** One feeder on a replayed account, with device actions wired in as the server wires them. */
+  /** One feeder on a mocked account, with device actions wired in as the server wires them. */
   const setup = async (
     sn: string,
-    prepare?: (cloud: PetLibroReplayCloud) => void,
+    prepare?: (cloud: PetLibroMockCloud) => void,
   ) => {
-    const cloud = createPetLibroReplayCloud();
+    const cloud = createPetLibroMockCloud();
     prepare?.(cloud);
     mock.method(globalThis, 'fetch', cloud.fetchImpl);
 
@@ -79,28 +79,54 @@ describe('PetLibro feeder actions', () => {
       ).json<GetDeviceResponseDTO>();
     const action = async (key: string) =>
       (await shown()).controls?.actions.find((found) => found.key === key);
-    const served = async () =>
-      (
+    /** The grams of the newest dispense, once the account has read its records again. */
+    const lastServedGrams = async () => {
+      await app.inject({
+        method: 'POST',
+        url: `/api/devices/accounts/${account.id}/reload`,
+      });
+      const [newest] = (
         await app.inject({
           method: 'GET',
-          url: `/api/events?device_id=${feeder.id}&eventType=food_served`,
+          url: `/api/events?device_id=${feeder.id}&eventType=food_served&limit=1`,
         })
-      ).json<GetEventsResponseDTO>().total;
+      ).json<GetEventsResponseDTO>().data;
+      return newest?.data.type === 'food_served' ? newest.data.amount : null;
+    };
 
-    return { run, shown, action, served };
+    return { run, shown, action, lastServedGrams };
   };
 
-  it('dispenses the portions asked for, and records them as food served', async () => {
-    const { run, served } = await setup(REPLAY_FEEDER_SN);
-    const before = await served();
+  it('dispenses as many portions as asked for', async () => {
+    const { run, lastServedGrams } = await setup(MOCK_FEEDER_SN, (cloud) =>
+      cloud.setRealInfo(MOCK_FEEDER_SN, { maxGrainOut: 4 }),
+    );
 
-    const res = await run('feed', { portions: '2' });
+    await run('feed', { portions: '1' });
+    const one = await lastServedGrams();
+    await run('feed', { portions: '2' });
+    const two = await lastServedGrams();
 
-    assert.deepEqual([res.statusCode, (await served()) - before], [200, 1]);
+    assert.ok(one);
+    assert.equal(two, one * 2);
+  });
+
+  it('offers no more portions than the feeder dispenses at once', async () => {
+    const { action } = await setup(MOCK_FEEDER_SN, (cloud) =>
+      cloud.setRealInfo(MOCK_FEEDER_SN, { maxGrainOut: 3 }),
+    );
+
+    const portions = (await action('feed'))?.args.portions;
+    assert.deepEqual(
+      portions?.kind === 'enum'
+        ? portions.options.map((option) => option.value)
+        : null,
+      ['1', '2', '3'],
+    );
   });
 
   it('starts the desiccant countdown again', async () => {
-    const { run, shown } = await setup(REPLAY_FEEDER_SN);
+    const { run, shown } = await setup(MOCK_FEEDER_SN);
 
     await run('desiccant_replaced');
 
@@ -114,27 +140,27 @@ describe('PetLibro feeder actions', () => {
   });
 
   it('offers to zero the scale of a feeder that weighs a single bowl', async () => {
-    const { action } = await setup(REPLAY_VISION_FEEDER_SN);
+    const { action } = await setup(MOCK_VISION_FEEDER_SN);
 
     assert.equal((await action('tare'))?.available, true);
   });
 
   it('offers no scale to zero on a feeder that does not weigh', async () => {
-    const { action } = await setup(REPLAY_FEEDER_SN);
+    const { action } = await setup(MOCK_FEEDER_SN);
 
     assert.equal((await action('tare'))?.available ?? false, false);
   });
 
   it('offers no feeding while the food outlet is jammed', async () => {
-    const { action } = await setup(REPLAY_FEEDER_SN, (cloud) =>
-      cloud.setRealInfo(REPLAY_FEEDER_SN, { grainOutletState: false }),
+    const { action } = await setup(MOCK_FEEDER_SN, (cloud) =>
+      cloud.setRealInfo(MOCK_FEEDER_SN, { grainOutletState: false }),
     );
 
     assert.equal((await action('feed'))?.available, false);
   });
 
   it('says the feeder refused when it was busy', async () => {
-    const { run } = await setup(REPLAY_FEEDER_SN, (cloud) =>
+    const { run } = await setup(MOCK_FEEDER_SN, (cloud) =>
       cloud.setRefusingCommands(true),
     );
 

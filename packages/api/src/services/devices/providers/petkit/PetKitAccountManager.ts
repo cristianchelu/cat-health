@@ -299,18 +299,11 @@ export class PetKitAccountManager implements AccountManager {
         await client.markFoodAdded(cloudDevice, hoppers);
       },
       refresh: async () => {
-        const device = await this.deps.db
-          .selectFrom('device')
-          .selectAll()
-          .where('id', '=', deviceId)
-          .executeTakeFirst();
-        if (!device) return;
+        const controller = this.controllers.get(deviceId);
+        const cloudDevice = this.cloudDevices.get(deviceId);
+        if (!(controller instanceof FeederController) || !cloudDevice) return;
         const client = await this.session.ensureClient();
-        await this.refreshDevice(
-          device,
-          client,
-          await this.loadLocalPetWeights(),
-        );
+        controller.updateFromCloud(await client.getFeeder(cloudDevice));
       },
     };
   }

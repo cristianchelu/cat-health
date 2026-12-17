@@ -8,12 +8,12 @@ import {
 } from 'shared';
 
 import {
-  REPLAY_FEEDER_SN,
-  REPLAY_FOUNTAIN_SN,
-  REPLAY_LITTER_BOX_SN,
-  createPetLibroReplayCloud,
-  type PetLibroReplayCloud,
-} from '../../src/services/devices/providers/petlibro/test/replayCloud.ts';
+  MOCK_FEEDER_SN,
+  MOCK_FOUNTAIN_SN,
+  MOCK_LITTER_BOX_SN,
+  createPetLibroMockCloud,
+  type PetLibroMockCloud,
+} from '../../src/services/devices/providers/petlibro/test/mockCloud.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import {
@@ -23,12 +23,12 @@ import {
 } from '../helpers/testDb.ts';
 
 const REPLAYED: Record<string, { type: DeviceType; product: string }> = {
-  [REPLAY_FEEDER_SN]: { type: 'feeder', product: 'One RFID Smart Feeder' },
-  [REPLAY_FOUNTAIN_SN]: {
+  [MOCK_FEEDER_SN]: { type: 'feeder', product: 'One RFID Smart Feeder' },
+  [MOCK_FOUNTAIN_SN]: {
     type: 'water_fountain',
     product: 'Dockstream Smart Fountain',
   },
-  [REPLAY_LITTER_BOX_SN]: {
+  [MOCK_LITTER_BOX_SN]: {
     type: 'litterbox',
     product: 'Luma Smart Litter Box',
   },
@@ -50,10 +50,10 @@ describe('PetLibro devices', () => {
     }: {
       latencyMs?: number;
       /** Changes the replayed cloud before the account's first poll. */
-      prepare?: (cloud: PetLibroReplayCloud) => void;
+      prepare?: (cloud: PetLibroMockCloud) => void;
     } = {},
   ) => {
-    const cloud = createPetLibroReplayCloud();
+    const cloud = createPetLibroMockCloud();
     prepare?.(cloud);
     const answer: typeof fetch = async (input, init) => {
       await setTimeout(latencyMs);
@@ -146,18 +146,18 @@ describe('PetLibro devices', () => {
   };
 
   it('names the model the cloud lists the device as', async () => {
-    const { deviceOf } = await setup([REPLAY_FOUNTAIN_SN]);
+    const { deviceOf } = await setup([MOCK_FOUNTAIN_SN]);
 
     assert.equal(
-      (await deviceOf(REPLAY_FOUNTAIN_SN)).model,
+      (await deviceOf(MOCK_FOUNTAIN_SN)).model,
       'Dockstream Smart Fountain',
     );
   });
 
   it("reads a fountain's water level, filter and cleaning countdowns from the cloud", async () => {
-    const { readings } = await setup([REPLAY_FOUNTAIN_SN]);
+    const { readings } = await setup([MOCK_FOUNTAIN_SN]);
 
-    assert.deepEqual(await readings(REPLAY_FOUNTAIN_SN), {
+    assert.deepEqual(await readings(MOCK_FOUNTAIN_SN), {
       water_level: { kind: 'percent', value: 69 },
       filter_life: { kind: 'days', value: 14 },
       deep_clean: { kind: 'days', value: 14 },
@@ -166,9 +166,9 @@ describe('PetLibro devices', () => {
   });
 
   it("reads a feeder's food level and when its desiccant is due", async () => {
-    const { readings } = await setup([REPLAY_FEEDER_SN]);
+    const { readings } = await setup([MOCK_FEEDER_SN]);
 
-    assert.deepEqual(await readings(REPLAY_FEEDER_SN), {
+    assert.deepEqual(await readings(MOCK_FEEDER_SN), {
       feeder_fill: {
         kind: 'text',
         key: 'devices.signals.values.food_sufficient',
@@ -179,48 +179,48 @@ describe('PetLibro devices', () => {
   });
 
   it('warns that food is low once the hopper says so', async () => {
-    const { shown } = await setup([REPLAY_FEEDER_SN], {
+    const { shown } = await setup([MOCK_FEEDER_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_FEEDER_SN, { surplusGrain: false }),
+        cloud.setRealInfo(MOCK_FEEDER_SN, { surplusGrain: false }),
     });
 
-    assert.deepEqual(await shown(REPLAY_FEEDER_SN, 'feeder_fill'), {
+    assert.deepEqual(await shown(MOCK_FEEDER_SN, 'feeder_fill'), {
       value: { kind: 'text', key: 'devices.signals.values.food_low' },
       tone: 'soon',
     });
   });
 
   it('alarms that food is jammed once the outlet is blocked', async () => {
-    const { shown } = await setup([REPLAY_FEEDER_SN], {
+    const { shown } = await setup([MOCK_FEEDER_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_FEEDER_SN, { grainOutletState: false }),
+        cloud.setRealInfo(MOCK_FEEDER_SN, { grainOutletState: false }),
     });
 
-    assert.deepEqual(await shown(REPLAY_FEEDER_SN, 'food_jam'), {
+    assert.deepEqual(await shown(MOCK_FEEDER_SN, 'food_jam'), {
       value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });
 
   it('shows the backup battery while the feeder runs on it', async () => {
-    const { shown } = await setup([REPLAY_FEEDER_SN], {
+    const { shown } = await setup([MOCK_FEEDER_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_FEEDER_SN, {
+        cloud.setRealInfo(MOCK_FEEDER_SN, {
           powerMode: 2,
           electricQuantity: 40,
         }),
     });
 
-    assert.deepEqual((await shown(REPLAY_FEEDER_SN, 'battery'))?.value, {
+    assert.deepEqual((await shown(MOCK_FEEDER_SN, 'battery'))?.value, {
       kind: 'percent',
       value: 40,
     });
   });
 
   it("reads a litter box's litter, consumables and waste bin", async () => {
-    const { readings } = await setup([REPLAY_LITTER_BOX_SN]);
+    const { readings } = await setup([MOCK_LITTER_BOX_SN]);
 
-    assert.deepEqual(await readings(REPLAY_LITTER_BOX_SN), {
+    assert.deepEqual(await readings(MOCK_LITTER_BOX_SN), {
       litter_remaining: {
         kind: 'text',
         key: 'devices.signals.values.litter_sufficient',
@@ -237,66 +237,66 @@ describe('PetLibro devices', () => {
   });
 
   it('alarms that the litter is low once the box says so', async () => {
-    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+    const { shown } = await setup([MOCK_LITTER_BOX_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
+        cloud.setRealInfo(MOCK_LITTER_BOX_SN, {
           warehouseSurplusGrain: 'LOW',
         }),
     });
 
-    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'litter_remaining'), {
+    assert.deepEqual(await shown(MOCK_LITTER_BOX_SN, 'litter_remaining'), {
       value: { kind: 'text', key: 'devices.signals.values.litter_low' },
       tone: 'now',
     });
   });
 
   it('alarms when the waste bin is taken out', async () => {
-    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+    const { shown } = await setup([MOCK_LITTER_BOX_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
+        cloud.setRealInfo(MOCK_LITTER_BOX_SN, {
           rubbishInplaceState: false,
         }),
     });
 
-    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'bin_missing'), {
+    assert.deepEqual(await shown(MOCK_LITTER_BOX_SN, 'bin_missing'), {
       value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });
 
   it('alarms when the box says it stopped working', async () => {
-    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+    const { shown } = await setup([MOCK_LITTER_BOX_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, {
+        cloud.setRealInfo(MOCK_LITTER_BOX_SN, {
           deviceStoppedWorking: true,
         }),
     });
 
-    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'device_fault'), {
+    assert.deepEqual(await shown(MOCK_LITTER_BOX_SN, 'device_fault'), {
       value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });
 
   it('alarms when the box reports a door error', async () => {
-    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+    const { shown } = await setup([MOCK_LITTER_BOX_SN], {
       prepare: (cloud) =>
-        cloud.setRealInfo(REPLAY_LITTER_BOX_SN, { barnDoorError: true }),
+        cloud.setRealInfo(MOCK_LITTER_BOX_SN, { barnDoorError: true }),
     });
 
-    assert.deepEqual(await shown(REPLAY_LITTER_BOX_SN, 'door_fault'), {
+    assert.deepEqual(await shown(MOCK_LITTER_BOX_SN, 'door_fault'), {
       value: { kind: 'flag', on: true },
       tone: 'now',
     });
   });
 
   it('alarms once the drum liner is due', async () => {
-    const { shown } = await setup([REPLAY_LITTER_BOX_SN], {
+    const { shown } = await setup([MOCK_LITTER_BOX_SN], {
       prepare: (cloud) =>
-        cloud.setDataRealInfo(REPLAY_LITTER_BOX_SN, { remainingMatDays: 0 }),
+        cloud.setDataRealInfo(MOCK_LITTER_BOX_SN, { remainingMatDays: 0 }),
     });
 
-    assert.equal((await shown(REPLAY_LITTER_BOX_SN, 'drum_liner')).tone, 'now');
+    assert.equal((await shown(MOCK_LITTER_BOX_SN, 'drum_liner')).tone, 'now');
   });
 
   it('reports devices registered after the first poll as soon as registration returns', async () => {
@@ -304,8 +304,8 @@ describe('PetLibro devices', () => {
     // wizard's next POST arrives, as it is against the real cloud.
     const { device, register } = await setup([], { latencyMs: 20 });
 
-    const fountain = await register(REPLAY_FOUNTAIN_SN);
-    const litterBox = await register(REPLAY_LITTER_BOX_SN);
+    const fountain = await register(MOCK_FOUNTAIN_SN);
+    const litterBox = await register(MOCK_LITTER_BOX_SN);
 
     assert.deepEqual(
       [(await device(fountain)).status, (await device(litterBox)).status],

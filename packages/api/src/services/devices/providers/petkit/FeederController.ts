@@ -9,10 +9,7 @@ import {
 } from './feederControls.ts';
 import type { PetKitLiveFeedDelegate } from './liveFeedDelegate.ts';
 import { PetKitDeviceController } from './PetKitDeviceController.ts';
-import { feederSignals } from './petKitSignals.ts';
-
-/** The feeders whose controls `feederControls` knows. */
-const CONTROLLED_MODELS: ReadonlySet<string> = new Set(['d4h', 'd4sh']);
+import { feederSignals, hasHoppers } from './petKitSignals.ts';
 
 export class FeederController extends PetKitDeviceController<FeederState> {
   private readonly controlSurface: ControlSurface | undefined;
@@ -28,7 +25,7 @@ export class FeederController extends PetKitDeviceController<FeederState> {
     super(device, deps, options);
     const writer = options?.writer;
     this.controlSurface =
-      writer && CONTROLLED_MODELS.has(this.deviceType())
+      writer && hasHoppers(this.deviceType())
         ? createFeederControlSurface(
             () => ({ deviceType: this.deviceType(), detail: this.detail }),
             writer,

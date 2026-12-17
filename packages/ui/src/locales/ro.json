@@ -900,11 +900,6 @@
       },
       "values": {
         "never_seen": "Niciodată văzut",
-        "food_wet": "Umedă",
-        "food_dry": "Uscată",
-        "hopper_1": "Rezervor 1",
-        "hopper_2": "Rezervor 2",
-        "bowl": "Bol",
         "food_sufficient": "Suficientă",
         "food_low": "Puțină",
         "food_empty": "Terminată",
@@ -912,6 +907,13 @@
         "bin_not_full": "Coșul nu e plin",
         "litter_sufficient": "Suficient",
         "litter_low": "Puțin"
+      },
+      "cells": {
+        "food_wet": "Umedă",
+        "food_dry": "Uscată",
+        "bowl": "Bol",
+        "hopper_1": "Rezervor 1",
+        "hopper_2": "Rezervor 2"
       },
       "units": {
         "percent": "{{value}}%",
@@ -992,12 +994,9 @@
           }
         },
         "feed": {
-          "portions": {
-            "1": "1 porție",
-            "2": "2 porții",
-            "3": "3 porții",
-            "4": "4 porții"
-          }
+          "portions_one": "{{count}} porție",
+          "portions_few": "{{count}} porții",
+          "portions_other": "{{count}} de porții"
         }
       },
       "compartments": {

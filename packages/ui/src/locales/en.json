@@ -905,12 +905,8 @@
           }
         },
         "feed": {
-          "portions": {
-            "1": "1 portion",
-            "2": "2 portions",
-            "3": "3 portions",
-            "4": "4 portions"
-          }
+          "portions_one": "{{count}} portion",
+          "portions_other": "{{count}} portions"
         }
       },
       "compartments": {
@@ -1063,11 +1059,6 @@
       },
       "values": {
         "never_seen": "Never seen",
-        "food_wet": "Wet",
-        "food_dry": "Dry",
-        "hopper_1": "Hopper 1",
-        "hopper_2": "Hopper 2",
-        "bowl": "Bowl",
         "recording_on": "Recording",
         "recording_idle": "Idle",
         "recording_off": "Off",
@@ -1078,6 +1069,13 @@
         "bin_not_full": "Bin not full",
         "litter_sufficient": "Sufficient",
         "litter_low": "Low"
+      },
+      "cells": {
+        "food_wet": "Wet",
+        "food_dry": "Dry",
+        "bowl": "Bowl",
+        "hopper_1": "Hopper 1",
+        "hopper_2": "Hopper 2"
       },
       "units": {
         "percent": "{{value}}%",

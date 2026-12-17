@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
@@ -38,12 +38,12 @@ const hoppers: DeviceSignal = {
     kind: 'split',
     cells: [
       {
-        label_key: 'devices.signals.values.hopper_1',
+        label_key: 'devices.signals.cells.hopper_1',
         value: { kind: 'text', key: 'devices.signals.values.food_sufficient' },
         display: { kind: 'segments', lit: 3, of: 3, weights: [5, 20, 75] },
       },
       {
-        label_key: 'devices.signals.values.hopper_2',
+        label_key: 'devices.signals.cells.hopper_2',
         value: { kind: 'text', key: 'devices.signals.values.food_low' },
         display: { kind: 'segments', lit: 2, of: 3, weights: [5, 20, 75] },
       },
@@ -124,12 +124,15 @@ describe('a device no provider draws a view for', () => {
   it('shows each hopper of a split reading on its own', async () => {
     await renderView([hoppers]);
 
-    assert.deepEqual(
-      [
-        screen.getByRole('group', { name: 'Food · Hopper 1' }).textContent,
-        screen.getByRole('group', { name: 'Food · Hopper 2' }).textContent,
-      ],
-      ['Food · Hopper 1Sufficient', 'Food · Hopper 2Low'],
+    assert.ok(
+      within(screen.getByRole('group', { name: 'Food · Hopper 1' })).getByText(
+        'Sufficient',
+      ),
+    );
+    assert.ok(
+      within(screen.getByRole('group', { name: 'Food · Hopper 2' })).getByText(
+        'Low',
+      ),
     );
   });
 

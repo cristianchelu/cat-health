@@ -15,7 +15,6 @@ export const petKitMock: MockCloudVendor = {
       state: cloud.state,
       controls: petKitControls(cloud, timers),
       panel: petKitPanel(cloud),
-      devices: cloud.deviceIds.map(String),
     };
   },
   flags: {

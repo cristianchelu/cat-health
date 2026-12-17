@@ -1,4 +1,5 @@
 import {
+  DEVICE_SIGNAL_KEYS,
   deviceAttentionTone,
   scoreDeviceSignal,
   SIGNAL_MEANINGS,
@@ -6,8 +7,10 @@ import {
   type DeviceSignalKey,
   type SignalIcon,
   type SignalMeaning,
+  type SignalValue,
 } from 'shared';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
+import { englishText } from './englishNames.ts';
 import {
   rounded,
   TIMESTAMP,
@@ -15,40 +18,10 @@ import {
   type HaUnreadEntity,
 } from './entities.ts';
 
-/**
- * What each signal is called in Home Assistant. `null` leaves a signal out:
- * being offline is said by availability, not by an entity.
- */
-const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
-  offline: null,
-  last_seen: 'Last seen',
-  pump_fault: 'Pump fault',
-  bowl_missing: 'Bowl missing',
-  water_level: 'Water level',
-  water_freshness: 'Water freshness',
-  filter_life: 'Filter life',
-  feeder_fill: 'Food level',
-  pet_present: 'Pet present',
-  dispensing: 'Dispensing',
-  last_refreshed: 'Last refreshed',
-  battery: 'Battery',
-  signal_strength: 'Signal strength',
-  recognition: 'Recognition',
-  waste_since_scoop: 'Waste since scoop',
-  litter_remaining: 'Litter remaining',
-  deep_clean: 'Deep clean',
-  visits_since_clean: 'Visits since clean',
-  storage: 'Storage',
-  recording: 'Recording',
-  desiccant: 'Desiccant',
-  drum_liner: 'Drum liner',
-  deodorizer: 'Deodorizer',
-  device_fault: 'Device fault',
-  door_fault: 'Door fault',
-  food_jam: 'Food jam',
-  bin_missing: 'Bin missing',
-  video_fault: 'Video fault',
-};
+/** Signals Home Assistant says another way: being offline is availability, not an entity. */
+const UNPUBLISHED: ReadonlySet<DeviceSignalKey> = new Set([
+  DEVICE_SIGNAL_KEYS.OFFLINE,
+]);
 
 /** The Material Design icon each of the app's signal icons is drawn as. */
 const SIGNAL_ICONS: Record<SignalIcon, string> = {
@@ -94,7 +67,7 @@ const ON = 'ON';
 const OFF = 'OFF';
 
 const isSignalKey = (key: string): key is DeviceSignalKey =>
-  key in SIGNAL_NAMES;
+  key in SIGNAL_MEANINGS;
 
 const wordOf = (textKey: string): string =>
   textKey.slice(textKey.lastIndexOf('.') + 1);
@@ -140,10 +113,10 @@ function binaryClass(meaning: SignalMeaning): string {
 }
 
 function signalReading(
-  signal: DeviceSignal,
+  key: DeviceSignalKey,
+  value: SignalValue,
   meaning: SignalMeaning,
 ): Pick<HaEntity, 'platform' | 'config' | 'value'> | null {
-  const { value } = signal;
   if (value.kind === 'none') return null;
   if (value.kind === 'flag') {
     return {
@@ -192,7 +165,66 @@ function signalReading(
   return {
     platform: 'sensor',
     config: {},
-    value: stateWord(signal.key, value.key),
+    value: stateWord(key, value.key),
+  };
+}
+
+/**
+ * What one signal publishes: itself, or each cell of a split, named after
+ * the cell, since a split's readings live in its cells.
+ */
+function publishedParts(signal: DeviceSignal) {
+  if (signal.display.kind !== 'split') {
+    return [
+      {
+        keySuffix: '',
+        nameSuffix: '',
+        value: signal.value,
+        tone: scoreDeviceSignal(signal).tone,
+      },
+    ];
+  }
+  return signal.display.cells.map((cell, index) => ({
+    keySuffix: `_${index + 1}`,
+    nameSuffix: ` ${englishText(cell.label_key) ?? index + 1}`,
+    value: cell.value,
+    tone: scoreDeviceSignal({ key: signal.key, severity: cell.severity }).tone,
+  }));
+}
+
+/** One entity for a signal, or for one cell of it. */
+function signalEntity(
+  signalKey: DeviceSignalKey,
+  signal: DeviceSignal,
+  part: { key: string; name: string; value: SignalValue; tone: string },
+): HaEntity | HaUnreadEntity {
+  const attributes = { tone: part.tone };
+  const alwaysAvailable = signalKey === DEVICE_SIGNAL_KEYS.LAST_SEEN;
+  const meaning = SIGNAL_MEANINGS[signalKey];
+  const read = signalReading(signalKey, part.value, meaning);
+  if (read === null) {
+    return {
+      key: part.key,
+      name: part.name,
+      unread: true,
+      attributes,
+      alwaysAvailable,
+    };
+  }
+  const liveIcon = LIVE_ICON_CLASSES.has(read.config.device_class);
+  return {
+    key: part.key,
+    name: part.name,
+    platform: read.platform,
+    config: {
+      ...read.config,
+      ...(liveIcon ? {} : { icon: SIGNAL_ICONS[signal.icon] }),
+      ...(meaning.role === 'hardware' ? { entity_category: 'diagnostic' } : {}),
+      ...(OFF_BY_DEFAULT.has(signalKey) ? { enabled_by_default: false } : {}),
+    },
+    value: read.value,
+    attributes,
+    alwaysAvailable,
   };
 }
 
@@ -241,49 +273,24 @@ export function deviceEntities(
   const seen = new Map<string, number>();
 
   for (const signal of reading.signals) {
-    if (!isSignalKey(signal.key)) continue;
-    const name = SIGNAL_NAMES[signal.key];
-    if (name === null) continue;
+    if (!isSignalKey(signal.key) || UNPUBLISHED.has(signal.key)) continue;
+    const name = englishText(signal.label_key) ?? signal.key;
 
     const nth = (seen.get(signal.key) ?? 0) + 1;
     seen.set(signal.key, nth);
     const key = nth === 1 ? signal.key : `${signal.key}_${nth}`;
     const entityName = nth === 1 ? name : `${name} ${nth}`;
-    const attributes = { tone: scoreDeviceSignal(signal).tone };
-    const alwaysAvailable = signal.key === 'last_seen';
 
-    const meaning = SIGNAL_MEANINGS[signal.key];
-    const read = signalReading(signal, meaning);
-    if (read === null) {
-      entities.push({
-        key,
-        name: entityName,
-        unread: true,
-        attributes,
-        alwaysAvailable,
-      });
-      continue;
+    for (const part of publishedParts(signal)) {
+      entities.push(
+        signalEntity(signal.key, signal, {
+          key: `${key}${part.keySuffix}`,
+          name: `${entityName}${part.nameSuffix}`,
+          value: part.value,
+          tone: part.tone,
+        }),
+      );
     }
-    const liveIcon = LIVE_ICON_CLASSES.has(read.config.device_class);
-
-    entities.push({
-      key,
-      name: entityName,
-      platform: read.platform,
-      config: {
-        ...read.config,
-        ...(liveIcon ? {} : { icon: SIGNAL_ICONS[signal.icon] }),
-        ...(meaning.role === 'hardware'
-          ? { entity_category: 'diagnostic' }
-          : {}),
-        ...(OFF_BY_DEFAULT.has(signal.key)
-          ? { enabled_by_default: false }
-          : {}),
-      },
-      value: read.value,
-      attributes,
-      alwaysAvailable,
-    });
   }
   return entities;
 }

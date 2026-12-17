@@ -367,7 +367,7 @@
       async function run(action, params) {
         const query = new URLSearchParams(params);
         const res = await fetch(
-          `${base(current())}/__replay/${action}?${query}`,
+          `${base(current())}/__mock/${action}?${query}`,
           {
             method: 'POST',
           },

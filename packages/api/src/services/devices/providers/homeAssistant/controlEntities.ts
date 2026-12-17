@@ -3,23 +3,11 @@ import type {
   ControlGroup,
   ControlLabel,
   DeviceControlsDTO,
-  KnownActionKey,
-  KnownSettingKey,
   SettingDescriptor,
 } from 'shared';
 import type { MqttCommandTopics } from '../../types.ts';
+import { englishText } from './englishNames.ts';
 import type { HaEntity } from './entities.ts';
-
-/** What the controls the app itself names are called in Home Assistant. */
-const KNOWN_NAMES: Record<KnownSettingKey | KnownActionKey, string> = {
-  lid_close_delay: 'Lid close delay',
-  bowls: 'Bowls',
-  pets: 'Pets',
-  tare: 'Tare',
-  food_refilled: 'Food refilled',
-  feed: 'Feed now',
-  desiccant_replaced: 'Desiccant replaced',
-};
 
 /** Bounds for a number the device leaves open; Home Assistant needs some. */
 const OPEN_MIN = -1_000_000_000;
@@ -28,12 +16,10 @@ const OPEN_MAX = 1_000_000_000;
 const TRUE = 'true';
 const FALSE = 'false';
 
-const isKnownName = (key: string): key is keyof typeof KNOWN_NAMES =>
-  key in KNOWN_NAMES;
-
+/** A device names its own controls; the app's are named in its English copy. */
 function labelText(key: string, label: ControlLabel): string {
   if ('text' in label) return label.text;
-  return isKnownName(key) ? KNOWN_NAMES[key] : key;
+  return englishText(label.i18n) ?? key;
 }
 
 /** Component ids take letters, digits, `_` and `-` only. */

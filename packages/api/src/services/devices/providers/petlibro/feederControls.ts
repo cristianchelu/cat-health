@@ -1,6 +1,9 @@
-import { KNOWN_ACTIONS, type ActionDescriptor } from 'shared';
+import type { ActionDescriptor } from 'shared';
 
-import { composeControlSurface } from '../../control/composeControlSurface.ts';
+import {
+  composeControlSurface,
+  InvalidControlValueError,
+} from '../../control/composeControlSurface.ts';
 import type {
   Acceptance,
   ActionBinding,
@@ -25,7 +28,7 @@ export interface PetLibroFeederWriter {
   feed(portions: number): Promise<void>;
   resetDesiccant(): Promise<void>;
   clearBowlWeight(): Promise<void>;
-  /** Reads the feeder again, so a write shows without waiting for the next poll. */
+  /** Reads the feeder's live state again. */
   refresh(): Promise<void>;
 }
 
@@ -40,7 +43,14 @@ const SINGLE_BOWL_MODES: ReadonlySet<string> = new Set([
   'SPECIAL_PET_SINGLE_BOWL',
 ]);
 
-type Portions = (typeof KNOWN_ACTIONS)['feed']['portions'][number];
+/**
+ * The portions one command may ask for: up to the most the feeder says one
+ * command dispenses, or just one from a feeder that does not say.
+ */
+function portionChoices(real: PetLibroRealInfo): number[] {
+  const most = Math.max(1, Math.floor(real.maxGrainOut ?? 1));
+  return Array.from({ length: most }, (_, index) => index + 1);
+}
 
 /** Dispenses a few portions now. A jammed outlet would only fail it. */
 const feed: ActionBinding<FeederWrite, FeederControlState> = {
@@ -51,21 +61,29 @@ const feed: ActionBinding<FeederWrite, FeederControlState> = {
     args: {
       portions: {
         kind: 'enum',
-        options: KNOWN_ACTIONS.feed.portions.map((portions: Portions) => ({
-          value: portions,
-          label: { i18n: `devices.controls.args.feed.portions.${portions}` },
+        options: portionChoices(real).map((portions) => ({
+          value: String(portions),
+          label: {
+            i18n: 'devices.controls.args.feed.portions',
+            count: portions,
+          },
         })),
       },
     },
     confirm: false,
-    available: real.online !== false && real.grainOutletState !== false,
+    available: real.grainOutletState !== false,
     group: 'primary',
   }),
-  encode: (args) => {
-    const portions = KNOWN_ACTIONS.feed.portions.find(
-      (option) => option === args.portions,
+  encode: (args, { real }) => {
+    const portions = portionChoices(real).find(
+      (choice) => String(choice) === args.portions,
     );
-    return [{ kind: 'feed', portions: Number(portions ?? '1') }];
+    if (portions === undefined) {
+      throw new InvalidControlValueError(
+        `${String(args.portions)} portions is more than this feeder dispenses at once`,
+      );
+    }
+    return [{ kind: 'feed', portions }];
   },
 };
 
@@ -113,7 +131,7 @@ function refusal(error: unknown): Acceptance<never> {
   throw error;
 }
 
-/** A PETLIBRO feeder's controls. The cloud answers each write at once, so nothing waits on a confirmation. */
+/** A PETLIBRO feeder's controls. */
 export function createFeederControlSurface(
   state: () => FeederControlState,
   writer: PetLibroFeederWriter,
@@ -139,9 +157,9 @@ export function createFeederControlSurface(
         } catch (error) {
           return refusal(error);
         }
-        await writer.refresh().catch(() => {});
         return { status: 'applied' };
       },
     },
+    refresh: () => writer.refresh(),
   });
 }

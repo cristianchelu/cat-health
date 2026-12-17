@@ -29,7 +29,10 @@ export type ResolvedControlType =
 
 /** A known setting is labelled by the locale, a device key by the device. */
 export function controlLabel(label: ControlLabel, t: TFunction): string {
-  return 'i18n' in label ? t(label.i18n) : label.text;
+  if (!('i18n' in label)) return label.text;
+  return label.count === undefined
+    ? t(label.i18n)
+    : t(label.i18n, { count: label.count });
 }
 
 /** The value types one tile can edit. */

@@ -161,26 +161,27 @@ export class PetLibroAccountManager implements AccountManager {
     const controller = new PetLibroDeviceController(
       device,
       this.deps,
-      this.feederWriter(device.external_id),
+      this.feederWriter(device.id),
     );
     this.controllers.set(device.id, controller);
     return controller;
   }
 
   /** One feeder's commands, sent as the account's current client. */
-  private feederWriter(deviceSn: string): PetLibroFeederWriter {
-    const controllerOf = () =>
-      [...this.controllers.values()].find(
-        (controller) => controller.deviceSn === deviceSn,
-      );
+  private feederWriter(deviceId: number): PetLibroFeederWriter {
+    const controllerOf = () => {
+      const controller = this.controllers.get(deviceId);
+      if (!controller) throw new Error(`PetLibro device ${deviceId} is gone`);
+      return controller;
+    };
     return {
-      feed: (portions) => this.ensureClient().manualFeeding(deviceSn, portions),
-      resetDesiccant: () => this.ensureClient().resetDesiccant(deviceSn),
-      clearBowlWeight: () => this.ensureClient().clearBowlWeight(deviceSn),
-      refresh: async () => {
-        const controller = controllerOf();
-        if (controller) await this.pollDevice(controller);
-      },
+      feed: (portions) =>
+        this.ensureClient().manualFeeding(controllerOf().deviceSn, portions),
+      resetDesiccant: () =>
+        this.ensureClient().resetDesiccant(controllerOf().deviceSn),
+      clearBowlWeight: () =>
+        this.ensureClient().clearBowlWeight(controllerOf().deviceSn),
+      refresh: () => this.readLiveState(controllerOf()),
     };
   }
 
@@ -288,19 +289,7 @@ export class PetLibroAccountManager implements AccountManager {
     controller: PetLibroDeviceController,
   ): Promise<void> {
     const client = this.ensureClient();
-    // A litter box keeps its drum liner's countdown on the data side, and a
-    // weighing feeder its bowl layout. Both are read at once, and the live
-    // state still applies if the data side fails.
-    const [info, data] = await Promise.allSettled([
-      client.realInfo(controller.deviceSn),
-      controller.type === 'litterbox' || controller.weighs
-        ? client.dataRealInfo(controller.deviceSn)
-        : undefined,
-    ]);
-    if (info.status === 'rejected') throw info.reason;
-    controller.applyRealInfo(info.value);
-    if (data.status === 'rejected') throw data.reason;
-    if (data.value) controller.applyDataRealInfo(data.value);
+    await this.readLiveState(controller);
 
     if (
       controller.type === 'feeder' &&
@@ -308,6 +297,30 @@ export class PetLibroAccountManager implements AccountManager {
     ) {
       await this.syncDispenses(controller, client);
     }
+  }
+
+  /**
+   * What the cloud says about the device now. A litter box keeps its drum
+   * liner's countdown on the data side, and a weighing feeder its bowl
+   * layout; both sides are read at once, and the live state still applies if
+   * the data side fails.
+   */
+  private async readLiveState(
+    controller: PetLibroDeviceController,
+  ): Promise<void> {
+    const client = this.ensureClient();
+    const dataSide =
+      controller.type === 'litterbox' || controller.weighs
+        ? client.dataRealInfo(controller.deviceSn)
+        : undefined;
+    const [info, data] = await Promise.allSettled([
+      client.realInfo(controller.deviceSn),
+      dataSide,
+    ]);
+    if (info.status === 'rejected') throw info.reason;
+    controller.applyRealInfo(info.value);
+    if (data.status === 'rejected') throw data.reason;
+    if (data.value) controller.applyDataRealInfo(data.value);
   }
 
   /**

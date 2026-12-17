@@ -50,11 +50,6 @@ export type DeviceSignalKey =
 /** The words a signal's value can be, where a device names a state. */
 export const SIGNAL_VALUE_WORDS = [
   'never_seen',
-  'food_wet',
-  'food_dry',
-  'bowl',
-  'hopper_1',
-  'hopper_2',
   'recording_on',
   'recording_idle',
   'recording_off',
@@ -68,6 +63,16 @@ export const SIGNAL_VALUE_WORDS = [
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 
+/** What a split's cells are labelled: a bowl by the food it holds, or a hopper by its place. */
+export const SIGNAL_CELL_LABELS = [
+  'food_wet',
+  'food_dry',
+  'bowl',
+  'hopper_1',
+  'hopper_2',
+] as const;
+export type SignalCellLabel = (typeof SIGNAL_CELL_LABELS)[number];
+
 /**
  * Every i18n key the API sends for the client to translate. A closed set, so
  * the API cannot emit a key the client does not know, and the client's `t()`
@@ -75,7 +80,8 @@ export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
  */
 export type SignalTextKey =
   | `devices.signals.${DeviceSignalKey}`
-  | `devices.signals.values.${SignalValueWord}`;
+  | `devices.signals.values.${SignalValueWord}`
+  | `devices.signals.cells.${SignalCellLabel}`;
 
 const SIGNAL_TEXT_KEYS: SignalTextKey[] = [
   ...Object.values(DEVICE_SIGNAL_KEYS).map(
@@ -83,6 +89,9 @@ const SIGNAL_TEXT_KEYS: SignalTextKey[] = [
   ),
   ...SIGNAL_VALUE_WORDS.map(
     (word) => `devices.signals.values.${word}` as const,
+  ),
+  ...SIGNAL_CELL_LABELS.map(
+    (label) => `devices.signals.cells.${label}` as const,
   ),
 ];
 

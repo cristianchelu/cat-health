@@ -213,11 +213,15 @@ describe('PetKit feeder sensors', () => {
     );
     assert.deepEqual(
       fill?.display.kind === 'split'
-        ? fill.display.cells.map((cell) => cell.display)
+        ? fill.display.cells.map((cell) =>
+            cell.display.kind === 'segments'
+              ? [cell.display.lit, cell.display.of]
+              : null,
+          )
         : null,
       [
-        { kind: 'segments', lit: 2, of: 3, weights: [5, 20, 75] },
-        { kind: 'segments', lit: 3, of: 3, weights: [5, 20, 75] },
+        [2, 3],
+        [3, 3],
       ],
     );
   });

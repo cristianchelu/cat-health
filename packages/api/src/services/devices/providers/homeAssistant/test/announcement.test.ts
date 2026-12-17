@@ -458,6 +458,61 @@ describe('buildAnnouncement', () => {
   });
 });
 
+describe('signal names', () => {
+  it('names a signal as the app labels it', () => {
+    const food: DeviceSignal = {
+      ...signal('feeder_fill', { kind: 'percent', value: 40 }),
+      label_key: 'devices.signals.feeder_fill',
+    };
+    const device = find(
+      announce({ devices: [fountain({ signals: [food] })] }),
+      'cats_device_4',
+    );
+
+    assert.equal(device.config.components.feeder_fill.name, 'Food');
+  });
+
+  it('publishes each hopper of a split reading on its own, named for it', () => {
+    const hoppers: DeviceSignal = {
+      key: 'feeder_fill',
+      label_key: 'devices.signals.feeder_fill',
+      value: { kind: 'none' },
+      display: {
+        kind: 'split',
+        cells: [
+          {
+            label_key: 'devices.signals.cells.hopper_1',
+            value: { kind: 'text', key: 'devices.signals.values.food_low' },
+            display: { kind: 'segments', lit: 2, of: 3 },
+          },
+          {
+            label_key: 'devices.signals.cells.hopper_2',
+            value: {
+              kind: 'text',
+              key: 'devices.signals.values.food_sufficient',
+            },
+            display: { kind: 'segments', lit: 3, of: 3 },
+          },
+        ],
+      },
+      icon: 'food',
+      category: 'primary',
+    };
+    const device = find(
+      announce({ devices: [fountain({ signals: [hoppers] })] }),
+      'cats_device_4',
+    );
+
+    assert.deepEqual(
+      [
+        device.config.components.feeder_fill_1.name,
+        device.config.components.feeder_fill_2.name,
+      ],
+      ['Food Hopper 1', 'Food Hopper 2'],
+    );
+  });
+});
+
 describe('a signal the device has not read yet', () => {
   it('keeps the settings it was announced with', () => {
     const before = find(announce(), 'cats_device_4');
@@ -648,7 +703,7 @@ describe('device controls', () => {
 
   it('announces a button per option of an action that takes one choice', () => {
     const { components } = announced().config;
-    assert.equal(components.control_tare_left.name, 'Tare left');
+    assert.equal(components.control_tare_left.name, 'Zero scale left');
     assert.equal(
       components.control_tare_right.payload_press,
       '{"side":"right"}',

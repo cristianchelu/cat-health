@@ -619,6 +619,7 @@ export function createFeederControlSurface(
     settings: [lidCloseDelay, bowlsSetting(writer), petsSetting],
     actions: [tare],
     procedures: [learnPet],
+    refresh: () => writer.refresh(),
     channel: {
       async submit(write): Promise<Acceptance<FollowUp>> {
         if (write.to === 'local') {
@@ -632,13 +633,7 @@ export function createFeederControlSurface(
           };
         }
         if (write.to === 'tag') {
-          const acceptance = acceptTag(
-            (await writer.putTag(write.tag)).request,
-          );
-          if (acceptance.status === 'applied') {
-            await writer.refresh().catch(() => {});
-          }
-          return acceptance;
+          return acceptTag((await writer.putTag(write.tag)).request);
         }
         const { request } = await writer.put(write.control);
         // A bowls change can come back without a queued request; their app
@@ -668,7 +663,6 @@ export function createFeederControlSurface(
             },
           };
         }
-        await writer.refresh().catch(() => {});
         return settlement;
       },
     },
@@ -683,7 +677,6 @@ export function createFeederControlSurface(
               signal,
             },
           );
-          await writer.refresh().catch(() => {});
           return (
             settlement ?? {
               status: 'failed',
@@ -713,7 +706,6 @@ export function createFeederControlSurface(
               },
           { ...timing, signal },
         );
-        await writer.refresh().catch(() => {});
         return settlement ?? { status: 'failed', reason: 'timeout' };
       },
     },

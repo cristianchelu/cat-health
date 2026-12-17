@@ -7,7 +7,7 @@ export const PETLIBRO_API_HOSTS: Readonly<Record<PetLibroRegion, string>> = {
 
 /**
  * Where an account's requests go: `PETLIBRO_API_BASE_URL` when set, which
- * points a dev install at the replay cloud, else the region's host.
+ * points a dev install at the mock cloud, else the region's host.
  */
 export function petLibroApiHost(
   region: PetLibroRegion,

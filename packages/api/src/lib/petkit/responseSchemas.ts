@@ -144,7 +144,7 @@ export const PetKitLiveFeedResponseSchema = Type.Object({
 });
 export type LiveFeedWire = Static<typeof PetKitLiveFeedResponseSchema>;
 
-/** The Wi-Fi block every device's state carries; `rsq` is the signal, in dBm as far as anyone has seen. */
+/** The Wi-Fi block every device's state carries; `rsq` is the signal, which the app warns about below -70 (PetKit app 13.9.2, `D4HomeDeviceView`). */
 const PetKitWifiSchema = Type.Object({ rsq: Maybe(Type.Number()) });
 
 /** A fault the device reports, as a code such as `blk_d`; empty when there is none. */

@@ -387,7 +387,7 @@ describe('SureFeed tare', () => {
       settlement.status === 'failed' && settlement.reason,
       'timeout',
     );
-    assert.equal(refreshes(), 0);
+    assert.equal(refreshes(), 1);
   });
 });
 

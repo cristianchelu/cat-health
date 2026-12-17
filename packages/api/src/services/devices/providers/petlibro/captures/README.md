@@ -4,7 +4,7 @@ Replies from PetLibro's cloud that owners posted on the community Home
 Assistant integration, [jjjonesjr33/petlibro](https://github.com/jjjonesjr33/petlibro)
 (code baseline `132e68d22898467b6b7da9db46e1d8da056a0d31`). Nobody here owns
 PetLibro hardware, so these are the closest thing to the cloud we have. The
-replay cloud (`../test/replayCloud.ts`) serves them, and
+mock cloud (`../test/mockCloud.ts`) serves them, and
 `../test/captures.test.ts` runs every one through `PetLibroClient`.
 
 All were collected on 2026-12-16.
@@ -54,9 +54,9 @@ are Pixel and Biscuit (also inside the work records' `content` text). Time
 zones, firmware versions, timestamps and the product icon URLs are kept as
 posted.
 
-## The replayed household
+## The mocked household
 
-The replay cloud lists four devices. Where a model has no capture of an
+The mock cloud lists four devices. Where a model has no capture of an
 endpoint, it serves the nearest one with the serial changed:
 
 | Device                    | Listing                                | `realInfo`                                  | `data/data/realInfo`  | Work records         |
