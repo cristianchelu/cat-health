@@ -76,6 +76,10 @@ export const KNOWN_ACTIONS = {
   tare: { side: ['left', 'right', 'both'] },
   /** Tell a feeder its food was topped up, clearing an empty it cannot see refilled. */
   food_refilled: {},
+  /** Dispense a few portions now, outside the feeding plan. */
+  feed: { portions: ['1', '2', '3', '4'] },
+  /** Start a feeder's desiccant countdown again, once a fresh pack is in. */
+  desiccant_replaced: {},
 } as const;
 
 export type KnownActionKey = keyof typeof KNOWN_ACTIONS;
@@ -173,14 +177,16 @@ const CONTROL_TEXT_KEYS: string[] = [
       (value: string) => `devices.controls.options.${key}.${value}`,
     ),
   ]),
-  ...KNOWN_ACTION_KEYS.flatMap((key) => [
-    `devices.controls.actions.${key}`,
-    ...Object.entries(KNOWN_ACTIONS[key]).flatMap(([arg, values]) =>
-      values.map(
-        (value: string) => `devices.controls.args.${key}.${arg}.${value}`,
+  ...KNOWN_ACTION_KEYS.flatMap((key) => {
+    const args: Readonly<Record<string, readonly string[]>> =
+      KNOWN_ACTIONS[key];
+    return [
+      `devices.controls.actions.${key}`,
+      ...Object.entries(args).flatMap(([arg, values]) =>
+        values.map((value) => `devices.controls.args.${key}.${arg}.${value}`),
       ),
-    ),
-  ]),
+    ];
+  }),
   ...KNOWN_PROCEDURE_KEYS.flatMap((key) => [
     `devices.controls.procedures.${key}.title`,
     ...Object.entries(KNOWN_PROCEDURES[key]).flatMap(([step, inputs]) => [

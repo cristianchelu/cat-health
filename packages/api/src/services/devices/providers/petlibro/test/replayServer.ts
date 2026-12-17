@@ -154,6 +154,15 @@ export function petLibroControls(
         return `reshaped work records ${onParam(params) ? 'on' : 'off'}`;
       },
     },
+    'refuse-commands': {
+      label: 'Refuse commands',
+      toggle: true,
+      isOn: () => cloud.state().refusingCommands === true,
+      run: (params) => {
+        cloud.setRefusingCommands(onParam(params));
+        return `refusing commands ${onParam(params) ? 'on' : 'off'}`;
+      },
+    },
     'refuse-login': {
       label: 'Refuse login',
       toggle: true,

@@ -979,7 +979,9 @@
       },
       "actions": {
         "tare": "Tarează cântarul",
-        "food_refilled": "Am pus mâncare"
+        "food_refilled": "Am pus mâncare",
+        "feed": "Hrănește acum",
+        "desiccant_replaced": "Desicant înlocuit"
       },
       "args": {
         "tare": {
@@ -987,6 +989,14 @@
             "left": "Bolul stâng",
             "right": "Bolul drept",
             "both": "Ambele boluri"
+          }
+        },
+        "feed": {
+          "portions": {
+            "1": "1 porție",
+            "2": "2 porții",
+            "3": "3 porții",
+            "4": "4 porții"
           }
         }
       },

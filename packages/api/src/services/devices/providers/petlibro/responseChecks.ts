@@ -33,6 +33,9 @@ export const RealInfoResponseCheck = Compile(
   Type.Union([PetLibroRealInfoResponseSchema, Type.Null()]),
 );
 
+/** A command answers with no payload. */
+export const CommandResponseCheck = Compile(Type.Null());
+
 export const CloudDeviceCheck = Compile(PetLibroCloudDeviceSchema);
 export const CloudPetCheck = Compile(PetLibroCloudPetSchema);
 export const WorkRecordDayCheck = Compile(PetLibroWorkRecordDaySchema);

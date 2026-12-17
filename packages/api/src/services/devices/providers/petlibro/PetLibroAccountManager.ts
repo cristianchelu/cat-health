@@ -32,6 +32,7 @@ import {
 import { discoverPetLibroDevices, remotePetsFromCloud } from './discovery.ts';
 import { PetLibroClient } from './PetLibroClient.ts';
 import { PetLibroDeviceController } from './PetLibroDeviceController.ts';
+import type { PetLibroFeederWriter } from './feederControls.ts';
 import {
   PetLibroDeviceConfigSchema,
   PetLibroRuntimeStateSchema,
@@ -157,9 +158,30 @@ export class PetLibroAccountManager implements AccountManager {
     const existing = this.controllers.get(device.id);
     if (existing) return existing;
 
-    const controller = new PetLibroDeviceController(device, this.deps);
+    const controller = new PetLibroDeviceController(
+      device,
+      this.deps,
+      this.feederWriter(device.external_id),
+    );
     this.controllers.set(device.id, controller);
     return controller;
+  }
+
+  /** One feeder's commands, sent as the account's current client. */
+  private feederWriter(deviceSn: string): PetLibroFeederWriter {
+    const controllerOf = () =>
+      [...this.controllers.values()].find(
+        (controller) => controller.deviceSn === deviceSn,
+      );
+    return {
+      feed: (portions) => this.ensureClient().manualFeeding(deviceSn, portions),
+      resetDesiccant: () => this.ensureClient().resetDesiccant(deviceSn),
+      clearBowlWeight: () => this.ensureClient().clearBowlWeight(deviceSn),
+      refresh: async () => {
+        const controller = controllerOf();
+        if (controller) await this.pollDevice(controller);
+      },
+    };
   }
 
   async invalidateDeviceController(deviceId: number): Promise<void> {
@@ -266,11 +288,12 @@ export class PetLibroAccountManager implements AccountManager {
     controller: PetLibroDeviceController,
   ): Promise<void> {
     const client = this.ensureClient();
-    // A litter box keeps its drum liner's countdown on the data side. Both
-    // are read at once, and the live state still applies if the data side fails.
+    // A litter box keeps its drum liner's countdown on the data side, and a
+    // weighing feeder its bowl layout. Both are read at once, and the live
+    // state still applies if the data side fails.
     const [info, data] = await Promise.allSettled([
       client.realInfo(controller.deviceSn),
-      controller.type === 'litterbox'
+      controller.type === 'litterbox' || controller.weighs
         ? client.dataRealInfo(controller.deviceSn)
         : undefined,
     ]);

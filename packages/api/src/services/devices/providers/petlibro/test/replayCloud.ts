@@ -46,6 +46,8 @@ function refused(code: number, msg: string): Response {
 
 /** What the cloud answers a request missing a field (upstream PR #328). */
 const INVALID_REQUEST = 1002;
+/** The device was busy, refused or did not answer a command (PETLIBRO API specification). */
+const DEVICE_SERVICE_CALL_ERROR = 1403;
 
 /** The work record type of the captured PLAF301 dispense. */
 const DISPENSE_RECORD_TYPE = 'GRAIN_OUTPUT_SUCCESS';
@@ -235,6 +237,8 @@ export interface PetLibroReplayCloud {
   setReshaped(reshaped: boolean): void;
   /** Revokes every token and answers each login with the captured refusal. */
   setRefusingLogin(refusing: boolean): void;
+  /** Answers every device command as the device being busy. */
+  setRefusingCommands(refusing: boolean): void;
   /** What the scenarios have changed, for the dev server's state route. */
   state(): Json;
 }
@@ -259,6 +263,7 @@ export function createPetLibroReplayCloud(
   const removed = new Set<string>();
   let reshaped = false;
   let refusingLogin = false;
+  let refusingCommands = false;
 
   /** The captured dispense, which every scripted one is a moved copy of. */
   const template =
@@ -290,6 +295,36 @@ export function createPetLibroReplayCloud(
         return refused(INVALID_REQUEST, 'Invalid request');
       }
       return answer(sn, device, body);
+    });
+
+  /** The captured dispense, moved to now and filed by one feeder or every one. */
+  const fileDispense = (
+    sn: string | undefined,
+    portions: number,
+    overrides: Json = {},
+  ) => {
+    const shift = now() - Number(template.recordTime);
+    for (const [deviceSn, device] of feeders(sn)) {
+      const record = {
+        ...template,
+        id: randomUUID().replaceAll('-', ''),
+        deviceSn,
+        expectGrainNum: portions,
+        actualGrainNum: portions,
+        ...overrides,
+      };
+      device.workRecords.push(moved(record, shift));
+    }
+  };
+
+  /** A device command: refused while commands are, otherwise run and answered with no payload. */
+  const command = (run: (sn: string, body: Json) => void) =>
+    forDevice((sn, _device, body) => {
+      if (refusingCommands) {
+        return refused(DEVICE_SERVICE_CALL_ERROR, 'DEVICE_SERVICE_CALL_ERROR');
+      }
+      run(sn, body);
+      return ok(null);
     });
 
   const routes: MockRoute[] = [
@@ -330,6 +365,28 @@ export function createPetLibroReplayCloud(
       answer: forDevice((sn) => ok(data.get(sn) ?? null)),
     },
     {
+      path: '/device/device/manualFeeding',
+      answer: command((sn, body) => {
+        // A dispense the owner asked for, not one the feeding plan ran.
+        fileDispense(sn, Number(body.grainNum ?? 1), { eventType: null });
+      }),
+    },
+    {
+      path: '/device/device/desiccantReset',
+      answer: command((sn) => {
+        const cycle = live.get(sn)?.changeDesiccantFrequency;
+        live.patch(sn, {
+          remainingDesiccantDays: typeof cycle === 'number' ? cycle : 30,
+        });
+      }),
+    },
+    {
+      path: '/device/device/bowlWeightClear',
+      answer: command((sn) => {
+        if (data.get(sn)) data.patch(sn, { weight: 0 });
+      }),
+    },
+    {
       path: '/member/pet/list',
       answer: authed(() => jsonResponse(capture('pet-list.json'))),
     },
@@ -360,17 +417,7 @@ export function createPetLibroReplayCloud(
     fetchImpl: cloud.fetchImpl,
     serials: [...devices.keys()],
     dispense({ sn, portions = 1 } = {}) {
-      const shift = now() - Number(template.recordTime);
-      for (const [deviceSn, device] of feeders(sn)) {
-        const record = {
-          ...template,
-          id: randomUUID().replaceAll('-', ''),
-          deviceSn,
-          expectGrainNum: portions,
-          actualGrainNum: portions,
-        };
-        device.workRecords.push(moved(record, shift));
-      }
+      fileDispense(sn, portions);
     },
     setOnline(sn, value) {
       live.patch(known(sn), { online: value });
@@ -406,6 +453,9 @@ export function createPetLibroReplayCloud(
     setReshaped(value) {
       reshaped = value;
     },
+    setRefusingCommands(value) {
+      refusingCommands = value;
+    },
     setRefusingLogin(value) {
       refusingLogin = value;
       if (value) tokens.clear();
@@ -414,6 +464,7 @@ export function createPetLibroReplayCloud(
       return {
         reshaped,
         refusingLogin,
+        refusingCommands,
         devices: [...devices].map(([sn, device]) => ({
           sn,
           productName: device.listing.productName,

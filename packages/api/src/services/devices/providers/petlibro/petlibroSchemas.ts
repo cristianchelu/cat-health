@@ -88,6 +88,8 @@ export type PetLibroRealInfo = Static<typeof PetLibroRealInfoResponseSchema>;
 /** `POST /data/data/realInfo`: a feeder that weighs its portions names the ratio, a litter box its drum liner. */
 export const PetLibroDataRealInfoResponseSchema = Type.Object({
   portionToGramRatio: Maybe(Type.Number()),
+  /** `SINGLE_BOWL`, `DOUBLE_BOWL` or `SPECIAL_PET_SINGLE_BOWL` (PETLIBRO API specification). */
+  bowlMode: Maybe(Type.String()),
   /** A litter box's drum liner, which PETLIBRO calls its Litter Mat. */
   remainingMatDays: Maybe(Type.Number()),
 });

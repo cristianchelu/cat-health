@@ -28,7 +28,19 @@ export const PetLibroCode = {
   OK: 0,
   NOT_YET_LOGIN: 1009,
   ILLEGAL_PASSWORD: 1102,
+  /** The device would not take a setting (PETLIBRO API specification). */
+  DEVICE_PROPERTY_SET_ERROR: 1402,
+  /** The device was busy, refused or did not answer a command (PETLIBRO API specification). */
+  DEVICE_SERVICE_CALL_ERROR: 1403,
 } as const;
+
+/** How long the cloud waits on the device for a desiccant reset, as the app asks (PETLIBRO API specification). */
+export const PETLIBRO_DESICCANT_RESET_TIMEOUT_MS = 5_000;
+
+/** Feeders whose bowl the cloud weighs, so their data-side `realInfo` says how the bowls are laid out. */
+export const PETLIBRO_WEIGHING_FEEDERS: ReadonlySet<string> = new Set([
+  'Granary 2 Vision',
+]);
 
 export const PETLIBRO_REQUEST_TIMEOUT_MS = 15_000;
 export const PETLIBRO_RETRY_MAX_ATTEMPTS = 3;

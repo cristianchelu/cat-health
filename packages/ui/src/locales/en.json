@@ -892,7 +892,9 @@
       },
       "actions": {
         "tare": "Zero scale",
-        "food_refilled": "Food refilled"
+        "food_refilled": "Food refilled",
+        "feed": "Feed now",
+        "desiccant_replaced": "Desiccant replaced"
       },
       "args": {
         "tare": {
@@ -900,6 +902,14 @@
             "left": "Left bowl",
             "right": "Right bowl",
             "both": "Both bowls"
+          }
+        },
+        "feed": {
+          "portions": {
+            "1": "1 portion",
+            "2": "2 portions",
+            "3": "3 portions",
+            "4": "4 portions"
           }
         }
       },

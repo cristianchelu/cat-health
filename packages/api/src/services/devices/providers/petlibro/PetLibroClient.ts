@@ -1,6 +1,6 @@
 // Upstream: jjjonesjr33/petlibro api.py at 132e68d22898467b6b7da9db46e1d8da056a0d31.
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { PetLibroRegion } from 'shared';
 
 import {
@@ -13,6 +13,7 @@ import {
   PETLIBRO_APP_SN,
   PETLIBRO_APP_VERSION,
   PETLIBRO_DISPENSE_RECORD_TYPE,
+  PETLIBRO_DESICCANT_RESET_TIMEOUT_MS,
   PETLIBRO_REQUEST_TIMEOUT_MS,
   PETLIBRO_RETRY_BASE_DELAY_MS,
   PETLIBRO_RETRY_MAX_ATTEMPTS,
@@ -40,6 +41,7 @@ import {
 } from '../../../../lib/responseShape.ts';
 import {
   CloudDeviceCheck,
+  CommandResponseCheck,
   CloudPetCheck,
   ResponseEnvelopeCheck,
   ListResponseCheck,
@@ -190,6 +192,37 @@ export class PetLibroClient {
       if (error instanceof PetLibroClientError && error.code != null) return {};
       throw error;
     }
+  }
+
+  /** Dispenses `portions` now (PETLIBRO API specification, `manualFeeding`). */
+  async manualFeeding(deviceSn: string, portions: number): Promise<void> {
+    await this.call(
+      '/device/device/manualFeeding',
+      { deviceSn, grainNum: portions },
+      CommandResponseCheck,
+    );
+  }
+
+  /** Starts the desiccant countdown again (PETLIBRO API specification, `desiccantReset`). */
+  async resetDesiccant(deviceSn: string): Promise<void> {
+    await this.call(
+      '/device/device/desiccantReset',
+      {
+        deviceSn,
+        requestId: randomUUID(),
+        timeout: PETLIBRO_DESICCANT_RESET_TIMEOUT_MS,
+      },
+      CommandResponseCheck,
+    );
+  }
+
+  /** Zeroes a single bowl's scale (PETLIBRO API specification, `bowlWeightClear`). */
+  async clearBowlWeight(deviceSn: string): Promise<void> {
+    await this.call(
+      '/device/device/bowlWeightClear',
+      { deviceSn, bowl: 'SINGLE' },
+      CommandResponseCheck,
+    );
   }
 
   async listPets(): Promise<PetLibroCloudPet[]> {

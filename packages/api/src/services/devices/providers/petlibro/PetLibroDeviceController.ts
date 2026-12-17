@@ -1,6 +1,12 @@
 import { parseWithSchema, type DeviceSignal, type DeviceStatus } from 'shared';
 
+import type { ControlSurface } from '../../control/types.ts';
 import type { Device, DeviceController, ProviderDeps } from '../../types.ts';
+import { PETLIBRO_WEIGHING_FEEDERS } from './constants.ts';
+import {
+  createFeederControlSurface,
+  type PetLibroFeederWriter,
+} from './feederControls.ts';
 import {
   PetLibroDeviceConfigSchema,
   type PetLibroDataRealInfo,
@@ -19,11 +25,33 @@ export class PetLibroDeviceController implements DeviceController {
   private readonly deps: ProviderDeps;
   private status: DeviceStatus = 'unknown';
   private live: PetLibroLiveState = { real: {}, data: {} };
+  private readonly controlSurface: ControlSurface | undefined;
 
-  constructor(device: Device, deps: ProviderDeps) {
+  constructor(
+    device: Device,
+    deps: ProviderDeps,
+    feederWriter?: PetLibroFeederWriter,
+  ) {
     this.device = device;
     this.deps = deps;
     this.deviceId = device.id;
+    this.controlSurface =
+      device.type === 'feeder' && feederWriter
+        ? createFeederControlSurface(
+            () => ({ ...this.live, weighs: this.weighs }),
+            feederWriter,
+          )
+        : undefined;
+  }
+
+  controls(): ControlSurface | undefined {
+    return this.controlSurface;
+  }
+
+  /** Whether the cloud weighs this feeder's bowl, so its data side is worth asking for. */
+  get weighs(): boolean {
+    const product = this.config?.product_name;
+    return product != null && PETLIBRO_WEIGHING_FEEDERS.has(product);
   }
 
   get deviceSn(): string {
