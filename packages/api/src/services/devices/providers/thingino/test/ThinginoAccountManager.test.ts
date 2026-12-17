@@ -36,7 +36,7 @@ describe('ThinginoAccountManager', () => {
       'fetch',
       async (input: RequestInfo | URL) => {
         const url = new URL(String(input));
-        assert.equal(url.origin, 'http://cam.local');
+        assert.equal(url.origin, 'http://192.0.2.10');
         assert.equal(url.searchParams.get('token'), 'secret');
         assert.match(url.pathname, /\/api\/v1\/device$/);
         return jsonResponse({ hostname: 'cam' });
@@ -46,7 +46,7 @@ describe('ThinginoAccountManager', () => {
     const manager = new ThinginoAccountManager(account, deps);
     await manager.validateDeviceConfig({
       type: 'camera',
-      config: { origin: 'http://cam.local', token: 'secret' },
+      config: { origin: 'http://192.0.2.10', token: 'secret' },
     });
     assert.equal(fetchMock.mock.callCount(), 1);
   });
