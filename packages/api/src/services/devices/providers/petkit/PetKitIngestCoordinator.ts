@@ -21,7 +21,6 @@ import type { FeederController } from './FeederController.ts';
 import {
   indexFeederSnapshotMedia,
   indexLitterSnapshotMedia,
-  parsePetKitUserId,
 } from './snapshotCandidate.ts';
 import {
   mapDispenseRecordToEvent,
@@ -137,14 +136,10 @@ export class PetKitIngestCoordinator {
       return;
     }
 
-    const session = client.getSession();
     const candidate = indexLitterSnapshotMedia({
       deviceId: cloudDevice.deviceId,
-      userId: parsePetKitUserId(session?.userId),
-      deviceType: cloudDevice.deviceType,
       visitRecords,
       graphEntries: graph,
-      subscriptionActive: false,
     });
     controller.setSnapshotCandidate(candidate, client.getBaseUrl());
   }
@@ -160,13 +155,9 @@ export class PetKitIngestCoordinator {
       return;
     }
 
-    const session = client.getSession();
     const candidate = indexFeederSnapshotMedia({
       deviceId: cloudDevice.deviceId,
-      userId: parsePetKitUserId(session?.userId),
-      deviceType: cloudDevice.deviceType,
       records: mediaRecords,
-      subscriptionActive: false,
     });
     controller.setSnapshotCandidate(candidate, client.getBaseUrl());
   }

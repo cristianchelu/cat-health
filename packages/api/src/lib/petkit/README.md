@@ -18,7 +18,7 @@ changed after that has not been ported. Commits are in
 | `const/*`                                           | `pypetkitapi/const.py`                             | `pp` a7b9243e                                    |
 | `types/*`                                           | `pypetkitapi/containers.py`, `*_container.py`      | `pp` a7b9243e                                    |
 | `types/feeder.ts` (dispense outcome)                | `custom_components/petkit/schedule.py`             | `ha` 9dc67a80 (unchanged since 33abbe2ec4)       |
-| `utils/regionServers.ts`                            | `pypetkitapi/client.py` (`_group_region_servers`)  | `pp` a7b9243e                                    |
+| `utils/regionServers.ts`                            | `pypetkitapi/client.py`                            | `pp` a7b9243e                                    |
 | `utils/timezone.ts`                                 | `pypetkitapi/utils.py`                             | `pp` a7b9243e                                    |
 | `mqtt/*`                                            | `custom_components/petkit/iot_mqtt.py`             | `ha` 9dc67a80 (TLS from 631bce2f5b)              |
 | `streaming/*`                                       | `custom_components/petkit/agora_*.py`              | `ha` 9dc67a80                                    |

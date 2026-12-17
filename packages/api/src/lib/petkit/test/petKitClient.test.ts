@@ -325,19 +325,3 @@ describe('PetKitClient', () => {
     );
   });
 });
-
-describe('PetKitClient.fetchRegionServers', () => {
-  after(() => {
-    mock.restoreAll();
-  });
-
-  it('returns grouped region servers for onboarding', async () => {
-    mock.method(globalThis, 'fetch', async () => {
-      return jsonResponse({ result: loadFixture('region-servers.json') });
-    });
-
-    const groups = await PetKitClient.fetchRegionServers();
-    assert.ok(groups.some((group) => group.label === 'Europe'));
-    assert.ok(groups.some((group) => group.gateway === PETKIT_BASE_URLS.china));
-  });
-});

@@ -52,13 +52,13 @@ import {
   readLiveFeed,
   type LiveFeed,
 } from '../types/liveFeed.ts';
-import { readRegionServers, type RegionServerGroup } from '../types/region.ts';
+import { readRegionServers } from '../types/region.ts';
 import {
   isSessionExpired,
   readSessionReply,
   type SessionInfo,
 } from '../types/session.ts';
-import { groupRegionServers, matchRegion } from '../utils/regionServers.ts';
+import { matchRegion } from '../utils/regionServers.ts';
 import { PetKitRequest, requestLabel } from './PetKitRequest.ts';
 
 export interface PetKitClientOptions {
@@ -117,31 +117,6 @@ export class PetKitClient {
 
   getBaseUrl(): string {
     return this.request.baseUrl;
-  }
-
-  static async fetchRegionServers(options?: {
-    timezone?: string;
-    fetchImpl?: typeof fetch;
-    passportUrl?: string;
-  }): Promise<RegionServerGroup[]> {
-    const request = new PetKitRequest({
-      baseUrl: options?.passportUrl ?? PETKIT_BASE_URLS.passport,
-      timezone: options?.timezone ?? DEFAULT_TIMEZONE,
-      fetchImpl: options?.fetchImpl,
-    });
-
-    const response = await request.request({
-      method: 'GET',
-      url: PETKIT_API_PATHS.regionServers,
-    });
-
-    return groupRegionServers(
-      readRegionServers(
-        response,
-        requestLabel('GET', PETKIT_API_PATHS.regionServers),
-        () => {},
-      ),
-    );
   }
 
   async resolveBaseUrl(): Promise<void> {

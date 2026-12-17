@@ -1,40 +1,5 @@
 import { PETKIT_BASE_URLS } from '../const/endpoints.ts';
-import { REGION_SERVER_LABELS } from '../const/headers.ts';
-import type { RegionInfo, RegionServerGroup } from '../types/region.ts';
-
-export function groupRegionServers(
-  regions: readonly RegionInfo[],
-): RegionServerGroup[] {
-  const countriesByGateway = new Map<string, string[]>();
-
-  for (const entry of regions) {
-    const countries = countriesByGateway.get(entry.gateway) ?? [];
-    countries.push(entry.id);
-    countriesByGateway.set(entry.gateway, countries);
-  }
-
-  const groups: RegionServerGroup[] = [];
-  for (const [gateway, countries] of countriesByGateway.entries()) {
-    const sortedCountries = [...countries].sort();
-    groups.push({
-      gateway,
-      label: REGION_SERVER_LABELS[gateway] ?? gateway,
-      countries: sortedCountries,
-      representativeCountry: sortedCountries[0] ?? '',
-    });
-  }
-
-  if (!groups.some((group) => group.gateway === PETKIT_BASE_URLS.china)) {
-    groups.push({
-      gateway: PETKIT_BASE_URLS.china,
-      label: REGION_SERVER_LABELS[PETKIT_BASE_URLS.china] ?? 'China',
-      countries: ['CN'],
-      representativeCountry: 'CN',
-    });
-  }
-
-  return groups.sort((a, b) => a.label.localeCompare(b.label));
-}
+import type { RegionInfo } from '../types/region.ts';
 
 export function matchRegion(
   regions: readonly RegionInfo[],

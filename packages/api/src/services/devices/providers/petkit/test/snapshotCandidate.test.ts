@@ -5,7 +5,6 @@ import { PetKitRecordType } from '../../../../../lib/petkit/index.ts';
 import {
   indexFeederSnapshotMedia,
   indexLitterSnapshotMedia,
-  parsePetKitUserId,
   pickLatestSnapshotCandidate,
 } from '../snapshotCandidate.ts';
 
@@ -14,22 +13,13 @@ const IMG_OLD = 'https://example.com/old.jpg';
 const IMG_NEW = 'https://example.com/new.jpg';
 
 describe('snapshotCandidate', () => {
-  it('parsePetKitUserId extracts numeric ids from session strings', () => {
-    assert.equal(parsePetKitUserId('user-42'), 42);
-    assert.equal(parsePetKitUserId('900001'), 900001);
-    assert.equal(parsePetKitUserId(null), 0);
-  });
-
   it('pickLatestSnapshotCandidate prefers the newest timestamp', () => {
     const candidate = pickLatestSnapshotCandidate([
       {
         eventId: 'old',
         eventType: PetKitRecordType.EAT,
         deviceId: 1,
-        userId: 42,
         image: IMG_OLD,
-        video: null,
-        filepath: '1/20260720/eat',
         aesKey: AES_KEY,
         timestamp: 100,
       },
@@ -37,10 +27,7 @@ describe('snapshotCandidate', () => {
         eventId: 'new',
         eventType: PetKitRecordType.EAT,
         deviceId: 1,
-        userId: 42,
         image: IMG_NEW,
-        video: null,
-        filepath: '1/20260720/eat',
         aesKey: AES_KEY,
         timestamp: 200,
       },
@@ -55,8 +42,6 @@ describe('snapshotCandidate', () => {
   it('indexLitterSnapshotMedia indexes visit records and graph entries', () => {
     const candidate = indexLitterSnapshotMedia({
       deviceId: 501,
-      userId: 42,
-      deviceType: 't5',
       visitRecords: [
         {
           eventId: 'visit-1',
@@ -82,7 +67,6 @@ describe('snapshotCandidate', () => {
           preview: IMG_NEW,
         },
       ],
-      subscriptionActive: false,
     });
 
     assert.deepEqual(candidate, {
@@ -94,8 +78,6 @@ describe('snapshotCandidate', () => {
   it('indexFeederSnapshotMedia indexes eat records with preview metadata', () => {
     const candidate = indexFeederSnapshotMedia({
       deviceId: 70009001,
-      userId: 42,
-      deviceType: 'd4h',
       records: {
         eat: [
           {
@@ -110,7 +92,6 @@ describe('snapshotCandidate', () => {
           },
         ],
       },
-      subscriptionActive: false,
     });
 
     assert.deepEqual(candidate, {

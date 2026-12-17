@@ -228,7 +228,6 @@ export const PetKitFeederRecordItemSchema = Type.Object({
   preview: Maybe(Type.String()),
   preview1: Maybe(Type.String()),
   preview2: Maybe(Type.String()),
-  mediaApi: Maybe(Type.String()),
   timestamp: Maybe(Type.Number()),
   completedAt: Maybe(Type.Number()),
   startTime: Maybe(Type.Number()),
@@ -289,7 +288,6 @@ const LitterRecordFields = {
   content: Maybe(PetKitLitterVisitContentSchema),
   aesKey: Maybe(Type.String()),
   preview: Maybe(Type.String()),
-  mediaApi: Maybe(Type.String()),
   enumEventType: Maybe(Type.String()),
   subContent: Maybe(Type.Array(PetKitLitterMediaSubContentSchema)),
 };

@@ -25,12 +25,4 @@ export const DEFAULT_HTTP_HEADERS = {
   apiVersion: MOBILE_APP_PROFILE.version,
 } as const;
 
-export const REGION_SERVER_LABELS: Record<string, string> = {
-  'https://api.eu-pet.com/latest/': 'Europe',
-  'https://api.petkt.com/latest/': 'International (Americas, global)',
-  'https://api.petktasia.com/latest/': 'Asia',
-  'https://api-ru.petkit.cn/latest/': 'Russia',
-  'https://api.petkit.cn/6/': 'China',
-};
-
 export const REQUEST_TIMEOUT_MS = 30_000;

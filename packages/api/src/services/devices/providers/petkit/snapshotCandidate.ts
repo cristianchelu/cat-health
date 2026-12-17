@@ -1,5 +1,6 @@
 import {
-  PetKitCloudMediaManager,
+  indexFeederMedia,
+  indexLitterMedia,
   type PetKitFeederMediaRecords,
   type PetKitLitterMediaRecord,
   type PetKitMediaCloud,
@@ -21,7 +22,6 @@ function litterVisitToMediaRecord(
     eventId: record.eventId,
     aesKey: record.aesKey,
     preview: record.preview,
-    mediaApi: record.mediaApi,
     timestamp: record.timestamp,
     enumEventType: record.enumEventType,
     subContent: record.subContent,
@@ -35,7 +35,6 @@ function graphEntryToMediaRecord(
     eventId: entry.eventId,
     aesKey: entry.aesKey,
     preview: entry.preview,
-    mediaApi: entry.mediaApi,
     timestamp: entry.time,
     enumEventType: entry.enumEventType,
     subContent: entry.subContent,
@@ -64,54 +63,22 @@ export function pickLatestSnapshotCandidate(
 
 export function indexLitterSnapshotMedia(options: {
   deviceId: number;
-  userId: number;
-  deviceType: string;
   visitRecords: LitterVisitRecord[];
   graphEntries: PetOutGraphEntry[];
-  subscriptionActive: boolean;
 }): PetKitSnapshotCandidate | null {
-  const mediaManager = new PetKitCloudMediaManager();
   const records: PetKitLitterMediaRecord[] = [
     ...options.visitRecords.map(litterVisitToMediaRecord),
     ...options.graphEntries.map(graphEntryToMediaRecord),
   ];
 
-  const cloudMedia = mediaManager.indexLitterRecords({
-    deviceId: options.deviceId,
-    userId: options.userId,
-    deviceType: options.deviceType,
-    records,
-    subscriptionActive: options.subscriptionActive,
-  });
-
-  return pickLatestSnapshotCandidate(cloudMedia);
+  return pickLatestSnapshotCandidate(
+    indexLitterMedia({ deviceId: options.deviceId, records }),
+  );
 }
 
 export function indexFeederSnapshotMedia(options: {
   deviceId: number;
-  userId: number;
-  deviceType: string;
   records: PetKitFeederMediaRecords;
-  subscriptionActive: boolean;
 }): PetKitSnapshotCandidate | null {
-  const mediaManager = new PetKitCloudMediaManager();
-  const cloudMedia = mediaManager.indexFeederRecords({
-    deviceId: options.deviceId,
-    userId: options.userId,
-    deviceType: options.deviceType,
-    records: options.records,
-    subscriptionActive: options.subscriptionActive,
-  });
-
-  return pickLatestSnapshotCandidate(cloudMedia);
-}
-
-export function parsePetKitUserId(userId: string | null | undefined): number {
-  if (!userId) return 0;
-
-  const parsed = Number(userId);
-  if (!Number.isNaN(parsed)) return parsed;
-
-  const match = userId.match(/\d+/);
-  return match ? Number(match[0]) : 0;
+  return pickLatestSnapshotCandidate(indexFeederMedia(options));
 }

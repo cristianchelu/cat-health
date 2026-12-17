@@ -62,22 +62,6 @@ describe('IotMqttListener', () => {
     await listener.stop();
   });
 
-  it('hands each message to onMessage with its inner type', async () => {
-    const events: Array<{ topic: string; innerType: number | string | null }> =
-      [];
-    const { listener, topic, publish } = await connectedListener({
-      onMessage: (event) =>
-        events.push({ topic: event.topic, innerType: event.innerType }),
-    });
-
-    publish();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    assert.deepEqual(events, [{ topic, innerType: 7 }]);
-
-    await listener.stop();
-  });
-
   it('debounces a burst of messages into one refresh', async () => {
     let refreshCount = 0;
     const { listener, publish } = await connectedListener({
@@ -93,23 +77,6 @@ describe('IotMqttListener', () => {
     await new Promise((resolve) => setTimeout(resolve, 120));
 
     assert.equal(refreshCount, 1);
-
-    await listener.stop();
-  });
-
-  it('keeps the recent messages on a topic', async () => {
-    const { listener, publish } = await connectedListener();
-
-    publish();
-    publish();
-    publish();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    assert.equal(
-      listener.getRecentMessages({ limit: 5, topicContains: '/user/get' })
-        .length,
-      3,
-    );
 
     await listener.stop();
   });
@@ -236,13 +203,11 @@ describe('IotMqttListener', () => {
   it('drops a frame that is not a JSON object, without a refresh', async () => {
     const broker = new FakeMqttBroker();
     const iotConfig = fixtureIotConfig();
-    const delivered: unknown[] = [];
     let refreshCount = 0;
     const listener = new IotMqttListener({
       iotConfig,
       refreshDebounceMs: 10,
       createClient: broker.createClientFactory(),
-      onMessage: (event) => delivered.push(event),
       onRefresh: () => {
         refreshCount += 1;
       },
@@ -255,7 +220,7 @@ describe('IotMqttListener', () => {
     broker.publish(topic, '[1, 2, 3]');
     await new Promise((resolve) => setTimeout(resolve, 40));
 
-    assert.deepEqual([delivered.length, refreshCount], [0, 0]);
+    assert.equal(refreshCount, 0);
     assert.equal(listener.getConnectionStatus(), 'connected');
 
     await listener.stop();

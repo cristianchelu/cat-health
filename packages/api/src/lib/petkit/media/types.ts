@@ -1,13 +1,5 @@
 // Ported from pypetkitapi/media.py and pypetkitapi/const.py
 
-export const PetKitMediaType = {
-  IMAGE: 'jpg',
-  VIDEO: 'mp4',
-} as const;
-
-export type PetKitMediaType =
-  (typeof PetKitMediaType)[keyof typeof PetKitMediaType];
-
 export const PetKitRecordType = {
   EAT: 'eat',
   FEED: 'feed',
@@ -33,21 +25,9 @@ export interface PetKitMediaCloud {
   eventId: string;
   eventType: PetKitRecordType;
   deviceId: number;
-  userId: number;
   image: string | null;
-  video: string | null;
-  filepath: string;
   aesKey: string;
   timestamp: number;
-}
-
-export interface PetKitMediaFile {
-  eventId: string;
-  deviceId: number;
-  timestamp: number;
-  mediaType: PetKitMediaType;
-  eventType: PetKitRecordType;
-  fullFilePath: string;
 }
 
 export interface PetKitFeederMediaItem {
@@ -56,7 +36,6 @@ export interface PetKitFeederMediaItem {
   preview?: string | null;
   preview1?: string | null;
   preview2?: string | null;
-  mediaApi?: string | null;
   timestamp?: number | null;
   completedAt?: number | null;
   eatStartTime?: number | null;
@@ -90,7 +69,6 @@ export interface PetKitLitterMediaRecord {
   eventId?: string | null;
   aesKey?: string | null;
   preview?: string | null;
-  mediaApi?: string | null;
   timestamp?: number | null;
   enumEventType?: string | null;
   subContent?: PetKitLitterMediaSubContent[] | null;

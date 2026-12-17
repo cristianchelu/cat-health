@@ -3,6 +3,7 @@
 import type { ConnectionOptions } from 'node:tls';
 
 import mqtt, { type IClientOptions } from 'mqtt';
+import { isRecord } from 'shared';
 
 import type { IotInfo } from '../types/iot.ts';
 import { ALIYUN_IOT_ROOT_CA } from './aliyunIotRootCa.ts';
@@ -12,7 +13,6 @@ import {
   parseMqttHost,
   signAliyunMqttCredentials,
 } from './aliyunSign.ts';
-import { parseIotMessage, type ParsedIotMessage } from './parseIotMessage.ts';
 
 export type MqttConnectionStatus =
   | 'not_started'
@@ -20,17 +20,6 @@ export type MqttConnectionStatus =
   | 'connected'
   | 'disconnected'
   | 'failed';
-
-export interface IotMqttMessageEvent {
-  topic: string;
-  payloadText: string;
-  payloadEncoding: 'utf-8' | 'base64';
-  receivedAt: string;
-  productKey: string;
-  deviceName: string;
-  parsed: ParsedIotMessage;
-  innerType: number | string | null;
-}
 
 export interface IotMqttDiagnostics {
   status: MqttConnectionStatus;
@@ -71,7 +60,6 @@ export interface IotMqttListenerOptions {
    * debounced refresh (the debounce resets per message; this does not).
    */
   refreshMaxWaitMs?: number;
-  onMessage?: (event: IotMqttMessageEvent) => void;
   onRefresh?: () => void | Promise<void>;
   /**
    * Fires on every connection-status transition (connect, subscribe result,
@@ -86,7 +74,6 @@ export interface IotMqttListenerOptions {
 
 const DEFAULT_REFRESH_DEBOUNCE_MS = 500;
 const DEFAULT_REFRESH_MAX_WAIT_MS = 2_000;
-const RECENT_MESSAGE_LIMIT = 200;
 // Exponential reconnect backoff (upstream: 10s → 300s) instead of a fixed
 // 10s redial, to avoid hammering the broker during an outage.
 const MQTT_RECONNECT_BASE_MS = 10_000;
@@ -97,11 +84,19 @@ const MQTT_RECONNECT_MAX_MS = 300_000;
  */
 const MQTT_CONNECT_TIMEOUT_MS = 30_000;
 
+/** Whether a PetKit IoT frame, UTF-8 JSON text, holds a JSON object. */
+function isJsonObject(payloadText: string): boolean {
+  try {
+    return isRecord(JSON.parse(payloadText));
+  } catch {
+    return false;
+  }
+}
+
 export class IotMqttListener {
   private readonly iotConfig: IotInfo;
   private readonly refreshDebounceMs: number;
   private readonly refreshMaxWaitMs: number;
-  private readonly onMessage?: (event: IotMqttMessageEvent) => void;
   private readonly onRefresh?: () => void | Promise<void>;
   private readonly onStatusChange?: (status: MqttConnectionStatus) => void;
   private readonly createClient: MqttClientFactory;
@@ -118,7 +113,6 @@ export class IotMqttListener {
   private messagesReceived = 0;
   private messagesDropped = 0;
   private lastMessageAt: string | null = null;
-  private readonly recentMessages: IotMqttMessageEvent[] = [];
 
   constructor(options: IotMqttListenerOptions) {
     this.iotConfig = options.iotConfig;
@@ -126,7 +120,6 @@ export class IotMqttListener {
       options.refreshDebounceMs ?? DEFAULT_REFRESH_DEBOUNCE_MS;
     this.refreshMaxWaitMs =
       options.refreshMaxWaitMs ?? DEFAULT_REFRESH_MAX_WAIT_MS;
-    this.onMessage = options.onMessage;
     this.onRefresh = options.onRefresh;
     this.onStatusChange = options.onStatusChange;
     this.trustedCa = options.trustedCa ?? ALIYUN_IOT_ROOT_CA;
@@ -166,22 +159,6 @@ export class IotMqttListener {
       lastMessageAt: this.lastMessageAt,
       topics: [...this.subscribeTopics],
     };
-  }
-
-  getRecentMessages(options?: {
-    limit?: number;
-    topicContains?: string;
-  }): IotMqttMessageEvent[] {
-    const limit = options?.limit ?? 1;
-    const topicContains = options?.topicContains;
-    const messages = topicContains
-      ? this.recentMessages.filter((message) =>
-          message.topic.includes(topicContains),
-        )
-      : this.recentMessages;
-
-    if (limit <= 0) return [];
-    return messages.slice(-limit);
   }
 
   async start(): Promise<void> {
@@ -267,8 +244,8 @@ export class IotMqttListener {
       }
     });
 
-    client.on('message', (topic, payload) => {
-      this.handleMessage(topic, payload);
+    client.on('message', (_topic, payload) => {
+      this.handleMessage(payload);
     });
 
     client.on('error', () => {
@@ -311,44 +288,16 @@ export class IotMqttListener {
     this.connectionStatus = 'disconnected';
   }
 
-  /**
-   * A frame that is not a JSON object is counted and dropped: it neither
-   * reaches `onMessage` nor schedules a refresh.
-   */
-  private handleMessage(topic: string, payload: Buffer): void {
+  /** A frame that is not a JSON object is counted and dropped without a refresh. */
+  private handleMessage(payload: Buffer): void {
     this.messagesReceived += 1;
     this.lastMessageAt = new Date().toISOString();
 
-    // PetKit IoT frames are UTF-8 JSON text. Buffer.toString('utf8') never
-    // throws (invalid bytes become U+FFFD), so there is no base64 fallback to
-    // branch on.
-    const payloadText = payload.toString('utf8');
-    const payloadEncoding = 'utf-8' as const;
-
-    const parsed = parseIotMessage(payloadText);
-    if (!parsed) {
+    if (!isJsonObject(payload.toString('utf8'))) {
       this.messagesDropped += 1;
       return;
     }
-    const innerType = parsed.payload?.inner?.innerType ?? null;
 
-    const event: IotMqttMessageEvent = {
-      topic,
-      payloadText,
-      payloadEncoding,
-      receivedAt: this.lastMessageAt,
-      productKey: this.iotConfig.productKey ?? '',
-      deviceName: this.iotConfig.deviceName ?? '',
-      parsed,
-      innerType,
-    };
-
-    this.recentMessages.push(event);
-    if (this.recentMessages.length > RECENT_MESSAGE_LIMIT) {
-      this.recentMessages.shift();
-    }
-
-    this.onMessage?.(event);
     this.scheduleRefresh();
   }
 

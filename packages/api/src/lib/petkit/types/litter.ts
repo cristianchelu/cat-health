@@ -67,7 +67,6 @@ export interface LitterVisitRecord {
   content: LitterVisitContent | null;
   aesKey?: string | null;
   preview?: string | null;
-  mediaApi?: string | null;
   enumEventType?: string | null;
   subContent?: PetKitLitterMediaSubContent[] | null;
 }
@@ -81,7 +80,6 @@ export interface PetOutGraphEntry {
   content: LitterVisitContent | null;
   aesKey?: string | null;
   preview?: string | null;
-  mediaApi?: string | null;
   enumEventType?: string | null;
   subContent?: PetKitLitterMediaSubContent[] | null;
 }
@@ -133,7 +131,6 @@ function normalizeLitterMediaFields(
   return {
     aesKey: record.aesKey ?? null,
     preview: record.preview ?? null,
-    mediaApi: record.mediaApi ?? null,
     enumEventType: record.enumEventType ?? null,
     subContent: record.subContent ?? null,
   };

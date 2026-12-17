@@ -1,4 +1,4 @@
-// Ported from pypetkitapi/containers.py (RegionInfo, RegionServerGroup)
+// Ported from pypetkitapi/containers.py (RegionInfo)
 
 import {
   keepValidItems,
@@ -12,13 +12,6 @@ import {
 } from '../responseSchemas.ts';
 
 export type RegionInfo = RegionInfoWire;
-
-export interface RegionServerGroup {
-  gateway: string;
-  label: string;
-  countries: string[];
-  representativeCountry: string;
-}
 
 /** The region directory's entries; one that fails its check is handed to `skip`. */
 export function readRegionServers(
