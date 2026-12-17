@@ -3,21 +3,72 @@ import type { AddressInfo } from 'node:net';
 import { parseArgs } from 'node:util';
 
 import { parseBody, type FakeRequest, type Json } from './fakeCloud.ts';
+import { PANEL_HTML } from './panel.ts';
 
 const MINUTE = 60_000;
 
 /** The prefix of the routes that switch scenarios; no vendor has such a path. */
 export const CONTROL_PREFIX = '/__replay/';
 
+/** Where the panel reads the devices, controls and log it draws. */
+const PANEL_MODEL_PATH = '/__panel/model';
+
+/** A parameter the panel asks for before it runs a control. */
+export interface ControlParam {
+  name: string;
+  kind: 'number' | 'text';
+  placeholder?: string;
+}
+
 /**
- * Scenario switches by action name, given their parameters as strings (a
- * query string or a CLI flag). Each answers what it did, or `undefined` when
- * it could not.
+ * A scenario switch, given its parameters as strings (a query string or a CLI
+ * flag). `run` answers what it did, or `undefined` when it could not.
  */
-export type FakeCloudControls = Record<
-  string,
-  (params: URLSearchParams) => string | undefined
->;
+export interface FakeCloudControl {
+  label: string;
+  /** The parameter naming the device it acts on; the panel offers it on each device's card. */
+  device?: string;
+  /** An on/off switch, sent as `on=true` or `on=false`. */
+  toggle?: boolean;
+  /** Whether an account-wide switch is on now, for the panel to draw it. */
+  isOn?: () => boolean;
+  params?: readonly ControlParam[];
+  run(params: URLSearchParams): string | undefined;
+}
+
+/** Scenario switches by action name, as the control route and CLI call them. */
+export type FakeCloudControls = Record<string, FakeCloudControl>;
+
+/** A device as the panel draws it. */
+export interface PanelDevice {
+  /** The value its controls take as their device parameter. */
+  id: string;
+  name: string;
+  model: string;
+  /** Whether the account lists it; a removed device is still offered to add back. */
+  onAccount: boolean;
+  online: boolean;
+  /** The sensor fields it reports now, which the panel edits through `fieldsControl`. */
+  fields: Json;
+  /** Ready-made field changes, such as an empty hopper. */
+  presets: ReadonlyArray<{ label: string; fields: Json }>;
+  /** The per-device controls that apply to it. */
+  actions: readonly string[];
+}
+
+/** What the panel needs beyond the controls: the devices, and which controls edit them. */
+export interface FakeCloudPanel {
+  title: string;
+  devices(): PanelDevice[];
+  /** Takes the device and the fields to lay over its state. */
+  fieldsControl: string;
+  /** A toggle that puts the device on the account or takes it off. */
+  accountControl: string;
+  /** A toggle that brings the device online or takes it offline. */
+  onlineControl: string;
+  /** The variable that points the provider at a fake, which the panel shows with the fake's address. */
+  baseUrlEnv: string;
+}
 
 /** Timers a scenario starts, all stopped when its server closes. */
 export class ControlTimers {
@@ -87,9 +138,44 @@ export function fieldParams(params: URLSearchParams, skip: string): Json {
 /** What a vendor's fake hands the server. */
 export interface ServedFakeCloud {
   handle(request: FakeRequest): Response | undefined;
-  /** What the scenarios have changed, shown at `GET /`. */
+  /** What the scenarios have changed, answered at `GET /` to anything but a browser. */
   state(): Json;
   controls: FakeCloudControls;
+  panel: FakeCloudPanel;
+}
+
+/** How many requests and control results the panel's log keeps. */
+const LOG_LINES = 80;
+
+/** A vendor's fake, served under `/<slug>`; the empty slug serves it at the root, as a test's own server does. */
+export interface MountedFakeCloud {
+  slug: string;
+  cloud: ServedFakeCloud;
+}
+
+/** The panel's view of one cloud: its controls without their code, and its devices. */
+function panelModel({ slug, cloud }: MountedFakeCloud) {
+  return {
+    slug,
+    title: cloud.panel.title,
+    baseUrlEnv: cloud.panel.baseUrlEnv,
+    fieldsControl: cloud.panel.fieldsControl,
+    accountControl: cloud.panel.accountControl,
+    onlineControl: cloud.panel.onlineControl,
+    controls: Object.entries(cloud.controls).map(([name, control]) => ({
+      name,
+      label: control.label,
+      device: control.device ?? null,
+      toggle: control.toggle === true,
+      params: control.params ?? [],
+    })),
+    toggles: Object.fromEntries(
+      Object.entries(cloud.controls).flatMap(([name, control]) =>
+        control.isOn ? [[name, control.isOn()]] : [],
+      ),
+    ),
+    devices: cloud.panel.devices(),
+  };
 }
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -107,22 +193,47 @@ function headersOf(req: IncomingMessage): Headers {
   return headers;
 }
 
+/** The mount a path falls under, and the path within it. */
+function mountFor(
+  mounts: readonly MountedFakeCloud[],
+  pathname: string,
+): { mount: MountedFakeCloud; path: string } | undefined {
+  for (const mount of mounts) {
+    if (mount.slug === '') return { mount, path: pathname };
+    const prefix = `/${mount.slug}`;
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+      return { mount, path: pathname.slice(prefix.length) || '/' };
+    }
+  }
+  return undefined;
+}
+
 /**
- * A fake cloud over HTTP on 127.0.0.1: the vendor's paths answer from its
- * routes, `POST /__replay/<action>?…` switches a scenario, `GET /` shows the
- * state. Port 0 picks a free one.
+ * Fake clouds over HTTP on 127.0.0.1, all on one port: each vendor's paths
+ * answer under `/<slug>`, `POST /<slug>/__replay/<action>?…` switches one of
+ * its scenarios, and `GET /` is the control panel in a browser and every
+ * cloud's state as JSON otherwise. Port 0 picks a free one.
  */
-export async function serveFakeCloud(
-  cloud: ServedFakeCloud,
+export async function serveFakeClouds(
+  mounts: readonly MountedFakeCloud[],
   options: {
     port?: number;
     log?: (line: string) => void;
     timers?: ControlTimers;
   } = {},
 ) {
-  const log = options.log ?? (() => {});
-  const control = (action: string, params: URLSearchParams) =>
-    cloud.controls[action]?.(params);
+  const recent: string[] = [];
+  const log = (line: string) => {
+    recent.unshift(`${new Date().toLocaleTimeString()} ${line}`);
+    recent.length = Math.min(recent.length, LOG_LINES);
+    options.log?.(line);
+  };
+  const control = (slug: string, action: string, params: URLSearchParams) =>
+    mounts
+      .find((mount) => mount.slug === slug)
+      ?.cloud.controls[action]?.run(params);
+  const states = () =>
+    Object.fromEntries(mounts.map(({ slug, cloud }) => [slug, cloud.state()]));
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://fake.invalid');
@@ -132,33 +243,62 @@ export async function serveFakeCloud(
     };
 
     if (req.method === 'GET' && url.pathname === '/') {
-      send(200, cloud.state());
+      if (req.headers.accept?.includes('text/html')) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(PANEL_HTML);
+        return;
+      }
+      const only = mounts.length === 1 ? mounts[0] : undefined;
+      send(200, only ? only.cloud.state() : states());
       return;
     }
-    if (url.pathname.startsWith(CONTROL_PREFIX)) {
-      const action = url.pathname.slice(CONTROL_PREFIX.length);
-      const done = control(action, url.searchParams);
-      log(`control ${action}: ${done ?? 'unknown action'}`);
-      send(done ? 200 : 404, { done: done ?? null, state: cloud.state() });
+    if (req.method === 'GET' && url.pathname === PANEL_MODEL_PATH) {
+      send(200, { clouds: mounts.map(panelModel), log: recent });
+      return;
+    }
+    if (url.pathname === '/favicon.ico') {
+      res.writeHead(204);
+      res.end();
       return;
     }
 
+    const found = mountFor(mounts, url.pathname);
+    if (!found) {
+      log(`${req.method} ${url.pathname} → no cloud there`);
+      send(404, { error: `no fake cloud at ${url.pathname}` });
+      return;
+    }
+    const { mount, path } = found;
+    const tag = mount.slug ? `${mount.slug} ` : '';
+
+    if (path.startsWith(CONTROL_PREFIX)) {
+      const action = path.slice(CONTROL_PREFIX.length);
+      const done = control(mount.slug, action, url.searchParams);
+      log(`${tag}control ${action}: ${done ?? 'unknown action'}`);
+      send(done ? 200 : 404, {
+        done: done ?? null,
+        state: mount.cloud.state(),
+      });
+      return;
+    }
+
+    const host = `http://${req.headers.host ?? '127.0.0.1'}`;
     const request: FakeRequest = {
-      origin: `http://${req.headers.host ?? '127.0.0.1'}`,
+      origin: mount.slug ? `${host}/${mount.slug}` : host,
       method: (req.method ?? 'GET').toUpperCase(),
-      path: url.pathname,
+      path,
       query: url.searchParams,
       body: parseBody(await readBody(req)),
       headers: headersOf(req),
     };
-    const response = cloud.handle(request);
+    const response = mount.cloud.handle(request);
     if (!response) {
-      log(`${request.method} ${url.pathname} → 404`);
-      send(404, { error: `no fake ${request.method} ${url.pathname}` });
+      log(`${tag}${request.method} ${path} → 404`);
+      send(404, { error: `no fake ${request.method} ${path}` });
       return;
     }
     const text = await response.text();
-    log(`${request.method} ${url.pathname} → ${text.slice(0, 80)}`);
+    log(`${tag}${request.method} ${path} → ${text.slice(0, 80)}`);
     res.writeHead(response.status, {
       'content-type': response.headers.get('content-type') ?? 'text/plain',
     });
@@ -181,26 +321,49 @@ export async function serveFakeCloud(
   };
 }
 
-/**
- * Starts a vendor's dev server from the command line: `--port`, plus each
- * vendor flag, which names the control it runs at start. A string flag's
- * value goes to that control as the parameter `param` names.
- */
-export async function runFakeCloudServer(options: {
-  name: string;
-  defaultPort: number;
+/** One vendor's fake on a server of its own, at the root: what a test points its provider at. */
+export async function serveFakeCloud(
+  cloud: ServedFakeCloud,
+  options: { port?: number; timers?: ControlTimers } = {},
+) {
+  const server = await serveFakeClouds([{ slug: '', cloud }], options);
+  return {
+    url: server.url,
+    control: (action: string, params: URLSearchParams) =>
+      server.control('', action, params),
+    close: server.close,
+  };
+}
+
+/** A command-line flag that runs one of a vendor's controls at start. */
+export type FakeCloudFlag =
+  | { type: 'string'; action: string; param: string }
+  | { type: 'boolean'; action: string };
+
+/** A vendor the dev server can start: where it mounts, how it is built, and its start flags. */
+export interface FakeCloudVendor {
+  slug: string;
   create: (timers: ControlTimers) => ServedFakeCloud & { devices: string[] };
-  flags: Record<
-    string,
-    | { type: 'string'; action: string; param: string }
-    | { type: 'boolean'; action: string }
-  >;
+  flags: Record<string, FakeCloudFlag>;
+}
+
+/**
+ * Starts every vendor's fake on one port from the command line: `--port`,
+ * plus each vendor flag as `--<slug>-<flag>`, which runs that control at
+ * start. A string flag's value goes to the control as the parameter `param`
+ * names.
+ */
+export async function runFakeCloudServers(options: {
+  defaultPort: number;
+  vendors: readonly FakeCloudVendor[];
 }): Promise<void> {
   const flagOptions = Object.fromEntries(
-    Object.entries(options.flags).map(([flag, spec]) => [
-      flag,
-      { type: spec.type },
-    ]),
+    options.vendors.flatMap((vendor) =>
+      Object.entries(vendor.flags).map(([flag, spec]) => [
+        `${vendor.slug}-${flag}`,
+        { type: spec.type },
+      ]),
+    ),
   );
   const { values: parsed } = parseArgs({
     options: {
@@ -208,33 +371,42 @@ export async function runFakeCloudServer(options: {
       ...flagOptions,
     },
   });
-
   const values: Record<string, unknown> = parsed;
-  const prefix = `[${options.name}]`;
+
   const timers = new ControlTimers();
-  const cloud = options.create(timers);
-  const server = await serveFakeCloud(cloud, {
-    port: Number(parsed.port),
-    log: (line) => console.log(`${prefix} ${line}`),
-    timers,
-  });
-
-  for (const [flag, spec] of Object.entries(options.flags)) {
-    const value = values[flag];
-    if (value === undefined || value === false) continue;
-    const params = new URLSearchParams(
-      spec.type === 'string' && typeof value === 'string'
-        ? { [spec.param]: value }
-        : {},
-    );
-    console.log(`${prefix} ${server.control(spec.action, params)}`);
-  }
-
-  console.log(`${prefix} fake cloud on ${server.url}`);
-  console.log(`${prefix} devices: ${cloud.devices.join(', ')}`);
-  console.log(
-    `${prefix} scenarios: ${Object.keys(cloud.controls).join(', ')} (POST ${server.url}${CONTROL_PREFIX}<scenario>)`,
+  const built = options.vendors.map((vendor) => ({
+    vendor,
+    cloud: vendor.create(timers),
+  }));
+  const server = await serveFakeClouds(
+    built.map(({ vendor, cloud }) => ({ slug: vendor.slug, cloud })),
+    {
+      port: Number(parsed.port),
+      log: (line) => console.log(`[fake-clouds] ${line}`),
+      timers,
+    },
   );
+
+  for (const { vendor, cloud } of built) {
+    const prefix = `[${vendor.slug}]`;
+    for (const [flag, spec] of Object.entries(vendor.flags)) {
+      const value = values[`${vendor.slug}-${flag}`];
+      if (value === undefined || value === false) continue;
+      const params = new URLSearchParams(
+        spec.type === 'string' && typeof value === 'string'
+          ? { [spec.param]: value }
+          : {},
+      );
+      console.log(
+        `${prefix} ${server.control(vendor.slug, spec.action, params)}`,
+      );
+    }
+    console.log(
+      `${prefix} ${cloud.panel.baseUrlEnv}=${server.url}/${vendor.slug}`,
+    );
+    console.log(`${prefix} devices: ${cloud.devices.join(', ')}`);
+  }
+  console.log(`[fake-clouds] control panel on ${server.url}`);
 
   const shutdown = () => {
     void server.close().then(() => process.exit(0));

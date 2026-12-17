@@ -9,18 +9,19 @@ The replay cloud answers PetLibro's endpoints from the community captures in
 [`captures/`](captures/README.md): a One RFID feeder, a Granary 2 Vision, a
 Dockstream fountain and a Luma litter box.
 
-1. Start it (port 8125), dispensing on every feeder every 5 minutes:
+1. Start the fake clouds (port 8120), dispensing on every feeder every 5
+   minutes:
 
    ```bash
-   npm run fake-cloud:petlibro -w api -- --dispense-every=5
+   npm run fake-clouds -w api -- --petlibro-dispense-every=5
    ```
 
-   It is also the `fake-petlibro` entry in `.claude/launch.json`.
+   It is also the `fake-clouds` entry in `.claude/launch.json`.
 
 2. Point the dev API at it, in `packages/api/.env`, and restart the API:
 
    ```bash
-   PETLIBRO_API_BASE_URL=http://127.0.0.1:8125
+   PETLIBRO_API_BASE_URL=http://127.0.0.1:8120/petlibro
    ```
 
    The API logs a warning for each PetLibro account while this is set.
@@ -32,8 +33,10 @@ Dockstream fountain and a Luma litter box.
 
 ### Scenarios
 
-Switch them while both run, with a POST to the replay cloud. `GET /` shows its
-state.
+Open http://127.0.0.1:8120 in a browser for the control panel: every scenario
+below, plus taking devices off the account and setting their sensors. The same
+switches answer a POST to `http://127.0.0.1:8120/petlibro`; `GET /` without a
+browser shows the state.
 
 | Request                                        | What happens                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------- |
@@ -41,11 +44,12 @@ state.
 | `/__replay/dispense-every?minutes=2`           | files one every 2 minutes; `minutes=0` stops                           |
 | `/__replay/offline?sn=…&minutes=10`            | the device reports offline, back after 10 minutes (or `online?sn=…`)   |
 | `/__replay/real-info?sn=…&surplusGrain=false`  | sets fields of one device's `realInfo`, as a changed sensor would      |
+| `/__replay/account?sn=…&on=false`              | takes a device off the account (`on=true` puts it back)                |
 | `/__replay/reshape` (`?on=false` to undo)      | work records arrive wrapped in an object: the account goes unavailable |
 | `/__replay/refuse-login` (`?on=false` to undo) | tokens are revoked and the login refused: the account fails            |
 
 ```bash
-curl -X POST 'http://127.0.0.1:8125/__replay/offline?sn=AF0601FAKE000001&minutes=10'
+curl -X POST 'http://127.0.0.1:8120/petlibro/__replay/offline?sn=AF0601FAKE000001&minutes=10'
 ```
 
 The same flags work at start: `--offline=<sn>`, `--reshape`, `--refuse-login`.

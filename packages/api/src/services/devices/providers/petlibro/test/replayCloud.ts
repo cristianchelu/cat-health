@@ -215,6 +215,18 @@ export interface PetLibroReplayCloud {
   /** Files a completed dispense on one feeder, or on every one that files them. */
   dispense(options?: { sn?: string; portions?: number }): void;
   setOnline(sn: string, online: boolean): void;
+  /** Lists the device on the account again, or takes it off as removing it in the app does. */
+  setOnAccount(sn: string, onAccount: boolean): void;
+  /** Each device's product, name, and whether the account and the cloud see it, for the control panel. */
+  devices(): Array<{
+    sn: string;
+    name: string;
+    productIdentifier: string;
+    onAccount: boolean;
+    online: boolean;
+    realInfo: Json;
+    dispenses: boolean;
+  }>;
   /** Overrides fields of one device's `realInfo`, as a changed sensor would. */
   setRealInfo(sn: string, fields: Json): void;
   /** The same, for its `/data/data/realInfo`. */
@@ -244,6 +256,7 @@ export function createPetLibroReplayCloud(
     ),
   );
   const tokens = new Set<string>();
+  const removed = new Set<string>();
   let reshaped = false;
   let refusingLogin = false;
 
@@ -273,7 +286,9 @@ export function createPetLibroReplayCloud(
     authed((body) => {
       const sn = String(body.deviceSn ?? body.id);
       const device = devices.get(sn);
-      if (!device) return refused(INVALID_REQUEST, 'Invalid request');
+      if (!device || removed.has(sn)) {
+        return refused(INVALID_REQUEST, 'Invalid request');
+      }
       return answer(sn, device, body);
     });
 
@@ -297,10 +312,12 @@ export function createPetLibroReplayCloud(
       path: '/device/device/list',
       answer: authed(() =>
         ok(
-          [...devices].map(([sn, device]) => ({
-            ...device.listing,
-            online: online(sn),
-          })),
+          [...devices]
+            .filter(([sn]) => !removed.has(sn))
+            .map(([sn, device]) => ({
+              ...device.listing,
+              online: online(sn),
+            })),
         ),
       ),
     },
@@ -358,6 +375,28 @@ export function createPetLibroReplayCloud(
     setOnline(sn, value) {
       live.patch(known(sn), { online: value });
     },
+    setOnAccount(sn, onAccount) {
+      if (onAccount) removed.delete(known(sn));
+      else removed.add(known(sn));
+    },
+    devices() {
+      return [...devices].map(([sn, device]) => {
+        const realInfo = Object.fromEntries(
+          Object.entries(live.get(sn) ?? {}).filter(
+            ([key]) => key !== 'online',
+          ),
+        );
+        return {
+          sn,
+          name: String(device.listing.name ?? sn),
+          productIdentifier: String(device.listing.productIdentifier ?? ''),
+          onAccount: !removed.has(sn),
+          online: online(sn),
+          realInfo,
+          dispenses: dispenses(device),
+        };
+      });
+    },
     setRealInfo(sn, fields) {
       live.patch(known(sn), fields);
     },
@@ -378,6 +417,7 @@ export function createPetLibroReplayCloud(
         devices: [...devices].map(([sn, device]) => ({
           sn,
           productName: device.listing.productName,
+          onAccount: !removed.has(sn),
           online: online(sn),
           workRecords: device.workRecords.length,
         })),

@@ -11,18 +11,19 @@ polls, from the replies in [`captures/`](captures/README.md). It has two litter
 boxes (T5, T6), three feeders (D4H and D4SH with cameras, D4S without) and an
 Eversweet 3 Pro UVC fountain. MQTT and Agora live video are not faked.
 
-1. Start it (port 8127), with a dispense on every camera feeder every 5 minutes:
+1. Start the fake clouds (port 8120), with a dispense on every camera feeder
+   every 5 minutes:
 
    ```bash
-   npm run fake-cloud:petkit -w api -- --feed-every=5
+   npm run fake-clouds -w api -- --petkit-feed-every=5
    ```
 
-   It is also the `fake-petkit` entry in `.claude/launch.json`.
+   It is also the `fake-clouds` entry in `.claude/launch.json`.
 
 2. Point the dev API at it, in `packages/api/.env`, and restart the API:
 
    ```bash
-   PETKIT_API_BASE_URL=http://127.0.0.1:8127/
+   PETKIT_API_BASE_URL=http://127.0.0.1:8120/petkit
    ```
 
    While this is set, PetKit accounts log in afresh at the fake instead of
@@ -33,7 +34,10 @@ Eversweet 3 Pro UVC fountain. MQTT and Agora live video are not faked.
 
 ### Scenarios
 
-POST to the fake while both run; `GET /` shows its state. `id` is a device id
+Open http://127.0.0.1:8120 in a browser for the control panel: every scenario
+below, plus taking devices off the account, switching them offline and setting
+their sensors. The same switches answer a POST; `GET /` without a browser
+shows the state. The requests below go to `http://127.0.0.1:8120/petkit`. `id` is a device id
 (`70301`–`70306`); leaving it out acts on every device of that kind.
 
 | Request                                      | What happens                                     |
@@ -43,6 +47,8 @@ POST to the fake while both run; `GET /` shows its state. `id` is a device id
 | `/__replay/eat?id=…&pet=70201&seconds=60`    | a pet ate at a feeder, ending now                |
 | `/__replay/visit?id=…&pet=70201&weight=4300` | a pet left a litter box now                      |
 | `/__replay/state?id=…&food1=0`               | sets fields of a device's detail `state`         |
+| `/__replay/account?id=…&on=false`            | takes a device off the account (`on=true` back)  |
+| `/__replay/online?id=…&on=false`             | the device reports offline (`pim` 0)             |
 | `/__replay/expire-session`                   | ends every session, as a login on the phone does |
 | `/__replay/refuse-login` (`?on=false`)       | sessions end and logins are refused              |
 | `/__replay/reshape` (`?on=false`)            | records arrive as objects where lists were       |

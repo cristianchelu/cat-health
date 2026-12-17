@@ -1,24 +1,20 @@
-/**
- * Serves the PetLibro replay cloud on localhost, for a dev API started with
- * `PETLIBRO_API_BASE_URL` pointing here. Usage and scenarios are in
- * `src/services/devices/providers/petlibro/README.md`.
- *
- *   npm run fake-cloud:petlibro -w api -- [--port=8125] [--dispense-every=5]
- *     [--offline=<sn>] [--reshape] [--refuse-login]
- */
-import { runFakeCloudServer } from '../../../test/helpers/fakeCloud/fakeCloudServer.ts';
+import type { FakeCloudVendor } from '../../../test/helpers/fakeCloud/fakeCloudServer.ts';
 import { createPetLibroReplayCloud } from '../../services/devices/providers/petlibro/test/replayCloud.ts';
-import { petLibroControls } from '../../services/devices/providers/petlibro/test/replayServer.ts';
+import {
+  petLibroControls,
+  petLibroPanel,
+} from '../../services/devices/providers/petlibro/test/replayServer.ts';
 
-await runFakeCloudServer({
-  name: 'petlibro-replay',
-  defaultPort: 8125,
+/** The PetLibro replay cloud, mounted at `/petlibro`. Scenarios are in `src/services/devices/providers/petlibro/README.md`. */
+export const petLibroFake: FakeCloudVendor = {
+  slug: 'petlibro',
   create: (timers) => {
     const cloud = createPetLibroReplayCloud();
     return {
       handle: cloud.handle,
       state: cloud.state,
       controls: petLibroControls(cloud, timers),
+      panel: petLibroPanel(cloud),
       devices: [...cloud.serials],
     };
   },
@@ -32,4 +28,4 @@ await runFakeCloudServer({
     reshape: { type: 'boolean', action: 'reshape' },
     'refuse-login': { type: 'boolean', action: 'refuse-login' },
   },
-});
+};

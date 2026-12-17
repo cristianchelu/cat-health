@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fake cloud</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7fb;
+        --card: #ffffff;
+        --ink: #1d2030;
+        --muted: #6b7085;
+        --line: #e3e5ee;
+        --accent: #6366f1;
+        --accent-ink: #ffffff;
+        --ok: #16a34a;
+        --warn: #d97706;
+        --bad: #dc2626;
+        --chip: #eef0fb;
+        --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #11131b;
+          --card: #1a1d28;
+          --ink: #e7e9f3;
+          --muted: #9298ad;
+          --line: #2a2e3d;
+          --accent: #818cf8;
+          --accent-ink: #11131b;
+          --chip: #252a3b;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: center;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--line);
+        background: var(--card);
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+      h1 small {
+        color: var(--muted);
+        font-weight: 500;
+        margin-left: 6px;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        background: var(--bg);
+        border-radius: 10px;
+        padding: 3px;
+      }
+      .tabs button {
+        border: none;
+        background: transparent;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      .tabs button.active {
+        background: var(--card);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+      }
+      .env {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+        align-items: center;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .env code {
+        background: var(--bg);
+        border-radius: 6px;
+        padding: 3px 8px;
+        color: var(--ink);
+      }
+      h2 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .account {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 20px;
+        padding: 20px 24px;
+      }
+      @media (max-width: 960px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .devices {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 16px;
+        align-content: start;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card.removed {
+        opacity: 0.6;
+        border-style: dashed;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .pills {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .pill {
+        border-radius: 999px;
+        padding: 1px 8px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--chip);
+        color: var(--muted);
+      }
+      .pill.ok {
+        color: var(--ok);
+      }
+      .pill.bad {
+        color: var(--bad);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      button.chip {
+        background: var(--chip);
+        border-color: transparent;
+        border-radius: 999px;
+        font-size: 12px;
+      }
+      input,
+      textarea {
+        font: inherit;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 8px;
+      }
+      input[type='number'] {
+        width: 128px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 180px;
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .switch input {
+        display: none;
+      }
+      .track {
+        width: 34px;
+        height: 20px;
+        border-radius: 999px;
+        background: var(--line);
+        position: relative;
+        transition: background 0.15s;
+      }
+      .track::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        transition: left 0.15s;
+      }
+      .switch input:checked + .track {
+        background: var(--accent);
+      }
+      .switch input:checked + .track::after {
+        left: 16px;
+      }
+      details summary {
+        cursor: pointer;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      details[open] summary {
+        margin-bottom: 8px;
+      }
+      .log {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        align-self: start;
+        position: sticky;
+        top: 88px;
+        max-height: calc(100vh - 110px);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .log ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+      .log li {
+        padding: 3px 0;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      .log li.control {
+        color: var(--accent);
+      }
+      .toast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 999px;
+        padding: 8px 16px;
+        font-size: 13px;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      .toast.show {
+        opacity: 0.92;
+      }
+      .error {
+        color: var(--bad);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Fake clouds</h1>
+      <nav class="tabs" id="tabs"></nav>
+      <div class="account" id="account"></div>
+      <div class="env" id="env"></div>
+    </header>
+    <main>
+      <section class="devices" id="devices"></section>
+      <aside class="log">
+        <h2>Requests and controls</h2>
+        <ol id="log"></ol>
+      </aside>
+    </main>
+    <div class="toast" id="toast"></div>
+    <script>
+      const POLL_MS = 2000;
+      let model = null;
+      let lastDrawn = '';
+      const openFields = new Set();
+
+      const el = (tag, props = {}, ...children) => {
+        const node = document.createElement(tag);
+        Object.assign(node, props);
+        for (const child of children.flat()) {
+          if (child == null || child === false) continue;
+          node.append(child);
+        }
+        return node;
+      };
+
+      /** The cloud the open tab shows, remembered in the address so a reload keeps it. */
+      function current() {
+        const slug = decodeURIComponent(location.hash.slice(1));
+        return model.clouds.find((c) => c.slug === slug) ?? model.clouds[0];
+      }
+
+      /** Where a cloud's own paths start: `/<slug>`, or the root for a cloud served alone. */
+      const base = (cloud) => (cloud.slug ? `/${cloud.slug}` : '');
+
+      function toast(text) {
+        const node = document.getElementById('toast');
+        node.textContent = text;
+        node.classList.add('show');
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => node.classList.remove('show'), 2200);
+      }
+
+      async function run(action, params) {
+        const query = new URLSearchParams(params);
+        const res = await fetch(
+          `${base(current())}/__replay/${action}?${query}`,
+          {
+            method: 'POST',
+          },
+        );
+        const body = await res.json();
+        toast(body.done ?? `${action} did nothing`);
+        await refresh(true);
+      }
+
+      function control(name) {
+        return current().controls.find((c) => c.name === name);
+      }
+
+      function switchFor(label, checked, onChange) {
+        const input = el('input', { type: 'checkbox', checked });
+        input.addEventListener('change', () => onChange(input.checked));
+        return el(
+          'label',
+          { className: 'switch' },
+          input,
+          el('span', { className: 'track' }),
+          label,
+        );
+      }
+
+      /** A control's own parameters as inputs, and a button that runs it with them. */
+      function actionForm(spec, fixed) {
+        const inputs = spec.params.map((param) =>
+          el('input', {
+            type: param.kind === 'number' ? 'number' : 'text',
+            placeholder: param.placeholder ?? param.name,
+            name: param.name,
+          }),
+        );
+        const button = el('button', { textContent: spec.label });
+        button.addEventListener('click', () => {
+          const params = { ...fixed };
+          for (const input of inputs) {
+            if (input.value !== '') params[input.name] = input.value;
+          }
+          void run(spec.name, params);
+        });
+        return el('span', { className: 'row' }, button, inputs);
+      }
+
+      function renderTabs() {
+        const active = current();
+        document.getElementById('tabs').replaceChildren(
+          ...model.clouds.map((cloud) => {
+            const tab = el('button', {
+              textContent: cloud.title,
+              className: cloud === active ? 'active' : '',
+            });
+            tab.addEventListener('click', () => {
+              location.hash = cloud.slug;
+            });
+            return tab;
+          }),
+        );
+      }
+
+      function renderEnv() {
+        const cloud = current();
+        const line = `${cloud.baseUrlEnv}=${location.origin}${base(cloud)}`;
+        const copy = el('button', { className: 'chip', textContent: 'Copy' });
+        copy.addEventListener('click', () => {
+          void navigator.clipboard.writeText(line).then(() => toast('Copied'));
+        });
+        document
+          .getElementById('env')
+          .replaceChildren(
+            'In packages/api/.env:',
+            el('code', { textContent: line }),
+            copy,
+          );
+      }
+
+      function renderAccount() {
+        const cloud = current();
+        const account = document.getElementById('account');
+        account.replaceChildren();
+        for (const spec of cloud.controls) {
+          if (spec.device) continue;
+          if (spec.toggle) {
+            const on = cloud.toggles?.[spec.name] === true;
+            account.append(
+              switchFor(spec.label, on, (checked) =>
+                run(spec.name, { on: String(checked) }),
+              ),
+            );
+          } else {
+            account.append(actionForm(spec, {}));
+          }
+        }
+      }
+
+      function deviceParam() {
+        return control(current().fieldsControl)?.device ?? 'id';
+      }
+
+      function fieldsEditor(device) {
+        const key = `${current().slug}/${device.id}`;
+        const textarea = el('textarea', {
+          value: JSON.stringify(device.fields, null, 2),
+          spellcheck: false,
+        });
+        const error = el('div', { className: 'error' });
+        const apply = el('button', {
+          className: 'primary',
+          textContent: 'Apply changes',
+        });
+        apply.addEventListener('click', () => {
+          let edited;
+          try {
+            edited = JSON.parse(textarea.value);
+          } catch (cause) {
+            error.textContent = `Not JSON: ${cause.message}`;
+            return;
+          }
+          const changed = Object.entries(edited).filter(
+            ([field, value]) =>
+              JSON.stringify(device.fields[field]) !== JSON.stringify(value),
+          );
+          if (changed.length === 0) {
+            toast('Nothing changed');
+            return;
+          }
+          const params = { [deviceParam()]: device.id };
+          for (const [field, value] of changed) {
+            params[field] = JSON.stringify(value);
+          }
+          void run(current().fieldsControl, params);
+        });
+        const details = el(
+          'details',
+          { open: openFields.has(key) },
+          el('summary', { textContent: 'All fields' }),
+          textarea,
+          el('div', { className: 'row' }, apply, error),
+        );
+        details.addEventListener('toggle', () => {
+          if (details.open) openFields.add(key);
+          else openFields.delete(key);
+        });
+        return details;
+      }
+
+      function deviceCard(device) {
+        const cloud = current();
+        const fixed = { [deviceParam()]: device.id };
+        const presets = device.presets.map((preset) => {
+          const button = el('button', {
+            className: 'chip',
+            textContent: preset.label,
+          });
+          button.addEventListener('click', () => {
+            const params = { ...fixed };
+            for (const [field, value] of Object.entries(preset.fields)) {
+              params[field] = JSON.stringify(value);
+            }
+            void run(cloud.fieldsControl, params);
+          });
+          return button;
+        });
+        const actions = device.actions
+          .map((name) => control(name))
+          .filter(Boolean)
+          .map((spec) => actionForm(spec, fixed));
+
+        return el(
+          'article',
+          { className: `card${device.onAccount ? '' : ' removed'}` },
+          el(
+            'div',
+            { className: 'card-head' },
+            el(
+              'div',
+              {},
+              el('h2', { textContent: device.name }),
+              el('div', {
+                className: 'meta',
+                textContent: `${device.model} · ${device.id}`,
+              }),
+            ),
+            el(
+              'div',
+              { className: 'pills' },
+              el('span', {
+                className: `pill ${device.online ? 'ok' : 'bad'}`,
+                textContent: device.online ? 'online' : 'offline',
+              }),
+              !device.onAccount &&
+                el('span', { className: 'pill', textContent: 'removed' }),
+            ),
+          ),
+          el(
+            'div',
+            { className: 'row' },
+            switchFor('On the account', device.onAccount, (checked) =>
+              run(cloud.accountControl, { ...fixed, on: String(checked) }),
+            ),
+            switchFor('Online', device.online, (checked) =>
+              run(cloud.onlineControl, { ...fixed, on: String(checked) }),
+            ),
+          ),
+          actions.length > 0 &&
+            el(
+              'div',
+              {},
+              el('div', { className: 'label', textContent: 'Events' }),
+              el('div', { className: 'row' }, actions),
+            ),
+          presets.length > 0 &&
+            el(
+              'div',
+              {},
+              el('div', { className: 'label', textContent: 'Sensors' }),
+              el('div', { className: 'row' }, presets),
+            ),
+          fieldsEditor(device),
+        );
+      }
+
+      function renderDevices() {
+        document
+          .getElementById('devices')
+          .replaceChildren(...current().devices.map(deviceCard));
+      }
+
+      function renderLog() {
+        document.getElementById('log').replaceChildren(
+          ...model.log.map((line) =>
+            el('li', {
+              className: line.includes(' control ') ? 'control' : '',
+              textContent: line,
+            }),
+          ),
+        );
+      }
+
+      /** Typing in a field must survive the poll, so a focused card is left alone. */
+      function isEditing() {
+        const active = document.activeElement;
+        return (
+          active instanceof HTMLInputElement ||
+          active instanceof HTMLTextAreaElement
+        );
+      }
+
+      function render() {
+        document.title = `${current().title} · fake clouds`;
+        renderTabs();
+        renderEnv();
+        renderAccount();
+        renderDevices();
+      }
+
+      async function refresh(force = false) {
+        const res = await fetch('/__panel/model');
+        model = await res.json();
+        renderLog();
+        if (!force && isEditing()) return;
+        /* Redrawing replaces every button, and a click that lands mid-redraw is lost. */
+        const drawn = JSON.stringify([
+          location.hash,
+          model.clouds.map((cloud) => [cloud.devices, cloud.toggles]),
+        ]);
+        if (!force && drawn === lastDrawn) return;
+        lastDrawn = drawn;
+        render();
+      }
+
+      window.addEventListener('hashchange', () => void refresh(true));
+      void refresh(true);
+      setInterval(() => void refresh().catch(() => {}), POLL_MS);
+    </script>
+  </body>
+</html>

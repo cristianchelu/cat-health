@@ -20,30 +20,18 @@
       "port": 5173
     },
     {
-      "name": "fake-petlibro",
+      "name": "fake-clouds",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
-        "fake-cloud:petlibro",
+        "fake-clouds",
         "-w",
         "api",
         "--",
-        "--dispense-every=5"
+        "--petkit-feed-every=5",
+        "--petlibro-dispense-every=5"
       ],
-      "port": 8125
-    },
-    {
-      "name": "fake-petkit",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "fake-cloud:petkit",
-        "-w",
-        "api",
-        "--",
-        "--feed-every=5"
-      ],
-      "port": 8127
+      "port": 8120
     }
   ]
 }

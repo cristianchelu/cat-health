@@ -15,9 +15,17 @@ What this folder owns:
 - `fakeCloudServer.ts`: the HTTP server (`POST /__replay/<scenario>`,
   `GET /` for state), timers a scenario starts, and the dev server's startup
   with `--port` and the vendor's flags.
+- `panel.html`: the control panel the server shows a browser at `GET /`. It
+  draws every control a vendor declares and a card per device (on the account
+  or removed, online, events, sensor presets and every field), from
+  `GET /__panel/model`.
 
 What a vendor's fake supplies:
 
+- its controls, each with the label the panel shows, the parameter naming its
+  device, and whether it is a switch;
+- its panel: the devices with their fields and presets, and which controls
+  set fields, put a device on the account and bring it online;
 - its routes, answering in the vendor's envelope;
 - its auth: which header carries a session, what a refused or expired one
   answers;
@@ -25,5 +33,10 @@ What a vendor's fake supplies:
   change to the provider cannot quietly change what the fake answers;
 - its captures, with a README saying where each came from;
 - its scenarios, as named controls;
-- a `src/scripts/fake-clouds/<vendor>.ts` that calls `runFakeCloudServer`, a
-  `fake-cloud:<vendor>` npm script, and a base-URL seam in the provider.
+- a `src/scripts/fake-clouds/<vendor>.ts` exporting its `FakeCloudVendor`,
+  listed in `src/scripts/fake-clouds/index.ts`, and a base-URL seam in the
+  provider.
+
+`npm run fake-clouds -w api` serves every vendor on one port (8120), each under
+`/<slug>`, with the panel at the root. A vendor's start flags take its slug:
+`--petkit-feed-every=5`.

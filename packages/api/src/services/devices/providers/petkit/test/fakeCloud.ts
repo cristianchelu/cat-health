@@ -17,6 +17,8 @@ import {
   numberParam,
   onParam,
   type FakeCloudControls,
+  type FakeCloudPanel,
+  type PanelDevice,
 } from '../../../../../../test/helpers/fakeCloud/fakeCloudServer.ts';
 import {
   LiveStates,
@@ -198,6 +200,10 @@ export interface PetKitFakeCloud {
   visit(options?: { id?: number; pet?: number; weight?: number }): void;
   /** Lays fields over a device's detail `state`, as a changed sensor would. */
   setState(id: number, fields: Json): void;
+  /** Lists the device on the account again, or takes it off as removing it in the app does. */
+  setOnAccount(id: number, onAccount: boolean): void;
+  /** The devices as the control panel draws them. */
+  panelDevices(): PanelDevice[];
   /** Ends every session, as a login on the phone does. */
   expireSessions(): void;
   setRefusingLogin(refusing: boolean): void;
@@ -223,6 +229,7 @@ export function createPetKitFakeCloud(
     }),
   );
   const sessions = new Set<string>();
+  const removed = new Set<number>();
   let refusingLogin = false;
   let reshaped = false;
 
@@ -245,11 +252,34 @@ export function createPetKitFakeCloud(
         request.query.get('id') ?? request.query.get('deviceId'),
       );
       const device = devices.get(id);
-      if (!device) return refused(DEVICE_NOT_FOUND, 'device not found');
+      if (!device || removed.has(id)) {
+        return refused(DEVICE_NOT_FOUND, 'device not found');
+      }
       return answer(id, device, request);
     });
 
   const detail = forDevice((id) => ok(details.get(String(id))));
+
+  const listed = (entry: Json, idKey: string) =>
+    !removed.has(Number(entry[idKey]));
+
+  /** The family list with the removed devices left out. */
+  const familyList = () =>
+    objects(reply('family-list.json')).map((family) => ({
+      ...family,
+      deviceList: objects(family.deviceList).filter((device) =>
+        listed(device, 'deviceId'),
+      ),
+    }));
+
+  /** The roster, which lists the fountain too, with the removed devices left out. */
+  const roster = () => {
+    const captured = reply('device-roster.json');
+    const devicesListed = objects(isRecord(captured) ? captured.devices : []);
+    return {
+      devices: devicesListed.filter((device) => listed(device, 'id')),
+    };
+  };
 
   const routes: FakeRoute[] = [
     {
@@ -289,12 +319,12 @@ export function createPetKitFakeCloud(
     {
       method: 'GET',
       path: '/latest/group/family/list',
-      answer: authed(() => ok(reply('family-list.json'))),
+      answer: authed(() => ok(familyList())),
     },
     {
       method: 'POST',
       path: '/latest/discovery/device_roster_v2',
-      answer: authed(() => ok(reply('device-roster.json'))),
+      answer: authed(() => ok(roster())),
     },
     {
       method: 'GET',
@@ -399,6 +429,27 @@ export function createPetKitFakeCloud(
       const state = isRecord(current.state) ? current.state : {};
       details.patch(String(id), { state: { ...state, ...fields } });
     },
+    setOnAccount(id, onAccount) {
+      if (!devices.has(id)) throw new Error(`no fake PetKit device ${id}`);
+      if (onAccount) removed.delete(id);
+      else removed.add(id);
+    },
+    panelDevices() {
+      return [...devices].map(([id, device]) => {
+        const current = details.get(String(id)) ?? {};
+        const state = isRecord(current.state) ? current.state : {};
+        return {
+          id: String(id),
+          name: String(current.name ?? device.type),
+          model: device.type.toUpperCase(),
+          onAccount: !removed.has(id),
+          online: state.pim !== 0,
+          fields: state,
+          presets: PRESETS[device.type] ?? [],
+          actions: actionsFor(device.type),
+        };
+      });
+    },
     expireSessions() {
       sessions.clear();
     },
@@ -417,12 +468,83 @@ export function createPetKitFakeCloud(
         devices: [...devices].map(([id, device]) => ({
           id,
           type: device.type,
+          onAccount: !removed.has(id),
           feed: device.feed.length,
           eat: device.eat.length,
           visits: device.visits.length,
         })),
       };
     },
+  };
+}
+
+type Presets = PanelDevice['presets'];
+
+const FAULT_PRESETS: Presets = [
+  { label: 'Fault', fields: { errorCode: 'moto' } },
+  { label: 'Clear fault', fields: { errorCode: '' } },
+];
+
+const FEEDER_PRESETS: Presets = [
+  { label: 'Desiccant due', fields: { desiccantLeftDays: 0 } },
+  { label: 'Fresh desiccant', fields: { desiccantLeftDays: 30 } },
+  { label: 'On battery', fields: { pim: 2, batteryPower: 1 } },
+  { label: 'On mains', fields: { pim: 1 } },
+  { label: 'Door blocked', fields: { errorCode: 'blk_d' } },
+  ...FAULT_PRESETS,
+];
+
+const LITTER_PRESETS: Presets = [
+  { label: 'Litter low', fields: { sandLack: true } },
+  { label: 'Litter refilled', fields: { sandLack: false } },
+  { label: 'Bin full', fields: { boxFull: true } },
+  { label: 'Bin emptied', fields: { boxFull: false } },
+  ...FAULT_PRESETS,
+];
+
+/** Ready-made sensor changes per model, in the fields its detail carries. */
+const PRESETS: Record<string, Presets> = {
+  d4h: [
+    { label: 'Hopper empty', fields: { food: 0 } },
+    { label: 'Hopper low', fields: { food: 1 } },
+    { label: 'Hopper full', fields: { food: 2 } },
+    ...FEEDER_PRESETS,
+  ],
+  d4sh: [
+    { label: 'Hopper 1 empty', fields: { food1: 0 } },
+    { label: 'Hopper 2 low', fields: { food2: 1 } },
+    { label: 'Both full', fields: { food1: 2, food2: 2 } },
+    ...FEEDER_PRESETS,
+  ],
+  t5: [
+    { label: 'Bin out', fields: { boxState: 0 } },
+    { label: 'Bin back', fields: { boxState: 1 } },
+    { label: 'N50 due', fields: { deodorantLeftDays: 0 } },
+    { label: 'Fresh N50', fields: { deodorantLeftDays: 30 } },
+    ...LITTER_PRESETS,
+  ],
+  t6: [
+    { label: 'N60 due', fields: { purificationLeftDays: 0 } },
+    { label: 'Fresh N60', fields: { purificationLeftDays: 30 } },
+    ...LITTER_PRESETS,
+  ],
+};
+
+function actionsFor(type: string): string[] {
+  if (FEEDERS_WITH_RECORDS.has(type)) return ['feed', 'eat'];
+  if (LITTERS_WITH_RECORDS.has(type)) return ['visit'];
+  return [];
+}
+
+/** The control panel's view of a PetKit fake: devices by id, edited through `state`. */
+export function petKitPanel(cloud: PetKitFakeCloud): FakeCloudPanel {
+  return {
+    title: 'PetKit',
+    devices: () => cloud.panelDevices(),
+    fieldsControl: 'state',
+    accountControl: 'account',
+    onlineControl: 'online',
+    baseUrlEnv: 'PETKIT_API_BASE_URL',
   };
 }
 
@@ -433,51 +555,117 @@ export function petKitControls(
 ): FakeCloudControls {
   const id = (params: URLSearchParams) => numberParam(params, 'id');
   return {
-    feed: (params) => {
-      cloud.feed({ id: id(params), amount: numberParam(params, 'amount') });
-      return `fed on ${id(params) ?? 'every feeder'}`;
+    feed: {
+      label: 'Dispense',
+      device: 'id',
+      params: [{ name: 'amount', kind: 'number', placeholder: 'grams' }],
+      run: (params) => {
+        cloud.feed({ id: id(params), amount: numberParam(params, 'amount') });
+        return `fed on ${id(params) ?? 'every feeder'}`;
+      },
     },
-    'feed-every': (params) => {
-      const minutes = numberParam(params, 'minutes') ?? 0;
-      const target = id(params);
-      timers.every('feed', minutes, () => cloud.feed({ id: target }));
-      if (minutes <= 0) return 'stopped feeding';
-      return `feeding every ${minutes} min on ${target ?? 'every feeder'}`;
+    'feed-every': {
+      label: 'Dispense every',
+      params: [
+        { name: 'minutes', kind: 'number', placeholder: 'minutes, 0 stops' },
+      ],
+      run: (params) => {
+        const minutes = numberParam(params, 'minutes') ?? 0;
+        const target = id(params);
+        timers.every('feed', minutes, () => cloud.feed({ id: target }));
+        if (minutes <= 0) return 'stopped feeding';
+        return `feeding every ${minutes} min on ${target ?? 'every feeder'}`;
+      },
     },
-    eat: (params) => {
-      cloud.eat({
-        id: id(params),
-        pet: numberParam(params, 'pet'),
-        seconds: numberParam(params, 'seconds'),
-      });
-      return `ate at ${id(params) ?? 'every feeder'}`;
+    eat: {
+      label: 'Pet eats',
+      device: 'id',
+      params: [
+        { name: 'pet', kind: 'number', placeholder: 'cloud pet id' },
+        { name: 'seconds', kind: 'number', placeholder: 'seconds' },
+      ],
+      run: (params) => {
+        cloud.eat({
+          id: id(params),
+          pet: numberParam(params, 'pet'),
+          seconds: numberParam(params, 'seconds'),
+        });
+        return `ate at ${id(params) ?? 'every feeder'}`;
+      },
     },
-    visit: (params) => {
-      cloud.visit({
-        id: id(params),
-        pet: numberParam(params, 'pet'),
-        weight: numberParam(params, 'weight'),
-      });
-      return `visit at ${id(params) ?? 'every litter box'}`;
+    visit: {
+      label: 'Pet visits',
+      device: 'id',
+      params: [
+        { name: 'pet', kind: 'number', placeholder: 'cloud pet id' },
+        { name: 'weight', kind: 'number', placeholder: 'grams' },
+      ],
+      run: (params) => {
+        cloud.visit({
+          id: id(params),
+          pet: numberParam(params, 'pet'),
+          weight: numberParam(params, 'weight'),
+        });
+        return `visit at ${id(params) ?? 'every litter box'}`;
+      },
     },
-    state: (params) => {
-      const target = id(params);
-      if (target === undefined) return undefined;
-      const fields = fieldParams(params, 'id');
-      cloud.setState(target, fields);
-      return `${target} state ${JSON.stringify(fields)}`;
+    state: {
+      label: 'Set fields',
+      device: 'id',
+      run: (params) => {
+        const target = id(params);
+        if (target === undefined) return undefined;
+        const fields = fieldParams(params, 'id');
+        cloud.setState(target, fields);
+        return `${target} state ${JSON.stringify(fields)}`;
+      },
     },
-    'expire-session': () => {
-      cloud.expireSessions();
-      return 'sessions expired';
+    account: {
+      label: 'On the account',
+      device: 'id',
+      toggle: true,
+      run: (params) => {
+        const target = id(params);
+        if (target === undefined) return undefined;
+        cloud.setOnAccount(target, onParam(params));
+        return `${target} ${onParam(params) ? 'added to' : 'removed from'} the account`;
+      },
     },
-    'refuse-login': (params) => {
-      cloud.setRefusingLogin(onParam(params));
-      return `refusing login ${onParam(params) ? 'on' : 'off'}`;
+    online: {
+      label: 'Online',
+      device: 'id',
+      toggle: true,
+      run: (params) => {
+        const target = id(params);
+        if (target === undefined) return undefined;
+        cloud.setState(target, { pim: onParam(params) ? 1 : 0 });
+        return `${target} ${onParam(params) ? 'online' : 'offline'}`;
+      },
     },
-    reshape: (params) => {
-      cloud.setReshaped(onParam(params));
-      return `reshaped records ${onParam(params) ? 'on' : 'off'}`;
+    'expire-session': {
+      label: 'Expire sessions',
+      run: () => {
+        cloud.expireSessions();
+        return 'sessions expired';
+      },
+    },
+    'refuse-login': {
+      label: 'Refuse login',
+      toggle: true,
+      isOn: () => cloud.state().refusingLogin === true,
+      run: (params) => {
+        cloud.setRefusingLogin(onParam(params));
+        return `refusing login ${onParam(params) ? 'on' : 'off'}`;
+      },
+    },
+    reshape: {
+      label: 'Reshape records',
+      toggle: true,
+      isOn: () => cloud.state().reshaped === true,
+      run: (params) => {
+        cloud.setReshaped(onParam(params));
+        return `reshaped records ${onParam(params) ? 'on' : 'off'}`;
+      },
     },
   };
 }
