@@ -514,6 +514,7 @@ const FEEDER_PRESETS: Presets = [
   { label: 'On battery', fields: { pim: 2, batteryPower: 1 } },
   { label: 'On mains', fields: { pim: 1 } },
   { label: 'Door blocked', fields: { errorCode: 'blk_d' } },
+  { label: 'Food jammed', fields: { errorCode: 'blk_f' } },
   ...FAULT_PRESETS,
 ];
 

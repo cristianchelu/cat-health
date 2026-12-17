@@ -265,6 +265,16 @@ describe('PetKit feeder sensors', () => {
     );
   });
 
+  it('reports jammed food as a food jam', () => {
+    assert.deepEqual(
+      flagOf(
+        feeder('d4h', { errorCode: 'blk_f' }).getSignals(),
+        DEVICE_SIGNAL_KEYS.FOOD_JAM,
+      ),
+      ON,
+    );
+  });
+
   it('reports any other fault code as a device fault', () => {
     assert.deepEqual(
       flagOf(

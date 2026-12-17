@@ -1,6 +1,7 @@
 import {
   DEVICE_SIGNAL_KEYS,
   type DeviceSignal,
+  type DeviceSignalKey,
   type SignalTextKey,
 } from 'shared';
 
@@ -105,15 +106,18 @@ function batteryReading(state: FeederState): DeviceSignal | undefined {
   return percent === undefined ? undefined : batterySignal(percent);
 }
 
-/** The app pictures `blk_d` as the door blocked; every other code is a fault it names only in words. */
-const DOOR_BLOCKED = 'blk_d';
+/**
+ * The fault codes the PetKit app names a part for: `blk_d` the door blocked,
+ * `blk_f` food jammed. Every other code is a fault it names only in words.
+ */
+const FAULT_KEYS: Readonly<Record<string, DeviceSignalKey>> = {
+  blk_d: DEVICE_SIGNAL_KEYS.DOOR_FAULT,
+  blk_f: DEVICE_SIGNAL_KEYS.FOOD_JAM,
+};
 
 function faultSignals(errorCode: string | null): DeviceSignal[] {
   if (errorCode == null) return [];
-  const key =
-    errorCode === DOOR_BLOCKED
-      ? DEVICE_SIGNAL_KEYS.DOOR_FAULT
-      : DEVICE_SIGNAL_KEYS.DEVICE_FAULT;
+  const key = FAULT_KEYS[errorCode] ?? DEVICE_SIGNAL_KEYS.DEVICE_FAULT;
   return [flagSignal({ key, icon: 'alert' }, true)];
 }
 
