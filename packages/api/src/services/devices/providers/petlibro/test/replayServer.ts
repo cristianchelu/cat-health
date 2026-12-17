@@ -15,15 +15,12 @@ type Presets = PanelDevice['presets'];
 /** Ready-made sensor changes by product line, in the `realInfo` fields the provider reads. */
 const PRESETS: Record<string, Presets> = {
   PLAF: [
-    { label: 'Food empty', fields: { grainOutletState: false } },
-    {
-      label: 'Food low',
-      fields: { grainOutletState: true, surplusGrain: false },
-    },
-    {
-      label: 'Food full',
-      fields: { grainOutletState: true, surplusGrain: true },
-    },
+    { label: 'Food low', fields: { surplusGrain: false } },
+    { label: 'Food full', fields: { surplusGrain: true } },
+    { label: 'Food jammed', fields: { grainOutletState: false } },
+    { label: 'Jam cleared', fields: { grainOutletState: true } },
+    { label: 'On battery', fields: { powerMode: 2, electricQuantity: 40 } },
+    { label: 'On mains', fields: { powerMode: 1 } },
     { label: 'Desiccant due', fields: { remainingDesiccantDays: 0 } },
     { label: 'Fresh desiccant', fields: { remainingDesiccantDays: 30 } },
   ],

@@ -6,6 +6,7 @@ import {
 } from 'shared';
 
 import {
+  batterySignal,
   countdownSignal,
   EMPTY_LOW_SUFFICIENT_WEIGHTS,
   percentSignal,
@@ -28,13 +29,10 @@ export interface PetLibroLiveState {
 }
 
 /**
- * The hopper as its two beams place it: food at the hopper's beam is
- * sufficient, food only in the chute is low, and none in the chute is empty.
- * Undefined when the chute has food but the reply has no hopper beam to say
- * how much.
+ * The hopper on the empty, low and sufficient track: `surplusGrain` says only
+ * whether it holds enough, so it reads sufficient or low and never empty.
  */
-function foodStep(info: PetLibroRealInfo): 0 | 1 | 2 | undefined {
-  if (info.grainOutletState === false) return 0;
+function foodStep(info: PetLibroRealInfo): 1 | 2 | undefined {
   if (info.surplusGrain == null) return undefined;
   return info.surplusGrain ? 2 : 1;
 }
@@ -51,6 +49,11 @@ const LITTER_STEPS: Readonly<
 
 function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
+  if (real.grainOutletState === false) {
+    signals.push(
+      flagSignal({ key: DEVICE_SIGNAL_KEYS.FOOD_JAM, icon: 'alert' }, true),
+    );
+  }
   const step = foodStep(real);
   if (step !== undefined) {
     signals.push(
@@ -131,6 +134,18 @@ function wasteSignal(real: PetLibroRealInfo): DeviceSignal | undefined {
   );
 }
 
+/** `powerMode` 1 is mains; any other runs on the backup battery (PETLIBRO API specification). */
+const POWER_MODE_MAINS = 1;
+
+/** The backup battery's charge, only while the device runs on it. */
+function batteryReading(real: PetLibroRealInfo): DeviceSignal | undefined {
+  if (real.powerMode == null || real.powerMode === POWER_MODE_MAINS) {
+    return undefined;
+  }
+  if (real.electricQuantity == null) return undefined;
+  return batterySignal(real.electricQuantity);
+}
+
 /** Faults earn a line only while the box reports them. */
 function faultSignals(real: PetLibroRealInfo): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
@@ -198,6 +213,8 @@ export function petLibroSignals(
   state: PetLibroLiveState,
 ): DeviceSignal[] {
   const signals = SIGNALS_BY_TYPE[type]?.(state) ?? [];
+  const battery = batteryReading(state.real);
+  if (battery) signals.push(battery);
   if (state.real.wifiRssi != null) {
     signals.push(signalStrengthSignal(state.real.wifiRssi, WIFI_RSSI_LADDER));
   }

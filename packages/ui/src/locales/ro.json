@@ -892,6 +892,7 @@
       "deodorizer": "Deodorizant",
       "device_fault": "Defecțiune dispozitiv",
       "door_fault": "Defecțiune ușă",
+      "food_jam": "Mâncare blocată",
       "video_fault": "Defecțiune video",
       "flag": {
         "on": "Da",

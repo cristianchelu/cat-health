@@ -97,6 +97,8 @@ export const DEVICE_SIGNAL_KEYS = {
 
   /** The device says it has stopped working, without saying which part failed. */
   DEVICE_FAULT: 'device_fault',
+  /** Food is jammed in a feeder's chute or outlet, so it cannot dispense. Not an empty hopper. */
+  FOOD_JAM: 'food_jam',
   /** A fountain's pump has failed: run dry, burnt out or blocked. Whether it is switched on is a control, not this. */
   PUMP_FAULT: 'pump_fault',
   /** A door, cover or lid that is open when it should be shut, or whose mechanism reports an error. */
@@ -221,6 +223,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   [DEVICE_SIGNAL_KEYS.DEVICE_FAULT]: fault(96),
   [DEVICE_SIGNAL_KEYS.DOOR_FAULT]: fault(93),
   [DEVICE_SIGNAL_KEYS.PUMP_FAULT]: fault(95),
+  [DEVICE_SIGNAL_KEYS.FOOD_JAM]: fault(95),
   /* Video is the whole job of a camera, so this sits just under a device
    * that says it stopped working. */
   [DEVICE_SIGNAL_KEYS.VIDEO_FAULT]: fault(94),

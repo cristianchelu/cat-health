@@ -1045,6 +1045,7 @@
       "deodorizer": "Deodorizer",
       "device_fault": "Device fault",
       "door_fault": "Door fault",
+      "food_jam": "Food jam",
       "video_fault": "Video fault",
       "flag": {
         "on": "Yes",

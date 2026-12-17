@@ -178,7 +178,7 @@ describe('PetLibro devices', () => {
     });
   });
 
-  it('warns that food is low once only the chute holds food', async () => {
+  it('warns that food is low once the hopper says so', async () => {
     const { shown } = await setup([REPLAY_FEEDER_SN], {
       prepare: (cloud) =>
         cloud.setRealInfo(REPLAY_FEEDER_SN, { surplusGrain: false }),
@@ -190,18 +190,30 @@ describe('PetLibro devices', () => {
     });
   });
 
-  it('alarms that the feeder is empty once its chute holds no food', async () => {
+  it('alarms that food is jammed once the outlet is blocked', async () => {
+    const { shown } = await setup([REPLAY_FEEDER_SN], {
+      prepare: (cloud) =>
+        cloud.setRealInfo(REPLAY_FEEDER_SN, { grainOutletState: false }),
+    });
+
+    assert.deepEqual(await shown(REPLAY_FEEDER_SN, 'food_jam'), {
+      value: { kind: 'flag', on: true },
+      tone: 'now',
+    });
+  });
+
+  it('shows the backup battery while the feeder runs on it', async () => {
     const { shown } = await setup([REPLAY_FEEDER_SN], {
       prepare: (cloud) =>
         cloud.setRealInfo(REPLAY_FEEDER_SN, {
-          surplusGrain: false,
-          grainOutletState: false,
+          powerMode: 2,
+          electricQuantity: 40,
         }),
     });
 
-    assert.deepEqual(await shown(REPLAY_FEEDER_SN, 'feeder_fill'), {
-      value: { kind: 'text', key: 'devices.signals.values.food_empty' },
-      tone: 'now',
+    assert.deepEqual((await shown(REPLAY_FEEDER_SN, 'battery'))?.value, {
+      kind: 'percent',
+      value: 40,
     });
   });
 

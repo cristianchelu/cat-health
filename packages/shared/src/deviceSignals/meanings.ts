@@ -65,6 +65,7 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   deodorizer: { role: 'reading', accumulation: 'level' },
   device_fault: { role: 'fault' },
   door_fault: { role: 'fault' },
+  food_jam: { role: 'fault' },
   bin_missing: { role: 'fault' },
   video_fault: { role: 'fault' },
 };
