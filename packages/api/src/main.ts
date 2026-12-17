@@ -16,16 +16,8 @@ import { EventMediaCoordinator } from './services/media/EventMediaCoordinator.ts
 import { pruneTempFiles } from './services/media/tempFiles.ts';
 import { RecognitionService } from './services/recognition/RecognitionService.ts';
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
-import { ESPHomeProvider } from './services/devices/providers/esphome/ESPHomeProvider.ts';
-import { CameraProvider } from './services/devices/providers/camera/CameraProvider.ts';
-import { InferenceProvider } from './services/devices/providers/inference/InferenceProvider.ts';
-import { ThinginoProvider } from './services/devices/providers/thingino/ThinginoProvider.ts';
-import { PetLibroProvider } from './services/devices/providers/petlibro/PetLibroProvider.ts';
-import { SurePetProvider } from './services/devices/providers/surepet/SurePetProvider.ts';
-import { MqttProvider } from './services/devices/providers/mqtt/MqttProvider.ts';
-import { HomeAssistantProvider } from './services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
-import { PetKitProvider } from './services/devices/providers/petkit/PetKitProvider.ts';
+import { registerProviders } from './services/devices/providers/registerProviders.ts';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -48,18 +40,10 @@ const integrationManager = new IntegrationManager(
   accountOverrides,
 );
 
-integrationManager.registerProvider(new ESPHomeProvider());
-integrationManager.registerProvider(new CameraProvider());
-integrationManager.registerProvider(new ThinginoProvider());
-integrationManager.registerProvider(new InferenceProvider());
-integrationManager.registerProvider(new SurePetProvider());
-integrationManager.registerProvider(new PetLibroProvider());
-integrationManager.registerProvider(new MqttProvider());
-integrationManager.registerProvider(new HomeAssistantProvider());
+registerProviders(integrationManager);
 
 const deviceControl = new DeviceControl({ context: integrationManager });
 integrationManager.bindDeviceControl(deviceControl);
-integrationManager.registerProvider(new PetKitProvider());
 
 await integrationManager.initialize();
 

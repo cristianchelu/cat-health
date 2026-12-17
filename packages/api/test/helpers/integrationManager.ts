@@ -9,15 +9,7 @@ import type {
   AccountManager,
   DeviceProvider,
 } from '../../src/services/devices/types.ts';
-import { CameraProvider } from '../../src/services/devices/providers/camera/CameraProvider.ts';
-import { ESPHomeProvider } from '../../src/services/devices/providers/esphome/ESPHomeProvider.ts';
-import { InferenceProvider } from '../../src/services/devices/providers/inference/InferenceProvider.ts';
-import { MqttProvider } from '../../src/services/devices/providers/mqtt/MqttProvider.ts';
-import { HomeAssistantProvider } from '../../src/services/devices/providers/homeAssistant/HomeAssistantProvider.ts';
-import { PetKitProvider } from '../../src/services/devices/providers/petkit/PetKitProvider.ts';
-import { PetLibroProvider } from '../../src/services/devices/providers/petlibro/PetLibroProvider.ts';
-import { SurePetProvider } from '../../src/services/devices/providers/surepet/SurePetProvider.ts';
-import { ThinginoProvider } from '../../src/services/devices/providers/thingino/ThinginoProvider.ts';
+import { registerProviders } from '../../src/services/devices/providers/registerProviders.ts';
 
 export interface TestIntegrationManagerOptions {
   accountManagers?: ReadonlyMap<number, AccountManager>;
@@ -65,15 +57,7 @@ export function createTestIntegrationManager(
     options.accountOverrides,
   );
 
-  integrationManager.registerProvider(new ESPHomeProvider());
-  integrationManager.registerProvider(new CameraProvider());
-  integrationManager.registerProvider(new ThinginoProvider());
-  integrationManager.registerProvider(new InferenceProvider());
-  integrationManager.registerProvider(new SurePetProvider());
-  integrationManager.registerProvider(new PetLibroProvider());
-  integrationManager.registerProvider(new PetKitProvider());
-  integrationManager.registerProvider(new MqttProvider());
-  integrationManager.registerProvider(new HomeAssistantProvider());
+  registerProviders(integrationManager);
 
   for (const [name, factory] of options.inertProviders ?? []) {
     integrationManager.registerProvider(inertProvider(name, factory));
