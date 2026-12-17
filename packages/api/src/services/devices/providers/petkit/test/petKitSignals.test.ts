@@ -205,6 +205,20 @@ describe('PetKit feeder sensors', () => {
     );
   });
 
+  it("fills a low hopper's bar to a quarter, as low is the hopper's last grams", () => {
+    const fill = feederSensor(
+      'd4sh',
+      { food1: 1, food2: 2 },
+      DEVICE_SIGNAL_KEYS.FEEDER_FILL,
+    );
+    assert.deepEqual(
+      fill?.display.kind === 'split'
+        ? fill.display.cells.map((cell) => cell.fill)
+        : null,
+      [0.25, 1],
+    );
+  });
+
   it('shows the battery the app shows while the feeder runs on it', () => {
     assert.deepEqual(
       feederSensor(

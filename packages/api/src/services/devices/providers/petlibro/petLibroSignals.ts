@@ -7,6 +7,7 @@ import {
 
 import {
   countdownSignal,
+  EMPTY_LOW_SUFFICIENT_WEIGHTS,
   percentSignal,
   signalStrengthSignal,
   flagSignal,
@@ -25,12 +26,6 @@ export interface PetLibroLiveState {
   real: PetLibroRealInfo;
   data: PetLibroDataRealInfo;
 }
-
-/**
- * The hopper's empty, low and sufficient steps. Both beams sit near the
- * bottom, so the low steps are the last of the track, not two thirds of it.
- */
-const FOOD_STEP_WEIGHTS = [5, 20, 75];
 
 /**
  * The hopper as its two beams place it: food at the hopper's beam is
@@ -63,7 +58,7 @@ function feederSignals({ real }: PetLibroLiveState): DeviceSignal[] {
         { key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' },
         {
           step,
-          weights: FOOD_STEP_WEIGHTS,
+          weights: EMPTY_LOW_SUFFICIENT_WEIGHTS,
           valueKey: `devices.signals.values.${FOOD_WORDS[step]}`,
         },
       ),

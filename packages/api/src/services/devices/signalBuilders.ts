@@ -143,6 +143,21 @@ export function measureSignal(
 export const LOW_OR_SUFFICIENT_WEIGHTS: readonly number[] = [5, 95];
 
 /**
+ * For a hopper read as empty, low or sufficient. Its sensors sit near the
+ * bottom, so empty and low are the last of the track, not two thirds of it.
+ */
+export const EMPTY_LOW_SUFFICIENT_WEIGHTS: readonly number[] = [5, 20, 75];
+
+/** How much of the track a step lights, its own share included: what a bar draws for it. */
+export function stepFill(step: number, weights: readonly number[]): number {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const lit = weights
+    .slice(0, step + 1)
+    .reduce((sum, weight) => sum + weight, 0);
+  return total > 0 ? lit / total : 0;
+}
+
+/**
  * A level a sensor reports in steps, such as a hopper with a beam at its
  * sufficient line and another in its chute. `step` counts up from empty (0)
  * to `weights.length - 1`, one weight per step for the share of the track it

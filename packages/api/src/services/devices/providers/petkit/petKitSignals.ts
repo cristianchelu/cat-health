@@ -9,10 +9,12 @@ import type { LitterState } from '../../../../lib/petkit/types/litter.ts';
 import {
   batterySignal,
   countdownSignal,
+  EMPTY_LOW_SUFFICIENT_WEIGHTS,
   flagSignal,
   LOW_OR_SUFFICIENT_WEIGHTS,
   signalStrengthSignal,
   statusSignal,
+  stepFill,
   steppedLevelSignal,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
@@ -26,9 +28,6 @@ import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 type HopperStep = 0 | 1 | 2;
 
 const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
-
-/** PetKit does not say where its food sensor sits, so the steps are drawn evenly. */
-const HOPPER_STEP_WEIGHTS = [1, 1, 1];
 
 /**
  * A hopper on the empty, low and sufficient scale. A D4H's `food` and each of
@@ -50,7 +49,7 @@ function foodWord(step: HopperStep): SignalTextKey {
 function singleHopperSignal(step: HopperStep): DeviceSignal {
   return steppedLevelSignal(
     { key: DEVICE_SIGNAL_KEYS.FEEDER_FILL, icon: 'food' },
-    { step, weights: HOPPER_STEP_WEIGHTS, valueKey: foodWord(step) },
+    { step, weights: EMPTY_LOW_SUFFICIENT_WEIGHTS, valueKey: foodWord(step) },
   );
 }
 
@@ -59,7 +58,7 @@ function dualHopperSignal(steps: [HopperStep, HopperStep]): DeviceSignal {
   const cell = (step: HopperStep, labelKey: SignalTextKey) => ({
     label_key: labelKey,
     value: { kind: 'text' as const, key: foodWord(step) },
-    fill: step / 2,
+    fill: stepFill(step, EMPTY_LOW_SUFFICIENT_WEIGHTS),
   });
   return {
     key: DEVICE_SIGNAL_KEYS.FEEDER_FILL,
