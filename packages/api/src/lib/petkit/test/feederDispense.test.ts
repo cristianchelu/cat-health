@@ -108,6 +108,14 @@ describe('feed outcome on result-reporting feeders', () => {
     assert.equal(record.outcome, 'skipped');
   });
 
+  it('counts the D4h surplus result as skipped', () => {
+    const record = normalizeOne(
+      { src: 1, time: EIGHT_AM, state: { result: 8, realAmount1: 0 } },
+      'd4h',
+    );
+    assert.equal(record.outcome, 'skipped');
+  });
+
   it('counts result 6 on a D4 as a dispense', () => {
     const record = normalizeOne(
       { src: 1, time: EIGHT_AM, state: { result: 6, realAmount: 20 } },
