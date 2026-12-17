@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { execa } from 'execa';
 
+import { SKIP_WITHOUT_FFMPEG } from '../../../../test/helpers/ffmpeg.ts';
 import { H264AnnexBCollector } from '../streaming/h264AnnexB.ts';
 import { startFfmpegJpegDecoder } from '../streaming/ffmpegJpeg.ts';
 import { createWeriftLiveFramePeer } from '../streaming/weriftLiveFramePeer.ts';
@@ -38,7 +39,7 @@ describe('H264AnnexBCollector', () => {
   });
 });
 
-describe('startFfmpegJpegDecoder', () => {
+describe('startFfmpegJpegDecoder', { skip: SKIP_WITHOUT_FFMPEG }, () => {
   it('produces a JPEG when fed a complete H.264 IDR', async () => {
     const encoded = await execa(
       'ffmpeg',
