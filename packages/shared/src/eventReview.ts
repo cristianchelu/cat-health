@@ -49,18 +49,6 @@ type ReviewableEvent = Pick<
 >;
 
 /**
- * Whether the event's pet can be taken as ground truth, as a recognizer's
- * reference photo must be: a source that knows it named the pet, or a person
- * reviewed the event and left a pet on it.
- */
-export function isPetConfirmed(event: ReviewableEvent): boolean {
-  return (
-    event.pet_id != null &&
-    (event.human_reviewed || isPetPositivelyIdentified(event))
-  );
-}
-
-/**
  * The mark an event earns. `reviewed`: a person entered the event, or looked at
  * all of it (type, readings and pet) and confirmed or corrected it.
  * `pet-identified`: the pet is positively identified but nobody checked the

@@ -99,7 +99,7 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
     testMutation.mutate({ mediaId, actualPetId });
   };
 
-  // The source device's photos whose pet is ground truth (`isPetConfirmed`).
+  // The source device's photos whose pet is ground truth (`pet_confirmed`).
   const { data: allMedia, isLoading } = useQuery({
     queryKey: ['testRecognitionMedia', deviceId],
     queryFn: async () => {

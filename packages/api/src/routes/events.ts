@@ -177,8 +177,10 @@ function eventListQueries(
   }
 
   if (pet_confirmed !== undefined) {
-    // `isPetConfirmed` in SQL. The null check on `attributed_by` keeps the
-    // negation two-valued, since `NULL IN (…)` is NULL.
+    // A pet is confirmed, as a recognizer's reference photo needs it to be,
+    // when the event names one and a person reviewed it or a source that knows
+    // the pet named it. The null check on `attributed_by` keeps the negation
+    // two-valued, since `NULL IN (…)` is NULL.
     const confirmed = (eb: ExpressionBuilder<Database, 'event'>) =>
       eb.and([
         eb('pet_id', 'is not', null),
