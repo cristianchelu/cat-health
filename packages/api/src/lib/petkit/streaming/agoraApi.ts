@@ -47,7 +47,7 @@ export interface AgoraResponse extends AgoraResponseBlock {
   responses: Map<number, AgoraResponseBlock>;
 }
 
-export function deriveAgoraPassword(uid: number | string): string {
+function deriveAgoraPassword(uid: number | string): string {
   return createHash('sha256').update(String(uid), 'utf8').digest('hex');
 }
 
@@ -195,9 +195,7 @@ export function getAgoraGatewayAddresses(
   return [];
 }
 
-export function getAgoraTurnAddresses(
-  response: AgoraResponse,
-): AgoraEdgeAddress[] {
+function getAgoraTurnAddresses(response: AgoraResponse): AgoraEdgeAddress[] {
   const turn = response.responses.get(
     AGORA_RESPONSE_FLAGS.CLOUD_PROXY_FALLBACK,
   );

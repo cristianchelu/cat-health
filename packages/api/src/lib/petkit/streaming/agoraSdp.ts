@@ -108,7 +108,7 @@ type OrtcCaps = {
 };
 
 /** An SDP's session fields and media sections. */
-export function parseSdp(sdp: string): ParsedSdp {
+function parseSdp(sdp: string): ParsedSdp {
   const parsed: ParsedSdp = { media: [] };
   let currentMedia: ParsedSdpMedia | null = null;
 

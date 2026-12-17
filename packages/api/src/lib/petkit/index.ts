@@ -47,8 +47,6 @@ export {
   type MqttConnectionStatus,
 } from './mqtt/iotMqttListener.ts';
 export {
-  buildPetkitSubscribeTopic,
-  buildPetkitWillTopic,
   parseMqttHost,
   signAliyunMqttCredentials,
   type AliyunMqttCredentials,
@@ -69,7 +67,6 @@ export {
   buildFeederRecordsRequest,
   buildFoodAddedRequest,
   buildLitterRecordsRequest,
-  buildPetOutGraphRequest,
   isCameraFeeder,
   isCameraLitter,
   type RefilledHoppers,
@@ -86,11 +83,7 @@ export {
   AGORA_SERVICE_IDS,
 } from './streaming/constants.ts';
 export {
-  chooseAgoraServer,
-  deriveAgoraPassword,
   getAgoraGatewayAddresses,
-  getAgoraIceServers,
-  getAgoraTurnAddresses,
   parseAgoraApiResponse,
   toAgoraApResponse,
   type AgoraEdgeAddress,
@@ -98,15 +91,9 @@ export {
 } from './streaming/agoraApi.ts';
 export {
   AgoraRtmSignaling,
-  extractAgoraRtmCredentials,
   type AgoraRtmCredentials,
 } from './streaming/agoraRtm.ts';
-export {
-  parseOfferSdpInfo,
-  parseOfferToOrtc,
-  parseSdp,
-  type OfferSdpInfo,
-} from './streaming/agoraSdp.ts';
+export type { OfferSdpInfo } from './streaming/agoraSdp.ts';
 export {
   AgoraWebSocketHandler,
   type AgoraWebSocketConnect,
@@ -115,7 +102,6 @@ export {
 } from './streaming/agoraWebSocket.ts';
 export {
   buildLiveFeedSession,
-  toLiveFeedSession,
   type LiveFeedSession,
 } from './streaming/liveFeedSession.ts';
 export {

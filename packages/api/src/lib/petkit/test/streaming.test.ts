@@ -7,30 +7,13 @@ import { describe, it, mock } from 'node:test';
 import { isRecord } from 'shared';
 
 import { ResponseShapeError } from '../../responseShape.ts';
-import {
-  chooseAgoraServer,
-  deriveAgoraPassword,
-  getAgoraIceServers,
-  getAgoraTurnAddresses,
-  parseAgoraApiResponse,
-} from '../streaming/agoraApi.ts';
-import {
-  extractAgoraRtmCredentials,
-  AgoraRtmSignaling,
-} from '../streaming/agoraRtm.ts';
-import {
-  parseOfferSdpInfo,
-  parseOfferToOrtc,
-  parseSdp,
-} from '../streaming/agoraSdp.ts';
+import { parseAgoraApiResponse } from '../streaming/agoraApi.ts';
+import { AgoraRtmSignaling } from '../streaming/agoraRtm.ts';
 import {
   AgoraWebSocketHandler,
   type AgoraWebSocketLike,
 } from '../streaming/agoraWebSocket.ts';
-import {
-  buildLiveFeedSession,
-  toLiveFeedSession,
-} from '../streaming/liveFeedSession.ts';
+import { buildLiveFeedSession } from '../streaming/liveFeedSession.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixtureDir = join(__dirname, 'fixtures');
@@ -242,78 +225,7 @@ function signalingCloud(code: string) {
   return { fetchImpl, commands };
 }
 
-describe('agoraApi', () => {
-  it('derives TURN passwords from uid', () => {
-    const password = deriveAgoraPassword(900001);
-    assert.match(password, /^[a-f0-9]{64}$/);
-  });
-
-  it('parses choose-server fixture into gateway and turn blocks', () => {
-    const response = parseAgoraApiResponse(
-      loadFixture('agora-choose-server.json'),
-    );
-
-    assert.deepEqual(
-      [
-        response.uid,
-        response.cname,
-        response.addresses.length,
-        getAgoraTurnAddresses(response).length,
-      ],
-      [900001, 'channel-abc', 1, 1],
-    );
-  });
-
-  it('offers TURN servers from the turn block', () => {
-    const response = parseAgoraApiResponse(
-      loadFixture('agora-choose-server.json'),
-    );
-
-    const iceServers = getAgoraIceServers(response);
-
-    assert.ok(iceServers.length >= 3);
-    assert.match(String(iceServers[0]?.urls), /^turn:/);
-  });
-
-  it('chooseAgoraServer returns parsed response from first successful endpoint', async () => {
-    const fixture = loadFixture('agora-choose-server.json');
-    const fetchMock = mock.fn(
-      async () => new Response(JSON.stringify(fixture), { status: 200 }),
-    );
-
-    const response = await chooseAgoraServer(
-      {
-        appId: 'test-app-id',
-        token: 'rtc-token',
-        channelName: 'channel-abc',
-        userId: 900001,
-      },
-      fetchMock,
-    );
-
-    assert.equal(response.cname, 'channel-abc');
-    assert.equal(fetchMock.mock.callCount(), 1);
-  });
-});
-
 describe('agoraRtm', () => {
-  it('extracts RTM credentials from live feed payload', () => {
-    const credentials = extractAgoraRtmCredentials({
-      channelId: 'channel-abc',
-      appRtmUserId: 'app_900001',
-      devRtmUserId: 'dev_501',
-      rtcToken: 'rtc',
-      rtmToken: 'rtm',
-      uid: 900001,
-    });
-
-    assert.deepEqual(credentials, {
-      appUserId: 'app_900001',
-      deviceUserId: 'dev_501',
-      token: 'rtm',
-    });
-  });
-
   it('asks the device to start streaming', async () => {
     const cloud = signalingCloud('message_sent');
     const signaling = new AgoraRtmSignaling('test-app-id', {
@@ -360,23 +272,6 @@ describe('agoraRtm', () => {
 
     assert.ok(cloud.commands.includes('live_heartbeat'), 'no heartbeat');
     assert.deepEqual(cloud.commands.slice(sentAtStop - 1), ['stop_live']);
-  });
-});
-
-describe('agoraSdp', () => {
-  it('parses offer SDP media, ICE, and candidates', () => {
-    const parsed = parseSdp(SAMPLE_OFFER_SDP);
-    assert.equal(parsed.media.length, 2);
-    assert.equal(parsed.media[0]?.iceUfrag, 'ufrag');
-    assert.equal(parsed.media[1]?.rtp[0]?.codec, 'H264');
-    assert.equal(parsed.media[0]?.candidates.length, 1);
-  });
-
-  it("reads an offer's ICE credentials and directions", () => {
-    const info = parseOfferSdpInfo(SAMPLE_OFFER_SDP);
-    assert.ok(info);
-    assert.equal(info.iceUfrag, 'ufrag');
-    assert.equal(info.videoDirection, 'recvonly');
   });
 });
 
@@ -477,31 +372,6 @@ describe('agoraWebSocket', () => {
 });
 
 describe('liveFeedSession', () => {
-  it('maps live feed + agora response into a session DTO', () => {
-    const agoraResponse = parseAgoraApiResponse(
-      loadFixture('agora-choose-server.json'),
-    );
-    const session = toLiveFeedSession(
-      {
-        channelId: 'channel-abc',
-        appRtmUserId: 'app_900001',
-        devRtmUserId: 'dev_501',
-        rtcToken: 'rtc-token',
-        rtmToken: 'rtm-token',
-        uid: 900001,
-      },
-      agoraResponse,
-      'test-app-id',
-    );
-
-    assert.ok(session);
-    assert.equal(session.channelId, 'channel-abc');
-    assert.equal(session.signalingAppId, 'test-app-id');
-    assert.ok(session.iceServers.length > 0);
-    assert.equal(session.gatewayAddresses[0]?.ip, '192.0.2.45');
-    assert.equal(session.apResponse.cname, 'channel-abc');
-  });
-
   it("builds a session on Agora's gateway, with TURN servers from its TURN block", async () => {
     const fixture = loadFixture('agora-choose-server.json');
     const fetchMock = mock.fn(

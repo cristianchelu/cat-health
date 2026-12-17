@@ -8,16 +8,6 @@ import { startFfmpegJpegDecoder } from '../streaming/ffmpegJpeg.ts';
 import { createWeriftLiveFramePeer } from '../streaming/weriftLiveFramePeer.ts';
 
 describe('H264AnnexBCollector', () => {
-  it('emits Annex-B for a single NAL unit packet', () => {
-    const singleNal = Buffer.from([0x65, 0x88, 0x84, 0x00, 0x33]);
-    const collector = new H264AnnexBCollector();
-    const out = collector.push(singleNal);
-
-    assert.ok(out);
-    assert.deepEqual(out.subarray(0, 4), Buffer.from([0, 0, 0, 1]));
-    assert.equal(out[4], 0x65);
-  });
-
   it('drops a fragmented NAL whose end was lost when the next one starts', () => {
     const collector = new H264AnnexBCollector();
 

@@ -29,7 +29,7 @@ export interface AgoraRtmCredentials {
   token: string;
 }
 
-export function extractAgoraRtmCredentials(
+function extractAgoraRtmCredentials(
   liveFeed: LiveFeed,
 ): AgoraRtmCredentials | null {
   const appUserId = liveFeed.appRtmUserId?.trim();
