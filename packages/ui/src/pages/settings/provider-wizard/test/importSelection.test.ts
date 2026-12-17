@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { DiscoveredDeviceDTO, GetDeviceResponseDTO } from 'shared';
+import type {
+  DiscoveredDeviceDTO,
+  GetDeviceResponseDTO,
+  ProviderAccountDTO,
+} from 'shared';
 
 import { describeCandidates, importDevices } from '../importSelection.ts';
 import { getFlow } from '../flows/registry.ts';
 import type { ImportableDevice } from '../wizardTypes.ts';
-import type { ProviderAccountDTO } from 'shared';
 
 const candidate = (
   externalId: string,
@@ -32,8 +35,27 @@ const importable = (externalId: string): ImportableDevice => ({
 const existing = (
   externalId: string,
   provider_account_id: number,
-): GetDeviceResponseDTO =>
-  ({ external_id: externalId, provider_account_id }) as GetDeviceResponseDTO;
+): GetDeviceResponseDTO => ({
+  id: 70001,
+  provider_account_id,
+  provider: 'surepet',
+  external_id: externalId,
+  name: `Device ${externalId}`,
+  type: 'feeder',
+  config: {},
+  stored_secrets: [],
+  enabled: true,
+  account_enabled: true,
+  account_health_state: null,
+  last_seen: null,
+  status: null,
+  model: null,
+  live_feed: false,
+  camera_link: null,
+  recognition: null,
+  created_at: '2026-12-01T00:00:00.000Z',
+  updated_at: '2026-12-01T00:00:00.000Z',
+});
 
 describe('describeCandidates', () => {
   it('marks devices already imported into this account', () => {
@@ -64,12 +86,8 @@ describe('describeCandidates', () => {
     assert.equal(rows[0].disabledReason, 'unsupported');
   });
 
-  it('marks unrecognised SKUs unsupported when supported is false', () => {
-    const rows = describeCandidates(
-      [candidate('a', { supported: false })],
-      [],
-      1,
-    );
+  it('marks a device of unknown type unsupported', () => {
+    const rows = describeCandidates([candidate('a')], [], 1);
     assert.equal(rows[0].disabledReason, 'unsupported');
   });
 
@@ -82,12 +100,18 @@ describe('describeCandidates', () => {
     assert.equal(row.disabledReason, 'already-added');
   });
 
-  it('keeps the first occurrence of a duplicated external id', () => {
+  it('keeps one row per external id, the first it saw', () => {
     const first = { ...candidate('a', { type: 'feeder' }), name: 'First' };
     const second = { ...candidate('a', { type: 'feeder' }), name: 'Second' };
-    const rows = describeCandidates([first, second], [], 1);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].device.name, 'First');
+    const rows = describeCandidates(
+      [first, second, candidate('b', { type: 'feeder' })],
+      [],
+      1,
+    );
+    assert.deepEqual(
+      rows.map((r) => r.device.name),
+      ['First', 'Device b'],
+    );
   });
 
   it('treats omitted supported as importable', () => {
@@ -115,7 +139,6 @@ describe('importDevices', () => {
       outcomes.map((o) => o.ok),
       [true, false, true],
     );
-    assert.equal(outcomes.filter((o) => o.ok).length, 2);
   });
 
   it('does nothing for an empty selection', async () => {
@@ -129,11 +152,22 @@ describe('importDevices', () => {
 });
 
 describe('surepet buildDeviceFromDiscovery', () => {
-  it('matches what the registration form would have submitted', () => {
+  it('builds the device a SurePet import posts', () => {
     const build = getFlow('surepet').buildDeviceFromDiscovery;
     assert.ok(build, 'surepet should support direct import');
 
-    const account = { id: 7 } as ProviderAccountDTO;
+    const account: ProviderAccountDTO = {
+      id: 7,
+      provider: 'surepet',
+      name: 'Home',
+      config: {},
+      stored_secrets: [],
+      enabled: true,
+      internal: false,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+      health: null,
+    };
     const device = importable('99');
 
     assert.deepEqual(build(account, device), {

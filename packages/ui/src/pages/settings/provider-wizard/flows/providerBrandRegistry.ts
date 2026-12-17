@@ -152,6 +152,10 @@ const PROVIDER_BRANDS: Record<string, ProviderBrand> = {
   },
 };
 
+/** Providers with a brand of their own; any other key gets the neutral tile. */
+export const BRANDED_PROVIDERS: readonly string[] =
+  Object.keys(PROVIDER_BRANDS);
+
 const FALLBACK_BRAND: Omit<ProviderBrand, 'label' | 'monogram'> = {
   tileColor: 'var(--color-surface-muted)',
   tileTextColor: 'var(--color-text-light)',

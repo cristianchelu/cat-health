@@ -1,20 +1,34 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { TFunction } from 'i18next';
+import { createInstance, type TFunction } from 'i18next';
 
 import {
+  BRANDED_PROVIDERS,
   getProviderBrand,
   providerBrandLabel,
 } from '../providerBrandRegistry.ts';
 
-/** Stand-in for i18next: resolves from a table, else honours `defaultValue`. */
-const fakeT = (table: Record<string, string>) =>
-  ((key: string, options?: { defaultValue?: string }) =>
-    table[key] ?? options?.defaultValue ?? key) as unknown as TFunction;
+/** A real i18next `t` over a flat table, so a missing key falls back as in the app. */
+function mockT(table: Record<string, string>): TFunction {
+  const i18n = createInstance();
+  void i18n.init({
+    lng: 'en',
+    initAsync: false,
+    keySeparator: false,
+    resources: { en: { translation: table } },
+  });
+  return i18n.t;
+}
+
+function identityOf(provider: string) {
+  const read = getProviderBrand(provider).accountIdentity;
+  assert.ok(read, `${provider} reads no account identity`);
+  return read;
+}
 
 /** Nothing an identity that reads only its own config looks at. */
-const NO_CONTEXT = { accounts: [], t: fakeT({}) };
+const NO_CONTEXT = { accounts: [], t: mockT({}) };
 
 describe('getProviderBrand', () => {
   it('resolves known providers to a human label', () => {
@@ -46,19 +60,7 @@ describe('getProviderBrand', () => {
   });
 
   it('uses a theme token for every tile colour', () => {
-    // A raw hex cannot follow the theme, and the one that existed sank into the
-    // background in dark mode.
-    for (const provider of [
-      'surepet',
-      'petkit',
-      'inference',
-      'mqtt',
-      'home_assistant',
-      'esphome',
-      'camera',
-      'thingino',
-      'unknown',
-    ]) {
+    for (const provider of [...BRANDED_PROVIDERS, 'unknown']) {
       const brand = getProviderBrand(provider);
       assert.match(brand.tileColor, /^var\(--/, `${provider} tile colour`);
     }
@@ -66,7 +68,7 @@ describe('getProviderBrand', () => {
 });
 
 describe('providerBrandLabel', () => {
-  const t = fakeT({
+  const t = mockT({
     'device_types.camera': 'Cameră',
     'common.unknown': 'Necunoscut',
   });
@@ -113,7 +115,7 @@ describe('getProviderBrand identities', () => {
   });
 
   it('reads identities without throwing on junk config', () => {
-    const surepet = getProviderBrand('surepet').accountIdentity!;
+    const surepet = identityOf('surepet');
     assert.equal(
       surepet({ email: 'you@example.com' }, NO_CONTEXT),
       'you@example.com',
@@ -122,7 +124,7 @@ describe('getProviderBrand identities', () => {
       assert.equal(surepet(junk, NO_CONTEXT), undefined);
     }
 
-    const petkit = getProviderBrand('petkit').accountIdentity!;
+    const petkit = identityOf('petkit');
     assert.equal(
       petkit({ username: 'you@example.com' }, NO_CONTEXT),
       'you@example.com',
@@ -131,7 +133,7 @@ describe('getProviderBrand identities', () => {
       assert.equal(petkit(junk, NO_CONTEXT), undefined);
     }
 
-    const inference = getProviderBrand('inference').accountIdentity!;
+    const inference = identityOf('inference');
     assert.equal(
       inference({ base_url: 'https://openrouter.ai/api/v1' }, NO_CONTEXT),
       'openrouter.ai',
@@ -139,7 +141,7 @@ describe('getProviderBrand identities', () => {
     assert.equal(inference({ base_url: 'not a url' }, NO_CONTEXT), 'not a url');
     assert.equal(inference({}, NO_CONTEXT), undefined);
 
-    const mqtt = getProviderBrand('mqtt').accountIdentity!;
+    const mqtt = identityOf('mqtt');
     assert.equal(
       mqtt({ url: 'mqtts://broker.local:8883', username: 'hub' }, NO_CONTEXT),
       'broker.local:8883',
@@ -149,7 +151,7 @@ describe('getProviderBrand identities', () => {
   });
 
   it('never surfaces a secret as the identity line', () => {
-    const inference = getProviderBrand('inference').accountIdentity!;
+    const inference = identityOf('inference');
     const identity = inference(
       {
         api_key: 'sk-super-secret',
@@ -159,7 +161,7 @@ describe('getProviderBrand identities', () => {
     );
     assert.ok(!identity?.includes('sk-super-secret'));
 
-    const mqtt = getProviderBrand('mqtt').accountIdentity!;
+    const mqtt = identityOf('mqtt');
     assert.equal(
       mqtt(
         {

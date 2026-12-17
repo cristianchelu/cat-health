@@ -12,10 +12,7 @@ import apiClient from '@/api/apiClient';
 import { renderWithProviders } from '@/test/render.tsx';
 import { WebRtcLiveFeedViewer } from '../WebRtcLiveFeedViewer.tsx';
 
-/* -------------------------------------------------------------------------- */
-/* Fake RTCPeerConnection (jsdom has no WebRTC)                               */
-/* -------------------------------------------------------------------------- */
-
+// jsdom has no WebRTC, so the viewer gets a peer connection the test drives.
 type ConnState =
   | 'closed'
   | 'connected'
@@ -24,11 +21,11 @@ type ConnState =
   | 'failed'
   | 'new';
 
-class FakePeerConnection {
-  static instances: FakePeerConnection[] = [];
+class MockPeerConnection {
+  static instances: MockPeerConnection[] = [];
 
-  static get latest(): FakePeerConnection {
-    const last = FakePeerConnection.instances.at(-1);
+  static get latest(): MockPeerConnection {
+    const last = MockPeerConnection.instances.at(-1);
     if (!last) {
       throw new Error('No RTCPeerConnection was constructed');
     }
@@ -43,7 +40,7 @@ class FakePeerConnection {
   closeCalls = 0;
 
   constructor() {
-    FakePeerConnection.instances.push(this);
+    MockPeerConnection.instances.push(this);
   }
 
   addTransceiver() {}
@@ -79,40 +76,20 @@ class FakePeerConnection {
 Object.defineProperty(globalThis, 'RTCPeerConnection', {
   configurable: true,
   writable: true,
-  value: FakePeerConnection,
+  value: MockPeerConnection,
 });
 
-/* -------------------------------------------------------------------------- */
-/* Fake transport: axios adapter with per-request deferreds                   */
-/* -------------------------------------------------------------------------- */
-
-interface Deferred<T> {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (error: unknown) => void;
-}
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-const sessionQueue: Array<Deferred<LiveFeedSessionDTO>> = [];
-const signalQueue: Array<Deferred<{ answer_sdp: string }>> = [];
+const sessionQueue: Array<PromiseWithResolvers<LiveFeedSessionDTO>> = [];
+const signalQueue: Array<PromiseWithResolvers<{ answer_sdp: string }>> = [];
 const calls: Array<{ method: string; url: string }> = [];
 
 const enqueueSession = () => {
-  const d = deferred<LiveFeedSessionDTO>();
+  const d = Promise.withResolvers<LiveFeedSessionDTO>();
   sessionQueue.push(d);
   return d;
 };
 const enqueueSignal = () => {
-  const d = deferred<{ answer_sdp: string }>();
+  const d = Promise.withResolvers<{ answer_sdp: string }>();
   signalQueue.push(d);
   return d;
 };
@@ -185,10 +162,6 @@ apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
   throw new Error(`Unexpected request: ${method} ${url}`);
 };
 
-/* -------------------------------------------------------------------------- */
-/* Helpers                                                                    */
-/* -------------------------------------------------------------------------- */
-
 const webrtcSession: LiveFeedSessionDTO = {
   mode: 'webrtc',
   session_id: 'sess-1',
@@ -229,23 +202,19 @@ async function setUpEstablishedPeer() {
     signal.resolve({ answer_sdp: 'answer-sdp' });
   });
   await flush();
-  return FakePeerConnection.latest;
+  return MockPeerConnection.latest;
 }
 
 beforeEach(() => {
   sessionQueue.length = 0;
   signalQueue.length = 0;
   calls.length = 0;
-  FakePeerConnection.instances.length = 0;
+  MockPeerConnection.instances.length = 0;
 });
 
 afterEach(() => {
   cleanup();
 });
-
-/* -------------------------------------------------------------------------- */
-/* R4 — session teardown when a run goes stale mid-create                     */
-/* -------------------------------------------------------------------------- */
 
 describe('WebRtcLiveFeedViewer session teardown', () => {
   it('re-issues the DELETE when Stop raced the create and the session then resolves', async () => {
@@ -271,7 +240,7 @@ describe('WebRtcLiveFeedViewer session teardown', () => {
   });
 
   it('re-issues the DELETE when an unmount aborted the create in flight', async () => {
-    const session = enqueueSession();
+    enqueueSession();
     const view = await renderWithProviders(
       <WebRtcLiveFeedViewer key="d1" deviceId={1} />,
     );
@@ -288,7 +257,6 @@ describe('WebRtcLiveFeedViewer session teardown', () => {
       deleteCalls().length > deletesBeforeSettle,
       'expected a re-DELETE once the aborted create settled',
     );
-    void session; // intentionally left pending: abort settles the request
   });
 
   it('never issues a DELETE when start was never attempted', async () => {
@@ -302,13 +270,13 @@ describe('WebRtcLiveFeedViewer session teardown', () => {
   });
 
   it('does not let a stale settle tear down a newer start', async () => {
-    const first = enqueueSession();
+    enqueueSession();
     const second = enqueueSession();
     const signal = enqueueSignal();
     await renderWithProviders(<WebRtcLiveFeedViewer key="d1" deviceId={1} />);
 
     clickStart(); // run 1: create #1 in flight
-    await flush(); // create #1 reaches the fake transport
+    await flush(); // create #1 reaches the transport
     clickStop(); // aborts create #1; rejection lands on a later macrotask
     clickStart(); // run 2 begins before create #1 settles
     assert.equal(deleteCalls().length, 1, 'stop issues the eager DELETE');
@@ -321,8 +289,6 @@ describe('WebRtcLiveFeedViewer session teardown', () => {
       'stale settle must not DELETE the session owned by the newer start',
     );
 
-    // Run 2 must still be able to tear its own session down (startedRef not
-    // clobbered by the stale run).
     await act(async () => {
       second.resolve(webrtcSession);
     });
@@ -333,13 +299,8 @@ describe('WebRtcLiveFeedViewer session teardown', () => {
     await flush();
     clickStop();
     assert.equal(deleteCalls().length, 2, 'the newer run still tears down');
-    void first; // intentionally left pending: abort settles the request
   });
 });
-
-/* -------------------------------------------------------------------------- */
-/* N6 — 'disconnected' gets a grace period                                    */
-/* -------------------------------------------------------------------------- */
 
 describe('WebRtcLiveFeedViewer disconnect handling', () => {
   it('does not tear down on a transient disconnected state that recovers', async (t) => {
@@ -388,7 +349,7 @@ describe('WebRtcLiveFeedViewer disconnect handling', () => {
     assert.equal(deleteCalls().length, 1);
   });
 
-  it('still tears down immediately on failed', async () => {
+  it('tears down immediately on failed', async () => {
     const pc = await setUpEstablishedPeer();
 
     act(() => {
