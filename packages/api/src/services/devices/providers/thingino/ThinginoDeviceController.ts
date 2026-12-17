@@ -53,17 +53,26 @@ import { StreamerHealth, parseStreamerRunning } from './thinginoStreamer.ts';
 const FILE_MANAGER_PATH = '/x/tool-file-manager.cgi';
 const RECORD_TOOL_PATH = '/x/tool-record.cgi';
 const SNAPSHOT_PATHS = ['/x/ch0.jpg', '/x/dl0.jpg'] as const;
-/** Agent CGI takes ~1s; `/health` is ~3s and shells out. `/device` is identity JSON. */
+/** Sub-stream first: a frame that proves the streamer runs at an eighth of the main JPEG's size. */
+const VIDEO_PROBE_PATHS = [
+  '/x/ch1.jpg',
+  '/x/dl1.jpg',
+  ...SNAPSHOT_PATHS,
+] as const;
+/** Served by uhttpd without running a script, so it costs the camera nothing. */
+const REACH_PATH = '/index.html';
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const HEARTBEAT_TIMEOUT_MS = 4_000;
 const HEARTBEAT_MISS_LIMIT = 2;
 /**
- * Every aborted agent request leaves two files in the camera's RAM-backed
- * /tmp, so a heartbeat makes exactly one request: `/device`, or `runtime/all`
- * in its place about once a minute, after an empty snapshot and on every beat
- * of a video fault, which also slows the beat.
+ * Each agent request runs a shell adapter that spawns hundreds of processes on
+ * the camera, and an aborted one leaves two files in its RAM-backed /tmp. A
+ * beat therefore makes one request, and reaches the agent only every ten
+ * minutes or to ask why a frame came back empty.
  */
-const RUNTIME_REFRESH_PINGS = 6;
+const RUNTIME_REFRESH_PINGS = 60;
+/** A beat probes the video once a minute without a frame, and every beat of a fault. */
+const VIDEO_PROBE_PINGS = 6;
 /** `runtime/all` is slower than `/device`, and aborting it is what leaks. */
 const RUNTIME_TIMEOUT_MS = 8_000;
 const VIDEO_FAULT_HEARTBEAT_MS = 30_000;
@@ -109,6 +118,7 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private heartbeatBusy = false;
   private heartbeatMisses = 0;
   private pingsSinceRuntime = 0;
+  private pingsSinceFrame = 0;
   private runtimeRequested = false;
   private readonly streamer = new StreamerHealth();
   private loggedVideoFault = false;
@@ -206,14 +216,14 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     this.heartbeatBusy = true;
     try {
       this.pingsSinceRuntime += 1;
-      if (this.runtimeDue()) {
+      this.pingsSinceFrame += 1;
+      const probe = this.nextProbe();
+      if (probe === 'runtime') {
         await this.readRuntime();
+      } else if (probe === 'video') {
+        await this.probeVideo();
       } else {
-        await this.client.getJson(
-          this.client.agentPath('device'),
-          undefined,
-          HEARTBEAT_TIMEOUT_MS,
-        );
+        await this.probeReach();
       }
       if (!this.heartbeatEnabled) return;
       this.heartbeatMisses = 0;
@@ -309,16 +319,13 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   }
 
   async getSnapshotBuffer(): Promise<Buffer> {
-    const buffer = await this.getCgiSnapshotBuffer();
+    const buffer = await this.getCgiSnapshotBuffer(SNAPSHOT_PATHS);
+    this.noteFrame(buffer);
     if (!buffer) {
-      if (this.streamer.emptyFrame()) this.runtimeRequested = true;
-      this.noteVideoHealth();
       throw new Error(
         this.streamer.reportedDown ? STREAMER_DOWN : EMPTY_SNAPSHOT,
       );
     }
-    this.streamer.frame();
-    this.noteVideoHealth();
     this.markReachable();
     if (this.deviceId !== 0) {
       this.deps.presence.recordActivity(this.deviceId);
@@ -332,10 +339,12 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
    * picture. A path that is missing or unavailable falls through to the next,
    * and its error is thrown only when no path answered at all.
    */
-  private async getCgiSnapshotBuffer(): Promise<Buffer | null> {
+  private async getCgiSnapshotBuffer(
+    paths: readonly string[],
+  ): Promise<Buffer | null> {
     let unavailable: ThinginoHttpError | null = null;
     let answeredEmpty = false;
-    for (const snapshotPath of SNAPSHOT_PATHS) {
+    for (const snapshotPath of paths) {
       try {
         const buffer = await this.client.getBuffer(snapshotPath);
         if (isJpegBuffer(buffer)) return buffer;
@@ -508,12 +517,56 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
     return cached;
   }
 
-  private runtimeDue(): boolean {
-    return (
-      this.streamer.faulted ||
+  /** What this beat asks the camera; `RUNTIME_REFRESH_PINGS` says why only one. */
+  private nextProbe(): 'runtime' | 'video' | 'reach' {
+    if (
       this.runtimeRequested ||
       this.pingsSinceRuntime >= RUNTIME_REFRESH_PINGS
-    );
+    ) {
+      return 'runtime';
+    }
+    if (this.streamer.faulted || this.pingsSinceFrame >= VIDEO_PROBE_PINGS) {
+      return 'video';
+    }
+    return 'reach';
+  }
+
+  /** Any HTTP answer proves the camera is up; only a failed request is a miss. */
+  private async probeReach(): Promise<void> {
+    try {
+      await this.client.getBuffer(REACH_PATH, undefined, HEARTBEAT_TIMEOUT_MS);
+    } catch (error) {
+      if (error instanceof ThinginoHttpError) return;
+      throw error;
+    }
+  }
+
+  /**
+   * A 503 is the streamer failing to hand over a frame, so it counts as an
+   * empty one. A camera with no snapshot script says nothing about its video.
+   */
+  private async probeVideo(): Promise<void> {
+    this.pingsSinceFrame = 0;
+    let frame: Buffer | null;
+    try {
+      frame = await this.getCgiSnapshotBuffer(VIDEO_PROBE_PATHS);
+    } catch (error) {
+      if (!(error instanceof ThinginoHttpError)) throw error;
+      if (error.status !== 503) return;
+      frame = null;
+    }
+    this.noteFrame(frame);
+  }
+
+  /** The first empty frame of a run asks the agent why on the next beat. */
+  private noteFrame(frame: Buffer | null): void {
+    if (frame) {
+      this.streamer.frame();
+      this.pingsSinceFrame = 0;
+    } else if (this.streamer.emptyFrame()) {
+      this.runtimeRequested = true;
+    }
+    this.noteVideoHealth();
   }
 
   /** Re-reads storage use, recorder state and whether the streamer runs. */

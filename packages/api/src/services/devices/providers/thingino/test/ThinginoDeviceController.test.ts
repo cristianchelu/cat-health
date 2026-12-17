@@ -107,6 +107,7 @@ function recordToolResponse(
 }
 
 function defaultAgentJson(url: URL): Response {
+  if (url.pathname === '/index.html') return new Response('<html></html>');
   if (url.pathname.endsWith('/config')) return agentConfigResponse();
   if (url.pathname.endsWith('/runtime/all')) return runtimeAllResponse();
   if (url.pathname.endsWith('/runtime/storage')) {
@@ -442,22 +443,22 @@ describe('ThinginoDeviceController', () => {
     assert.equal(buffer.equals(jpeg), true);
   });
 
-  it('marks the camera offline after two missed agent pings', async (t) => {
+  it('marks the camera offline after two missed heartbeats', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const offline: number[] = [];
     const online: number[] = [];
-    let deviceGets = 0;
+    let reachGets = 0;
     const client = new ThinginoHttpClient(
       'http://camera.local',
       'secret-token',
       async (input) => {
         const url = new URL(String(input));
+        if (url.pathname === '/index.html') {
+          reachGets += 1;
+          throw new TypeError('fetch failed');
+        }
         if (url.pathname.endsWith('/device')) {
-          deviceGets += 1;
-          if (deviceGets === 1) {
-            return jsonResponse({ hostname: 'littercam' });
-          }
-          return new Response('down', { status: 500 });
+          return jsonResponse({ hostname: 'littercam' });
         }
         return defaultAgentJson(url);
       },
@@ -480,31 +481,61 @@ describe('ThinginoDeviceController', () => {
     );
     await controller.connect();
     assert.equal(controller.getStatus(), 'online');
-    assert.equal(deviceGets, 1);
 
     t.mock.timers.tick(10_000);
     await new Promise((resolve) => setImmediate(resolve));
     t.mock.timers.tick(10_000);
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.equal(deviceGets, 3);
+    assert.equal(reachGets, 2);
     assert.equal(controller.getStatus(), 'offline');
     assert.deepEqual(offline, [7]);
     assert.deepEqual(online, [7]);
     await controller.disconnect();
   });
 
-  it('delays the agent ping when the camera was reached recently', async (t) => {
+  it('counts any HTTP answer to the heartbeat as reachable', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    let deviceGets = 0;
+    const client = new ThinginoHttpClient(
+      'http://camera.local',
+      'secret-token',
+      async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname === '/index.html') {
+          return new Response('missing', { status: 404 });
+        }
+        if (url.pathname.endsWith('/device')) {
+          return jsonResponse({ hostname: 'littercam' });
+        }
+        return defaultAgentJson(url);
+      },
+    );
+    const controller = new ThinginoDeviceController(device, deps, client);
+    await controller.connect();
+
+    for (let i = 0; i < 3; i++) {
+      t.mock.timers.tick(10_000);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+
+    assert.equal(controller.getStatus(), 'online');
+    await controller.disconnect();
+  });
+
+  it('delays the heartbeat when the camera was reached recently', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let reachGets = 0;
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
     const client = new ThinginoHttpClient(
       'http://camera.local',
       'secret-token',
       async (input) => {
         const url = new URL(String(input));
+        if (url.pathname === '/index.html') {
+          reachGets += 1;
+          return new Response('<html></html>');
+        }
         if (url.pathname.endsWith('/device')) {
-          deviceGets += 1;
           return jsonResponse({ hostname: 'littercam' });
         }
         if (url.pathname.endsWith('/x/ch0.jpg')) {
@@ -518,37 +549,33 @@ describe('ThinginoDeviceController', () => {
     );
     const controller = new ThinginoDeviceController(device, deps, client);
     await controller.connect();
-    assert.equal(deviceGets, 1);
 
     t.mock.timers.tick(9_000);
     await controller.getSnapshotBuffer();
     t.mock.timers.tick(9_000);
     await Promise.resolve();
     await Promise.resolve();
-    assert.equal(deviceGets, 1);
+    assert.equal(reachGets, 0);
 
     t.mock.timers.tick(10_000);
     await Promise.resolve();
     await Promise.resolve();
-    assert.equal(deviceGets, 2);
+    assert.equal(reachGets, 1);
     await controller.disconnect();
   });
 
   it('refreshes storage when a missed camera comes back', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    let deviceGets = 0;
+    let reachable = true;
     let usedKib = 94;
     const client = new ThinginoHttpClient(
       'http://camera.local',
       'secret-token',
       async (input) => {
         const url = new URL(String(input));
+        if (!reachable) throw new TypeError('fetch failed');
         if (url.pathname.endsWith('/device')) {
-          deviceGets += 1;
-          if (deviceGets === 1 || deviceGets >= 4) {
-            return jsonResponse({ hostname: 'littercam' });
-          }
-          return new Response('down', { status: 500 });
+          return jsonResponse({ hostname: 'littercam' });
         }
         if (url.pathname.endsWith('/runtime/all')) {
           return runtimeAllResponse({
@@ -566,12 +593,14 @@ describe('ThinginoDeviceController', () => {
     await controller.connect();
     assert.equal(controller.getStatus(), 'online');
 
+    reachable = false;
     t.mock.timers.tick(10_000);
     await new Promise((resolve) => setImmediate(resolve));
     t.mock.timers.tick(10_000);
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(controller.getStatus(), 'offline');
 
+    reachable = true;
     usedKib = 50;
     t.mock.timers.tick(10_000);
     for (let i = 0; i < 20; i++) {
@@ -617,12 +646,14 @@ describe('ThinginoDeviceController', () => {
       runtime: Record<string, unknown>;
       snapshot: () => Response;
       agentRequests?: string[];
+      requests?: string[];
     }): ThinginoHttpClient {
       return new ThinginoHttpClient(
         'http://camera.local',
         'secret-token',
         async (input) => {
           const url = new URL(String(input));
+          state.requests?.push(url.pathname);
           if (url.pathname.startsWith('/x/agent.cgi/')) {
             state.agentRequests?.push(url.pathname.split('/v1/')[1] ?? '');
           }
@@ -732,7 +763,7 @@ describe('ThinginoDeviceController', () => {
       await controller.connect();
       state.runtime = STREAMER_DOWN;
 
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         t.mock.timers.tick(10_000);
         await settle();
       }
@@ -823,7 +854,110 @@ describe('ThinginoDeviceController', () => {
       await controller.disconnect();
     });
 
-    it('makes one agent request per heartbeat', async (t) => {
+    async function beats(
+      t: { mock: { timers: { tick(ms: number): void } } },
+      count: number,
+      requests: string[],
+    ): Promise<string[][]> {
+      const perBeat: string[][] = [];
+      for (let i = 0; i < count; i++) {
+        requests.length = 0;
+        t.mock.timers.tick(10_000);
+        await settle();
+        perBeat.push([...requests]);
+      }
+      return perBeat;
+    }
+
+    it('checks reachability with the static page between probes', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const requests: string[] = [];
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_UP,
+          snapshot: () => new Response(JPEG),
+          requests,
+        }),
+      );
+      await controller.connect();
+
+      const perBeat = await beats(t, 5, requests);
+
+      assert.deepEqual(perBeat, Array(5).fill(['/index.html']));
+      await controller.disconnect();
+    });
+
+    it('probes the sub stream when no frame arrived for a minute', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const requests: string[] = [];
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_UP,
+          snapshot: () => new Response(JPEG),
+          requests,
+        }),
+      );
+      await controller.connect();
+
+      const perBeat = await beats(t, 6, requests);
+
+      assert.deepEqual(perBeat.at(-1), ['/x/ch1.jpg']);
+      await controller.disconnect();
+    });
+
+    it('skips the probe while snapshots keep arriving', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const requests: string[] = [];
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_UP,
+          snapshot: () => new Response(JPEG),
+          requests,
+        }),
+      );
+      await controller.connect();
+
+      const probed: string[] = [];
+      for (let i = 0; i < 12; i++) {
+        await controller.getSnapshotBuffer();
+        requests.length = 0;
+        t.mock.timers.tick(10_000);
+        await settle();
+        probed.push(...requests.filter((path) => path === '/x/ch1.jpg'));
+      }
+
+      assert.deepEqual(probed, []);
+      await controller.disconnect();
+    });
+
+    it('reaches the agent once in ten minutes while the video is fine', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const agentRequests: string[] = [];
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: STREAMER_UP,
+          snapshot: () => new Response(JPEG),
+          agentRequests,
+        }),
+      );
+      await controller.connect();
+      agentRequests.length = 0;
+
+      await beats(t, 60, []);
+
+      assert.deepEqual(agentRequests, ['runtime/all']);
+      await controller.disconnect();
+    });
+
+    it('asks the agent on the beat after an empty probe', async (t) => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
       const agentRequests: string[] = [];
       const controller = new ThinginoDeviceController(
@@ -837,27 +971,33 @@ describe('ThinginoDeviceController', () => {
       );
       await controller.connect();
 
-      const perBeat: string[][] = [];
-      for (let i = 0; i < 6; i++) {
-        agentRequests.length = 0;
-        t.mock.timers.tick(10_000);
-        await settle();
-        perBeat.push([...agentRequests]);
-      }
+      const perBeat = await beats(t, 7, agentRequests);
 
-      assert.deepEqual(perBeat, [
-        ['device'],
-        ['device'],
-        ['device'],
-        ['device'],
-        ['device'],
-        ['runtime/all'],
-      ]);
+      assert.deepEqual(perBeat.at(-1), ['runtime/all']);
       await controller.disconnect();
     });
 
-    it('asks the agent only every 30 seconds while the video is faulted', async (t) => {
+    it('raises a fault from probes the streamer answers with 503', async (t) => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient({
+          runtime: {},
+          snapshot: () => new Response('', { status: 503 }),
+        }),
+      );
+      await controller.connect();
+
+      await beats(t, 3 * 6, []);
+
+      assert.equal(signal(controller, 'video_fault')?.value.kind, 'fault');
+      await controller.disconnect();
+    });
+
+    it('probes the video every 30 seconds while faulted, without the agent', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const requests: string[] = [];
       const agentRequests: string[] = [];
       const controller = new ThinginoDeviceController(
         device,
@@ -865,23 +1005,26 @@ describe('ThinginoDeviceController', () => {
         cameraClient({
           runtime: STREAMER_DOWN,
           snapshot: emptyJpeg,
+          requests,
           agentRequests,
         }),
       );
       await controller.connect();
+      requests.length = 0;
       agentRequests.length = 0;
 
       t.mock.timers.tick(29_000);
       await settle();
-      assert.deepEqual(agentRequests, []);
+      assert.deepEqual(requests, []);
 
       t.mock.timers.tick(1_000);
       await settle();
-      assert.deepEqual(agentRequests, ['runtime/all']);
+      assert.equal(requests[0], '/x/ch1.jpg');
+      assert.deepEqual(agentRequests, []);
       await controller.disconnect();
     });
 
-    it('clears the fault when the agent reports the streamer back', async (t) => {
+    it('clears the fault when a probe brings back a frame', async (t) => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
       const state = { runtime: STREAMER_DOWN, snapshot: emptyJpeg };
       const controller = new ThinginoDeviceController(
@@ -890,7 +1033,7 @@ describe('ThinginoDeviceController', () => {
         cameraClient(state),
       );
       await controller.connect();
-      state.runtime = STREAMER_UP;
+      state.snapshot = () => new Response(JPEG);
 
       t.mock.timers.tick(30_000);
       await settle();

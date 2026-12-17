@@ -6,23 +6,23 @@ A device's card, its overview tiles and its Home Assistant entities all draw fro
 
 Pick the key for what the reading means to the owner, never for the vendor's word for it. The vendor's field name stops at the provider: `remainingMatDays` is PETLIBRO's, `drum_liner` is ours.
 
-| Key                 | Read from                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `filter_life`       | PETLIBRO `remainingReplacementDays` over `filterReplacementFrequency`; the ESPHome fountain's filter schedule    |
-| `desiccant`         | PETLIBRO `remainingDesiccantDays` over `changeDesiccantFrequency`                                                |
-| `drum_liner`        | PETLIBRO `remainingMatDays`, the Luma's replacement litter mat                                                   |
-| `deep_clean`        | PETLIBRO `remainingCleaningDays` over `machineCleaningFrequency`; the ESPHome litter box's deep-clean schedule   |
-| `water_freshness`   | the ESPHome fountain's water-change schedule                                                                     |
-| `water_level`       | PETLIBRO `weightPercent`; the ESPHome fountain's level sensor                                                    |
-| `feeder_fill`       | PETLIBRO `surplusGrain` and `grainOutletState`; SurePet's bowl fill                                              |
-| `litter_remaining`  | PETLIBRO `warehouseSurplusGrain`; the ESPHome litter box's litter weight                                         |
-| `waste_since_scoop` | PETLIBRO `rubbishFullState`; the ESPHome litter box's waste weight                                               |
-| `door_fault`        | PETLIBRO `barnDoorError`                                                                                         |
-| `device_fault`      | PETLIBRO `deviceStoppedWorking`                                                                                  |
-| `pump_fault`        | the ESPHome fountain's pump fault sensor                                                                         |
-| `bowl_missing`      | the ESPHome fountain's bowl sensor                                                                               |
-| `bin_missing`       | PETLIBRO `rubbishInplaceState`                                                                                   |
-| `video_fault`       | Thingino agent `system.streamer_running` and `services.streaming.running`; snapshots that keep coming back empty |
+| Key                 | Read from                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filter_life`       | PETLIBRO `remainingReplacementDays` over `filterReplacementFrequency`; the ESPHome fountain's filter schedule                                                 |
+| `desiccant`         | PETLIBRO `remainingDesiccantDays` over `changeDesiccantFrequency`                                                                                             |
+| `drum_liner`        | PETLIBRO `remainingMatDays`, the Luma's replacement litter mat                                                                                                |
+| `deep_clean`        | PETLIBRO `remainingCleaningDays` over `machineCleaningFrequency`; the ESPHome litter box's deep-clean schedule                                                |
+| `water_freshness`   | the ESPHome fountain's water-change schedule                                                                                                                  |
+| `water_level`       | PETLIBRO `weightPercent`; the ESPHome fountain's level sensor                                                                                                 |
+| `feeder_fill`       | PETLIBRO `surplusGrain` and `grainOutletState`; SurePet's bowl fill                                                                                           |
+| `litter_remaining`  | PETLIBRO `warehouseSurplusGrain`; the ESPHome litter box's litter weight                                                                                      |
+| `waste_since_scoop` | PETLIBRO `rubbishFullState`; the ESPHome litter box's waste weight                                                                                            |
+| `door_fault`        | PETLIBRO `barnDoorError`                                                                                                                                      |
+| `device_fault`      | PETLIBRO `deviceStoppedWorking`                                                                                                                               |
+| `pump_fault`        | the ESPHome fountain's pump fault sensor                                                                                                                      |
+| `bowl_missing`      | the ESPHome fountain's bowl sensor                                                                                                                            |
+| `bin_missing`       | PETLIBRO `rubbishInplaceState`                                                                                                                                |
+| `video_fault`       | Thingino agent `system.streamer_running` and `services.streaming.running`; snapshots and the heartbeat's sub-stream probes that keep coming back empty or 503 |
 
 ## Words that mean different things
 

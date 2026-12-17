@@ -88,8 +88,9 @@ export class ThinginoHttpClient {
   async getBuffer(
     path: string,
     extraQuery?: Record<string, string>,
+    timeoutMs?: number,
   ): Promise<Buffer> {
-    return this.request(path, { extraQuery }, (response) =>
+    return this.request(path, { extraQuery, timeoutMs }, (response) =>
       readBodyWithin(response, BUFFER_MAX_BYTES),
     );
   }
