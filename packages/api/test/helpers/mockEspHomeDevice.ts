@@ -167,7 +167,11 @@ export class MockEspHomeDevice {
   }
 
   private start(port: number, host: string): Promise<void> {
-    const server = createServer((socket) => this.serve(socket));
+    // Without noDelay, a frame written while the last is unacknowledged waits
+    // out the client's delayed ACK, about 40 ms per exchange on loopback.
+    const server = createServer({ noDelay: true }, (socket) =>
+      this.serve(socket),
+    );
     this.server = server;
     return new Promise((resolve, reject) => {
       server.once('error', reject);
