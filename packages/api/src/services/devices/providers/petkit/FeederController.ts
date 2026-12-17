@@ -1,7 +1,8 @@
-import type { PetKitDeviceState } from 'shared';
+import type { DeviceSignal, PetKitDeviceState } from 'shared';
 import type { FeederState } from '../../../../lib/petkit/types/feeder.ts';
 import { isCameraFeeder } from '../../../../lib/petkit/index.ts';
 import { PetKitDeviceController } from './PetKitDeviceController.ts';
+import { feederSignals } from './petKitSignals.ts';
 
 export class FeederController extends PetKitDeviceController<FeederState> {
   protected configLabel(): string {
@@ -31,5 +32,9 @@ export class FeederController extends PetKitDeviceController<FeederState> {
       feeding: state.feeding,
       lastRefreshedAt: new Date().toISOString(),
     };
+  }
+
+  protected detailSignals(state: FeederState): DeviceSignal[] {
+    return feederSignals(this.deviceType(), state);
   }
 }

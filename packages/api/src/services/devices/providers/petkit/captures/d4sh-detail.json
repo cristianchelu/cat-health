@@ -169,7 +169,7 @@
       "weight": 0,
       "wifi": {
         "bssid": "",
-        "rsq": 0,
+        "rsq": -67,
         "ssid": ""
       }
     },

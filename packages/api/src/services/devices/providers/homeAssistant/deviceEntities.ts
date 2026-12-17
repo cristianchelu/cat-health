@@ -42,6 +42,7 @@ const SIGNAL_NAMES: Record<DeviceSignalKey, string | null> = {
   recording: 'Recording',
   desiccant: 'Desiccant',
   drum_liner: 'Drum liner',
+  deodorizer: 'Deodorizer',
   device_fault: 'Device fault',
   door_fault: 'Door fault',
   bin_missing: 'Bin missing',

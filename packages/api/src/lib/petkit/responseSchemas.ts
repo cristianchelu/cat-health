@@ -144,6 +144,12 @@ export const PetKitLiveFeedResponseSchema = Type.Object({
 });
 export type LiveFeedWire = Static<typeof PetKitLiveFeedResponseSchema>;
 
+/** The Wi-Fi block every device's state carries; `rsq` is the signal, in dBm as far as anyone has seen. */
+const PetKitWifiSchema = Type.Object({ rsq: Maybe(Type.Number()) });
+
+/** A fault the device reports, as a code such as `blk_d`; empty when there is none. */
+const PetKitErrorCodeSchema = Maybe(Type.Union([Type.String(), Type.Number()]));
+
 /** A feeder's detail; only its state is read. */
 export const PetKitFeederDetailResponseSchema = Type.Object({
   state: Maybe(
@@ -151,7 +157,14 @@ export const PetKitFeederDetailResponseSchema = Type.Object({
       eating: Maybe(Type.Number()),
       feeding: Maybe(Type.Number()),
       cameraStatus: Maybe(Type.Number()),
+      pim: Maybe(Type.Number()),
       batteryPower: Maybe(Type.Number()),
+      food: Maybe(Type.Number()),
+      food1: Maybe(Type.Number()),
+      food2: Maybe(Type.Number()),
+      desiccantLeftDays: Maybe(Type.Number()),
+      errorCode: PetKitErrorCodeSchema,
+      wifi: Maybe(PetKitWifiSchema),
     }),
   ),
 });
@@ -172,6 +185,14 @@ export const PetKitLitterDetailResponseSchema = Type.Object({
       cameraStatus: Maybe(Type.Number()),
       battery: Maybe(Type.Number()),
       workState: Maybe(PetKitLitterWorkStateSchema),
+      pim: Maybe(Type.Number()),
+      sandLack: Maybe(Type.Boolean()),
+      boxFull: Maybe(Type.Boolean()),
+      boxState: Maybe(Type.Number()),
+      deodorantLeftDays: Maybe(Type.Number()),
+      purificationLeftDays: Maybe(Type.Number()),
+      errorCode: PetKitErrorCodeSchema,
+      wifi: Maybe(PetKitWifiSchema),
     }),
   ),
 });

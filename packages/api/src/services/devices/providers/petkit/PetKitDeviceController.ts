@@ -30,7 +30,14 @@ import { getPetKitSnapshotBufferWithLiveFallback } from './liveSnapshot.ts';
  * Subclasses supply only the device-family specifics: the config label, the
  * camera-model check, and how the wire state is shaped from cloud detail.
  */
-export abstract class PetKitDeviceController<TState>
+/** What every PetKit device's detail says about its power: 0 is offline. */
+interface PoweredState {
+  pim: number | null;
+}
+
+const PIM_OFFLINE = 0;
+
+export abstract class PetKitDeviceController<TState extends PoweredState>
   implements DeviceController, Camera, LiveStreamCapable
 {
   readonly deviceId: number;
@@ -39,6 +46,8 @@ export abstract class PetKitDeviceController<TState>
   protected config: PetKitDeviceConfig;
   protected status: DeviceStatus = 'unknown';
   protected wireState: PetKitDeviceState;
+  /** The last detail the cloud sent, which the family's sensors are read from. */
+  protected detail: TState | null = null;
   private snapshotCandidate: PetKitSnapshotCandidate | null = null;
   private apiBaseUrl: string | null = null;
   private readonly liveFeedDelegate: PetKitLiveFeedDelegate | null;
@@ -47,6 +56,7 @@ export abstract class PetKitDeviceController<TState>
   protected abstract hasCameraModel(deviceType: string): boolean;
   protected abstract createEmptyState(): PetKitDeviceState;
   protected abstract buildWireState(state: TState): PetKitDeviceState;
+  protected abstract detailSignals(state: TState): DeviceSignal[];
 
   constructor(
     device: Device,
@@ -120,6 +130,10 @@ export abstract class PetKitDeviceController<TState>
       );
     }
 
+    if (this.detail) {
+      signals.push(...this.detailSignals(this.detail));
+    }
+
     if (this.wireState.lastRefreshedAt) {
       signals.push(
         timestampSignal(
@@ -145,7 +159,13 @@ export abstract class PetKitDeviceController<TState>
   }
 
   updateFromCloud(detail: { state: TState }): void {
+    this.detail = detail.state;
     this.wireState = this.buildWireState(detail.state);
+    if (detail.state.pim === PIM_OFFLINE) {
+      this.status = 'offline';
+      this.deps.presence.reportOffline(this.deviceId);
+      return;
+    }
     this.status = 'online';
     this.deps.presence.reportOnline(this.deviceId);
   }

@@ -53,6 +53,8 @@ export const SIGNAL_VALUE_WORDS = [
   'food_wet',
   'food_dry',
   'bowl',
+  'hopper_1',
+  'hopper_2',
   'recording_on',
   'recording_idle',
   'recording_off',

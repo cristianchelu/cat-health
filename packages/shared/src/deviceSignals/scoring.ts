@@ -88,6 +88,8 @@ export const DEVICE_SIGNAL_KEYS = {
    * often sold as a liner, and not a mat in front of the box.
    */
   DRUM_LINER: 'drum_liner',
+  /** A litter box's odour cartridge, counted down in days. Not the litter, and not a filter. */
+  DEODORIZER: 'deodorizer',
   /** A full clean of the device, or a full litter change, on its recommended interval. */
   DEEP_CLEAN: 'deep_clean',
 
@@ -288,6 +290,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   },
   [DEVICE_SIGNAL_KEYS.DESICCANT]: onSchedule(74, 3),
   [DEVICE_SIGNAL_KEYS.DRUM_LINER]: onSchedule(72, 3),
+  [DEVICE_SIGNAL_KEYS.DEODORIZER]: onSchedule(70, 3),
   [DEVICE_SIGNAL_KEYS.DEEP_CLEAN]: onSchedule(76, 2),
   /* Only against its cycle: days left mean nothing without the interval. */
   [DEVICE_SIGNAL_KEYS.WATER_FRESHNESS]: onSchedule(75),

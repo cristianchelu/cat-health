@@ -19,3 +19,11 @@ export function readCloudPetId(value: unknown): string | null {
   if (value == null) return null;
   return String(value);
 }
+
+/** A device's fault code, or `null` for the empty code PetKit sends when there is no fault. */
+export function readErrorCode(
+  value: string | number | null | undefined,
+): string | null {
+  if (value == null || value === '' || value === 0) return null;
+  return String(value);
+}

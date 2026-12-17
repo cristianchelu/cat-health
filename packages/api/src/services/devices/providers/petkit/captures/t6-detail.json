@@ -178,7 +178,7 @@
       "pim": 1,
       "piIns": 0,
       "power": 1,
-      "purificationLeftDays": 0,
+      "purificationLeftDays": 24,
       "refreshState": {
         "safeWarn": 0,
         "stopTime": 0,
@@ -213,7 +213,7 @@
       "weightState": 0,
       "wifi": {
         "bssid": "",
-        "rsq": 0,
+        "rsq": -63,
         "ssid": ""
       },
       "workState": {

@@ -13,8 +13,9 @@ invented:
 - **fixture**: the PetKit test fixtures in `src/lib/petkit/test/fixtures/`, of
   unknown origin, after their real-looking ids were replaced.
 
-Values the provider or the UI reads (ids, names, serials, battery, food levels,
-filter, status) are set by hand. The numeric `type` ids are invented and only
+Values the provider or the UI reads (ids, names, serials, power, battery, food
+levels, desiccant, waste bin, deodorizer, Wi-Fi signal, filter, status) are set
+by hand. The numeric `type` ids are invented and only
 have to agree between the roster, the family list and the catalog.
 
 | File                        | Endpoint                                 | Source                                                                                               |

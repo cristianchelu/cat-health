@@ -142,7 +142,7 @@
       "battery": 0,
       "box": 0,
       "boxFull": false,
-      "boxState": 0,
+      "boxState": 1,
       "boxStoreState": 0,
       "cameraStatus": 1,
       "deodorantLeftDays": 21,
@@ -213,7 +213,7 @@
       "weightState": 0,
       "wifi": {
         "bssid": "",
-        "rsq": 0,
+        "rsq": -58,
         "ssid": ""
       },
       "workState": {

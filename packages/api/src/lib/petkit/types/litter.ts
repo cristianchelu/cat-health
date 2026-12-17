@@ -13,7 +13,11 @@ import {
   type LitterWorkStateWire,
   type PetOutGraphEntryWire,
 } from '../responseSchemas.ts';
-import { readCloudPetId, readRecordList } from '../utils/apiPayload.ts';
+import {
+  readCloudPetId,
+  readErrorCode,
+  readRecordList,
+} from '../utils/apiPayload.ts';
 
 export interface LitterWorkState {
   petInTime: number | null;
@@ -26,6 +30,19 @@ export interface LitterState {
   cameraStatus: number | null;
   battery: number | null;
   workState: LitterWorkState | null;
+  /** 0 offline, 1 on mains. */
+  pim: number | null;
+  sandLack: boolean | null;
+  boxFull: boolean | null;
+  /** 1 while the waste bin is in place, on a T5. */
+  boxState: number | null;
+  /** Days left on the N50 deodorizer, on a T5. */
+  deodorantLeftDays: number | null;
+  /** Days left on the N60 deodorizer, on a T6. */
+  purificationLeftDays: number | null;
+  /** The fault the box reports, or `null` when it reports none. */
+  errorCode: string | null;
+  wifiRssi: number | null;
 }
 
 /** A litter box's detail: the device it was asked for, and its state. */
@@ -99,6 +116,14 @@ export function normalizeLitterState(
     cameraStatus: state?.cameraStatus ?? null,
     battery: state?.battery ?? null,
     workState: normalizeLitterWorkState(state?.workState),
+    pim: state?.pim ?? null,
+    sandLack: state?.sandLack ?? null,
+    boxFull: state?.boxFull ?? null,
+    boxState: state?.boxState ?? null,
+    deodorantLeftDays: state?.deodorantLeftDays ?? null,
+    purificationLeftDays: state?.purificationLeftDays ?? null,
+    errorCode: readErrorCode(state?.errorCode),
+    wifiRssi: state?.wifi?.rsq ?? null,
   };
 }
 

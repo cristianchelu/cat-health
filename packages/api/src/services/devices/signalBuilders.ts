@@ -137,6 +137,12 @@ export function measureSignal(
 }
 
 /**
+ * For a sensor that tells low from sufficient and nothing else: two steps, the
+ * low one a sliver of the track as the device card draws a level's last.
+ */
+export const LOW_OR_SUFFICIENT_WEIGHTS: readonly number[] = [5, 95];
+
+/**
  * A level a sensor reports in steps, such as a hopper with a beam at its
  * sufficient line and another in its chute. `step` counts up from empty (0)
  * to `weights.length - 1`, one weight per step for the share of the track it

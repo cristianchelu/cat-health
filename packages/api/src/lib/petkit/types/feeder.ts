@@ -18,13 +18,25 @@ import {
   type FeederEventStateWire,
   type FeederRecordItemWire,
 } from '../responseSchemas.ts';
-import { readCloudPetId } from '../utils/apiPayload.ts';
+import { readCloudPetId, readErrorCode } from '../utils/apiPayload.ts';
 
 export interface FeederState {
   eating: number | null;
   feeding: number | null;
   cameraStatus: number | null;
+  /** 0 offline, 1 on mains, 2 on battery. */
+  pim: number | null;
+  /** Battery steps 0 to 4, meaningful while `pim` is 2. */
   batteryPower: number | null;
+  /** The hopper of a single-hopper feeder; what each value means depends on the model. */
+  food: number | null;
+  /** The two hoppers of a dual-hopper feeder. */
+  food1: number | null;
+  food2: number | null;
+  desiccantLeftDays: number | null;
+  /** The fault the feeder reports, or `null` when it reports none. */
+  errorCode: string | null;
+  wifiRssi: number | null;
 }
 
 /** A feeder's detail: the device it was asked for, and its state. */
@@ -92,7 +104,14 @@ export function normalizeFeederState(
     eating: state?.eating ?? null,
     feeding: state?.feeding ?? null,
     cameraStatus: state?.cameraStatus ?? null,
+    pim: state?.pim ?? null,
     batteryPower: state?.batteryPower ?? null,
+    food: state?.food ?? null,
+    food1: state?.food1 ?? null,
+    food2: state?.food2 ?? null,
+    desiccantLeftDays: state?.desiccantLeftDays ?? null,
+    errorCode: readErrorCode(state?.errorCode),
+    wifiRssi: state?.wifi?.rsq ?? null,
   };
 }
 

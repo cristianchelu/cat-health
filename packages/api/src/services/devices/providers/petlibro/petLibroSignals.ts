@@ -12,6 +12,7 @@ import {
   flagSignal,
   statusSignal,
   steppedLevelSignal,
+  LOW_OR_SUFFICIENT_WEIGHTS,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 import type {
@@ -45,12 +46,7 @@ function foodStep(info: PetLibroRealInfo): 0 | 1 | 2 | undefined {
 
 const FOOD_WORDS = ['food_empty', 'food_low', 'food_sufficient'] as const;
 
-/**
- * The litter box tells low from sufficient and nothing else: two steps, the
- * low one a sliver of the track as the device card draws a level's last.
- */
-const LITTER_STEP_WEIGHTS = [5, 95];
-
+/** The litter box tells low from sufficient and nothing else. */
 const LITTER_STEPS: Readonly<
   Record<string, { step: 0 | 1; valueKey: SignalTextKey }>
 > = {
@@ -171,7 +167,7 @@ function litterBoxSignals({ real, data }: PetLibroLiveState): DeviceSignal[] {
     signals.push(
       steppedLevelSignal(
         { key: DEVICE_SIGNAL_KEYS.LITTER_REMAINING, icon: 'litter' },
-        { ...litter, weights: LITTER_STEP_WEIGHTS },
+        { ...litter, weights: LOW_OR_SUFFICIENT_WEIGHTS },
       ),
     );
   }

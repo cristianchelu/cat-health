@@ -9,19 +9,21 @@ Pick the key for what the reading means to the owner, never for the vendor's wor
 | Key                 | Read from                                                                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `filter_life`       | PETLIBRO `remainingReplacementDays` over `filterReplacementFrequency`; the ESPHome fountain's filter schedule                                                 |
-| `desiccant`         | PETLIBRO `remainingDesiccantDays` over `changeDesiccantFrequency`                                                                                             |
+| `desiccant`         | PETLIBRO `remainingDesiccantDays` over `changeDesiccantFrequency`; PetKit `desiccantLeftDays`                                                                 |
 | `drum_liner`        | PETLIBRO `remainingMatDays`, the Luma's replacement litter mat                                                                                                |
+| `deodorizer`        | PetKit `deodorantLeftDays` (the T5's N50) and `purificationLeftDays` (the T6's N60)                                                                           |
 | `deep_clean`        | PETLIBRO `remainingCleaningDays` over `machineCleaningFrequency`; the ESPHome litter box's deep-clean schedule                                                |
 | `water_freshness`   | the ESPHome fountain's water-change schedule                                                                                                                  |
 | `water_level`       | PETLIBRO `weightPercent`; the ESPHome fountain's level sensor                                                                                                 |
-| `feeder_fill`       | PETLIBRO `surplusGrain` and `grainOutletState`; SurePet's bowl fill                                                                                           |
-| `litter_remaining`  | PETLIBRO `warehouseSurplusGrain`; the ESPHome litter box's litter weight                                                                                      |
-| `waste_since_scoop` | PETLIBRO `rubbishFullState`; the ESPHome litter box's waste weight                                                                                            |
-| `door_fault`        | PETLIBRO `barnDoorError`                                                                                                                                      |
-| `device_fault`      | PETLIBRO `deviceStoppedWorking`                                                                                                                               |
+| `feeder_fill`       | PETLIBRO `surplusGrain` and `grainOutletState`; SurePet's bowl fill; PetKit `food` (D4H) and `food1`/`food2` (D4SH), where 0 is empty and 1 low               |
+| `litter_remaining`  | PETLIBRO `warehouseSurplusGrain`; the ESPHome litter box's litter weight; PetKit `sandLack`                                                                   |
+| `waste_since_scoop` | PETLIBRO `rubbishFullState`; the ESPHome litter box's waste weight; PetKit `boxFull`                                                                          |
+| `door_fault`        | PETLIBRO `barnDoorError`; PetKit feeders' `errorCode` `blk_d`                                                                                                 |
+| `device_fault`      | PETLIBRO `deviceStoppedWorking`; any other PetKit `errorCode`                                                                                                 |
 | `pump_fault`        | the ESPHome fountain's pump fault sensor                                                                                                                      |
 | `bowl_missing`      | the ESPHome fountain's bowl sensor                                                                                                                            |
-| `bin_missing`       | PETLIBRO `rubbishInplaceState`                                                                                                                                |
+| `bin_missing`       | PETLIBRO `rubbishInplaceState`; PetKit T5 `boxState` other than 1                                                                                             |
+| `battery`           | PetKit feeders' `batteryPower` steps while `pim` is 2, as the app's icon draws them; SurePet's batteries                                                      |
 | `video_fault`       | Thingino agent `system.streamer_running` and `services.streaming.running`; snapshots and the heartbeat's sub-stream probes that keep coming back empty or 503 |
 
 ## Words that mean different things
@@ -40,11 +42,10 @@ Pick the key for what the reading means to the owner, never for the vendor's wor
 
 A key is added when a supported device reports something no key covers, never ahead of one. Name it for the concept, so the next brand's device maps onto it too, and give it a comment in `DEVICE_SIGNAL_KEYS` that says when to pick it and what it is not. A thing done on a schedule takes the shared `onSchedule` score rule, and a fault takes `fault`.
 
-PetKit's litter boxes call for the next two, once their provider reads them:
+PetKit's Crystal Duo calls for the next one, once its provider reads it:
 
 | Key           | What it is                                      | PetKit fields                                                                     |
 | ------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `deodorizer`  | an odour cartridge counted down in days         | `deodorantLeftDays` (N50), `purificationLeftDays` (N60)                           |
 | `litter_tray` | the Crystal Duo's replaceable crystal sand disc | `sandTrayLeftDay`, `sandTrayUseCount` of `sandTrayStandardCount`, `sandTrayState` |
 
-They also need the signal itself to grow. A device can hold two of the same part, such as the N50 and the N60, so a signal will carry an optional qualifier: a part we name and translate (pre-filter, main filter), or the vendor's product name shown as is (N60).
+The signal itself also needs to grow. A device can hold two of the same part, such as a T5's N50 and its optional N60, which is not read until then, so a signal will carry an optional qualifier: a part we name and translate (pre-filter, main filter), or the vendor's product name shown as is (N60).
