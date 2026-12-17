@@ -23,11 +23,6 @@ import {
   mapPetOutGraphEntryToEvent,
 } from '../ingest/mapLitterRecord.ts';
 import { resolvePetId } from '../ingest/resolvePetId.ts';
-import {
-  findOpenLitterGraphEntry,
-  isCompletedLitterRecord,
-} from '../ingest/sessionIdentity.ts';
-import type { ActivitySession } from '../ActivityBridge.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixtureDir = join(__dirname, '../../../../../lib/petkit/test/fixtures');
@@ -350,25 +345,5 @@ describe('dispenseCause', () => {
 
   it('leaves a missing code unknown', () => {
     assert.equal(dispenseCause(null), 'unknown');
-  });
-});
-
-describe('sessionIdentity', () => {
-  it('finds open graph entry for active litter session', () => {
-    const graph = readPetOutGraph(
-      loadFixture('pet-out-graph.json'),
-      'fixture',
-      everyItemPasses,
-    );
-    const session: ActivitySession = {
-      deviceId: 10,
-      kind: 'litter',
-      startedAt: new Date(1721459905 * 1000),
-    };
-
-    const openEntry = findOpenLitterGraphEntry(graph, session);
-    assert.ok(openEntry);
-    assert.equal(openEntry.petId, '88');
-    assert.equal(isCompletedLitterRecord(openEntry), true);
   });
 });

@@ -334,6 +334,13 @@ describe('PetKit litter box sensors', () => {
     );
   });
 
+  it("says nothing of a T6's waste bin being missing", () => {
+    assert.equal(
+      litterSensor('t6', { boxState: 0 }, DEVICE_SIGNAL_KEYS.BIN_MISSING),
+      undefined,
+    );
+  });
+
   it("counts down a T5's N50 deodorizer", () => {
     assert.deepEqual(
       litterSensor(

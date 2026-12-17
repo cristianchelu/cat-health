@@ -507,6 +507,31 @@ describe('PetKit session attribution', () => {
     await destroyTestDb(h.ctx);
   });
 
+  it('names a visit after the pet the cloud found during its session', async () => {
+    const sessionStart = Math.floor(Date.now() / 1000) - 60;
+    h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
+    const times = { timeIn: sessionStart + 5, timeOut: sessionStart + 65 };
+    // The pet-out graph names the cat while the box's own visit list does not.
+    const namedInGraph = {
+      ...graphEntry({ eventId: 'g-live', ...times }),
+      petId: CLOUD_PET_ID,
+    };
+    await h.coordinator.pollLitterSessionIdentity(
+      h.device.id,
+      [namedInGraph],
+      new Map(),
+    );
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [],
+      [visitRecord({ eventId: 'v-live', ...times })],
+      new Map(),
+    );
+
+    assert.deepEqual(await storedPets(h), [[sessionStart + 65, h.petId]]);
+  });
+
   it('names the session pet on the open-session litter record', async () => {
     const sessionStart = Math.floor(Date.now() / 1000) - 60;
     h.bridge.updateLitterState(h.device.id, { petInTime: sessionStart });
