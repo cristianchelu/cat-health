@@ -9,6 +9,7 @@
  */
 import { execFile, spawn } from 'node:child_process';
 import { totalmem } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const MB = 1024 * 1024;
@@ -28,7 +29,16 @@ if (!command) {
   process.exit(2);
 }
 
-const child = spawn(command, args, { stdio: 'inherit', detached: true });
+// Test processes keep V8's compiled code between runs: most of a short test
+// file's time is compiling jsdom and the app's modules before any test runs.
+const env = {
+  NODE_COMPILE_CACHE: fileURLToPath(
+    new URL('../node_modules/.cache/node-compile-cache', import.meta.url),
+  ),
+  ...process.env,
+};
+
+const child = spawn(command, args, { stdio: 'inherit', detached: true, env });
 const groupId = child.pid;
 let stoppedBy = '';
 let peakProcessMb = 0;

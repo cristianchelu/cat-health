@@ -193,7 +193,7 @@ npm run test:unit         # unit tests only (all workspaces)
 npm run test:integration  # API integration tests only
 ```
 
-Every test script runs through [`scripts/test-guard.mjs`](scripts/test-guard.mjs), which stops the run when one test process passes `TEST_GUARD_PROCESS_MB` of memory or all of them pass `TEST_GUARD_TOTAL_MB`. Set `TEST_GUARD_VERBOSE=1` to print the peaks.
+Every test script runs through [`scripts/test-guard.mjs`](scripts/test-guard.mjs), which stops the run when one test process passes `TEST_GUARD_PROCESS_MB` of memory or all of them pass `TEST_GUARD_TOTAL_MB`. Set `TEST_GUARD_VERBOSE=1` to print the peaks. It also points Node's compile cache at `node_modules/.cache/node-compile-cache`; `NODE_DISABLE_COMPILE_CACHE=1` runs without it.
 
 **Focused runs** — pass a file, directory or glob to the package's `test:file` script, so it runs under the same guard; do not call `node --test` or `tsx --test` directly:
 
