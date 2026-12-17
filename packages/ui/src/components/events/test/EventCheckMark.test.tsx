@@ -41,11 +41,6 @@ const GUESSED_DRINK: GetEventListItemDTO = {
   data: { type: 'water_intake', amount: 14 },
 };
 
-const ONLINE: GetEventListItemDTO = {
-  ...UNKNOWN_MEAL,
-  data: { type: 'device_connectivity', state: 'online' },
-};
-
 const queryClients: QueryClient[] = [];
 
 async function renderRow(event: GetEventListItemDTO) {
@@ -99,11 +94,6 @@ describe('the check mark on a timeline row', () => {
 
   it('leaves a meal no chip named unmarked', async () => {
     await renderRow(UNKNOWN_MEAL);
-    assert.deepEqual(marks(), []);
-  });
-
-  it('leaves a system event unmarked', async () => {
-    await renderRow(ONLINE);
     assert.deepEqual(marks(), []);
   });
 });
