@@ -177,16 +177,18 @@ function eventListQueries(
   }
 
   if (pet_confirmed !== undefined) {
-    // `isPetPositivelyIdentified` or reviewed. The null checks keep the
+    // `isPetConfirmed` in SQL. The null check on `attributed_by` keeps the
     // negation two-valued, since `NULL IN (…)` is NULL.
     const confirmed = (eb: ExpressionBuilder<Database, 'event'>) =>
-      eb.or([
-        eb.and([
-          eb('pet_id', 'is not', null),
-          eb('attributed_by', 'is not', null),
-          eb('attributed_by', 'in', POSITIVE_ATTRIBUTION_SOURCES),
+      eb.and([
+        eb('pet_id', 'is not', null),
+        eb.or([
+          eb('human_reviewed', '=', true),
+          eb.and([
+            eb('attributed_by', 'is not', null),
+            eb('attributed_by', 'in', POSITIVE_ATTRIBUTION_SOURCES),
+          ]),
         ]),
-        eb('human_reviewed', '=', true),
       ]);
     matching = matching.where((eb) =>
       pet_confirmed ? confirmed(eb) : eb.not(confirmed(eb)),

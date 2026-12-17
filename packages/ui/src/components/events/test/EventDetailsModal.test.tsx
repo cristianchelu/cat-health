@@ -220,7 +220,7 @@ const MANUAL_MEAL: GetEventListItemDTO = {
 };
 
 /** Already answered: the band is gone, a pill says so. */
-const VERIFIED_VISIT: GetEventListItemDTO = {
+const REVIEWED_VISIT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
   id: 15,
   human_reviewed: true,
@@ -269,7 +269,7 @@ const ALL_EVENTS = [
   GUESSED_VISIT,
   MICROCHIP_MEAL,
   MANUAL_MEAL,
-  VERIFIED_VISIT,
+  REVIEWED_VISIT,
   FILTERED_WATER,
   SCOOP,
 ];
@@ -484,7 +484,7 @@ describe('EventDetailsModal', () => {
     assert.ok(screen.getByRole('img', { name: 'Event media' }));
   });
 
-  it('asks once where the machine guessed, and verifying is a single write', async () => {
+  it('asks once where the machine guessed, and confirming is a single write', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
 
@@ -742,18 +742,29 @@ describe('EventDetailsModal', () => {
 
   it('drops the band once the event is settled, and marks the face', async () => {
     const user = userEvent.setup();
-    await renderModal(VERIFIED_VISIT);
+    await renderModal(REVIEWED_VISIT);
 
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
-    /* The timeline's verified glyph on the avatar, not a sentence beside the
-       time: a settled event is a quiet fact, not an announcement. */
-    assert.ok(screen.getByLabelText('Verified by you'));
-    assert.equal(screen.queryByText('Verified by you'), null);
+    /* The timeline's check mark, not a sentence beside the time: a settled
+       event is a quiet fact, not an announcement. */
+    assert.ok(screen.getByLabelText('Reviewed'));
+    assert.equal(screen.queryByText('Reviewed'), null);
     /* Nothing is asking any more, so the way back in is a late second thought
        under the kebab — same word the band used. */
     assert.equal(screen.queryByRole('button', { name: 'Edit' }), null);
     await user.click(screen.getByRole('button', { name: 'More actions' }));
     assert.ok(screen.getByRole('menuitem', { name: 'Edit' }));
+  });
+
+  it('marks a chip-read meal as pet identified, as its timeline row does', async () => {
+    await renderModal(MICROCHIP_MEAL);
+
+    assert.deepEqual(
+      ['Pet identified', 'Reviewed'].filter(
+        (label) => screen.queryByLabelText(label) != null,
+      ),
+      ['Pet identified'],
+    );
   });
 
   it('keeps Edit under the kebab even while the band is asking', async () => {
@@ -784,7 +795,7 @@ describe('EventDetailsModal', () => {
     assert.equal(within(menu).queryByRole('separator'), null);
   });
 
-  it('re-attributes the event through the edit form, and marks it verified', async () => {
+  it('re-attributes the event through the edit form, and marks it reviewed', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
 

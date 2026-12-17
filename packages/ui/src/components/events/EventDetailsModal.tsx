@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BadgeCheck,
   Cat,
   Download,
   ImageOff,
@@ -61,6 +60,7 @@ import EventAdvancedDetails, {
 import EventFacts from './EventFacts';
 import { buildEventFacts } from './buildEventFacts';
 import EventCorrectionBand from './EventCorrectionBand';
+import EventCheck from './meta/EventCheck';
 import EventNoteField from './EventNoteField';
 import { EventAttachments } from './EventAttachments';
 import EventEditForm from './EventEditForm';
@@ -302,13 +302,6 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
    */
   const title = t(EVENT_TITLE_KEYS[displayEvent.data.type]);
 
-  /* One glyph either way — a person settled it. Which way they settled it is
-     the badge's name, not a second mark. */
-  const settledLabelKey =
-    correction.kind === 'settled' && correction.how === 'corrected'
-      ? 'event_details.corrected_by_you'
-      : 'event_details.verified_by_you';
-
   const facts = buildEventFacts({ event: displayEvent, children, t });
 
   /*
@@ -348,13 +341,13 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     else setShowDiscardConfirm(true);
   };
 
-  const handleVerify = () => {
+  const handleConfirmGuess = () => {
     void updateEvent({
       eventId: displayEvent.id,
       data: { human_reviewed: true },
     }).catch(() => {
       // Nothing was recorded, so the band simply stays and can be answered
-      // again — there is no half-verified state to explain.
+      // again — there is no half-reviewed state to explain.
     });
   };
 
@@ -533,18 +526,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                   <div className="event-details-identity">
                     <DialogTitle className="event-details-title">
                       {title}
-                      {/* The timeline's own verified glyph, sized to the line
-                            it sits on — a settled event is a quiet fact, not an
-                            announcement. */}
-                      {correction.kind === 'settled' && (
-                        <span
-                          className="event-details-verified"
-                          title={t(settledLabelKey)}
-                          aria-label={t(settledLabelKey)}
-                        >
-                          <BadgeCheck aria-hidden />
-                        </span>
-                      )}
+                      <EventCheck event={displayEvent} />
                     </DialogTitle>
                     <div className="event-details-meta">
                       <span>
@@ -649,7 +631,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                         : undefined
                     }
                     isBusy={isUpdating}
-                    onVerify={handleVerify}
+                    onConfirm={handleConfirmGuess}
                     onEdit={() => setIsEditing(true)}
                   />
                 )}

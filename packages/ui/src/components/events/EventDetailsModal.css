@@ -144,20 +144,6 @@
     margin: 0;
   }
 
-  /* Sized to the line it sits on, so it reads as part of the title rather
-     than a second object beside it. */
-  .event-details-verified {
-    display: flex;
-    flex: none;
-    color: var(--color-primary);
-    line-height: 0;
-
-    > svg {
-      width: 1em;
-      height: 1em;
-    }
-  }
-
   /*
    * When, where, and what the machine took it to be — restated in the band
    * below where it is correctable, and pilled here once it is settled.

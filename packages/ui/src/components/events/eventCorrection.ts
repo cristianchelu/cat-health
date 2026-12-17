@@ -1,5 +1,6 @@
 import {
   eventCheckState,
+  isPetGuessed,
   type EventAttributionSourceDTO,
   type EventCauseDTO,
   type EventDataDTO,
@@ -22,15 +23,9 @@ import {
 export type EventCorrection =
   | { kind: 'guess' }
   | { kind: 'assign' }
-  | { kind: 'settled'; how: 'verified' | 'corrected' }
+  | { kind: 'settled' }
   | { kind: 'manual' }
   | { kind: 'none' };
-
-/** Sources that are an inference about which animal this was, not a reading of one. */
-const GUESS_SOURCES: readonly EventAttributionSourceDTO[] = [
-  'weight',
-  'recognizer',
-];
 
 /**
  * Event kinds that belong to an animal. A connectivity blip or a scoop has no
@@ -70,36 +65,25 @@ export function deriveEventCorrection(
   // a blank is the wrong question — the band asks for an assignment instead.
   if (event.caused_by === 'unknown') return { kind: 'assign' };
 
-  // A person settled the attribution: overriding the guess counts as
-  // verifying it. Both end states are terminal and mutually exclusive.
-  if (event.attributed_by === 'manual') {
-    return { kind: 'settled', how: 'corrected' };
-  }
-
-  const isGuess =
-    event.attributed_by != null && GUESS_SOURCES.includes(event.attributed_by);
-
-  if (isGuess) {
+  // A person named the pet, or reviewed the guess: either settles it.
+  if (event.attributed_by === 'manual') return { kind: 'settled' };
+  if (isPetGuessed(event)) {
     return eventCheckState(event) === 'reviewed'
-      ? { kind: 'settled', how: 'verified' }
+      ? { kind: 'settled' }
       : { kind: 'guess' };
   }
 
-  // `microchip` knows. `null` is history from before attribution was recorded:
-  // we cannot claim the machine guessed, so no band — a late correction still
-  // reaches the same form through the overflow menu.
+  // A source that knows the pet, or history from before attribution was
+  // recorded: nothing was guessed, so no band. A late correction still reaches
+  // the same form through the overflow menu.
   return { kind: 'none' };
 }
 
 /**
- * Whether the edit form has anything to offer for this event.
- *
- * Everything about a pet can be re-decided — including a microchip read. The
- * chip named the *animal*, not the *amount*: a SureFeed can read a bowl
- * refill as an 80 g meal, and on that hardware the chip is often a collar
- * tag, which cats swap. The certainty microchip does carry lives in
- * `deriveEventCorrection`, which keeps it out of the band; the form stays
- * reachable through the overflow menu.
+ * Whether the edit form has anything to offer for this event. Everything about
+ * a pet can be re-decided, a chip read included: the chip names the tag's pet
+ * (`isPetPositivelyIdentified`), not the amount, and a SureFeed can read a bowl
+ * refill as an 80 g meal.
  */
 export function canEditEvent(event: EventCorrectionInput): boolean {
   return isPetEvent(event.data.type);

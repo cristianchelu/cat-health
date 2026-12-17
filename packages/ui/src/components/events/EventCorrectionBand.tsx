@@ -14,7 +14,7 @@ interface EventCorrectionBandProps {
   subject?: string;
   /** How the subject was arrived at, e.g. "by weight" / "from the camera". */
   basis?: string;
-  onVerify: () => void;
+  onConfirm: () => void;
   onEdit: () => void;
   isBusy?: boolean;
 }
@@ -35,7 +35,7 @@ const EventCorrectionBand: React.FC<EventCorrectionBandProps> = ({
   variant,
   subject,
   basis,
-  onVerify,
+  onConfirm,
   onEdit,
   isBusy = false,
 }) => {
@@ -58,7 +58,7 @@ const EventCorrectionBand: React.FC<EventCorrectionBandProps> = ({
               type="button"
               variant="secondary"
               size="sm"
-              onClick={onVerify}
+              onClick={onConfirm}
               disabled={isBusy}
             >
               <Check size={15} aria-hidden />

@@ -602,7 +602,6 @@
     "connectivity_online": "Online",
     "enablement_enabled": "Enabled",
     "enablement_disabled": "Disabled",
-    "corrected_by_you": "Corrected by you",
     "delete_event": "Delete Event",
     "delete_visit": "Delete visit",
     "download_media": "Download Media",
@@ -717,7 +716,6 @@
     "title_weight_measurement": "Weight measurement",
     "title_weight_target": "Target weight",
     "undo_weight_change": "Undo change",
-    "verified_by_you": "Verified by you",
     "weight": "Weight",
     "weight_out_of_range": "Weight must be between 0.5 and 20 kg.",
     "weight_save_failed": "Could not save weight."

@@ -1,0 +1,20 @@
+.event-check-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  line-height: 0;
+
+  /* Sized to the line it sits on; a slot that sizes its badges wins. */
+  :where(&) > svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  &.pet-identified {
+    color: var(--color-primary);
+  }
+
+  &.reviewed {
+    color: var(--color-success);
+  }
+}

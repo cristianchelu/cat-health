@@ -41,11 +41,9 @@ const GUESSED_DRINK: GetEventListItemDTO = {
   data: { type: 'water_intake', amount: 14 },
 };
 
-/* Connectivity rows were written with the flag set before it meant a review. */
 const ONLINE: GetEventListItemDTO = {
   ...UNKNOWN_MEAL,
   data: { type: 'device_connectivity', state: 'online' },
-  human_reviewed: true,
 };
 
 const queryClients: QueryClient[] = [];

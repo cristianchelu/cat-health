@@ -1,10 +1,10 @@
 import * as React from 'react';
 import Timeline, { type TimelineVariant } from '@/components/ui/Timeline';
-import { eventCheckState, type GetEventListItemDTO } from 'shared';
+import type { GetEventListItemDTO } from 'shared';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import EventDevice from './meta/EventDevice';
 import EventPet from './meta/EventPet';
-import EventCheckMark from './meta/EventCheckMark';
+import EventCheck from './meta/EventCheck';
 
 export interface TimelineEventShellProps {
   event: GetEventListItemDTO;
@@ -36,10 +36,7 @@ export interface TimelineEventShellProps {
   /** Sits beside the value and breaks with it, for a pill that qualifies it. */
   valueAdornment?: React.ReactNode;
   title: string;
-  /**
-   * The mark shown once a person reviewed this event. Defaults to
-   * `EventCheckMark`; rows with a richer notion of reviewed pass their own.
-   */
+  /** Passed to `EventCheck`, for a row with a richer notion of reviewed. */
   reviewedMark?: React.ReactNode;
   className?: string;
 }
@@ -73,7 +70,6 @@ const TimelineEventShell = React.forwardRef<
     ref,
   ) => {
     const { formatEventTimeOfDay } = useFormatters();
-    const checkState = eventCheckState(event);
     return (
       <Timeline.Item
         ref={ref}
@@ -108,11 +104,11 @@ const TimelineEventShell = React.forwardRef<
               </Timeline.ValueGroup>
             )}
             <Timeline.TitleGroup>
-              {checkState === 'reviewed' &&
-                (reviewedMark ?? <EventCheckMark state="reviewed" />)}
-              {checkState === 'pet-identified' && (
-                <EventCheckMark state="pet-identified" />
-              )}
+              <EventCheck
+                event={event}
+                reviewedMark={reviewedMark}
+                className="timeline-title-badge"
+              />
               <Timeline.Title>{title}</Timeline.Title>
             </Timeline.TitleGroup>
           </Timeline.Header>

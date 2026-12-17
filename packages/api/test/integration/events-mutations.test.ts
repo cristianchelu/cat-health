@@ -532,6 +532,7 @@ describe('events API mutations', () => {
       await visit(24, { pet_id: petId, attributed_by: 'weight' });
       await visit(25, { pet_id: petId, attributed_by: 'recognizer' });
       await visit(26, { pet_id: petId });
+      await visit(2727, { pet_id: null, human_reviewed: true });
     });
 
     const weightsListed = async (confirmed: boolean) => {
@@ -556,6 +557,23 @@ describe('events API mutations', () => {
 
     it('lists guesses nobody reviewed, unattributed ones included', async () => {
       assert.deepEqual(await weightsListed(false), [24, 25, 26]);
+    });
+
+    it('leaves out a reviewed event that names no pet', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/events?pet_confirmed=true&limit=1000',
+      });
+      assert.equal(
+        res
+          .json<GetEventsResponseDTO>()
+          .data.some(
+            (event) =>
+              event.data.type === 'litterbox_use' &&
+              event.data.elimination_weight === 2727,
+          ),
+        false,
+      );
     });
   });
 

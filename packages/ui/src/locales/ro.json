@@ -551,7 +551,6 @@
     "connectivity_online": "Conectat",
     "enablement_enabled": "Activat",
     "enablement_disabled": "Dezactivat",
-    "corrected_by_you": "Corectat de tine",
     "delete_event": "Șterge eveniment",
     "delete_visit": "Șterge vizita",
     "download_media": "Descarcă media",
@@ -666,7 +665,6 @@
     "title_weight_measurement": "Măsurare greutate",
     "title_weight_target": "Greutate țintă",
     "undo_weight_change": "Anulează modificarea",
-    "verified_by_you": "Verificat de tine",
     "weight": "Greutate",
     "weight_out_of_range": "Greutatea trebuie să fie între 0,5 și 20 kg.",
     "weight_save_failed": "Nu am putut salva greutatea."

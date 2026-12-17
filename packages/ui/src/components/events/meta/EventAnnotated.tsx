@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ListChecks } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import './EventAnnotated.css';
 
 const EventAnnotated: React.FC = () => {
   const { t } = useTranslation();
@@ -8,7 +9,7 @@ const EventAnnotated: React.FC = () => {
 
   return (
     <span
-      className="timeline-title-badge timeline-title-badge-annotated"
+      className="event-annotated timeline-title-badge"
       title={label}
       aria-label={label}
     >
