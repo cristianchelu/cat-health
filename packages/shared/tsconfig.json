@@ -4,7 +4,6 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,
-    "esModuleInterop": false,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "allowImportingTsExtensions": true,

@@ -4,6 +4,7 @@
     "target": "esnext",
     "lib": ["esnext"],
     "module": "ESNext",
+    "types": ["node"],
     "skipLibCheck": true,
 
     /* Bundler mode */
