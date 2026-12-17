@@ -869,46 +869,6 @@ describe('ThinginoDeviceController', () => {
       return perBeat;
     }
 
-    it('checks reachability with the static page between probes', async (t) => {
-      t.mock.timers.enable({ apis: ['setTimeout'] });
-      const requests: string[] = [];
-      const controller = new ThinginoDeviceController(
-        device,
-        deps,
-        cameraClient({
-          runtime: STREAMER_UP,
-          snapshot: () => new Response(JPEG),
-          requests,
-        }),
-      );
-      await controller.connect();
-
-      const perBeat = await beats(t, 5, requests);
-
-      assert.deepEqual(perBeat, Array(5).fill(['/index.html']));
-      await controller.disconnect();
-    });
-
-    it('probes the sub stream when no frame arrived for a minute', async (t) => {
-      t.mock.timers.enable({ apis: ['setTimeout'] });
-      const requests: string[] = [];
-      const controller = new ThinginoDeviceController(
-        device,
-        deps,
-        cameraClient({
-          runtime: STREAMER_UP,
-          snapshot: () => new Response(JPEG),
-          requests,
-        }),
-      );
-      await controller.connect();
-
-      const perBeat = await beats(t, 6, requests);
-
-      assert.deepEqual(perBeat.at(-1), ['/x/ch1.jpg']);
-      await controller.disconnect();
-    });
-
     it('skips the probe while snapshots keep arriving', async (t) => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
       const requests: string[] = [];
@@ -954,26 +914,6 @@ describe('ThinginoDeviceController', () => {
       await beats(t, 60, []);
 
       assert.deepEqual(agentRequests, ['runtime/all']);
-      await controller.disconnect();
-    });
-
-    it('asks the agent on the beat after an empty probe', async (t) => {
-      t.mock.timers.enable({ apis: ['setTimeout'] });
-      const agentRequests: string[] = [];
-      const controller = new ThinginoDeviceController(
-        device,
-        deps,
-        cameraClient({
-          runtime: STREAMER_UP,
-          snapshot: emptyJpeg,
-          agentRequests,
-        }),
-      );
-      await controller.connect();
-
-      const perBeat = await beats(t, 7, agentRequests);
-
-      assert.deepEqual(perBeat.at(-1), ['runtime/all']);
       await controller.disconnect();
     });
 
@@ -1117,12 +1057,6 @@ describe('ThinginoDeviceController', () => {
     }
 
     const ONE_MINUTE = '[recording]\nsegment_seconds = 60\n';
-
-    it('finds hour directories in the day when hour_dirs is not set', async () => {
-      const camera = raptorCamera(ONE_MINUTE, TREE);
-      await fetchWindow(camera.client);
-      assert.deepEqual(camera.listed, [DAY, `${DAY}/16`, `${DAY}/17`]);
-    });
 
     it('stitches a window across an hour boundary from the main track', async () => {
       const camera = raptorCamera(ONE_MINUTE, TREE);

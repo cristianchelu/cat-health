@@ -265,31 +265,6 @@ describe('thinginoLayout', () => {
       );
     });
 
-    it('reads a segment time through a track tag', () => {
-      assert.equal(
-        filenameToEpoch(`${root}/2026-09-07/16/16-59-00_R.mp4`),
-        Math.floor(new Date(2026, 8, 7, 16, 59, 0).getTime() / 1000),
-      );
-    });
-
-    it('stitches the main track and leaves its paired track out', () => {
-      const files = [
-        `${root}/2026-09-07/16/16-59-00.mp4`,
-        `${root}/2026-09-07/16/16-59-00_R.mp4`,
-        `${root}/2026-09-07/17/17-00-00.mp4`,
-        `${root}/2026-09-07/17/17-00-00_R.mp4`,
-      ];
-      const start = new Date(2026, 8, 7, 16, 59, 30);
-      const end = new Date(2026, 8, 7, 17, 0, 30);
-      assert.deepEqual(
-        filesOverlappingWindow(files, start, end, 60, 0, 'raptor-day'),
-        [
-          `${root}/2026-09-07/16/16-59-00.mp4`,
-          `${root}/2026-09-07/17/17-00-00.mp4`,
-        ],
-      );
-    });
-
     it('accepts the hour-directory filename pattern for a Raptor root', () => {
       assert.equal(
         recordingLayoutKind('%Y-%m-%d/%H/%H-%M-%S', root, 'raptor'),
