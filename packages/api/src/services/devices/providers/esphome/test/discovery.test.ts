@@ -9,18 +9,32 @@ describe('mapEspHomeServiceToDiscovery', () => {
       host: 'litterbox.local',
       name: 'Litter monitor',
       port: 6053,
-      addresses: ['192.168.1.20'],
+      addresses: ['192.0.2.20'],
       txt: {
         project_name: 'cristianchelu.litterboxmonitor',
         version: '1',
-        mac: 'aa:bb',
+        mac: '00:00:5e:00:53:20',
       },
     });
     assert.ok(row);
     assert.equal(row.type, 'litterbox');
     assert.equal(row.supported, true);
     assert.equal(row.modelName, 'Litterbox Monitor');
-    assert.equal(row.config.host, '192.168.1.20');
+  });
+
+  it('connects over IPv4 when the device also announces IPv6', () => {
+    const row = mapEspHomeServiceToDiscovery({
+      host: 'litterbox.local',
+      name: 'Litter monitor',
+      port: 6053,
+      addresses: ['2001:db8::20', '192.0.2.20'],
+      txt: {
+        project_name: 'cristianchelu.litterboxmonitor',
+        version: '1',
+        mac: '00:00:5e:00:53:20',
+      },
+    });
+    assert.equal(row?.config.host, '192.0.2.20');
   });
 
   it('lists unknown projects as unsupported', () => {
@@ -28,11 +42,11 @@ describe('mapEspHomeServiceToDiscovery', () => {
       host: 'mystery.local',
       name: 'Unknown ESP',
       port: 6053,
-      addresses: ['192.168.1.30'],
+      addresses: ['192.0.2.30'],
       txt: {
         project_name: 'someone.random-device',
         version: '1',
-        mac: 'cc:dd',
+        mac: '00:00:5e:00:53:30',
       },
     });
     assert.ok(row);

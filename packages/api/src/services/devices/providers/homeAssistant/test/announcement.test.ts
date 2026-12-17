@@ -408,9 +408,9 @@ describe('buildAnnouncement', () => {
   });
 
   it('announces a pet at the device as occupancy', () => {
-    const pump = signal('pet_present', { kind: 'flag', on: true });
+    const pet = signal('pet_present', { kind: 'flag', on: true });
     const device = find(
-      announce({ devices: [fountain({ signals: [pump] })] }),
+      announce({ devices: [fountain({ signals: [pet] })] }),
       'cats_device_4',
     );
     assert.equal(

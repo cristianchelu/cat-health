@@ -182,7 +182,13 @@ describe('CameraIdlePoller', () => {
     const fetched: number[] = [];
     let failing = true;
     const poller = new CameraIdlePoller({
-      loadWatchers: async () => [watcher({ deviceId: 1, cameraId: 4 })],
+      loadWatchers: async () => [
+        watcher({
+          deviceId: 1,
+          cameraId: 4,
+          config: { previewIntervalSec: 2 },
+        }),
+      ],
       fetchSnapshot: async (cameraId) => {
         fetched.push(cameraId);
         if (failing) throw new Error('camera down');
@@ -195,7 +201,9 @@ describe('CameraIdlePoller', () => {
     await poller.tick(2000);
     failing = false;
     await poller.tick(6000);
+    fetched.length = 0;
+    await poller.tick(7000);
     await poller.tick(8000);
-    assert.equal(fetched.length, 4);
+    assert.deepEqual(fetched, [4]);
   });
 });

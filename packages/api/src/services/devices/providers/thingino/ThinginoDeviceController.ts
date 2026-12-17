@@ -11,6 +11,8 @@ import {
   ThinginoConfigSchema,
   type ThinginoConfig,
 } from 'shared';
+import type { MediaManager } from '../../../media/MediaManager.ts';
+import type { DevicePresence } from '../../DevicePresence.ts';
 import type {
   Camera,
   Device,
@@ -106,9 +108,20 @@ interface RecordingLayout {
   backendConfigPath: string | null;
 }
 
+/** The parts of `ProviderDeps` a camera reaches. */
+export interface ThinginoControllerDeps {
+  presence: Pick<
+    DevicePresence,
+    'reportOnline' | 'reportOffline' | 'recordActivity'
+  >;
+  mediaManager: Pick<MediaManager, 'createPendingMedia'>;
+  logger: Pick<Console, 'warn' | 'info'>;
+  onSnapshotBuffer?: ProviderDeps['onSnapshotBuffer'];
+}
+
 export class ThinginoDeviceController implements Camera, RecordingSource {
   readonly deviceId: number;
-  private readonly deps: ProviderDeps;
+  private readonly deps: ThinginoControllerDeps;
   private readonly config: ThinginoConfig;
   private readonly client: ThinginoHttpClient;
   private status: DeviceStatus = 'unknown';
@@ -123,7 +136,11 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private readonly streamer = new StreamerHealth();
   private loggedVideoFault = false;
 
-  constructor(device: Device, deps: ProviderDeps, client?: ThinginoHttpClient) {
+  constructor(
+    device: Device,
+    deps: ThinginoControllerDeps,
+    client?: ThinginoHttpClient,
+  ) {
     this.deps = deps;
     this.deviceId = device.id;
     this.config = requireWithSchema(

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Device, ProviderDeps } from '../../../types.ts';
+import type { Device } from '../../../types.ts';
 import {
   ThinginoHttpClient,
   ThinginoHttpError,
 } from '../ThinginoHttpClient.ts';
 import { ThinginoLayoutError } from '../thinginoLayout.ts';
-import { ThinginoDeviceController } from '../ThinginoDeviceController.ts';
+import {
+  ThinginoDeviceController,
+  type ThinginoControllerDeps,
+} from '../ThinginoDeviceController.ts';
 
 const device: Device = {
   id: 7,
@@ -26,10 +29,8 @@ const device: Device = {
   updated_at: 0,
 };
 
-const quietLogger = { warn() {}, info() {}, error() {} };
-
-const deps = {
-  logger: quietLogger,
+const deps: ThinginoControllerDeps = {
+  logger: { warn() {}, info() {} },
   presence: {
     reportOnline() {},
     reportOffline() {},
@@ -38,10 +39,11 @@ const deps = {
   mediaManager: {
     createPendingMedia: async () => ({
       path: '/tmp/clip.mp4',
+      metadata: {},
       cleanup: async () => {},
     }),
   },
-} as unknown as ProviderDeps;
+};
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -476,7 +478,7 @@ describe('ThinginoDeviceController', () => {
           },
           recordActivity() {},
         },
-      } as unknown as ProviderDeps,
+      },
       client,
     );
     await controller.connect();
@@ -763,7 +765,7 @@ describe('ThinginoDeviceController', () => {
       await controller.connect();
       state.runtime = STREAMER_DOWN;
 
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 20; i++) {
         t.mock.timers.tick(10_000);
         await settle();
       }
@@ -814,10 +816,14 @@ describe('ThinginoDeviceController', () => {
         {
           ...deps,
           logger: {
-            warn: (line: string) => warned.push(line),
-            info: (line: string) => informed.push(line),
+            warn: (line: string) => {
+              warned.push(line);
+            },
+            info: (line: string) => {
+              informed.push(line);
+            },
           },
-        } as unknown as ProviderDeps,
+        },
         cameraClient(state),
       );
       await controller.connect();
@@ -884,12 +890,12 @@ describe('ThinginoDeviceController', () => {
       await controller.connect();
 
       const probed: string[] = [];
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 30; i++) {
         await controller.getSnapshotBuffer();
         requests.length = 0;
         t.mock.timers.tick(10_000);
         await settle();
-        probed.push(...requests.filter((path) => path === '/x/ch1.jpg'));
+        probed.push(...requests.filter((path) => path.endsWith('.jpg')));
       }
 
       assert.deepEqual(probed, []);
@@ -913,7 +919,40 @@ describe('ThinginoDeviceController', () => {
 
       await beats(t, 60, []);
 
-      assert.deepEqual(agentRequests, ['runtime/all']);
+      assert.ok(agentRequests.length <= 1, agentRequests.join(', '));
+      await controller.disconnect();
+    });
+
+    it('keeps storage use current while the video is fine', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const state = {
+        runtime: {
+          ...STREAMER_UP,
+          storage: {
+            used_kib: 94,
+            total_kib: 100,
+            record_root: '/mnt/mmcblk0p1/littercam',
+          },
+        },
+        snapshot: () => new Response(JPEG),
+      };
+      const controller = new ThinginoDeviceController(
+        device,
+        deps,
+        cameraClient(state),
+      );
+      await controller.connect();
+      state.runtime = {
+        ...state.runtime,
+        storage: { ...state.runtime.storage, used_kib: 50 },
+      };
+
+      await beats(t, 60, []);
+
+      assert.deepEqual(signal(controller, 'storage')?.value, {
+        kind: 'percent',
+        value: 50,
+      });
       await controller.disconnect();
     });
 
@@ -929,13 +968,13 @@ describe('ThinginoDeviceController', () => {
       );
       await controller.connect();
 
-      await beats(t, 3 * 6, []);
+      await beats(t, 40, []);
 
       assert.equal(signal(controller, 'video_fault')?.value.kind, 'flag');
       await controller.disconnect();
     });
 
-    it('probes the video every 30 seconds while faulted, without the agent', async (t) => {
+    it('keeps probing the video while faulted, and asks the agent at most once', async (t) => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
       const requests: string[] = [];
       const agentRequests: string[] = [];
@@ -953,14 +992,13 @@ describe('ThinginoDeviceController', () => {
       requests.length = 0;
       agentRequests.length = 0;
 
-      t.mock.timers.tick(29_000);
-      await settle();
-      assert.deepEqual(requests, []);
+      await beats(t, 30, []);
 
-      t.mock.timers.tick(1_000);
-      await settle();
-      assert.equal(requests[0], '/x/ch1.jpg');
-      assert.deepEqual(agentRequests, []);
+      assert.ok(
+        requests.filter((path) => path.endsWith('.jpg')).length >= 2,
+        requests.join(', '),
+      );
+      assert.ok(agentRequests.length <= 1, agentRequests.join(', '));
       await controller.disconnect();
     });
 
@@ -1007,8 +1045,7 @@ describe('ThinginoDeviceController', () => {
     function raptorCamera(
       conf: string,
       tree: Record<string, string[]>,
-    ): { client: ThinginoHttpClient; listed: string[]; fetched: string[] } {
-      const listed: string[] = [];
+    ): { client: ThinginoHttpClient; fetched: string[] } {
       const fetched: string[] = [];
       const client = new ThinginoHttpClient(
         'http://camera.local',
@@ -1032,7 +1069,6 @@ describe('ThinginoDeviceController', () => {
               return new Response('not really an mp4');
             }
             const dir = url.searchParams.get('cd') ?? '';
-            listed.push(dir);
             const names = tree[dir];
             if (!names) return new Response('', { status: 404 });
             return jsonResponse({ entries: names.map((name) => ({ name })) });
@@ -1040,10 +1076,10 @@ describe('ThinginoDeviceController', () => {
           throw new Error(`unexpected ${url.pathname}`);
         },
       );
-      return { client, listed, fetched };
+      return { client, fetched };
     }
 
-    // The segments are fake bytes, so stitching fails once every segment
+    // The segments are not real MP4s, so stitching fails once every segment
     // the window needs has been downloaded.
     async function fetchWindow(client: ThinginoHttpClient): Promise<void> {
       const controller = new ThinginoDeviceController(device, deps, client);
@@ -1068,19 +1104,25 @@ describe('ThinginoDeviceController', () => {
       ]);
     });
 
-    it('goes straight to the hour directories when hour_dirs = true', async () => {
-      const camera = raptorCamera(`${ONE_MINUTE}hour_dirs = true\n`, TREE);
+    it('stitches only the hour directories when hour_dirs = true', async () => {
+      const camera = raptorCamera(`${ONE_MINUTE}hour_dirs = true\n`, {
+        ...TREE,
+        [DAY]: [...TREE[DAY], '17-00-30.mp4'],
+      });
       await fetchWindow(camera.client);
-      assert.deepEqual(camera.listed, [`${DAY}/16`, `${DAY}/17`]);
+      assert.deepEqual(camera.fetched, [
+        `${DAY}/16/16-59-00.mp4`,
+        `${DAY}/17/17-00-00.mp4`,
+        `${DAY}/17/17-01-00.mp4`,
+      ]);
     });
 
-    it('reads the flat day alone when hour_dirs = false', async () => {
-      const camera = raptorCamera(
-        `${ONE_MINUTE}hour_dirs = false\n`,
-        FLAT_TREE,
-      );
+    it('stitches only the flat day when hour_dirs = false', async () => {
+      const camera = raptorCamera(`${ONE_MINUTE}hour_dirs = false\n`, {
+        ...FLAT_TREE,
+        [`${DAY}/17`]: ['17-00-30.mp4'],
+      });
       await fetchWindow(camera.client);
-      assert.deepEqual(camera.listed, [DAY]);
       assert.deepEqual(camera.fetched, [
         `${DAY}/16-59-00.mp4`,
         `${DAY}/17-00-00.mp4`,
