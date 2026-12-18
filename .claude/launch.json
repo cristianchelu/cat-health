@@ -14,6 +14,12 @@
       "port": 5199
     },
     {
+      "name": "api-only",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "PORT=3000 npm run start -w api"],
+      "port": 3000
+    },
+    {
       "name": "dev-polling",
       "runtimeExecutable": "sh",
       "runtimeArgs": ["-c", "CHOKIDAR_USEPOLLING=1 npm run dev"],
