@@ -5,7 +5,13 @@ import type {
   DeviceIntegrationContext,
   LiveControllerFailure,
 } from '../types.ts';
-import type { ControlCommand, ControlSurface, Settlement } from './types.ts';
+import type {
+  ControlCommand,
+  ControlSurface,
+  FacetCommand,
+  RosterView,
+  Settlement,
+} from './types.ts';
 import {
   validateActionArgs,
   validateControlValue,
@@ -209,6 +215,51 @@ export class DeviceControl {
     return { ok: true, value: await this.write(deviceId, surface, command) };
   }
 
+  /** A device's pet roster as it stands. Reads only memory once resolved. */
+  async readRoster(deviceId: number): Promise<ControlResult<RosterView>> {
+    const resolved = await this.resolveSurface(deviceId);
+    if (!resolved.ok) return resolved;
+    const roster = resolved.surface.roster?.();
+    if (!roster) return { ok: false, reason: 'unavailable' };
+    return { ok: true, value: roster };
+  }
+
+  /**
+   * Write one facet of one remote pet, checked against what the device
+   * declares: a facet it holds, a remote pet it has, a value it can store.
+   */
+  async writeFacet(
+    deviceId: number,
+    command: FacetCommand,
+  ): Promise<ControlResult<Settlement>> {
+    const resolved = await this.resolveSurface(deviceId);
+    if (!resolved.ok) return resolved;
+    const { surface } = resolved;
+
+    const roster = surface.roster?.();
+    const key = `${command.facet}/${command.externalPetId}`;
+    if (!roster?.facets[command.facet]) {
+      return {
+        ok: false,
+        reason: 'unknown_key',
+        key,
+        message: `Device ${deviceId} holds no ${command.facet}`,
+      };
+    }
+    if (!roster.remotePets.includes(command.externalPetId)) {
+      return {
+        ok: false,
+        reason: 'unknown_key',
+        key,
+        message: `Device ${deviceId} has no pet ${command.externalPetId}`,
+      };
+    }
+    const problem = facetValueProblem(roster, command);
+    if (problem) return { ok: false, reason: 'invalid', key, message: problem };
+
+    return { ok: true, value: await this.write(deviceId, surface, command) };
+  }
+
   private async resolveSurface(
     deviceId: number,
   ): Promise<
@@ -273,5 +324,26 @@ export class DeviceControl {
   private retire(deviceId: number): void {
     this.lifetimes.get(deviceId)?.abort();
     this.lifetimes.delete(deviceId);
+  }
+}
+
+/** Why a facet value cannot be stored on this device, or null when it can. */
+function facetValueProblem(
+  roster: RosterView,
+  command: FacetCommand,
+): string | null {
+  if (command.value === null) return null;
+  switch (command.facet) {
+    case 'weight': {
+      const descriptor = roster.facets.weight?.descriptor;
+      if (!descriptor) return null;
+      if (
+        command.value < descriptor.min_g ||
+        command.value > descriptor.max_g
+      ) {
+        return `weight must be between ${descriptor.min_g} and ${descriptor.max_g} g`;
+      }
+      return null;
+    }
   }
 }

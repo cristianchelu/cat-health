@@ -15,10 +15,10 @@ import { attributionColumns } from '../../domain/eventAttribution.ts';
 import type { LitterboxUseEventData } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import {
-  getLitterboxCandidateWeights,
   isStraining,
   mergeAnalyzerIntoLitterboxData,
 } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { referenceWeights } from '../pets/referenceWeights.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import {
   StateAnalyzer,
@@ -517,7 +517,7 @@ export class LitterboxVisitTracker {
     rawData: Buffer;
     deviceVerdict?: LitterboxDeviceVerdict;
   }): Promise<number> {
-    const latestPetWeights = await getLitterboxCandidateWeights(
+    const latestPetWeights = await referenceWeights(
       this.deps.db,
       visit.startTime,
     );

@@ -1,4 +1,9 @@
-import type { ActionKey, KnownProcedureKey, SettingKey } from 'shared';
+import type {
+  ActionKey,
+  KnownProcedureKey,
+  PetFacetKey,
+  SettingKey,
+} from 'shared';
 
 import type {
   Acceptance,
@@ -7,6 +12,11 @@ import type {
   Confirmer,
   ControlCommand,
   ControlSurface,
+  FacetBinding,
+  FacetCommand,
+  FacetView,
+  RosterBinding,
+  RosterView,
   SettingBinding,
   Settlement,
   Submission,
@@ -22,12 +32,31 @@ export class InvalidControlValueError extends Error {
   override name = 'InvalidControlValueError';
 }
 
+const commandName = (command: ControlCommand) =>
+  command.kind === 'facet'
+    ? `${command.facet}/${command.externalPetId}`
+    : command.key;
+
+function facetView<W, S, K extends PetFacetKey>(
+  binding: FacetBinding<W, S, K>,
+  state: S,
+): FacetView<K> {
+  const view: FacetView<K> = {
+    descriptor: binding.descriptor(state),
+    busy: binding.busy?.(state) ?? false,
+  };
+  const observed = binding.observe?.(state);
+  if (observed) view.observed = observed;
+  return view;
+}
+
 interface ControlSurfaceParts<W, S, R> {
   /** The provider's current state, handed to every binding. */
   state: () => S;
   settings?: readonly SettingBinding<W, S>[];
   actions?: readonly ActionBinding<W, S>[];
   procedures?: readonly ProcedureBinding<W, S>[];
+  roster?: RosterBinding<W, S>;
   channel: WriteChannel<W, R>;
   /** Required as soon as the channel can answer `pending`. */
   confirmer?: Confirmer<R>;
@@ -65,6 +94,21 @@ export function composeControlSurface<W, S, R = never>(
         return actions.get(command.key);
       case 'procedure':
         return procedures.get(command.key);
+      case 'facet':
+        return parts.roster?.facets[command.facet];
+    }
+  };
+
+  const encodeFacet = (command: FacetCommand, state: S): W[] | null => {
+    switch (command.facet) {
+      case 'weight':
+        return (
+          parts.roster?.facets.weight?.encode(
+            command.externalPetId,
+            command.value,
+            state,
+          ) ?? null
+        );
     }
   };
 
@@ -84,6 +128,8 @@ export function composeControlSurface<W, S, R = never>(
             .get(command.key)
             ?.encode(command.step, command.inputs, state) ?? null
         );
+      case 'facet':
+        return encodeFacet(command, state);
     }
   };
 
@@ -181,12 +227,23 @@ export function composeControlSurface<W, S, R = never>(
       );
     },
 
+    roster(): RosterView | undefined {
+      const { roster } = parts;
+      if (!roster) return undefined;
+      const state = parts.state();
+      const facets: RosterView['facets'] = {};
+      if (roster.facets.weight) {
+        facets.weight = facetView(roster.facets.weight, state);
+      }
+      return { remotePets: roster.remotePets(state), facets };
+    },
+
     async submit(command): Promise<Submission> {
       if (!bindingFor(command)) {
         return {
           status: 'failed',
           reason: 'invalid',
-          message: `Unknown ${command.kind} ${command.key}`,
+          message: `Unknown ${command.kind} ${commandName(command)}`,
         };
       }
       let writes: W[] | null;

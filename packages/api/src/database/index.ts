@@ -13,6 +13,7 @@ import type { MediaLinkTable } from './types/MediaLinkTable.ts';
 import type { ProviderAccountTable } from './types/ProviderAccountTable.ts';
 import type { DeviceCameraTable } from './types/DeviceCameraTable.ts';
 import type { DeviceRecognitionTable } from './types/DeviceRecognitionTable.ts';
+import type { DevicePetLinkTable } from './types/DevicePetLinkTable.ts';
 import type { FoodTable } from './types/FoodTable.ts';
 import type { AppSettingTable } from './types/AppSettingTable.ts';
 
@@ -25,6 +26,7 @@ export interface Database {
   provider_account: ProviderAccountTable;
   device_camera: DeviceCameraTable;
   device_recognition: DeviceRecognitionTable;
+  device_pet_link: DevicePetLinkTable;
   food: FoodTable;
   app_setting: AppSettingTable;
 }

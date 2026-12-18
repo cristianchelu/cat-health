@@ -1,5 +1,6 @@
 import { type Static, Type } from '@fastify/type-provider-typebox';
 import { DeviceTypeSchema } from '../../constants/devices.ts';
+import { PetLinkScopeSchema } from './petRoster.ts';
 
 /**
  * Where a provider belongs in any list of providers, in the order those lists
@@ -22,6 +23,11 @@ export const ProviderCategorySchema = Type.Unsafe<ProviderCategory>(
 export const ProviderCapabilitiesSchema = Type.Object({
   supports_discovery: Type.Optional(Type.Boolean()),
   supports_pet_linking: Type.Optional(Type.Boolean()),
+  /**
+   * Where the provider's pet links live. A provider that keeps pets per device
+   * says `device`; absent means its links, if any, live on the account.
+   */
+  pet_link_scope: Type.Optional(PetLinkScopeSchema),
   skip_discovery: Type.Optional(Type.Boolean()),
   allows_direct_registration: Type.Optional(Type.Boolean()),
   supported_device_types: Type.Optional(Type.Array(DeviceTypeSchema)),

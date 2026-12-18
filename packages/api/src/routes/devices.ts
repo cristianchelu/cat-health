@@ -55,11 +55,11 @@ import {
 import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitterboxVisits.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
-import type {
-  DeviceController,
-  LiveControllerFailure,
-} from '../services/devices/types.ts';
-import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
+import type { DeviceController } from '../services/devices/types.ts';
+import {
+  sendControlFailure,
+  sendControllerFailure,
+} from './deviceControlReplies.ts';
 import { isCamera, isLiveStreamCapable } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
 import { loadPublishingCatalog } from '../services/publishing/publishingCatalog.ts';
@@ -143,63 +143,6 @@ const LIVE_FEED_SIGNAL_FAILED: Static<typeof Http502BadGatewaySchema> = {
   error: 'Bad Gateway',
   message: 'Failed to exchange live feed signal',
 };
-
-/**
- * One answer for every route that needs a working controller, so a device the
- * user switched off never reads as a misconfiguration.
- */
-function sendControllerFailure(
-  reply: FastifyReply,
-  deviceId: number,
-  reason: LiveControllerFailure,
-) {
-  if (reason === 'disabled') {
-    return reply.code(400).send({
-      statusCode: 400,
-      error: 'Bad Request',
-      message: `Device ${deviceId} is disabled`,
-    });
-  }
-
-  return reply.code(404).send({
-    statusCode: 404,
-    error: 'Not Found',
-    message:
-      reason === 'missing'
-        ? `Device ${deviceId} not found`
-        : `Device ${deviceId} has no controller available`,
-  });
-}
-
-/** Why `DeviceControl` refused a write, as HTTP. */
-function sendControlFailure(
-  reply: FastifyReply,
-  deviceId: number,
-  failure: Exclude<ControlResult<unknown>, { ok: true }>,
-) {
-  switch (failure.reason) {
-    case 'offline':
-      return reply.code(503).send({
-        statusCode: 503,
-        error: 'Service Unavailable',
-        message: `Device ${deviceId} is offline`,
-      });
-    case 'unknown_key':
-      return reply.code(404).send({
-        statusCode: 404,
-        error: 'Not Found',
-        message: failure.message,
-      });
-    case 'invalid':
-      return reply.code(400).send({
-        statusCode: 400,
-        error: 'Bad Request',
-        message: failure.message,
-      });
-    default:
-      return sendControllerFailure(reply, deviceId, failure.reason);
-  }
-}
 
 /** HTTP status for each way a write the device got can still fail. */
 const WRITE_FAILURE_STATUS: Record<WriteFailureReason, [number, string]> = {

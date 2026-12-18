@@ -8,10 +8,8 @@ import type {
   LitterboxUseEventData,
   WeightMeasurementEventData,
 } from '../../domain/events.ts';
-import {
-  getLitterboxCandidateWeights,
-  mergeAnalyzerIntoLitterboxData,
-} from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { mergeAnalyzerIntoLitterboxData } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { referenceWeights } from '../pets/referenceWeights.ts';
 import { StateAnalyzer } from '../devices/providers/esphome/StateAnalyzer.ts';
 import {
   attributionColumns,
@@ -66,10 +64,7 @@ async function reidentifyOneVisit(
     return 'skipped';
   }
 
-  const latestPetWeights = await getLitterboxCandidateWeights(
-    db,
-    row.timestamp,
-  );
+  const latestPetWeights = await referenceWeights(db, row.timestamp);
   const knownWeights = Array.from(latestPetWeights.values()).sort(
     (a, b) => a - b,
   );

@@ -10,7 +10,7 @@ import {
   destroyTestDb,
   type TestDbContext,
 } from '../helpers/testDb.ts';
-import { getLitterboxCandidateWeights } from '../../src/services/devices/providers/esphome/analyzeLitterboxUse.ts';
+import { referenceWeights } from '../../src/services/pets/referenceWeights.ts';
 import {
   attributionCandidatesAt,
   presenceAt,
@@ -75,10 +75,7 @@ describe('presence-gated attribution', () => {
       timestamp: at('2026-10-10T09:00:00Z'),
     });
 
-    const roster = await getLitterboxCandidateWeights(
-      ctx.db,
-      at('2026-10-10T12:00:00Z'),
-    );
+    const roster = await referenceWeights(ctx.db, at('2026-10-10T12:00:00Z'));
     assert.deepEqual([...roster], [[jazz, 5200]]);
   });
 
@@ -89,10 +86,7 @@ describe('presence-gated attribution', () => {
       timestamp: at('2026-10-10T09:00:00Z'),
     });
 
-    const roster = await getLitterboxCandidateWeights(
-      ctx.db,
-      at('2026-10-10T12:00:00Z'),
-    );
+    const roster = await referenceWeights(ctx.db, at('2026-10-10T12:00:00Z'));
     assert.equal(roster.get(luna), 3900);
   });
 
@@ -104,7 +98,7 @@ describe('presence-gated attribution', () => {
       timestamp: at('2026-10-20T09:00:00Z'),
     });
 
-    const lateRecord = await getLitterboxCandidateWeights(
+    const lateRecord = await referenceWeights(
       ctx.db,
       at('2026-10-19T22:00:00Z'),
     );

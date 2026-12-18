@@ -19,6 +19,7 @@ export class ESPHomeProvider implements DeviceProvider {
     supports_discovery: true,
     allows_direct_registration: true,
     supported_device_types: ['litterbox', 'water_fountain'],
+    pet_link_scope: 'device',
   };
 
   createAccountManager(

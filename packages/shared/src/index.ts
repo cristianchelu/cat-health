@@ -22,6 +22,7 @@ export * from './schemas/api/inference.ts';
 export * from './schemas/api/mqtt.ts';
 export * from './schemas/api/thingino.ts';
 export * from './schemas/api/integrations.ts';
+export * from './schemas/api/petRoster.ts';
 export * from './schemas/api/publishing.ts';
 export * from './schemas/api/homeAssistant.ts';
 export * from './schemas/api/settings.ts';

@@ -11,7 +11,7 @@ import {
 } from '../../../../lib/petkit/index.ts';
 import type { IotMqttListenerOptions } from '../../../../lib/petkit/mqtt/iotMqttListener.ts';
 import { ResponseShapeError } from '../../../../lib/responseShape.ts';
-import { getLitterboxCandidateWeights } from '../esphome/analyzeLitterboxUse.ts';
+import { referenceWeights } from '../../../pets/referenceWeights.ts';
 import type {
   AccountManager,
   DeviceController,
@@ -495,6 +495,6 @@ export class PetKitAccountManager implements AccountManager {
   }
 
   private async loadLocalPetWeights(): Promise<Map<number, number>> {
-    return getLitterboxCandidateWeights(this.deps.db, new Date());
+    return referenceWeights(this.deps.db, new Date());
   }
 }

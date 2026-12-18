@@ -2,9 +2,11 @@ import type {
   ActionDescriptor,
   ActionKey,
   KnownProcedureKey,
+  PetFacetKey,
   ProcedureDescriptor,
   SettingDescriptor,
   SettingKey,
+  WeightFacetDescriptor,
   WriteFailureReason,
 } from 'shared';
 
@@ -75,6 +77,63 @@ export interface ProcedureBinding<W, S> {
   encode(step: string, inputs: Record<string, unknown>, state: S): W[];
 }
 
+/** What each facet's value is, and how a device describes holding it. */
+export interface FacetTypes {
+  /** Grams. */
+  weight: { value: number; descriptor: WeightFacetDescriptor };
+}
+
+export type FacetValue<K extends PetFacetKey> = FacetTypes[K]['value'];
+
+/**
+ * How a provider holds one facet for its remote pets, keyed by the device's
+ * own pet ids. Pure over `S`, like the other bindings.
+ */
+export interface FacetBinding<W, S, K extends PetFacetKey> {
+  descriptor(state: S): FacetTypes[K]['descriptor'];
+  /**
+   * What the device holds for each remote pet, null for none. Absent when the
+   * device cannot report it.
+   */
+  observe?(state: S): ReadonlyMap<string, FacetValue<K> | null>;
+  /** A write now would change how the device judges what it is doing. */
+  busy?(state: S): boolean;
+  /** Null clears the remote pet's value. */
+  encode(externalPetId: string, value: FacetValue<K> | null, state: S): W[];
+}
+
+export type FacetBindings<W, S> = {
+  [K in PetFacetKey]?: FacetBinding<W, S, K>;
+};
+
+/** A provider's pet roster: the device's own pet ids, and the facets it holds for them. */
+export interface RosterBinding<W, S> {
+  remotePets(state: S): string[];
+  facets: FacetBindings<W, S>;
+}
+
+/** One facet of a roster as the device stands, read from memory. */
+export interface FacetView<K extends PetFacetKey> {
+  descriptor: FacetTypes[K]['descriptor'];
+  observed?: ReadonlyMap<string, FacetValue<K> | null>;
+  busy: boolean;
+}
+
+export interface RosterView {
+  remotePets: string[];
+  facets: { [K in PetFacetKey]?: FacetView<K> };
+}
+
+/** A write of one facet for one remote pet; null clears it. */
+export type FacetCommand = {
+  [K in PetFacetKey]: {
+    kind: 'facet';
+    facet: K;
+    externalPetId: string;
+    value: FacetValue<K> | null;
+  };
+}[PetFacetKey];
+
 export interface ControlManifest {
   settings: SettingDescriptor[];
   actions: ActionDescriptor[];
@@ -90,7 +149,8 @@ export type ControlCommand =
       key: KnownProcedureKey;
       step: string;
       inputs: Record<string, unknown>;
-    };
+    }
+  | FacetCommand;
 
 /** A submitted command, before the device has necessarily confirmed it. */
 export type Submission =
@@ -109,4 +169,6 @@ export interface ControlSurface {
   /** A provider rule the command breaks, or null. See SettingBinding.validate. */
   validate(command: ControlCommand): string | null;
   submit(command: ControlCommand): Promise<Submission>;
+  /** The device's pet roster; undefined when it keeps none. */
+  roster?(): RosterView | undefined;
 }

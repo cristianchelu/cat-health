@@ -17,6 +17,7 @@ import { pruneTempFiles } from './services/media/tempFiles.ts';
 import { RecognitionService } from './services/recognition/RecognitionService.ts';
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
+import { RosterReconciler } from './services/roster/RosterReconciler.ts';
 import { registerProviders } from './services/devices/providers/registerProviders.ts';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -44,6 +45,11 @@ registerProviders(integrationManager);
 
 const deviceControl = new DeviceControl({ context: integrationManager });
 integrationManager.bindDeviceControl(deviceControl);
+const rosterReconciler = new RosterReconciler({
+  db,
+  control: deviceControl,
+  context: integrationManager,
+});
 
 await integrationManager.initialize();
 
@@ -74,6 +80,7 @@ const app = await buildApp({
   recognitionService,
   cameraPreview,
   deviceControl,
+  rosterReconciler,
   eventBus,
 });
 
