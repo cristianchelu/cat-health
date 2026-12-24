@@ -112,7 +112,10 @@ describe('pets API avatar_url', () => {
       url: `/api/pets/${pet.id}`,
     });
     assert.equal(detail.statusCode, 200);
-    assert.equal(detail.json().avatar_url, `api/media/${relPath}`);
+    assert.equal(
+      detail.json().avatar_url.split('?')[0],
+      `api/media/${relPath}`,
+    );
   });
 
   /** A one-file multipart body, built by hand because `inject` takes bytes. */
@@ -150,6 +153,35 @@ describe('pets API avatar_url', () => {
       width: 256,
       height: 256,
     });
+  });
+
+  it('gives a replaced avatar a new URL that serves it', async () => {
+    const pet = await insertPet(ctx.db, { name: 'New Look Cat' });
+    cleanupDirs.push(join(getMediaPath(), 'pets', String(pet.id)));
+    const uploadColour = async (background: string) => {
+      const png = await sharp({
+        create: { width: 8, height: 8, channels: 3, background },
+      })
+        .png()
+        .toBuffer();
+      await app.inject({
+        method: 'POST',
+        url: `/api/pets/${pet.id}/avatar`,
+        ...avatarUpload(png, 'image/png'),
+      });
+      const detail = await app.inject({
+        method: 'GET',
+        url: `/api/pets/${pet.id}`,
+      });
+      return detail.json<{ avatar_url: string }>().avatar_url;
+    };
+
+    const first = await uploadColour('#ff0000');
+    const second = await uploadColour('#0000ff');
+    assert.notEqual(second, first);
+
+    const served = await app.inject({ method: 'GET', url: `/${second}` });
+    assert.equal(served.statusCode, 200);
   });
 
   it('stores a photo the way up its EXIF orientation says', async () => {

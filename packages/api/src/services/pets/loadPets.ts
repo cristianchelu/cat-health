@@ -29,12 +29,18 @@ export async function existingMediaFile(
   return absolutePath;
 }
 
-/** The `/api/media/` URL of a file `existingMediaFile` accepts. */
+/**
+ * The `/api/media/` URL of a file `existingMediaFile` accepts. A new avatar
+ * reuses the old one's path, so the URL carries the file's write time; without
+ * it a page that already drew the old photo keeps showing it.
+ */
 export async function avatarUrlForFilePath(
   filePath: string | null | undefined,
 ): Promise<string | undefined> {
-  if (!(await existingMediaFile(filePath))) return undefined;
-  return `api/media/${filePath}`;
+  const absolutePath = await existingMediaFile(filePath);
+  if (!absolutePath) return undefined;
+  const { mtimeMs } = await fs.stat(absolutePath);
+  return `api/media/${filePath}?v=${Math.floor(mtimeMs)}`;
 }
 
 function presenceResponse(
