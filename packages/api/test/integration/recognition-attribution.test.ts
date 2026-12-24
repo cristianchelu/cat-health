@@ -31,6 +31,8 @@ const verdict = {
   }),
 };
 
+const MODEL = 'mock-model';
+
 describe('recordIdentification', () => {
   let ctx: TestDbContext;
   let petId: number;
@@ -59,6 +61,7 @@ describe('recordIdentification', () => {
       ctx.db,
       event.id,
       verdict.pet(petId, 'Mochi'),
+      MODEL,
     );
 
     assert.equal(outcome, 'applied');
@@ -76,6 +79,7 @@ describe('recordIdentification', () => {
       ctx.db,
       event.id,
       verdict.robotVacuum(),
+      MODEL,
     );
 
     assert.equal(outcome, 'applied');
@@ -99,6 +103,7 @@ describe('recordIdentification', () => {
       ctx.db,
       event.id,
       verdict.robotVacuum(),
+      MODEL,
     );
 
     assert.equal(outcome, 'already_attributed');
@@ -120,6 +125,7 @@ describe('recordIdentification', () => {
       ctx.db,
       event.id,
       verdict.pet(petId, 'Mochi'),
+      MODEL,
     );
 
     assert.equal(outcome, 'already_attributed');
@@ -137,6 +143,7 @@ describe('recordIdentification', () => {
       ctx.db,
       event.id,
       verdict.unknown(),
+      MODEL,
     );
 
     assert.equal(outcome, 'unresolved');

@@ -5,6 +5,7 @@ import { decodeLitterboxRawData } from 'shared';
 
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { LitterboxVisitTracker } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
+import { recordIdentification } from '../../src/services/recognition/identification.ts';
 import {
   insertDevice,
   insertPet,
@@ -506,5 +507,81 @@ describe('LitterboxVisitTracker', () => {
       .execute();
     assert.equal(children.length, 1);
     assert.equal(children[0].pet_id, petId);
+  });
+
+  describe('with a second cat of nearly the same weight', () => {
+    let twinId: number;
+
+    before(async () => {
+      twinId = (await insertPet(ctx.db, { name: 'Twin' })).id;
+    });
+
+    const weighTwin = (weight: number) =>
+      insertWeightMeasurementEvent(ctx.db, {
+        pet_id: twinId,
+        weight,
+        timestamp: new Date((VISIT_ID - 86_400) * 1000),
+      });
+
+    const recordedVisit = async () => {
+      const { bytes, frame } = frameFor(weights);
+      await tracker.ingestFrame(frame, bytes);
+      const [visit] = await deviceEvents();
+      assert.ok(visit);
+      const weight = await ctx.db
+        .selectFrom('event')
+        .select(['pet_id', 'data'])
+        .where('parent_event_id', '=', visit.id)
+        .executeTakeFirst();
+      return { visit, weight };
+    };
+
+    it('names nobody, and files the weight under nobody', async () => {
+      await weighTwin(CAT_G + 60);
+      const { visit, weight } = await recordedVisit();
+
+      assert.equal(visit.pet_id, null);
+      assert.equal(visit.caused_by, 'unknown');
+      assert.ok(weight);
+      assert.equal(weight.pet_id, null);
+    });
+
+    it('gives the visit and its weight to the cat the camera names', async () => {
+      await weighTwin(CAT_G + 60);
+      const { visit } = await recordedVisit();
+      await recordIdentification(
+        ctx.db,
+        visit.id,
+        {
+          pet_id: twinId,
+          caused_by: 'pet',
+          pet_name: 'Twin',
+          raw_response: 'Twin',
+        },
+        'mock-model',
+      );
+
+      const named = await ctx.db
+        .selectFrom('event')
+        .select(['type', 'pet_id', 'attributed_by'])
+        .where('device_id', '=', deviceId)
+        .orderBy('id')
+        .execute();
+      assert.deepEqual(named, [
+        { type: 'litterbox_use', pet_id: twinId, attributed_by: 'recognizer' },
+        {
+          type: 'weight_measurement',
+          pet_id: twinId,
+          attributed_by: 'recognizer',
+        },
+      ]);
+    });
+
+    it('still names the cat when the other is further than a day’s swing', async () => {
+      await weighTwin(CAT_G + 400);
+      const { visit } = await recordedVisit();
+
+      assert.equal(visit.pet_id, petId);
+    });
   });
 });

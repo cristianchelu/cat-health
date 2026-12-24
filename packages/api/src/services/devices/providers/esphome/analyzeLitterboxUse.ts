@@ -8,12 +8,10 @@ import {
   type LitterboxUseEliminationType,
 } from 'shared';
 import { referenceWeights } from '../../../pets/referenceWeights.ts';
+import { scoreTrace } from '../../../litterbox/scoreTrace.ts';
+import type { VerdictInput } from '../../../verdicts/eventVerdicts.ts';
 import { persistedLitterboxSegments } from './persistedLitterboxSegments.ts';
-import {
-  StateAnalyzer,
-  determineEliminationType,
-  type StateResult,
-} from './StateAnalyzer.ts';
+import { determineEliminationType, type StateResult } from './StateAnalyzer.ts';
 
 const NO_ELIMINATION_THRESHOLD = 10;
 
@@ -52,7 +50,8 @@ export function mergeAnalyzerIntoLitterboxData(
 }
 
 /**
- * Run `StateAnalyzer` with the same pet-weight context as device ingest; returns merged `data` for persistence.
+ * Run `StateAnalyzer` with the same pet-weight context as device ingest; returns merged `data` for persistence, and the verdict
+ * behind it. That says what the visit was and leaves out who, which this run does not judge.
  */
 export async function computeLitterboxAnalysisData(
   db: Kysely<Database>,
@@ -62,7 +61,7 @@ export async function computeLitterboxAnalysisData(
     existing: LitterboxUseEventData;
   },
 ): Promise<
-  | { ok: true; data: LitterboxUseEventData }
+  | { ok: true; data: LitterboxUseEventData; verdict: VerdictInput }
   | { ok: false; error: 'no_raw_data' | 'decode_failed' }
 > {
   const decoded = params.raw_data
@@ -81,15 +80,16 @@ export async function computeLitterboxAnalysisData(
       : { ok: false, error: 'no_raw_data' };
   }
 
-  const knownWeights = Array.from(
-    (await referenceWeights(db, params.timestamp)).values(),
-  );
   const sampleRateHz = deriveLitterboxSampleRateHz(
     decoded,
     params.existing.duration,
   );
-  const analyzer = new StateAnalyzer(knownWeights, sampleRateHz);
-  const analysis = analyzer.processEvent(weights);
+  const { analysis, verdict } = scoreTrace(
+    await referenceWeights(db, params.timestamp),
+    weights,
+    sampleRateHz,
+  );
+  const { elimination_type, segments } = verdict.result;
 
   return {
     ok: true,
@@ -98,5 +98,6 @@ export async function computeLitterboxAnalysisData(
       analysis,
       sampleRateHz,
     ),
+    verdict: { ...verdict, result: { elimination_type, segments } },
   };
 }

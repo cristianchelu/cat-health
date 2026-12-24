@@ -3,19 +3,18 @@ import type { Kysely } from 'kysely';
 import { decodeLitterboxRawData, deriveLitterboxSampleRateHz } from 'shared';
 
 import type { Database } from '../../database/index.ts';
-import type { EventTable } from '../../database/types/EventTable.ts';
+import type { Event } from '../../database/types/EventTable.ts';
 import type {
   LitterboxUseEventData,
   WeightMeasurementEventData,
 } from '../../domain/events.ts';
 import { mergeAnalyzerIntoLitterboxData } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
 import { referenceWeights } from '../pets/referenceWeights.ts';
-import { StateAnalyzer } from '../devices/providers/esphome/StateAnalyzer.ts';
-import {
-  attributionColumns,
-  isNonPetCause,
-} from '../../domain/eventAttribution.ts';
-import type { Selectable } from 'kysely';
+import { isNonPetCause } from '../../domain/eventAttribution.ts';
+import { recordVerdict } from '../verdicts/eventVerdicts.ts';
+import type { Statement } from '../verdicts/resolveVerdicts.ts';
+import { recordVisitWeight } from './recordVisitWeight.ts';
+import { scoreTrace } from './scoreTrace.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
   processed: number;
@@ -38,9 +37,23 @@ function litterboxDataAnalysisChanged(
   );
 }
 
+/**
+ * Whether a person has had the last word on a visit's weight: they reviewed
+ * the visit as it stands, weight or none, corrected the weight, or removed it.
+ */
+function isWeightSettled(
+  visit: Pick<Event, 'human_reviewed'>,
+  weight: Pick<Event, 'human_reviewed'> | undefined,
+  verdicts: readonly Statement[],
+): boolean {
+  if (visit.human_reviewed) return true;
+  if (weight) return weight.human_reviewed;
+  return verdicts.some(({ result }) => result.cat_weight_removed);
+}
+
 async function reidentifyOneVisit(
   db: Kysely<Database>,
-  row: Selectable<EventTable>,
+  row: Event,
 ): Promise<
   | 'skipped'
   | { petChanged: boolean; weightChanged: boolean; analysisChanged: boolean }
@@ -64,36 +77,16 @@ async function reidentifyOneVisit(
     return 'skipped';
   }
 
-  const latestPetWeights = await referenceWeights(db, row.timestamp);
-  const knownWeights = Array.from(latestPetWeights.values()).sort(
-    (a, b) => a - b,
-  );
-  const petIdsByWeight = new Map<number, number>();
-  for (const [pid, w] of latestPetWeights) {
-    petIdsByWeight.set(w, pid);
-  }
-
   const sampleRateHz = deriveLitterboxSampleRateHz(decoded, existing.duration);
-  const analyzer = new StateAnalyzer(knownWeights, sampleRateHz);
-  const analysis = analyzer.processEvent(weights);
-
-  // A visit already attributed to something other than a pet — the vacuum
-  // knocked the box, someone scooped it — must not be re-attributed by weight,
-  // or every re-run hands back the guess a human already rejected. Only the
-  // attribution freezes; the analysis below still refreshes.
-  const attributionFrozen = isNonPetCause(row.caused_by);
-
-  let newPetId: number | null = null;
-  if (
-    !attributionFrozen &&
-    analysis.detectedCatIndex >= 0 &&
-    analysis.detectedCatIndex < knownWeights.length
-  ) {
-    const detectedWeight = knownWeights[analysis.detectedCatIndex];
-    newPetId = petIdsByWeight.get(detectedWeight) ?? null;
-  }
-
-  const petChanged = !attributionFrozen && row.pet_id !== newPetId;
+  const { analysis, candidates, verdict } = scoreTrace(
+    await referenceWeights(db, row.timestamp),
+    weights,
+    sampleRateHz,
+  );
+  const recorded = await recordVerdict(db, row.id, verdict);
+  if (!recorded) return 'skipped';
+  const { before, after, verdicts } = recorded;
+  const petChanged = before.pet_id !== after.pet_id;
 
   const newData = row.human_reviewed
     ? existing
@@ -101,22 +94,10 @@ async function reidentifyOneVisit(
   const analysisChanged =
     !row.human_reviewed && litterboxDataAnalysisChanged(existing, newData);
 
-  if (petChanged || analysisChanged) {
+  if (analysisChanged) {
     await db
       .updateTable('event')
-      .set({
-        // Weight is the whole basis for this pass, so it is what gets recorded.
-        // Losing a match returns the visit to unresolved rather than asserting
-        // a cause the analyzer never established.
-        ...(petChanged
-          ? attributionColumns(
-              newPetId !== null ? 'pet' : 'unknown',
-              newPetId,
-              newPetId !== null ? 'weight' : null,
-            )
-          : {}),
-        data: newData,
-      })
+      .set({ data: newData })
       .where('id', '=', row.id)
       .execute();
   }
@@ -128,51 +109,59 @@ async function reidentifyOneVisit(
     .where('type', '=', 'weight_measurement')
     .executeTakeFirst();
 
+  if (isWeightSettled(row, weightChild, verdicts)) {
+    // `recordVerdict` moved it along with its visit.
+    const weightChanged = petChanged && weightChild !== undefined;
+    return { petChanged, weightChanged, analysisChanged };
+  }
+
+  // A cat was weighed even when the weight cannot say which.
   const newWeightGrams =
-    newPetId !== null && analysis.catWeight > 0
+    candidates.length > 0 &&
+    analysis.catWeight > 0 &&
+    !isNonPetCause(after.caused_by)
       ? Math.round(analysis.catWeight)
       : null;
 
-  let weightChanged = false;
+  if (newWeightGrams === null) {
+    if (!weightChild) {
+      return { petChanged, weightChanged: false, analysisChanged };
+    }
+    await db.deleteFrom('event').where('id', '=', weightChild.id).execute();
+    return { petChanged, weightChanged: true, analysisChanged };
+  }
 
-  if (newWeightGrams !== null) {
-    const weightData: WeightMeasurementEventData = {
+  if (!weightChild) {
+    await recordVisitWeight(
+      db,
+      {
+        deviceId: row.device_id,
+        timestamp: row.timestamp,
+        pet_id: after.pet_id,
+        attributed_by: after.attributed_by ?? undefined,
+      },
+      row.id,
+      newWeightGrams,
+    );
+    return { petChanged, weightChanged: true, analysisChanged };
+  }
+
+  const oldWeight =
+    weightChild.data.type === 'weight_measurement'
+      ? weightChild.data.weight
+      : null;
+  const weightChanged =
+    oldWeight !== newWeightGrams || weightChild.pet_id !== after.pet_id;
+  if (weightChanged) {
+    const data: WeightMeasurementEventData = {
       type: 'weight_measurement',
       weight: newWeightGrams,
     };
-    // A weight reading only exists when the analyzer matched a pet, so the
-    // child always carries that same pet on the same basis as its parent.
-    const weightAttribution = attributionColumns('pet', newPetId, 'weight');
-    if (weightChild) {
-      const { data: oldData } = weightChild;
-      const oldWeight =
-        oldData.type === 'weight_measurement' ? oldData.weight : null;
-      if (oldWeight !== newWeightGrams || weightChild.pet_id !== newPetId) {
-        await db
-          .updateTable('event')
-          .set({ ...weightAttribution, data: weightData })
-          .where('id', '=', weightChild.id)
-          .execute();
-        weightChanged = true;
-      }
-    } else {
-      await db
-        .insertInto('event')
-        .values({
-          parent_event_id: row.id,
-          ...weightAttribution,
-          device_id: row.device_id,
-          timestamp: row.timestamp,
-          recorded_at: new Date(),
-          data: weightData,
-          raw_data: null,
-        })
-        .execute();
-      weightChanged = true;
-    }
-  } else if (weightChild) {
-    await db.deleteFrom('event').where('id', '=', weightChild.id).execute();
-    weightChanged = true;
+    await db
+      .updateTable('event')
+      .set({ ...after, data })
+      .where('id', '=', weightChild.id)
+      .execute();
   }
 
   return { petChanged, weightChanged, analysisChanged };

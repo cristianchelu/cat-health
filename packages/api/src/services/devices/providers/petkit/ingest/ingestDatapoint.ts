@@ -7,6 +7,7 @@ import {
   recordExternalDeviceEvent,
   type RecordExternalDeviceEventInput,
 } from '../../../../events/recordDeviceEvent.ts';
+import { recordVisitWeight } from '../../../../litterbox/recordVisitWeight.ts';
 import type { ProviderDeps } from '../../../types.ts';
 
 /** A PetKit record as the event it becomes, with the identity it is stored under. */
@@ -32,44 +33,13 @@ export async function ingestPetKitRecord<D extends EventData>(
   const id = await recordExternalDeviceEvent(deps, record);
   if (id != null) {
     if (catWeight != null && catWeight > 0) {
-      await recordCatWeight(deps.db, record, id, catWeight);
+      await recordVisitWeight(deps.db, record, id, catWeight);
     }
     return;
   }
   if (record.pet_id == null) return;
 
   await nameStoredRecord(deps.db, record, record.pet_id);
-}
-
-/**
- * The cat's weight as a measurement under its visit, as the ESPHome box
- * records it, so it reaches the pet's weight history. It takes the visit's
- * pet, and is named with the visit when the cloud names a pet later.
- */
-async function recordCatWeight(
-  db: Kysely<Database>,
-  visit: Omit<PetKitRecordEvent<EventData>, 'cat_weight_grams'>,
-  visitId: number,
-  grams: number,
-): Promise<void> {
-  const petId = visit.pet_id ?? null;
-  await db
-    .insertInto('event')
-    .values({
-      parent_event_id: visitId,
-      ...attributionColumns(
-        petId != null ? 'pet' : 'unknown',
-        petId,
-        visit.attributed_by ?? null,
-      ),
-      device_id: visit.deviceId,
-      timestamp: visit.timestamp,
-      recorded_at: new Date(),
-      data: { type: 'weight_measurement', weight: Math.round(grams) },
-      raw_data: null,
-      human_reviewed: false,
-    })
-    .execute();
 }
 
 async function nameStoredRecord<D extends EventData>(

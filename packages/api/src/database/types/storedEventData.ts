@@ -151,7 +151,7 @@ export const StoredLitterboxAnnotationSchema = Type.Object({
   excluded: Type.Optional(Type.Boolean()),
 });
 
-const StoredLitterboxAnalysisStatePeriodSchema = Type.Object({
+export const StoredLitterboxAnalysisStatePeriodSchema = Type.Object({
   state: Type.String(),
   start: Type.Number(),
   end: Type.Number(),

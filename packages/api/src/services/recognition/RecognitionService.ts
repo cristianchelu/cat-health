@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 import {
+  DEFAULT_RECOGNIZER_MODEL,
   InferenceAccountConfigSchema,
   DeviceRecognitionConfigSchema,
   requireWithSchema,
@@ -10,6 +11,8 @@ import type {
 } from 'shared';
 import type { Database } from '../../database/index.ts';
 import type { EventBus, DeviceMediaReadyEvent } from '../devices/EventBus.ts';
+import { loadVerdicts } from '../verdicts/eventVerdicts.ts';
+import { undecidedByWeight } from '../verdicts/resolveVerdicts.ts';
 import {
   identifyPetFromMedia,
   recordIdentification,
@@ -23,6 +26,8 @@ export type IdentifyFn = (
   mediaId: number,
   /** When the media was captured; narrows candidates by presence. */
   capturedAt?: Date,
+  /** The pets a weight could not choose between; empty offers them all. */
+  among?: readonly number[],
 ) => Promise<PetIdentificationResult>;
 
 export interface RecognitionLink {
@@ -140,7 +145,7 @@ export class RecognitionService {
     console.log(`Running pet identification for event ${eventId}`);
 
     try {
-      const [event, eventMedia] = await Promise.all([
+      const [event, eventMedia, verdicts] = await Promise.all([
         this.db
           .selectFrom('event')
           .select('timestamp')
@@ -155,6 +160,7 @@ export class RecognitionService {
           .orderBy('media.created_at', 'asc')
           .orderBy('media.id', 'asc')
           .execute(),
+        loadVerdicts(this.db, eventId),
       ]);
 
       if (eventMedia.length === 0) {
@@ -177,9 +183,15 @@ export class RecognitionService {
         link.accountConfig,
         mediaId,
         event ? new Date(event.timestamp) : undefined,
+        undecidedByWeight(verdicts),
       );
 
-      const outcome = await recordIdentification(this.db, eventId, result);
+      const outcome = await recordIdentification(
+        this.db,
+        eventId,
+        result,
+        link.config.model ?? DEFAULT_RECOGNIZER_MODEL,
+      );
 
       if (outcome === 'unresolved') {
         console.log(

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import { insertVerdicts } from '../../src/services/verdicts/eventVerdicts.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import type { DeviceMediaReadyEvent } from '../../src/services/devices/EventBus.ts';
 import { RecognitionService } from '../../src/services/recognition/RecognitionService.ts';
@@ -207,6 +208,33 @@ describe('RecognitionService', () => {
       seen[0]?.toISOString(),
       new Date(event.timestamp).toISOString(),
     );
+  });
+
+  it('asks only about the pets a weight could not choose between', async () => {
+    const twinId = (await insertPet(ctx.db, { name: 'Twin' })).id;
+    await insertPet(ctx.db, { name: 'Heavy' });
+    await insertDeviceRecognition(ctx.db, device.id, account.id);
+    const { eventId } = await eventWithSnapshot();
+    await insertVerdicts(ctx.db, eventId, [
+      {
+        source: 'server',
+        analyzer: 'weight-match',
+        result: { candidates: [petId, twinId] },
+      },
+    ]);
+    const offered: Array<readonly number[] | undefined> = [];
+    const service = new RecognitionService(
+      ctx.db,
+      new EventBus(),
+      async (_db, _config, _account, _mediaId, _at, among) => {
+        offered.push(among);
+        return verdict(twinId, 'Twin');
+      },
+    );
+
+    await service.handleMediaReady(mediaReady(eventId));
+
+    assert.deepEqual(offered, [[petId, twinId]]);
   });
 
   it('runs off the subscription once initialized, and stops after shutdown', async () => {

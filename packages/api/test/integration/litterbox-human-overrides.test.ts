@@ -6,7 +6,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import {
   encodeLitterboxRawData,
-  LITTERBOX_RAW_DATA_VERSION_1,
+  LITTERBOX_RAW_DATA_VERSION_2,
   type GetEventDTO,
 } from 'shared';
 
@@ -48,13 +48,18 @@ const quiet = new Console({
   stderr: process.stderr,
 });
 
-/** A trace whose plateau sits on the heavy cat's weight. */
+/**
+ * A trace whose plateau sits on the heavy cat's weight. v2 keeps its sub-gram
+ * ripple; whole-gram v1 flattens it and no cat weight is read from it.
+ */
 function heavyTrace(): Buffer {
+  const weights = gramsPlateauAround(HEAVY_G, 800);
   return Buffer.from(
     encodeLitterboxRawData({
-      version: LITTERBOX_RAW_DATA_VERSION_1,
+      version: LITTERBOX_RAW_DATA_VERSION_2,
       startTimeMs: VISIT_AT.getTime(),
-      weights: gramsPlateauAround(HEAVY_G, 800),
+      weights,
+      sampleOffsetsMs: weights.map((_, i) => i * 100),
     }),
   );
 }
@@ -130,29 +135,97 @@ describe('litterbox paths against human decisions', () => {
     send('POST', `/api/devices/${deviceId}/litterbox-visits/reidentify`);
 
   describe('re-identification', () => {
-    it(
-      'keeps a visit a person attributed by hand on that pet',
-      AWAITING_CONTRACT,
-      async () => {
-        const visit = await insertLitterboxEvent(ctx.db, {
-          pet_id: lightId,
-          attributed_by: 'manual',
-          human_reviewed: true,
-          device_id: deviceId,
-          timestamp: VISIT_AT,
-          raw_data: heavyTrace(),
-        });
+    it('keeps a visit a person attributed by hand on that pet', async () => {
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: lightId,
+        attributed_by: 'manual',
+        human_reviewed: true,
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+        raw_data: heavyTrace(),
+      });
 
-        await reidentify();
+      await reidentify();
 
-        const [row] = await visits();
-        assert.equal(row?.id, visit.id);
-        assert.equal(row?.pet_id, lightId);
-        assert.equal(row?.attributed_by, 'manual');
-      },
-    );
+      const [row] = await visits();
+      assert.equal(row?.id, visit.id);
+      assert.equal(row?.pet_id, lightId);
+      assert.equal(row?.attributed_by, 'manual');
+    });
 
-    it('keeps a cat weight a person corrected', AWAITING_CONTRACT, async () => {
+    const weighedVisit = async ({ human_reviewed = false } = {}) => {
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: heavyId,
+        attributed_by: 'weight',
+        human_reviewed,
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+        raw_data: heavyTrace(),
+      });
+      const reading = await insertWeightMeasurementEvent(ctx.db, {
+        pet_id: heavyId,
+        attributed_by: 'weight',
+        device_id: deviceId,
+        parent_event_id: visit.id,
+        timestamp: VISIT_AT,
+        weight: HEAVY_G - 100,
+      });
+      return { visit, reading };
+    };
+
+    const weightsUnder = async (visitId: number) => {
+      const rows = await ctx.db
+        .selectFrom('event')
+        .select('data')
+        .where('parent_event_id', '=', visitId)
+        .where('type', '=', 'weight_measurement')
+        .execute();
+      return rows.map(({ data }) =>
+        data.type === 'weight_measurement' ? data.weight : null,
+      );
+    };
+
+    it('takes the weight of a visit nobody touched anew', async () => {
+      const { visit } = await weighedVisit();
+
+      await reidentify();
+
+      assert.deepEqual(await weightsUnder(visit.id), [HEAVY_G]);
+    });
+
+    it('does not bring back a cat weight a person removed', async () => {
+      const { visit, reading } = await weighedVisit();
+      await send('DELETE', `/api/events/${reading.id}`);
+
+      await reidentify();
+
+      assert.deepEqual(await weightsUnder(visit.id), []);
+    });
+
+    it('adds no weight to a visit a person reviewed without one', async () => {
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: heavyId,
+        attributed_by: 'weight',
+        human_reviewed: true,
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+        raw_data: heavyTrace(),
+      });
+
+      await reidentify();
+
+      assert.deepEqual(await weightsUnder(visit.id), []);
+    });
+
+    it('keeps the weight of a visit a person reviewed', async () => {
+      const { visit } = await weighedVisit({ human_reviewed: true });
+
+      await reidentify();
+
+      assert.deepEqual(await weightsUnder(visit.id), [HEAVY_G - 100]);
+    });
+
+    it('keeps a cat weight a person corrected', async () => {
       const visit = await insertLitterboxEvent(ctx.db, {
         pet_id: heavyId,
         attributed_by: 'weight',
@@ -264,6 +337,32 @@ describe('litterbox paths against human decisions', () => {
     );
   });
 
+  it('moves the weight of a visit to the cat a person names', async () => {
+    const visit = await insertLitterboxEvent(ctx.db, {
+      pet_id: heavyId,
+      attributed_by: 'weight',
+      device_id: deviceId,
+      timestamp: VISIT_AT,
+    });
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: heavyId,
+      attributed_by: 'weight',
+      device_id: deviceId,
+      parent_event_id: visit.id,
+      timestamp: VISIT_AT,
+      weight: 4300,
+    });
+
+    await send('PATCH', `/api/events/${visit.id}`, { pet_id: lightId });
+
+    const weight = await ctx.db
+      .selectFrom('event')
+      .select('pet_id')
+      .where('parent_event_id', '=', visit.id)
+      .executeTakeFirst();
+    assert.equal(weight?.pet_id, lightId);
+  });
+
   describe('recognition', () => {
     it(
       'leaves a visit a person marked unresolved alone',
@@ -282,12 +381,17 @@ describe('litterbox paths against human decisions', () => {
           human_reviewed: true,
         });
 
-        await recordIdentification(ctx.db, visit.id, {
-          pet_id: heavyId,
-          caused_by: 'pet',
-          pet_name: 'Heavy Cat',
-          raw_response: 'Heavy Cat',
-        });
+        await recordIdentification(
+          ctx.db,
+          visit.id,
+          {
+            pet_id: heavyId,
+            caused_by: 'pet',
+            pet_name: 'Heavy Cat',
+            raw_response: 'Heavy Cat',
+          },
+          'mock-model',
+        );
 
         const [row] = await visits();
         assert.equal(row?.pet_id, null);

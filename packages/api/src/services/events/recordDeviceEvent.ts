@@ -5,6 +5,10 @@ import type { EventData, ProviderDataFor } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import type { EventAttributionSourceDTO, EventCauseDTO } from 'shared';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
+import {
+  insertVerdicts,
+  type VerdictInput,
+} from '../verdicts/eventVerdicts.ts';
 
 /** A device event's insert, with the fields publishing reads made definite. */
 type DeviceEventRow = NewEvent & { device_id: number; timestamp: Date };
@@ -33,6 +37,8 @@ export interface RecordDeviceEventInput {
    */
   attributed_by?: EventAttributionSourceDTO;
   raw_data?: Buffer | null;
+  /** What the attribution and the data were resolved from, stored with the event. */
+  verdicts?: readonly VerdictInput[];
 }
 
 export async function recordDeviceEvent(
@@ -40,11 +46,17 @@ export async function recordDeviceEvent(
   input: RecordDeviceEventInput,
 ): Promise<number> {
   const row = deviceEventRow(input);
-  const inserted = await deps.db
-    .insertInto('event')
-    .values(row)
-    .returning(['id'])
-    .executeTakeFirstOrThrow();
+  const { verdicts = [] } = input;
+  // Stored before the event is announced: a listener may add to its verdicts.
+  const inserted = await deps.db.transaction().execute(async (trx) => {
+    const event = await trx
+      .insertInto('event')
+      .values(row)
+      .returning(['id'])
+      .executeTakeFirstOrThrow();
+    await insertVerdicts(trx, event.id, verdicts);
+    return event;
+  });
 
   publishDeviceEvent(deps, row, inserted.id);
   return inserted.id;

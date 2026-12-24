@@ -3,10 +3,9 @@ import path from 'path';
 import sharp from 'sharp';
 import { getMediaPath } from '../../mediaPaths.ts';
 import { readBodyWithin } from '../../helpers/boundedFetch.ts';
-import {
-  attributionColumns,
-  isResolvedCause,
-} from '../../domain/eventAttribution.ts';
+import type { VerdictResult } from '../../database/types/EventVerdictTable.ts';
+import { isResolvedCause } from '../../domain/eventAttribution.ts';
+import { recordVerdict } from '../verdicts/eventVerdicts.ts';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import { DEFAULT_RECOGNIZER_MODEL, NON_PET_CAUSES } from 'shared';
@@ -156,31 +155,39 @@ export function resolveIdentification(
 }
 
 /**
- * Persist a verdict, but only onto an event nobody has resolved yet.
- *
- * The guard lives in the WHERE clause rather than a preceding SELECT: a
- * read-then-write would race with a decision made while the inference call was
- * in flight, which is a wide window — seconds of network round-trip.
- *
- * Resolved is resolved, whoever resolved it. This deliberately does not consult
- * `human_reviewed`, which says a person checked the whole event — a different
- * question from whether its attribution is settled.
+ * Stores what the recognizer saw and settles the event anew with it. An
+ * answer that names nothing is not stored: it covers a frame the model could
+ * not judge and one it never got to see alike.
  */
 export async function recordIdentification(
   db: Kysely<Database>,
   eventId: number,
   result: PetIdentificationResult,
+  model: string,
 ): Promise<'applied' | 'already_attributed' | 'unresolved'> {
-  if (!isResolvedCause(result.caused_by)) return 'unresolved';
+  const seen = verdictResult(result);
+  if (!seen) return 'unresolved';
 
-  const update = await db
-    .updateTable('event')
-    .set(attributionColumns(result.caused_by, result.pet_id, 'recognizer'))
-    .where('id', '=', eventId)
-    .where('caused_by', '=', 'unknown')
-    .executeTakeFirst();
+  const recorded = await recordVerdict(db, eventId, {
+    source: 'recognizer',
+    analyzer: model,
+    result: seen,
+  });
+  if (!recorded || !isResolvedCause(recorded.after.caused_by)) {
+    return 'unresolved';
+  }
+  return isResolvedCause(recorded.before.caused_by)
+    ? 'already_attributed'
+    : 'applied';
+}
 
-  return update.numUpdatedRows === 0n ? 'already_attributed' : 'applied';
+function verdictResult({
+  pet_id,
+  caused_by,
+}: PetIdentificationResult): VerdictResult | null {
+  if (pet_id !== null) return { candidates: [pet_id] };
+  const cause = NON_PET_CAUSES.find((candidate) => candidate === caused_by);
+  return cause ? { candidates: [], caused_by: cause } : null;
 }
 
 /**
@@ -223,7 +230,8 @@ async function resizeImageToBase64(buffer: Buffer): Promise<string> {
  * A pure call against config: it reads media and pets, talks to the provider,
  * and returns a verdict. Writing that verdict onto an event is
  * `recordIdentification`'s job, so the same function serves both the automatic
- * path and the Test Recognition diagnostic.
+ * path and the Test Recognition diagnostic. `among` narrows the question to
+ * those pets.
  */
 export async function identifyPetFromMedia(
   db: Kysely<Database>,
@@ -231,6 +239,7 @@ export async function identifyPetFromMedia(
   accountConfig: InferenceAccountConfig,
   mediaId: number,
   capturedAt?: Date,
+  among: readonly number[] = [],
 ): Promise<PetIdentificationResult> {
   console.log(`Running pet identification for media ${mediaId}`);
 
@@ -262,9 +271,11 @@ export async function identifyPetFromMedia(
           capturedAt,
         )
       : null;
-    const pets = present
-      ? allPets.filter((pet) => present.has(pet.id))
-      : allPets;
+    const pets = allPets.filter(
+      (pet) =>
+        (!present || present.has(pet.id)) &&
+        (among.length === 0 || among.includes(pet.id)),
+    );
     const watched = watchedPets(pets, config);
 
     // Collect all media IDs across those pets in one pass
