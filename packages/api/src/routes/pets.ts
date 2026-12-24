@@ -390,7 +390,7 @@ export const petRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       // the raw stream would hand a silently truncated file to sharp instead.
       const fileBuffer = await filePart.toBuffer();
 
-      // Process image via sharp: square crop + resize to 256px + webp
+      // Turned upright by its EXIF orientation, cropped square, 256px webp.
       // The header alone is read first, so a size past the limit answers 413
       // rather than failing inside the decoder.
       const metadata = await sharp(fileBuffer).metadata();
@@ -408,18 +408,12 @@ export const petRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           message: PIXEL_LIMIT_MESSAGE,
         });
       }
-      const size = Math.min(metadata.width, metadata.height);
       const processed = await sharp(fileBuffer, {
         failOn: 'warning',
         limitInputPixels: MAX_IMAGE_PIXELS,
       })
-        .extract({
-          left: Math.floor((metadata.width - size) / 2),
-          top: Math.floor((metadata.height - size) / 2),
-          width: size,
-          height: size,
-        })
-        .resize(256, 256)
+        .rotate()
+        .resize(256, 256, { fit: 'cover', position: 'centre' })
         .webp({ quality: 80 })
         .toBuffer();
 

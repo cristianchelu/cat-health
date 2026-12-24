@@ -152,6 +152,51 @@ describe('pets API avatar_url', () => {
     });
   });
 
+  it('stores a photo the way up its EXIF orientation says', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Portrait Cat' });
+    cleanupDirs.push(join(getMediaPath(), 'pets', String(pet.id)));
+    // Orientation 6: the left edge of the stored pixels is the top of the photo.
+    const jpeg = await sharp({
+      create: { width: 80, height: 40, channels: 3, background: '#0000ff' },
+    })
+      .composite([
+        {
+          input: {
+            create: {
+              width: 40,
+              height: 40,
+              channels: 3,
+              background: '#ff0000',
+            },
+          },
+          left: 0,
+          top: 0,
+        },
+      ])
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/pets/${pet.id}/avatar`,
+      ...avatarUpload(jpeg, 'image/jpeg'),
+    });
+    assert.equal(res.statusCode, 200);
+
+    const stored = await sharp(
+      join(getMediaPath(), 'pets', String(pet.id), 'avatar_256.webp'),
+    )
+      .extract({ left: 200, top: 20, width: 1, height: 1 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    assert.ok(
+      stored[0] > 200 && stored[2] < 60,
+      `the top right should be red, got ${[...stored].join(',')}`,
+    );
+  });
+
   it('refuses an avatar over the size limit', async () => {
     const pet = await insertPet(ctx.db, { name: 'Heavy Cat' });
     const res = await app.inject({
