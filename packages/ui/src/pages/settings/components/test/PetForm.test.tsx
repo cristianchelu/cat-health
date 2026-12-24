@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { afterEach, describe, it, mock } from 'node:test';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { createDefaultSettingsResponse, type GetPetResponseDTO } from 'shared';
+import {
+  PET_AVATAR_MAX_BYTES,
+  createDefaultSettingsResponse,
+  type GetPetResponseDTO,
+} from 'shared';
 
 import PetForm, { type PetFormSubmit } from '../PetForm.tsx';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
@@ -26,6 +36,7 @@ const queryClients: QueryClient[] = [];
 
 afterEach(() => {
   cleanup();
+  mock.restoreAll();
   for (const client of queryClients.splice(0)) client.clear();
 });
 
@@ -86,6 +97,44 @@ async function renderPetForm(pet: GetPetResponseDTO | undefined = MITTENS) {
 
 const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
 
+function chooseInput(): HTMLInputElement {
+  const [, input] = document.body.querySelectorAll('input[type="file"]');
+  assert.ok(input instanceof HTMLInputElement);
+  return input;
+}
+
+const photoFile = (bytes: number) =>
+  new File([new Uint8Array(bytes)], 'mittens.jpg', { type: 'image/jpeg' });
+
+function stageImage(): HTMLImageElement {
+  const image = screen.getByRole('dialog').querySelector('img');
+  assert.ok(image);
+  return image;
+}
+
+/** Picks a photo and plays the load that jsdom never fires. */
+async function pickPhoto(user: UserEvent, bytes = 1): Promise<File> {
+  const file = photoFile(bytes);
+  await user.upload(chooseInput(), file);
+  const image = stageImage();
+  Object.defineProperty(image, 'naturalWidth', { value: 3000 });
+  Object.defineProperty(image, 'naturalHeight', { value: 4000 });
+  fireEvent.load(image);
+  return file;
+}
+
+/** jsdom has no canvas; this one draws nothing and encodes a stand-in. */
+function stubCanvas() {
+  const { prototype } = window.HTMLCanvasElement;
+  mock.method(prototype, 'getContext', () => ({
+    fillRect: () => {},
+    drawImage: () => {},
+  }));
+  mock.method(prototype, 'toBlob', (done: BlobCallback) =>
+    done(new Blob(['small'], { type: 'image/jpeg' })),
+  );
+}
+
 describe('PetForm', () => {
   it('keeps Save disabled until something changes', async () => {
     const user = userEvent.setup();
@@ -126,18 +175,42 @@ describe('PetForm', () => {
     assert.equal(spies.submitted[0]?.presence, null);
   });
 
-  it('counts a picked photo as a change', async () => {
+  it('takes a photo over the upload limit and saves the small crop', async () => {
+    const user = userEvent.setup();
+    const spies = await renderPetForm();
+    stubCanvas();
+
+    const original = await pickPhoto(user, PET_AVATAR_MAX_BYTES + 1);
+    await user.click(screen.getByRole('button', { name: 'Use photo' }));
+    await waitFor(() => assert.equal(screen.queryByRole('dialog'), null));
+    await user.click(saveButton());
+
+    const photo = spies.submitted[0]?.photo;
+    assert.ok(photo?.kind === 'replace');
+    assert.notEqual(photo.file, original);
+    assert.equal(photo.file.type, 'image/jpeg');
+  });
+
+  it('keeps the old photo when positioning is cancelled', async () => {
     const user = userEvent.setup();
     await renderPetForm();
 
-    const [, chooseInput] =
-      document.body.querySelectorAll('input[type="file"]');
-    assert.ok(chooseInput instanceof HTMLInputElement);
-    await user.upload(
-      chooseInput,
-      new File(['x'], 'mittens.png', { type: 'image/png' }),
-    );
-    assert.equal(saveButton().hasAttribute('disabled'), false);
+    await pickPhoto(user);
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    assert.equal(screen.queryByRole('dialog'), null);
+    assert.equal(saveButton().hasAttribute('disabled'), true);
+  });
+
+  it('says so when the photo cannot be opened', async () => {
+    const user = userEvent.setup();
+    await renderPetForm();
+
+    await user.upload(chooseInput(), photoFile(1));
+    fireEvent.error(stageImage());
+
+    assert.match(screen.getByRole('alert').textContent, /Couldn't open/);
   });
 
   it('closes the profile only once the dialog confirms it', async () => {

@@ -466,6 +466,14 @@
       "callout_failed": "Stopped: {{reason}}."
     },
     "profile_closed": "Profile closed",
+    "photo_position": {
+      "title": "Position photo",
+      "hint": "Drag to move, pinch or slide to zoom.",
+      "frame_label": "Photo position",
+      "zoom_label": "Zoom",
+      "use": "Use photo",
+      "error": "Couldn't open this photo. Try another one."
+    },
     "pet_form": {
       "add_photo": "Add photo",
       "change_photo": "Change photo",
@@ -530,7 +538,6 @@
     "discard_unsaved_title": "Discard unsaved changes?",
     "edit": "Edit",
     "error_loading_pets": "Error loading pets",
-    "file_too_large": "File too large (over {{size}} MB)",
     "keep_editing": "Keep editing",
     "litterbox_icon_alt": "Litterbox icon",
     "loading": "Loading...",

@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  PET_AVATAR_MAX_BYTES,
   PET_AVATAR_MIME_TYPES,
   type GetPetResponseDTO,
   type PetAlteredDTO,
@@ -21,6 +20,7 @@ import {
   FormShell,
 } from '@/components/ui/form';
 import PetPhotoHeader from '@/components/pet/PetPhotoHeader';
+import PhotoPositionDialog from '@/components/pet/PhotoPositionDialog';
 import { useAppForm, useUnsavedBlocker } from '@/hooks/form';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useIsPhone } from '@/hooks/useIsPhone';
@@ -99,7 +99,7 @@ const PetForm: React.FC<PetFormProps> = ({
   error,
 }) => {
   const { t } = useTranslation();
-  const { formatDate, formatNumber } = useFormatters();
+  const { formatDate } = useFormatters();
   const isPhone = useIsPhone();
   const isEdit = pet != null;
   const isClosed = pet != null && !isPetActive(pet);
@@ -123,6 +123,8 @@ const PetForm: React.FC<PetFormProps> = ({
 
   const [photo, setPhoto] = React.useState<PhotoDraft>({ kind: 'keep' });
   const [photoError, setPhotoError] = React.useState<string | null>(null);
+  /** A photo just picked, still to be positioned. */
+  const [pickedFile, setPickedFile] = React.useState<File | null>(null);
   const [closeOpen, setCloseOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
 
@@ -148,16 +150,8 @@ const PetForm: React.FC<PetFormProps> = ({
       setPhotoError(t('common.unsupported_file_type'));
       return;
     }
-    if (file.size > PET_AVATAR_MAX_BYTES) {
-      setPhotoError(
-        t('common.file_too_large', {
-          size: formatNumber(PET_AVATAR_MAX_BYTES / 1_000_000),
-        }),
-      );
-      return;
-    }
     setPhotoError(null);
-    setPhoto({ kind: 'replace', file });
+    setPickedFile(file);
   };
 
   const submit = async (values: PetFormValues) => {
@@ -381,6 +375,20 @@ const PetForm: React.FC<PetFormProps> = ({
         )}
       </FormSections>
 
+      {pickedFile && (
+        <PhotoPositionDialog
+          file={pickedFile}
+          onUse={(file) => {
+            setPickedFile(null);
+            setPhoto({ kind: 'replace', file });
+          }}
+          onCancel={() => setPickedFile(null)}
+          onError={() => {
+            setPickedFile(null);
+            setPhotoError(t('settings.photo_position.error'));
+          }}
+        />
+      )}
       <DiscardUnsavedDialog
         open={blockerOpen}
         onConfirm={onConfirmLeave}

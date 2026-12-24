@@ -413,6 +413,14 @@
       "callout_failed": "Oprit: {{reason}}."
     },
     "profile_closed": "Profil închis",
+    "photo_position": {
+      "title": "Poziționează poza",
+      "hint": "Trage pentru a muta, apropie degetele sau glisează pentru zoom.",
+      "frame_label": "Poziția pozei",
+      "zoom_label": "Zoom",
+      "use": "Folosește poza",
+      "error": "Poza nu a putut fi deschisă. Încearcă alta."
+    },
     "pet_form": {
       "add_photo": "Adaugă poză",
       "change_photo": "Schimbă poza",
@@ -479,7 +487,6 @@
     "discard_unsaved_title": "Renunți la modificările nesalvate?",
     "edit": "Editează",
     "error_loading_pets": "Eroare la încărcarea animalelor",
-    "file_too_large": "Fișier prea mare (peste {{size}} MB)",
     "keep_editing": "Continuă editarea",
     "litterbox_icon_alt": "Pictogramă litieră",
     "loading": "Se încarcă...",

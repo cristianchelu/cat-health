@@ -13,6 +13,8 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  */
 const IMG_OWNERS = new Set([
   path.join('components', 'ui', 'FallbackImage.tsx'),
+  // A local preview of the photo the user just picked, and it needs the element.
+  path.join('components', 'pet', 'PhotoCropStage.tsx'),
 ]);
 
 /** `<img`, `<img>`, `<img src=…` — a literal element, not a computed tag. */
