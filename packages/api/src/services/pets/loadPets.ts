@@ -12,35 +12,21 @@ import {
 } from '../events/petPresence.ts';
 
 /**
- * The absolute path of a media file, or undefined when the row points at a file
- * that is gone (deleted, or a media folder out of sync). Whatever reads or
- * advertises a stored file asks here first, so an orphaned row never surfaces.
- */
-export async function existingMediaFile(
-  filePath: string | null | undefined,
-): Promise<string | undefined> {
-  if (!filePath) return undefined;
-  const absolutePath = path.join(getMediaPath(), filePath);
-  try {
-    await fs.access(absolutePath);
-  } catch {
-    return undefined;
-  }
-  return absolutePath;
-}
-
-/**
- * The `/api/media/` URL of a file `existingMediaFile` accepts. A new avatar
+ * The `/api/media/` URL of an avatar file, or undefined when the row points at
+ * a file that is gone (deleted, or a media folder out of sync). A new avatar
  * reuses the old one's path, so the URL carries the file's write time; without
  * it a page that already drew the old photo keeps showing it.
  */
 export async function avatarUrlForFilePath(
   filePath: string | null | undefined,
 ): Promise<string | undefined> {
-  const absolutePath = await existingMediaFile(filePath);
-  if (!absolutePath) return undefined;
-  const { mtimeMs } = await fs.stat(absolutePath);
-  return `api/media/${filePath}?v=${Math.floor(mtimeMs)}`;
+  if (!filePath) return undefined;
+  try {
+    const { mtimeMs } = await fs.stat(path.join(getMediaPath(), filePath));
+    return `api/media/${filePath}?v=${Math.floor(mtimeMs)}`;
+  } catch {
+    return undefined;
+  }
 }
 
 function presenceResponse(

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
@@ -182,6 +182,43 @@ describe('pets API avatar_url', () => {
 
     const served = await app.inject({ method: 'GET', url: `/${second}` });
     assert.equal(served.statusCode, 200);
+  });
+
+  it('answers while the avatar file is being replaced', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Mid Change Cat' });
+    const petDir = join(getMediaPath(), 'pets', String(pet.id));
+    cleanupDirs.push(petDir);
+    const png = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#ff0000' },
+    })
+      .png()
+      .toBuffer();
+    await app.inject({
+      method: 'POST',
+      url: `/api/pets/${pet.id}/avatar`,
+      ...avatarUpload(png, 'image/png'),
+    });
+
+    const avatarFile = join(petDir, 'avatar_256.webp');
+    let reading = true;
+    const replacing = (async () => {
+      while (reading) {
+        await unlink(avatarFile);
+        await writeFile(avatarFile, png);
+      }
+    })();
+    const statuses = new Set<number>();
+    for (let read = 0; read < 200; read += 1) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/pets/${pet.id}`,
+      });
+      statuses.add(res.statusCode);
+    }
+    reading = false;
+    await replacing;
+
+    assert.deepEqual([...statuses], [200]);
   });
 
   it('stores a photo the way up its EXIF orientation says', async () => {
