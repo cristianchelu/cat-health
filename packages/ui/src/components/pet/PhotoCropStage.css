@@ -1,9 +1,8 @@
 .photo-crop-stage {
   position: relative;
-  /* Leaves room for the slider and buttons on a phone held sideways. */
-  width: min(100%, 50dvh);
+  /* The largest square its container holds. */
+  width: min(100cqw, 100cqh);
   aspect-ratio: 1;
-  margin-inline: auto;
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--color-surface-muted);

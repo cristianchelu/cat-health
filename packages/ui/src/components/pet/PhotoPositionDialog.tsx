@@ -20,6 +20,7 @@ import {
 } from '@/lib/photoCrop';
 import { renderPhotoCrop } from '@/lib/renderPhotoCrop';
 import PhotoCropStage from './PhotoCropStage';
+import './PhotoPositionDialog.css';
 
 interface PhotoPositionDialogProps {
   /** The photo as picked, at any size. Mount one dialog per photo. */
@@ -85,6 +86,7 @@ const PhotoPositionDialog: React.FC<PhotoPositionDialogProps> = ({
       }}
     >
       <DialogContent
+        className="photo-position-dialog"
         showCloseButton={false}
         // A finger that lands just off the frame must not throw the photo away.
         onPointerDownOutside={(event) => event.preventDefault()}
@@ -95,19 +97,21 @@ const PhotoPositionDialog: React.FC<PhotoPositionDialogProps> = ({
             {t('settings.photo_position.hint')}
           </DialogDescription>
         </DialogHeader>
-        {src && (
-          <PhotoCropStage
-            src={src}
-            label={t('settings.photo_position.frame_label')}
-            photo={photo}
-            crop={crop}
-            onCropChange={(update) =>
-              setCrop((current) => current && update(current))
-            }
-            onLoad={handleLoad}
-            onError={onError}
-          />
-        )}
+        <div className="photo-position-dialog-frame">
+          {src && (
+            <PhotoCropStage
+              src={src}
+              label={t('settings.photo_position.frame_label')}
+              photo={photo}
+              crop={crop}
+              onCropChange={(update) =>
+                setCrop((current) => current && update(current))
+              }
+              onLoad={handleLoad}
+              onError={onError}
+            />
+          )}
+        </div>
         <Slider
           label={t('settings.photo_position.zoom_label')}
           value={zoom}

@@ -1,0 +1,30 @@
+.photo-position-dialog {
+  /* The frame takes whatever height the other rows leave it. */
+  grid-template-rows: auto minmax(8rem, 1fr) auto auto;
+  overflow-y: auto;
+
+  .photo-position-dialog-frame {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-height: 100%;
+    aspect-ratio: 1;
+  }
+
+  /* A phone held sideways has no height to stack in, so the frame moves beside the controls. */
+  @media (orientation: landscape) and (max-height: 480px) {
+    max-width: 40rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+
+    .photo-position-dialog-frame {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      /* The dialog's tallest box, less its own padding. */
+      width: min(100dvh - var(--space-lg) * 4, 45vw);
+      max-height: none;
+      align-self: start;
+    }
+  }
+}
