@@ -70,7 +70,7 @@ const PhotoPositionDialog: React.FC<PhotoPositionDialogProps> = ({
     if (!image || !photo || !crop) return;
     setRendering(true);
     try {
-      onUse(await renderPhotoCrop(image, cropSquare(photo, crop)));
+      onUse(await renderPhotoCrop(image, cropSquare(photo, crop), file.type));
     } catch {
       onError();
     }

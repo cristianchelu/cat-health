@@ -92,7 +92,7 @@ async function renderPetForm(pet: GetPetResponseDTO | undefined = MITTENS) {
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
-  return spies;
+  return { spies, router };
 }
 
 const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
@@ -103,8 +103,8 @@ function chooseInput(): HTMLInputElement {
   return input;
 }
 
-const photoFile = (bytes: number) =>
-  new File([new Uint8Array(bytes)], 'mittens.jpg', { type: 'image/jpeg' });
+const photoFile = (bytes: number, type = 'image/jpeg') =>
+  new File([new Uint8Array(bytes)], 'mittens', { type });
 
 function stageImage(): HTMLImageElement {
   const image = screen.getByRole('dialog').querySelector('img');
@@ -113,8 +113,7 @@ function stageImage(): HTMLImageElement {
 }
 
 /** Picks a photo and plays the load that jsdom never fires. */
-async function pickPhoto(user: UserEvent, bytes = 1): Promise<File> {
-  const file = photoFile(bytes);
+async function pickPhoto(user: UserEvent, file = photoFile(1)): Promise<File> {
   await user.upload(chooseInput(), file);
   const image = stageImage();
   Object.defineProperty(image, 'naturalWidth', { value: 3000 });
@@ -126,12 +125,9 @@ async function pickPhoto(user: UserEvent, bytes = 1): Promise<File> {
 /** jsdom has no canvas; this one draws nothing and encodes a stand-in. */
 function stubCanvas() {
   const { prototype } = window.HTMLCanvasElement;
-  mock.method(prototype, 'getContext', () => ({
-    fillRect: () => {},
-    drawImage: () => {},
-  }));
-  mock.method(prototype, 'toBlob', (done: BlobCallback) =>
-    done(new Blob(['small'], { type: 'image/jpeg' })),
+  mock.method(prototype, 'getContext', () => ({ drawImage: () => {} }));
+  mock.method(prototype, 'toBlob', (done: BlobCallback, type?: string) =>
+    done(new Blob(['small'], { type })),
   );
 }
 
@@ -156,7 +152,7 @@ describe('PetForm', () => {
 
   it('sends a presence change', async () => {
     const user = userEvent.setup();
-    const spies = await renderPetForm();
+    const { spies } = await renderPetForm();
 
     await user.selectOptions(screen.getByLabelText('Pet presence'), 'vet');
     await user.click(saveButton());
@@ -168,7 +164,7 @@ describe('PetForm', () => {
 
   it('sends no presence when only other fields changed', async () => {
     const user = userEvent.setup();
-    const spies = await renderPetForm();
+    const { spies } = await renderPetForm();
 
     await user.type(screen.getByLabelText(/^Breed/), ' mix');
     await user.click(saveButton());
@@ -177,10 +173,10 @@ describe('PetForm', () => {
 
   it('takes a photo over the upload limit and saves the small crop', async () => {
     const user = userEvent.setup();
-    const spies = await renderPetForm();
+    const { spies } = await renderPetForm();
     stubCanvas();
 
-    const original = await pickPhoto(user, PET_AVATAR_MAX_BYTES + 1);
+    const original = await pickPhoto(user, photoFile(PET_AVATAR_MAX_BYTES + 1));
     await user.click(screen.getByRole('button', { name: 'Use photo' }));
     await waitFor(() => assert.equal(screen.queryByRole('dialog'), null));
     await user.click(saveButton());
@@ -189,6 +185,21 @@ describe('PetForm', () => {
     assert.ok(photo?.kind === 'replace');
     assert.notEqual(photo.file, original);
     assert.equal(photo.file.type, 'image/jpeg');
+  });
+
+  it('saves a photo that may be transparent in a type that keeps it', async () => {
+    const user = userEvent.setup();
+    const { spies } = await renderPetForm();
+    stubCanvas();
+
+    await pickPhoto(user, photoFile(1, 'image/webp'));
+    await user.click(screen.getByRole('button', { name: 'Use photo' }));
+    await waitFor(() => assert.equal(screen.queryByRole('dialog'), null));
+    await user.click(saveButton());
+
+    const photo = spies.submitted[0]?.photo;
+    assert.ok(photo?.kind === 'replace');
+    assert.equal(photo.file.type, 'image/png');
   });
 
   it('keeps the old photo when positioning is cancelled', async () => {
@@ -215,7 +226,7 @@ describe('PetForm', () => {
 
   it('closes the profile only once the dialog confirms it', async () => {
     const user = userEvent.setup();
-    const spies = await renderPetForm();
+    const { spies } = await renderPetForm();
 
     await user.click(screen.getByRole('button', { name: 'Close…' }));
     assert.equal(spies.closed, 0);
@@ -226,7 +237,7 @@ describe('PetForm', () => {
 
   it('deletes only once the dialog confirms it', async () => {
     const user = userEvent.setup();
-    const spies = await renderPetForm();
+    const { spies } = await renderPetForm();
 
     await user.click(screen.getByRole('button', { name: 'Delete…' }));
     assert.equal(spies.deleted, 0);
@@ -237,7 +248,7 @@ describe('PetForm', () => {
 
   it('leaves on Cancel without saving the edits', async () => {
     const user = userEvent.setup();
-    const spies = await renderPetForm();
+    const { spies } = await renderPetForm();
 
     await user.type(screen.getByLabelText(/^Breed/), ' mix');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
