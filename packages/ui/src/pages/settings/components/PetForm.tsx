@@ -143,7 +143,7 @@ const PetForm: React.FC<PetFormProps> = ({
 
   const formDirty = isDirty || photo.kind !== 'keep';
   const { blockerOpen, onConfirmLeave, onCancelLeave, markSaved } =
-    useUnsavedBlocker(formDirty);
+    useUnsavedBlocker(formDirty || pickedFile !== null);
 
   const takePhoto = (file: File) => {
     if (!PET_AVATAR_MIME_TYPES.includes(file.type)) {

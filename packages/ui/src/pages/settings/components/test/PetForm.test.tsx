@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -200,6 +201,17 @@ describe('PetForm', () => {
     const photo = spies.submitted[0]?.photo;
     assert.ok(photo?.kind === 'replace');
     assert.equal(photo.file.type, 'image/png');
+  });
+
+  it('asks before leaving while a photo is being positioned', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderPetForm();
+
+    await pickPhoto(user);
+    await act(() => router.navigate('/settings'));
+
+    assert.ok(screen.getByText('Discard unsaved changes?'));
+    assert.equal(router.state.location.pathname, '/settings/pets/1');
   });
 
   it('keeps the old photo when positioning is cancelled', async () => {
