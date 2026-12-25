@@ -5,6 +5,7 @@ import { loadPetStatuses } from '../../../pets/petStatus.ts';
 import { householdTimezone } from '../../../settings/appSettings.ts';
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
 import type { EventBus } from '../../EventBus.ts';
+import { PassLoop } from '../../PassLoop.ts';
 import type { CameraFrameSource, MqttTransport } from '../../types.ts';
 import {
   buildAnnouncement,
@@ -15,22 +16,12 @@ import {
 } from './announcement.ts';
 import { publisherAvailabilityTopic, type HaTopicSpace } from './topics.ts';
 
-/** Changes that arrive together (a visit and its weight) go out as one pass. */
-const CHANGE_DEBOUNCE_MS = 2_000;
-/**
- * Catches what no event announces: a device's signals, a new source, and
- * midnight, when the day's totals start again.
- */
-const RECONCILE_INTERVAL_MS = 60_000;
 /**
  * Longest edge of a camera picture sent to Home Assistant. Pictures go out
- * again on each reconcile, not on every change, so a busy litterbox does not
+ * again on each tick, not on every change, so a busy litterbox does not
  * resend frames every few seconds.
  */
 const FRAME_MAX_EDGE_PX = 640;
-
-/** Bus topics that mean a pet's or a device's published values may have moved. */
-const CHANGE_TOPICS = ['device.event', 'record.changed'] as const;
 
 const RETAINED = { retain: true, qos: 1 } as const;
 const CLEARED = '';
@@ -81,78 +72,43 @@ export class HomeAssistantPublisher {
   private announced: Announced;
   private readonly sent = new Map<string, string | Buffer>();
   private frames: ReadonlyMap<number, Buffer> = new Map();
-  /** Set by the reconcile tick; the first pass reads frames too. */
+  /** Set by the loop's tick; the first pass reads frames too. */
   private framesDue = true;
-  private debounce: NodeJS.Timeout | undefined;
-  private interval: NodeJS.Timeout | undefined;
-  private running: Promise<void> | undefined;
-  private again = false;
-  private stopped = false;
-  private readonly onChange = () => this.schedule();
+  private readonly loop: PassLoop;
 
   constructor(options: HomeAssistantPublisherOptions) {
     this.options = options;
     this.announced = options.announced;
+    this.loop = new PassLoop({
+      eventBus: options.eventBus,
+      pass: () => this.pass(),
+      onFailure: options.onFailure,
+      onTick: () => {
+        this.framesDue = true;
+      },
+    });
   }
 
   /** Rejects when the first pass fails, so a start that cannot publish is a failed start. */
   async start(): Promise<void> {
-    const { transport, space, eventBus } = this.options;
+    const { transport, space } = this.options;
     await transport.publish(
       publisherAvailabilityTopic(space),
       PUBLISHER_ONLINE,
       RETAINED,
     );
     await this.pass();
-    if (this.stopped) return;
-
-    for (const topic of CHANGE_TOPICS) eventBus.subscribe(topic, this.onChange);
-    this.interval = setInterval(() => {
-      this.framesDue = true;
-      this.request();
-    }, RECONCILE_INTERVAL_MS);
-    this.interval.unref();
+    this.loop.start();
   }
 
   /** Leaves everything announced and says the account is no longer publishing. */
   async stop(): Promise<void> {
-    this.stopped = true;
-    const { transport, space, eventBus } = this.options;
-    for (const topic of CHANGE_TOPICS) {
-      eventBus.unsubscribe(topic, this.onChange);
-    }
-    clearTimeout(this.debounce);
-    clearInterval(this.interval);
-    await this.running?.catch(() => undefined);
+    const { transport, space } = this.options;
+    await this.loop.stop();
     if (!transport.connected) return;
     await transport
       .publish(publisherAvailabilityTopic(space), PUBLISHER_OFFLINE, RETAINED)
       .catch(() => undefined);
-  }
-
-  private schedule(): void {
-    clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => this.request(), CHANGE_DEBOUNCE_MS);
-    this.debounce.unref();
-  }
-
-  /** One pass at a time; a request during a pass runs one more after it. */
-  private request(): void {
-    if (this.stopped) return;
-    if (this.running) {
-      this.again = true;
-      return;
-    }
-    this.running = this.pass()
-      .catch((error: unknown) => {
-        if (!this.stopped) this.options.onFailure(error);
-      })
-      .finally(() => {
-        this.running = undefined;
-        if (!this.again) return;
-        this.again = false;
-        this.request();
-      });
   }
 
   private async pass(): Promise<void> {
@@ -238,7 +194,7 @@ export class HomeAssistantPublisher {
     this.sent.delete(topic);
   }
 
-  /** The pictures read on the last reconcile, or new ones when one is due. */
+  /** The pictures read on the last tick, or new ones when one is due. */
   private async loadFrames(
     devices: readonly DeviceStatusReading[],
   ): Promise<ReadonlyMap<number, Buffer>> {
