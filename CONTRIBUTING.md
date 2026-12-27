@@ -4,7 +4,7 @@ Thanks for your interest in Pet Assistant.
 
 ## Development setup
 
-Requirements: Node.js 22 (`.nvmrc`), npm workspaces.
+Requirements: Node.js 26 (`.nvmrc`), npm workspaces.
 
 ```bash
 npm install

@@ -2,7 +2,7 @@
 # Camera clips are only cut and joined with `-c copy`, so this build leaves out
 # every encoder and filter. The AAC decoder is there for probing: without it an
 # AAC track is cut one frame off. Debian's package would add 480MB.
-FROM node:22-slim AS ffmpeg
+FROM node:26-slim AS ffmpeg
 WORKDIR /src
 RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev make dpkg-dev
 RUN apt-get source --download-only ffmpeg && dpkg-source -x ffmpeg_*.dsc ff
@@ -23,13 +23,13 @@ RUN cd ff \
 
 # ---- Runtime Base ----
 # Shared base with system dependencies
-FROM node:22-slim AS runtime-base
+FROM node:26-slim AS runtime-base
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=ffmpeg /src/ff/ffmpeg /usr/local/bin/ffmpeg
 
 # ---- Package manifests ----
-FROM node:22-slim AS manifests
+FROM node:26-slim AS manifests
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/api/package.json packages/api/
