@@ -18,6 +18,7 @@ import { RecognitionService } from './services/recognition/RecognitionService.ts
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
 import { RosterReconciler } from './services/roster/RosterReconciler.ts';
+import { RosterSync } from './services/roster/RosterSync.ts';
 import { registerProviders } from './services/devices/providers/registerProviders.ts';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -31,9 +32,14 @@ await migrateToLatest(db);
 const eventBus = new EventBus();
 const accountOverrides = loadAccountOverrides();
 for (const [accountId, override] of Object.entries(accountOverrides)) {
-  console.log(
-    `Account ${accountId} runs with overridden ${Object.keys(override.config).join(', ')}`,
-  );
+  if (override.config) {
+    console.log(
+      `Account ${accountId} runs with overridden ${Object.keys(override.config).join(', ')}`,
+    );
+  }
+  if (override.pet_sync === false) {
+    console.log(`Account ${accountId} is left out of pet sync`);
+  }
 }
 const integrationManager = new IntegrationManager(
   db,
@@ -52,6 +58,13 @@ const rosterReconciler = new RosterReconciler({
 });
 
 await integrationManager.initialize();
+
+new RosterSync({
+  db,
+  eventBus,
+  reconciler: rosterReconciler,
+  accountOverrides,
+}).start();
 
 const eventMediaCoordinator = new EventMediaCoordinator(
   db,

@@ -147,6 +147,11 @@ their caller, which takes ESPHome 2025.12 or newer:
 The server asks for the cats before each check rather than following a sensor,
 so sensors for the same weights are the firmware's own business.
 
+The cats are linked to pets in the device's settings. A linked cat is then kept
+at its pet's latest recorded weight, and cleared while the pet is away.
+Two servers syncing one box overwrite each other, so a second one switches it off
+with `"pet_sync": false` on the box's account in its `ACCOUNT_OVERRIDES` file.
+
 ## Diagnostics (any device)
 
 Resolved by `device_class` first, conventional ids second — no contract name

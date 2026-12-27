@@ -21,6 +21,9 @@ services:
     environment:
       - NODE_ENV=development
       - CHOKIDAR_USEPOLLING=true
+      # On a copy of the live database, name an overrides file so it does not act as live
+      # (see packages/api/.env.example)
+      # - ACCOUNT_OVERRIDES=packages/api/account-overrides.json
       # Override SQLite database path
       - SQLITE_PATH=/app/data/database.sqlite
       # Override video recording storage path

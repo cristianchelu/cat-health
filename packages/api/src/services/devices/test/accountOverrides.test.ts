@@ -51,7 +51,14 @@ describe('loadAccountOverrides', () => {
     );
   });
 
-  it('rejects fields other than config', () => {
+  it('accepts a pet sync switch without config', () => {
+    const path = overridesFile({ '3': { pet_sync: false } });
+    assert.deepEqual(loadAccountOverrides({ ACCOUNT_OVERRIDES: path }), {
+      '3': { pet_sync: false },
+    });
+  });
+
+  it('rejects a field it does not know', () => {
     const path = overridesFile({ '4': { config: {}, enabled: false } });
     assert.throws(
       () => loadAccountOverrides({ ACCOUNT_OVERRIDES: path }),

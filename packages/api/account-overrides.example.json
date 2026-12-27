@@ -1,3 +1,4 @@
 {
+  "3": { "pet_sync": false },
   "4": { "config": { "client_id": "cat-health-dev" } }
 }

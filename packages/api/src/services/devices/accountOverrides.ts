@@ -6,7 +6,11 @@ import { requireWithSchema } from 'shared';
 import type { ProviderAccount } from '../../database/types/ProviderAccountTable.ts';
 
 const AccountOverrideSchema = Type.Object(
-  { config: Type.Record(Type.String(), Type.Unknown()) },
+  {
+    config: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    /** `false` keeps this install from writing pet facts to the account's devices on its own. */
+    pet_sync: Type.Optional(Type.Boolean()),
+  },
   { additionalProperties: false },
 );
 export type AccountOverride = Static<typeof AccountOverrideSchema>;
@@ -20,10 +24,10 @@ export const AccountOverridesSchema = Type.Record(
 export type AccountOverrides = Static<typeof AccountOverridesSchema>;
 
 /**
- * Config this install runs its accounts with, read from the JSON file that
+ * How this install runs its accounts, read from the JSON file that
  * `ACCOUNT_OVERRIDES` names. It lives outside the database so a restored dump
- * never carries one host's connection settings, such as an MQTT client id,
- * onto another.
+ * never carries one host's connection settings, such as an MQTT client id, or
+ * its claim to a device's pet facts onto another.
  */
 export function loadAccountOverrides(
   env: NodeJS.ProcessEnv = process.env,
