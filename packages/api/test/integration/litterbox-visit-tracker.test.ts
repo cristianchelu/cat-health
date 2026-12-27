@@ -509,6 +509,56 @@ describe('LitterboxVisitTracker', () => {
     assert.equal(children[0].pet_id, petId);
   });
 
+  describe('with a cat too far from every known weight', () => {
+    const heavier = weights.map((grams) => grams * 1.22);
+
+    const recorded = async (grams: number[]) => {
+      const { bytes, frame } = frameFor(grams);
+      await tracker.ingestFrame(frame, bytes);
+      const [visit] = await deviceEvents();
+      assert.ok(visit?.data.type === 'litterbox_use');
+      assert.equal(visit.pet_id, null);
+      const weight = await ctx.db
+        .selectFrom('event')
+        .select(['pet_id', 'data'])
+        .where('parent_event_id', '=', visit.id)
+        .executeTakeFirst();
+      return { visit: visit.data, weight };
+    };
+
+    it('files what it weighed under nobody', async () => {
+      const { weight } = await recorded(heavier);
+
+      assert.ok(weight?.data.type === 'weight_measurement');
+      assert.equal(weight.pet_id, null);
+      const expected = CAT_G * 1.22;
+      assert.ok(
+        Math.abs(weight.data.weight - expected) < 20,
+        `${weight.data.weight} g is not about ${expected} g`,
+      );
+    });
+
+    it('still tells what it did', async () => {
+      const { visit } = await recorded(heavier);
+
+      assert.equal(visit.elimination_type, 'urination');
+    });
+
+    it('files no weight for one that only stood half in for a while', async () => {
+      // Six seconds still at half its weight, then gone.
+      const halfIn = [
+        ...Array.from({ length: 30 }, (_, i) => i * 70),
+        ...Array.from({ length: 60 }, (_, i) => 2100 + (i % 2)),
+        ...Array.from({ length: 30 }, () => 0),
+      ];
+
+      const { visit, weight } = await recorded(halfIn);
+
+      assert.equal(weight, undefined);
+      assert.equal(visit.elimination_type, 'no_elimination');
+    });
+  });
+
   describe('with a second cat of nearly the same weight', () => {
     let twinId: number;
 

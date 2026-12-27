@@ -522,7 +522,7 @@ export class LitterboxVisitTracker {
     rawData: Buffer;
     deviceVerdict?: LitterboxDeviceVerdict;
   }): Promise<number> {
-    const { analysis, candidates, verdict } = scoreTrace(
+    const { analysis, candidates, catWeightG, verdict } = scoreTrace(
       await referenceWeights(this.deps.db, visit.startTime),
       visit.weightsG,
       visit.sampleRateHz,
@@ -562,8 +562,8 @@ export class LitterboxVisitTracker {
       ],
     });
 
-    if (candidates.length > 0 && analysis.catWeight > 0) {
-      await recordVisitWeight(this.deps.db, event, eventId, analysis.catWeight);
+    if (catWeightG !== null) {
+      await recordVisitWeight(this.deps.db, event, eventId, catWeightG);
     }
     return eventId;
   }

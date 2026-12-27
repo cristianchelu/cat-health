@@ -8,13 +8,39 @@ import { petsTooCloseToCall } from '../pets/weightMatch.ts';
 import type { VerdictInput } from '../verdicts/eventVerdicts.ts';
 
 /** Bumped whenever the same trace and reference weights can score differently. */
-const TRACE_ANALYZER = 'state-analyzer 2026.12.22';
+const TRACE_ANALYZER = 'state-analyzer 2026.12.27';
 
 export interface TraceScore {
   analysis: StateResult;
   /** The pets the trace's weight fits; none when no pet was on the scale. */
   candidates: number[];
+  /** What the cat weighed, recognised or not; null when that was not measured. */
+  catWeightG: number | null;
   verdict: VerdictInput;
+}
+
+/**
+ * The trace of a cat no reference weight explains, such as one back from
+ * months away, scored against the weight the trace itself settles at. Null
+ * when it shows no elimination: a cat standing half in settles too.
+ */
+function scoreStranger(
+  weightsG: number[],
+  sampleRateHz: number,
+): StateResult | null {
+  // High enough to pass over the empty box and the steps in and out, low
+  // enough to stay under the jolts of the cat moving.
+  const plateau = weightsG.toSorted((a, b) => a - b)[
+    Math.floor(weightsG.length * 0.85)
+  ];
+  if (plateau === undefined) return null;
+  const analysis = new StateAnalyzer([plateau], sampleRateHz).processEvent(
+    weightsG,
+  );
+  const eliminated = analysis.periods.some(
+    ({ state }) => state === 'eliminating',
+  );
+  return eliminated ? analysis : null;
 }
 
 /** Runs the server's analyzer over a visit's weight trace, against each pet's reference weight. */
@@ -24,30 +50,34 @@ export function scoreTrace(
   sampleRateHz: number,
 ): TraceScore {
   const pets = [...references].sort(([, a], [, b]) => a - b);
-  const analysis = new StateAnalyzer(
+  let analysis = new StateAnalyzer(
     pets.map(([, weight]) => weight),
     sampleRateHz,
   ).processEvent(weightsG);
 
   const chosen = pets[analysis.detectedCatIndex]?.[0];
-  const candidates =
-    chosen === undefined
-      ? []
-      : analysis.catWeight > 0
-        ? petsTooCloseToCall(references, chosen, analysis.catWeight)
-        : [chosen];
+  let candidates: number[] = [];
+  if (chosen === undefined) {
+    analysis = scoreStranger(weightsG, sampleRateHz) ?? analysis;
+  } else if (analysis.catWeight > 0) {
+    candidates = petsTooCloseToCall(references, chosen, analysis.catWeight);
+  } else {
+    candidates = [chosen];
+  }
+
+  const catWeightG =
+    analysis.catWeight > 0 ? Math.round(analysis.catWeight) : null;
 
   return {
     analysis,
     candidates,
+    catWeightG,
     verdict: {
       source: 'server',
       analyzer: TRACE_ANALYZER,
       result: {
         candidates,
-        ...(analysis.catWeight > 0
-          ? { cat_weight_g: Math.round(analysis.catWeight) }
-          : {}),
+        ...(catWeightG !== null ? { cat_weight_g: catWeightG } : {}),
         elimination_type: determineEliminationType(analysis.periods),
         segments: persistedLitterboxSegments(analysis.periods),
       },

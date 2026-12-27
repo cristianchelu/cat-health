@@ -78,7 +78,7 @@ async function reidentifyOneVisit(
   }
 
   const sampleRateHz = deriveLitterboxSampleRateHz(decoded, existing.duration);
-  const { analysis, candidates, verdict } = scoreTrace(
+  const { analysis, catWeightG, verdict } = scoreTrace(
     await referenceWeights(db, row.timestamp),
     weights,
     sampleRateHz,
@@ -116,12 +116,7 @@ async function reidentifyOneVisit(
   }
 
   // A cat was weighed even when the weight cannot say which.
-  const newWeightGrams =
-    candidates.length > 0 &&
-    analysis.catWeight > 0 &&
-    !isNonPetCause(after.caused_by)
-      ? Math.round(analysis.catWeight)
-      : null;
+  const newWeightGrams = isNonPetCause(after.caused_by) ? null : catWeightG;
 
   if (newWeightGrams === null) {
     if (!weightChild) {
