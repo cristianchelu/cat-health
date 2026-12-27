@@ -33,7 +33,9 @@ import { buildProcedureBindings } from './procedureBindings.ts';
 import { buildRosterBinding } from './rosterBinding.ts';
 import {
   buildUserActionBindings,
+  createUserActionCaller,
   createUserActionChannel,
+  type UserActionCaller,
   type UserActionWrite,
 } from './userActionControls.ts';
 
@@ -142,8 +144,8 @@ export abstract class BaseESPHomeController implements DeviceController {
   private firstConnect: AbortController | null = null;
   /** Built from the entity list on first use; dropped when it changes. */
   private controlSurface: ControlSurface | null | undefined;
-  /** Kept across rebuilds, so a call id in flight is never handed out again. */
-  private writeChannel: WriteChannel<EntityWrite | UserActionWrite> | undefined;
+  /** Outlives the surface, so a call id in flight is never handed out again. */
+  private readonly callAction: UserActionCaller;
   private lastTelemetryAt: number | null = null;
 
   // Abstract methods for subclass customization
@@ -207,6 +209,8 @@ export abstract class BaseESPHomeController implements DeviceController {
           console.error(`[esphome ${label()}] ${message}`, ...rest),
       },
     });
+
+    this.callAction = createUserActionCaller(this.client);
 
     this.setupListeners();
   }
@@ -572,10 +576,7 @@ export abstract class BaseESPHomeController implements DeviceController {
       const services = this.client.services.list();
       const { procedures, claimed } =
         buildProcedureBindings<EntityValues>(services);
-      const rosterBinding = buildRosterBinding(
-        services,
-        this.entityDefinitions.values(),
-      );
+      const rosterBinding = buildRosterBinding(services, this.callAction);
       const userActions = buildUserActionBindings<EntityValues>(
         services,
         new Set([...claimed, ...rosterBinding.claimed]),
@@ -603,17 +604,14 @@ export abstract class BaseESPHomeController implements DeviceController {
   }
 
   private channel(): WriteChannel<EntityWrite | UserActionWrite> {
-    if (!this.writeChannel) {
-      const entities = createEntityChannel(this.client);
-      const userActions = createUserActionChannel(this.client);
-      this.writeChannel = {
-        submit: (write) =>
-          write.type === 'action'
-            ? userActions.submit(write)
-            : entities.submit(write),
-      };
-    }
-    return this.writeChannel;
+    const entities = createEntityChannel(this.client);
+    const userActions = createUserActionChannel(this.client, this.callAction);
+    return {
+      submit: (write) =>
+        write.type === 'action'
+          ? userActions.submit(write)
+          : entities.submit(write),
+    };
   }
 
   getState() {

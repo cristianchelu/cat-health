@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
-import type {
-  GetDeviceRosterResponseDTO,
-  ReconcileDeviceRosterResponseDTO,
-} from 'shared';
+import type { GetDeviceRosterResponseDTO } from 'shared';
 
 import { composeControlSurface } from '../../src/services/devices/control/composeControlSurface.ts';
 import { DeviceControl } from '../../src/services/devices/control/DeviceControl.ts';
-import type { ControlSurface } from '../../src/services/devices/control/types.ts';
+import type {
+  ControlSurface,
+  RosterView,
+} from '../../src/services/devices/control/types.ts';
 import { RosterReconciler } from '../../src/services/roster/RosterReconciler.ts';
 import {
   createStubAccountManager,
@@ -31,44 +31,43 @@ import {
 
 interface BoxState {
   slots: Map<string, number | null>;
-  busy: boolean;
   writes: number;
+  silent: boolean;
 }
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 
 /**
- * A litterbox with three cat slots whose channel writes straight into its
- * state, as a device that stores what it is sent would. `observable: false`
- * is one that cannot report what its slots hold.
+ * A litterbox with three cats whose channel writes straight into its
+ * state, as a device that stores what it is sent would. `silent` is one that does
+ * not answer.
  */
-function rosterSurface(
-  state: BoxState,
-  { observable }: { observable: boolean },
-): ControlSurface {
+function rosterSurface(state: BoxState): ControlSurface {
   return composeControlSurface<() => void, BoxState>({
     state: () => state,
     roster: {
-      remotePets: () => ['1', '2', '3'],
-      facets: {
-        weight: {
-          descriptor: () => ({
-            facet: 'weight',
-            match_tolerance: 0.1,
-            resolution_g: 10,
-            min_g: 1,
-            max_g: 40_000,
-          }),
-          ...(observable ? { observe: (s: BoxState) => s.slots } : {}),
-          busy: (s) => s.busy,
-          encode: (slot, grams) => [
-            () => {
-              state.slots.set(slot, grams);
-              state.writes += 1;
-            },
+      read: async (): Promise<RosterView | null> => {
+        if (state.silent) return null;
+        return {
+          remotePets: [
+            { id: '1', name: 'Tigger' },
+            { id: '2', name: 'Pixel' },
+            { id: '3', name: 'Shadow' },
           ],
-        },
+          facets: {
+            weight: {
+              descriptor: { facet: 'weight', match_tolerance: 0.1 },
+              observed: new Map(state.slots),
+            },
+          },
+        };
       },
+      encode: ({ externalPetId, value }) => [
+        () => {
+          state.slots.set(externalPetId, value);
+          state.writes += 1;
+        },
+      ],
     },
     channel: {
       submit: async (write) => {
@@ -82,6 +81,7 @@ function rosterSurface(
 describe('device roster routes', () => {
   let ctx: TestDbContext;
   let app: FastifyInstance;
+  let reconciler: RosterReconciler;
   let accountId: number;
   let mitzi: number;
   let pixel: number;
@@ -90,7 +90,6 @@ describe('device roster routes', () => {
 
   async function addBox(
     slots: Record<string, number | null>,
-    { observable = true } = {},
   ): Promise<{ id: number; state: BoxState }> {
     const device = await insertDevice(ctx.db, {
       provider_account_id: accountId,
@@ -100,10 +99,10 @@ describe('device roster routes', () => {
     });
     const state: BoxState = {
       slots: new Map(Object.entries(slots)),
-      busy: false,
       writes: 0,
+      silent: false,
     };
-    surfaces.set(device.id, rosterSurface(state, { observable }));
+    surfaces.set(device.id, rosterSurface(state));
     return { id: device.id, state };
   }
 
@@ -127,12 +126,13 @@ describe('device roster routes', () => {
   };
 
   const reconcile = async (deviceId: number) => {
-    const res = await app.inject({
-      method: 'POST',
-      url: `/api/devices/${deviceId}/roster/reconcile`,
-    });
-    assert.equal(res.statusCode, 200);
-    return res.json<ReconcileDeviceRosterResponseDTO>();
+    const result = await reconciler.reconcile(deviceId);
+    assert.ok(result.ok);
+    return result.value.writes.map(({ command, settlement }) => [
+      command.externalPetId,
+      command.value,
+      settlement.status,
+    ]);
   };
 
   const ops = (body: GetDeviceRosterResponseDTO) =>
@@ -187,14 +187,15 @@ describe('device roster routes', () => {
       ]),
     });
     const deviceControl = new DeviceControl({ context: integrationManager });
+    reconciler = new RosterReconciler({
+      db: ctx.db,
+      control: deviceControl,
+      context: integrationManager,
+    });
     app = await createTestApp(ctx, {
       integrationManager,
       deviceControl,
-      rosterReconciler: new RosterReconciler({
-        db: ctx.db,
-        control: deviceControl,
-        context: integrationManager,
-      }),
+      rosterReconciler: reconciler,
     });
   });
 
@@ -212,10 +213,18 @@ describe('device roster routes', () => {
 
     assert.equal(body.link_scope, 'device');
     assert.deepEqual(body.remote_pets, [
-      { external_id: '1', pet_id: null },
-      { external_id: '2', pet_id: mitzi },
-      { external_id: '3', pet_id: null },
+      { external_id: '1', name: 'Tigger', pet_id: null },
+      { external_id: '2', name: 'Pixel', pet_id: mitzi },
+      { external_id: '3', name: 'Shadow', pet_id: null },
     ]);
+  });
+
+  it('writes nothing to the device by saving its links', async () => {
+    const box = await addBox({ '1': 3900 });
+
+    await link(box.id, { '1': mitzi });
+
+    assert.equal(box.state.writes, 0);
   });
 
   it('plans to set a drifted weight, leave a matching one and clear a pet that is away', async () => {
@@ -236,18 +245,10 @@ describe('device roster routes', () => {
 
     const outcome = await reconcile(box.id);
 
-    assert.deepEqual(outcome, {
-      status: 'done',
-      writes: [
-        { facet: 'weight', external_pet_id: '1', op: 'set', status: 'applied' },
-        {
-          facet: 'weight',
-          external_pet_id: '3',
-          op: 'clear',
-          status: 'applied',
-        },
-      ],
-    });
+    assert.deepEqual(outcome, [
+      ['1', 4300, 'applied'],
+      ['3', null, 'applied'],
+    ]);
     assert.deepEqual(Object.fromEntries(box.state.slots), {
       '1': 4300,
       '2': 5605,
@@ -260,24 +261,17 @@ describe('device roster routes', () => {
     ]);
   });
 
-  it('writes every linked pet to a device that cannot report what it holds', async () => {
-    const box = await addBox({ '1': 4300 }, { observable: false });
-    await link(box.id, { '1': mitzi });
-
-    await reconcile(box.id);
-
-    assert.equal(box.state.writes, 1);
-  });
-
-  it('writes nothing while the device is busy', async () => {
+  it('says so when the device does not answer what it holds', async () => {
     const box = await addBox({ '1': 3900 });
-    await link(box.id, { '1': mitzi });
-    box.state.busy = true;
+    box.state.silent = true;
 
-    const outcome = await reconcile(box.id);
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/devices/${box.id}/roster`,
+    });
 
-    assert.deepEqual(outcome, { status: 'deferred', reason: 'busy' });
-    assert.equal(box.state.slots.get('1'), 3900);
+    assert.equal(res.statusCode, 503);
+    assert.match(res.json<{ message: string }>().message, /did not answer/);
   });
 
   it('gives the device the last real weight once a false reading is deleted', async () => {

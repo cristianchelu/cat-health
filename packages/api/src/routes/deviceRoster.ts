@@ -4,7 +4,6 @@ import {
   GetDeviceRosterResponseSchema,
   PutDevicePetLinksBodySchema,
   PutDevicePetLinksResponseSchema,
-  ReconcileDeviceRosterResponseSchema,
 } from 'shared';
 
 import {
@@ -21,7 +20,7 @@ import {
   Http409ConflictSchema,
   Http503ServiceUnavailableSchema,
 } from './httpErrorSchemas.ts';
-import { reconcileToDto, rosterToDto } from './mappers/roster.ts';
+import { rosterToDto } from './mappers/roster.ts';
 
 const rosterFailures = {
   '400': Http400BadRequestSchema,
@@ -31,7 +30,7 @@ const rosterFailures = {
 
 /**
  * A device's pet roster, under `/api/devices/:id`: what it should hold about
- * each linked pet, what it holds, and a way to bring the two in step.
+ * each linked pet, what it holds, and which of its pets is which of ours.
  */
 export const deviceRosterRoutes: FastifyPluginAsyncTypebox = async (
   fastify,
@@ -54,28 +53,6 @@ export const deviceRosterRoutes: FastifyPluginAsyncTypebox = async (
       const result = await fastify.rosterReconciler.plan(id);
       if (!result.ok) return sendControlFailure(reply, id, result);
       return rosterToDto(result.value);
-    },
-  );
-
-  fastify.post(
-    '/:id/roster/reconcile',
-    {
-      schema: {
-        params: GetDeviceParamsSchema,
-        response: {
-          '200': ReconcileDeviceRosterResponseSchema,
-          ...rosterFailures,
-        },
-      },
-    },
-    async (request, reply) => {
-      const { id } = request.params;
-      if (!fastify.hasDecorator('rosterReconciler')) {
-        return sendControllerFailure(reply, id, 'unavailable');
-      }
-      const result = await fastify.rosterReconciler.reconcile(id);
-      if (!result.ok) return sendControlFailure(reply, id, result);
-      return reconcileToDto(result.value);
     },
   );
 

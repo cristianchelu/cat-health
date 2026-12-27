@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { createServer, type Server, type Socket } from 'node:net';
 import {
   createESPHomeHandshake,
+  decodeProtobuf,
   ENTITY_SCHEMAS,
   encodeProtoFields,
   encodeVarint,
+  extractFixed32Field,
+  extractNumberField,
   MessageType,
   readVarint,
   WireType,
@@ -13,6 +16,7 @@ import {
   type FieldSpec,
   type ProtoField,
   type RepeatedFieldSpec,
+  type ServiceArgType,
 } from 'esphome-client';
 import type { DeviceType } from 'shared';
 
@@ -48,6 +52,29 @@ export interface MockEntity {
   fields?: Record<string, MockEntityField>;
 }
 
+/** A user-defined action, which takes any arguments. */
+export interface MockService {
+  key: number;
+  name: string;
+  args: readonly { name: string; type: ServiceArgType }[];
+  /** ESPHome's `SupportsResponseType`; left out, the action answers nothing. */
+  supportsResponse?: number;
+}
+
+/** A client's call to one of the device's actions. */
+export interface MockServiceCall {
+  name: string;
+  /** 0 when the client wants no answer. */
+  callId: number;
+}
+
+export interface MockServiceAnswer {
+  success: boolean;
+  errorMessage?: string;
+  /** Sent as it is, so a test can send what is not JSON. */
+  data?: string;
+}
+
 /** `null` is a publish with `missing_state` set: ESPHome's "unknown". */
 export type MockState = string | number | boolean | null;
 
@@ -59,6 +86,9 @@ export interface MockDeviceOptions {
   entities?: readonly MockEntity[];
   /** The state dump the device sends when a client subscribes. */
   states?: ReadonlyMap<number, MockState>;
+  services?: readonly MockService[];
+  /** Runs whenever a client calls any of `services`. */
+  onServiceCall?: (device: MockEspHomeDevice, call: MockServiceCall) => void;
 }
 
 interface Frame {
@@ -149,6 +179,27 @@ export class MockEspHomeDevice {
     await this.roundTrip();
   }
 
+  /** Answer an action call, on every live session. */
+  answer(
+    callId: number,
+    { success, errorMessage = '', data = '' }: MockServiceAnswer,
+  ): void {
+    for (const socket of this.sockets) {
+      this.send(
+        socket,
+        MessageType.EXECUTE_SERVICE_RESPONSE,
+        encodeProtoFields([
+          { fieldNumber: 1, value: callId, wireType: WireType.VARINT },
+          ...(success
+            ? [{ fieldNumber: 2, value: 1, wireType: WireType.VARINT }]
+            : []),
+          ...encodeString(3, errorMessage),
+          ...encodeString(4, data),
+        ]),
+      );
+    }
+  }
+
   /** Kill every live session without closing the listener. */
   dropAll(): void {
     for (const socket of this.sockets) {
@@ -210,7 +261,7 @@ export class MockEspHomeDevice {
           const frame = readFrame(pending);
           if (frame === null) return;
           pending = pending.subarray(frame.consumed);
-          this.handle(socket, frame.type);
+          this.handle(socket, frame.type, frame.payload);
           continue;
         }
         if (pending.length > 0 && pending[0] !== 0x01) {
@@ -268,7 +319,7 @@ export class MockEspHomeDevice {
       }
       case 'data': {
         const inner = session.receive.DecryptWithAd(NO_AD, body);
-        this.handle(socket, inner.readUInt16BE(0));
+        this.handle(socket, inner.readUInt16BE(0), inner.subarray(4));
         return;
       }
     }
@@ -357,10 +408,48 @@ export class MockEspHomeDevice {
       }
       this.send(socket, list.messageType, encodeProtoFields(fields));
     }
+    for (const service of this.options.services ?? []) {
+      this.send(
+        socket,
+        MessageType.LIST_ENTITIES_SERVICES_RESPONSE,
+        encodeProtoFields([
+          ...encodeString(1, service.name),
+          { fieldNumber: 2, value: service.key, wireType: WireType.FIXED32 },
+          ...service.args.map((arg) => ({
+            fieldNumber: 3,
+            value: encodeProtoFields([
+              ...encodeString(1, arg.name),
+              { fieldNumber: 2, value: arg.type, wireType: WireType.VARINT },
+            ]),
+            wireType: WireType.LENGTH_DELIMITED,
+          })),
+          ...(service.supportsResponse
+            ? [
+                {
+                  fieldNumber: 4,
+                  value: service.supportsResponse,
+                  wireType: WireType.VARINT,
+                },
+              ]
+            : []),
+        ]),
+      );
+    }
     this.send(socket, MessageType.LIST_ENTITIES_DONE_RESPONSE);
   }
 
-  private handle(socket: Socket, type: number): void {
+  private serviceCalled(payload: Buffer): void {
+    const fields = decodeProtobuf(payload, { maxFieldsPerMessage: 64 });
+    const key = extractFixed32Field(fields, 1);
+    const service = this.options.services?.find((entry) => entry.key === key);
+    assert.ok(service, `mock device lists no action with key ${key}`);
+    this.options.onServiceCall?.(this, {
+      name: service.name,
+      callId: extractNumberField(fields, 3) ?? 0,
+    });
+  }
+
+  private handle(socket: Socket, type: number, payload: Buffer): void {
     switch (type) {
       case MessageType.HELLO_REQUEST:
         this.send(
@@ -401,6 +490,9 @@ export class MockEspHomeDevice {
         }
         this.subscribed.add(socket);
         for (const resolve of this.subscribeWaiters.splice(0)) resolve();
+        break;
+      case MessageType.EXECUTE_SERVICE_REQUEST:
+        this.serviceCalled(payload);
         break;
       case MessageType.PING_REQUEST:
         this.send(socket, MessageType.PING_RESPONSE);

@@ -53,9 +53,9 @@ export async function getLatestPetWeightsGrams(
 
 /**
  * Each pet's reference weight at `at`, in grams: its latest reading from any
- * source, for the pets `isAttributionCandidate` allows at that moment. Weight
- * identification on the server and the weight every device holds both read
- * this, so they never judge against different households or values.
+ * source, for the pets `isAttributionCandidate` allows at that moment. The
+ * weight every device holds follows the same two rules (`RosterReconciler`), so
+ * the server and a device never judge against different pets or values.
  */
 export async function referenceWeights(
   db: Kysely<Database>,

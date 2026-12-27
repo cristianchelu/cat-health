@@ -117,6 +117,36 @@ canonical fields. Box verdicts become `litterbox_maintenance` events
 snapshot timing depend on the live edge, and they are the fallback when the
 broker is down.
 
+### Cats (optional)
+
+A litterbox that matches visits against a weight it keeps per cat can let the
+server correct those weights. It needs two user-defined actions that answer
+their caller, which takes ESPHome 2025.12 or newer:
+
+- **`get_cats()`**, with `supports_response: only`, answers the cats the box
+  knows:
+
+  ```json
+  {
+    "match_tolerance": 0.1,
+    "cats": [{ "id": 1, "name": "Tigger", "weight": 4.31 }]
+  }
+  ```
+
+  `id` is the number `set_cat_weight` takes. `name` is what the app keeps a
+  cat's link by, so give each cat its own; one that is renamed has to be linked
+  again. `weight` is in kilograms, `0` when none is stored.
+  `match_tolerance` is how far from a cat's weight, as a share of it, a reading
+  still counts as that cat; the app warns about two cats closer than that.
+
+- **`set_cat_weight(cat: int, weight: float)`** stores a weight in kilograms,
+  and `0` clears it. It answers with success, or with an error message when it
+  stored nothing. A call can arrive during a visit, so judge a visit by the
+  weights it started with.
+
+The server asks for the cats before each check rather than following a sensor,
+so sensors for the same weights are the firmware's own business.
+
 ## Diagnostics (any device)
 
 Resolved by `device_class` first, conventional ids second — no contract name

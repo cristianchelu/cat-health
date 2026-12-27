@@ -10,7 +10,6 @@ import type {
 import type {
   FacetCommand,
   FacetTypes,
-  RosterView,
   Settlement,
 } from '../devices/control/types.ts';
 import type { DeviceIntegrationContext } from '../devices/types.ts';
@@ -29,21 +28,18 @@ export type FacetReport = {
 
 export interface RosterReport {
   linkScope: PetLinkScope;
-  busy: boolean;
-  remotePets: { externalId: string; petId: number | null }[];
+  remotePets: { externalId: string; name: string; petId: number | null }[];
   facets: FacetReport[];
 }
 
 export interface RosterWriteResult {
-  facet: PetFacetKey;
-  externalPetId: string;
-  op: 'set' | 'clear';
+  command: FacetCommand;
   settlement: Settlement;
 }
 
-export type ReconcileOutcome =
-  | { status: 'deferred'; reason: 'busy' }
-  | { status: 'done'; writes: RosterWriteResult[] };
+export interface ReconcileOutcome {
+  writes: RosterWriteResult[];
+}
 
 /**
  * Keeps the pet facts a device holds in step with the household record. It
@@ -55,10 +51,6 @@ export class RosterReconciler {
   private readonly db: Kysely<Database>;
   private readonly control: DeviceControl;
   private readonly context: Pick<DeviceIntegrationContext, 'getProviders'>;
-  private readonly inFlight = new Map<
-    number,
-    Promise<ControlResult<ReconcileOutcome>>
-  >();
 
   constructor(deps: {
     db: Kysely<Database>;
@@ -80,14 +72,11 @@ export class RosterReconciler {
     if (!device) return { ok: false, reason: 'missing' };
 
     const links = await loadRosterLinks(this.db, device);
+    const petIds = links.map((link) => link.petId);
     const now = new Date();
     const [members, weights] = await Promise.all([
-      attributionCandidatesAt(
-        this.db,
-        links.map((link) => link.petId),
-        now,
-      ),
-      weightFacet.desired(this.db, now),
+      attributionCandidatesAt(this.db, petIds, now),
+      weightFacet.desired(this.db, petIds, now),
     ]);
 
     const facets: FacetReport[] = [];
@@ -99,7 +88,7 @@ export class RosterReconciler {
         plans: planFacet({
           facet: weightFacet,
           view: weight,
-          remotePets: view.value.remotePets,
+          remotePets: view.value.remotePets.map((pet) => pet.id),
           links,
           members,
           desired: weights,
@@ -111,59 +100,30 @@ export class RosterReconciler {
       ok: true,
       value: {
         linkScope: device.scope,
-        busy: isBusy(view.value),
-        remotePets: view.value.remotePets.map((externalId) => ({
-          externalId,
+        remotePets: view.value.remotePets.map((pet) => ({
+          externalId: pet.id,
+          name: pet.name,
           petId:
-            links.find((link) => link.externalPetId === externalId)?.petId ??
-            null,
+            links.find((link) => link.externalPetId === pet.id)?.petId ?? null,
         })),
         facets,
       },
     };
   }
 
-  /**
-   * Plan, then write every value the device lacks. A device busy with
-   * something a write would change is left alone. Overlapping calls for one
-   * device share one run.
-   */
-  reconcile(deviceId: number): Promise<ControlResult<ReconcileOutcome>> {
-    const running = this.inFlight.get(deviceId);
-    if (running) return running;
-    const run = this.run(deviceId).finally(() =>
-      this.inFlight.delete(deviceId),
-    );
-    this.inFlight.set(deviceId, run);
-    return run;
-  }
-
-  private async run(
-    deviceId: number,
-  ): Promise<ControlResult<ReconcileOutcome>> {
+  /** Plan, then write every value the device lacks. */
+  async reconcile(deviceId: number): Promise<ControlResult<ReconcileOutcome>> {
     const planned = await this.plan(deviceId);
     if (!planned.ok) return planned;
-    const report = planned.value;
-    if (report.busy) {
-      return { ok: true, value: { status: 'deferred', reason: 'busy' } };
-    }
 
     const writes: RosterWriteResult[] = [];
-    for (const command of report.facets.flatMap(commandsFor)) {
-      const result = await this.control.writeFacet(deviceId, command);
-      writes.push({
-        facet: command.facet,
-        externalPetId: command.externalPetId,
-        op: command.value === null ? 'clear' : 'set',
-        settlement: settlementOf(result),
-      });
+    for (const command of planned.value.facets.flatMap(commandsFor)) {
+      const settlement = await this.control.writeFacet(deviceId, command);
+      writes.push({ command, settlement });
     }
-    return { ok: true, value: { status: 'done', writes } };
+    return { ok: true, value: { writes } };
   }
 }
-
-const isBusy = (view: RosterView) =>
-  Object.values(view.facets).some((facet) => facet.busy);
 
 /** The writes a facet's plan calls for, in link order. */
 function commandsFor(report: FacetReport): FacetCommand[] {
@@ -192,20 +152,5 @@ function commandsFor(report: FacetReport): FacetCommand[] {
         }
         return [];
       });
-  }
-}
-
-/** A write `DeviceControl` refused before sending counts as failed too. */
-function settlementOf(result: ControlResult<Settlement>): Settlement {
-  if (result.ok) return result.value;
-  switch (result.reason) {
-    case 'invalid':
-      return { status: 'failed', reason: 'invalid', message: result.message };
-    case 'offline':
-      return { status: 'failed', reason: 'offline' };
-    case 'unknown_key':
-      return { status: 'failed', reason: 'rejected', message: result.message };
-    default:
-      return { status: 'failed', reason: 'unknown', message: result.reason };
   }
 }

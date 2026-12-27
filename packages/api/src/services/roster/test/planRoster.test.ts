@@ -9,20 +9,16 @@ import { planFacet, type PlanFacetInput } from '../planRoster.ts';
 const descriptor: WeightFacetDescriptor = {
   facet: 'weight',
   match_tolerance: 0.1,
-  resolution_g: 10,
-  min_g: 500,
-  max_g: 15_000,
 };
 
 const MITZI = 70001;
 const PIXEL = 70002;
 
 const view = (
-  observed?: Record<string, number | null>,
+  observed: Record<string, number | null>,
 ): FacetView<'weight'> => ({
   descriptor,
-  busy: false,
-  ...(observed ? { observed: new Map(Object.entries(observed)) } : {}),
+  observed: new Map(Object.entries(observed)),
 });
 
 const plan = (overrides: Partial<PlanFacetInput<'weight'>>) =>
@@ -52,17 +48,10 @@ describe('planFacet', () => {
     assert.equal(entry.observed, 3900);
   });
 
-  it('leaves a weight the device holds to within its resolution', () => {
+  it('leaves a weight the device holds to within a few grams', () => {
     assert.deepEqual(ops(plan({ view: view({ '1': 4292 }) })), [
       ['1', 'in_sync', null],
     ]);
-  });
-
-  it('sets every linked pet when the device cannot report what it holds', () => {
-    const [entry] = plan({ view: view() });
-
-    assert.equal(entry.op, 'set');
-    assert.equal('observed' in entry, false);
   });
 
   it('sets a pet the device holds nothing for', () => {
@@ -88,12 +77,6 @@ describe('planFacet', () => {
   it('holds a pet the record has no weight for yet', () => {
     assert.deepEqual(ops(plan({ desired: new Map() })), [
       ['1', 'hold', 'no_reading'],
-    ]);
-  });
-
-  it('holds a weight the device cannot store', () => {
-    assert.deepEqual(ops(plan({ desired: new Map([[MITZI, 40_000]]) })), [
-      ['1', 'hold', 'out_of_range'],
     ]);
   });
 

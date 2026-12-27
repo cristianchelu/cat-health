@@ -43,6 +43,12 @@ export function sendControlFailure(
         error: 'Service Unavailable',
         message: `Device ${deviceId} is offline`,
       });
+    case 'unanswered':
+      return reply.code(503).send({
+        statusCode: 503,
+        error: 'Service Unavailable',
+        message: `Device ${deviceId} did not answer`,
+      });
     case 'unknown_key':
       return reply.code(404).send({
         statusCode: 404,

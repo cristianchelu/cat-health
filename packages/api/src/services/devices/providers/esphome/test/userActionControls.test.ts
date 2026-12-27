@@ -9,6 +9,7 @@ import {
 
 import {
   buildUserActionBindings,
+  createUserActionCaller,
   createUserActionChannel,
   type UserActionWrite,
 } from '../userActionControls.ts';
@@ -93,6 +94,8 @@ describe('buildUserActionBindings', () => {
   });
 });
 
+type Client = Parameters<typeof createUserActionCaller>[0];
+
 /**
  * A connected device listing `services`. `execute` records each call; the
  * test answers one through `answer`, or drops the connection.
@@ -125,7 +128,7 @@ function makeDevice(services: ServiceEntity[]) {
     },
   };
   return {
-    client: client as unknown as Parameters<typeof createUserActionChannel>[0],
+    client: client as unknown as Client,
     calls,
     answer: (callId: number, success: boolean, errorMessage?: string) =>
       emit('serviceCallResult', { callId, success, errorMessage }),
@@ -138,10 +141,17 @@ function makeDevice(services: ServiceEntity[]) {
 const call = (name: string, args: ExecuteServiceArgumentValue[] = []) =>
   ({ type: 'action', name, args }) satisfies UserActionWrite;
 
+const channelOf = (client: Client, timeoutMs?: number) => {
+  const call = createUserActionCaller(client);
+  return createUserActionChannel(client, (service, args) =>
+    call(service, args, { timeoutMs }),
+  );
+};
+
 describe('createUserActionChannel', () => {
   it('settles an answering action on the answer to its own call id', async () => {
     const device = makeDevice([tare]);
-    const channel = createUserActionChannel(device.client);
+    const channel = channelOf(device.client);
 
     const pending = channel.submit(call('calibration_tare'));
     const { callId } = device.calls[0].options ?? {};
@@ -155,7 +165,7 @@ describe('createUserActionChannel', () => {
 
   it('fails with the reason the device gave', async () => {
     const device = makeDevice([tare]);
-    const channel = createUserActionChannel(device.client);
+    const channel = channelOf(device.client);
 
     const pending = channel.submit(call('calibration_tare'));
     device.answer(
@@ -173,7 +183,7 @@ describe('createUserActionChannel', () => {
 
   it('gives each call its own non-zero id', async () => {
     const device = makeDevice([tare]);
-    const channel = createUserActionChannel(device.client);
+    const channel = channelOf(device.client);
 
     const first = channel.submit(call('calibration_tare'));
     const second = channel.submit(call('calibration_tare'));
@@ -188,7 +198,7 @@ describe('createUserActionChannel', () => {
 
   it('fires an action that never answers without a call id', async () => {
     const device = makeDevice([setCat]);
-    const channel = createUserActionChannel(device.client);
+    const channel = channelOf(device.client);
 
     const result = await channel.submit(
       call('set_cat_weight', [{ intValue: 1 }, { floatValue: 4 }]),
@@ -206,7 +216,7 @@ describe('createUserActionChannel', () => {
 
   it('fails a call the connection dropped before it was answered', async () => {
     const device = makeDevice([tare]);
-    const channel = createUserActionChannel(device.client);
+    const channel = channelOf(device.client);
 
     const pending = channel.submit(call('calibration_tare'));
     device.disconnect();
@@ -217,7 +227,7 @@ describe('createUserActionChannel', () => {
 
   it('times out a call the device never answers', async () => {
     const device = makeDevice([tare]);
-    const channel = createUserActionChannel(device.client, 5);
+    const channel = channelOf(device.client, 5);
 
     const result = await channel.submit(call('calibration_tare'));
 
@@ -227,7 +237,7 @@ describe('createUserActionChannel', () => {
 
   it('refuses an action the device no longer lists', async () => {
     const device = makeDevice([]);
-    const channel = createUserActionChannel(device.client);
+    const channel = channelOf(device.client);
 
     const result = await channel.submit(call('calibration_tare'));
 

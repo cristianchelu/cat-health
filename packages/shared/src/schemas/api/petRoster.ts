@@ -1,6 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox';
 
-import { WriteFailureReasonSchema } from './deviceControls.ts';
 import { literalUnion } from '../runtimeSchema.ts';
 
 /**
@@ -31,10 +30,6 @@ export const WeightFacetDescriptorSchema = Type.Object({
    * pet's. Two pets closer than this are ones it cannot tell apart.
    */
   match_tolerance: Type.Number({ minimum: 0 }),
-  /** The smallest step the device stores, in grams. */
-  resolution_g: Type.Number({ exclusiveMinimum: 0 }),
-  min_g: Type.Number({ minimum: 0 }),
-  max_g: Type.Number({ minimum: 0 }),
 });
 export type WeightFacetDescriptor = Static<typeof WeightFacetDescriptorSchema>;
 
@@ -49,15 +44,10 @@ export const ROSTER_OPS = ['in_sync', 'set', 'clear', 'hold'] as const;
 export type RosterOp = (typeof ROSTER_OPS)[number];
 
 /**
- * `out_of_range`: the value is outside what the device can hold.
  * `no_reading`: the record has no value for the pet yet.
  * `not_on_device`: the link names a remote pet the device does not have.
  */
-export const ROSTER_HOLD_REASONS = [
-  'out_of_range',
-  'no_reading',
-  'not_on_device',
-] as const;
+export const ROSTER_HOLD_REASONS = ['no_reading', 'not_on_device'] as const;
 export type RosterHoldReason = (typeof ROSTER_HOLD_REASONS)[number];
 
 export const DeviceRosterEntrySchema = Type.Object({
@@ -65,11 +55,8 @@ export const DeviceRosterEntrySchema = Type.Object({
   pet_id: Type.Number(),
   /** What the device should hold; null when it should hold nothing. */
   desired: Type.Union([Type.Number(), Type.Null()]),
-  /**
-   * What the device holds; null when it holds nothing. Absent when the device
-   * cannot report it, and every reconcile then writes the desired value.
-   */
-  observed: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  /** What the device holds; null when it holds nothing. */
+  observed: Type.Union([Type.Number(), Type.Null()]),
   op: literalUnion<RosterOp>(ROSTER_OPS),
   hold_reason: Type.Optional(
     literalUnion<RosterHoldReason>(ROSTER_HOLD_REASONS),
@@ -90,6 +77,8 @@ export type DeviceRosterFacet = Static<typeof DeviceRosterFacetSchema>;
 
 export const DeviceRemotePetSchema = Type.Object({
   external_id: Type.String(),
+  /** The device's own name for the pet. */
+  name: Type.String(),
   pet_id: Type.Union([Type.Number(), Type.Null()]),
 });
 export type DeviceRemotePet = Static<typeof DeviceRemotePetSchema>;
@@ -97,42 +86,11 @@ export type DeviceRemotePet = Static<typeof DeviceRemotePetSchema>;
 /** A device's roster as it stands: nothing is written to read it. */
 export const GetDeviceRosterResponseSchema = Type.Object({
   link_scope: PetLinkScopeSchema,
-  /** A write now would change how the device judges what it is doing. */
-  busy: Type.Boolean(),
   remote_pets: Type.Array(DeviceRemotePetSchema),
   facets: Type.Array(DeviceRosterFacetSchema),
 });
 export type GetDeviceRosterResponseDTO = Static<
   typeof GetDeviceRosterResponseSchema
->;
-
-export const RosterWriteSchema = Type.Object({
-  facet: literalUnion<PetFacetKey>(PET_FACETS),
-  external_pet_id: Type.String(),
-  op: Type.Union([Type.Literal('set'), Type.Literal('clear')]),
-  status: Type.Union([Type.Literal('applied'), Type.Literal('failed')]),
-  reason: Type.Optional(WriteFailureReasonSchema),
-  message: Type.Optional(Type.String()),
-});
-export type RosterWrite = Static<typeof RosterWriteSchema>;
-
-/**
- * A reconcile's outcome. `deferred` wrote nothing because the device was busy.
- * `done` lists every write it made; a failed write does not hold back the
- * others, since each is a value of its own.
- */
-export const ReconcileDeviceRosterResponseSchema = Type.Union([
-  Type.Object({
-    status: Type.Literal('deferred'),
-    reason: Type.Literal('busy'),
-  }),
-  Type.Object({
-    status: Type.Literal('done'),
-    writes: Type.Array(RosterWriteSchema),
-  }),
-]);
-export type ReconcileDeviceRosterResponseDTO = Static<
-  typeof ReconcileDeviceRosterResponseSchema
 >;
 
 export const DevicePetLinkSchema = Type.Object({

@@ -35,6 +35,10 @@ export const USER_ACTION_ANSWER_TIMEOUT_MS = 35_000;
 export const answersCalls = (service: ServiceEntity): boolean =>
   service.supportsResponse !== 0;
 
+/** Whether an action's answer can carry data: `optional` (1) or `only` (2). */
+export const answersWithData = (service: ServiceEntity): boolean =>
+  service.supportsResponse === 1 || service.supportsResponse === 2;
+
 /** Argument types a control can collect and validate; the rest have no value type. */
 const ARG_VALUE_TYPES: Partial<Record<ServiceArgType, ControlValueType>> = {
   [ServiceArgType.BOOL]: { kind: 'boolean' },
@@ -107,15 +111,30 @@ export function buildUserActionBindings<S>(
 
 type UserActionClient = Pick<EspHomeClient, 'on' | 'services'>;
 
+interface CallOptions {
+  /** Ask for the action's data too, not only whether it succeeded. */
+  returnResponse?: boolean;
+  timeoutMs?: number;
+}
+
+export type CallOutcome =
+  | { status: 'answered'; result: ServiceCallResult }
+  | { status: 'offline' | 'timeout' };
+
+/** Calls one action that answers, and resolves on its answer. */
+export type UserActionCaller = (
+  service: ServiceEntity,
+  args: ExecuteServiceArgumentValue[],
+  options?: CallOptions,
+) => Promise<CallOutcome>;
+
 /**
- * Calls user-defined actions. One that declares it answers is sent with a
- * call id and settles on the matching answer; one that does not is sent
- * without one and counts as applied once sent, as a button does.
+ * A client's caller. It hands out the call ids answers are matched by, so a
+ * client gets one, shared by everything that calls its actions.
  */
-export function createUserActionChannel(
+export function createUserActionCaller(
   client: UserActionClient,
-  timeoutMs = USER_ACTION_ANSWER_TIMEOUT_MS,
-): WriteChannel<UserActionWrite> {
+): UserActionCaller {
   let lastCallId = 0;
   const nextCallId = () => {
     // A device tracks no call whose id is 0, so the counter skips it.
@@ -123,6 +142,40 @@ export function createUserActionChannel(
     return lastCallId;
   };
 
+  return (
+    service,
+    args,
+    { returnResponse = false, timeoutMs = USER_ACTION_ANSWER_TIMEOUT_MS } = {},
+  ) => {
+    const callId = nextCallId();
+    return new Promise((resolve) => {
+      const settle = (outcome: CallOutcome) => {
+        clearTimeout(timer);
+        answers[Symbol.dispose]();
+        disconnects[Symbol.dispose]();
+        resolve(outcome);
+      };
+      const answers = client.on('serviceCallResult', (result) => {
+        if (result.callId === callId) settle({ status: 'answered', result });
+      });
+      const disconnects = client.on('disconnect', () =>
+        settle({ status: 'offline' }),
+      );
+      const timer = setTimeout(() => settle({ status: 'timeout' }), timeoutMs);
+      client.services.execute(service.key, args, { callId, returnResponse });
+    });
+  };
+}
+
+/**
+ * Calls user-defined actions. One that declares it answers settles on its
+ * answer. One that does not is sent without a call id and counts as applied
+ * once sent, as a button does.
+ */
+export function createUserActionChannel(
+  client: UserActionClient,
+  call: UserActionCaller,
+): WriteChannel<UserActionWrite> {
   return {
     async submit(write): Promise<Acceptance<never>> {
       const service = client.services
@@ -139,45 +192,28 @@ export function createUserActionChannel(
         client.services.execute(service.key, write.args);
         return { status: 'applied' };
       }
-
-      const callId = nextCallId();
-      return new Promise<Acceptance<never>>((resolve) => {
-        const settle = (acceptance: Acceptance<never>) => {
-          clearTimeout(timer);
-          answers[Symbol.dispose]();
-          disconnects[Symbol.dispose]();
-          resolve(acceptance);
-        };
-        const answers = client.on('serviceCallResult', (result) => {
-          if (result.callId === callId) settle(acceptanceOf(result));
-        });
-        const disconnects = client.on('disconnect', () =>
-          settle({ status: 'failed', reason: 'offline' }),
-        );
-        const timer = setTimeout(
-          () =>
-            settle({
-              status: 'failed',
-              reason: 'timeout',
-              message: 'The device did not answer',
-            }),
-          timeoutMs,
-        );
-        client.services.execute(service.key, write.args, {
-          callId,
-          returnResponse: false,
-        });
-      });
+      return acceptanceOf(await call(service, write.args));
     },
   };
 }
 
-function acceptanceOf(result: ServiceCallResult): Acceptance<never> {
-  return result.success
-    ? { status: 'applied' }
-    : {
+function acceptanceOf(outcome: CallOutcome): Acceptance<never> {
+  switch (outcome.status) {
+    case 'offline':
+      return { status: 'failed', reason: 'offline' };
+    case 'timeout':
+      return {
         status: 'failed',
-        reason: 'rejected',
-        message: result.errorMessage || undefined,
+        reason: 'timeout',
+        message: 'The device did not answer',
       };
+    case 'answered':
+      return outcome.result.success
+        ? { status: 'applied' }
+        : {
+            status: 'failed',
+            reason: 'rejected',
+            message: outcome.result.errorMessage || undefined,
+          };
+  }
 }

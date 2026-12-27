@@ -85,42 +85,21 @@ export interface FacetTypes {
 
 export type FacetValue<K extends PetFacetKey> = FacetTypes[K]['value'];
 
-/**
- * How a provider holds one facet for its remote pets, keyed by the device's
- * own pet ids. Pure over `S`, like the other bindings.
- */
-export interface FacetBinding<W, S, K extends PetFacetKey> {
-  descriptor(state: S): FacetTypes[K]['descriptor'];
-  /**
-   * What the device holds for each remote pet, null for none. Absent when the
-   * device cannot report it.
-   */
-  observe?(state: S): ReadonlyMap<string, FacetValue<K> | null>;
-  /** A write now would change how the device judges what it is doing. */
-  busy?(state: S): boolean;
-  /** Null clears the remote pet's value. */
-  encode(externalPetId: string, value: FacetValue<K> | null, state: S): W[];
+/** A pet as a device knows it: the id it takes in writes, and its own name for it. */
+export interface RemotePet {
+  id: string;
+  name: string;
 }
 
-export type FacetBindings<W, S> = {
-  [K in PetFacetKey]?: FacetBinding<W, S, K>;
-};
-
-/** A provider's pet roster: the device's own pet ids, and the facets it holds for them. */
-export interface RosterBinding<W, S> {
-  remotePets(state: S): string[];
-  facets: FacetBindings<W, S>;
-}
-
-/** One facet of a roster as the device stands, read from memory. */
+/** One facet of a roster as the device stands, keyed by the device's own pet ids. */
 export interface FacetView<K extends PetFacetKey> {
   descriptor: FacetTypes[K]['descriptor'];
-  observed?: ReadonlyMap<string, FacetValue<K> | null>;
-  busy: boolean;
+  /** What the device holds for each remote pet, null for none. */
+  observed: ReadonlyMap<string, FacetValue<K> | null>;
 }
 
 export interface RosterView {
-  remotePets: string[];
+  remotePets: RemotePet[];
   facets: { [K in PetFacetKey]?: FacetView<K> };
 }
 
@@ -133,6 +112,16 @@ export type FacetCommand = {
     value: FacetValue<K> | null;
   };
 }[PetFacetKey];
+
+/** A provider's pet roster: the pets a device knows, and the facets it holds for them. */
+export interface RosterBinding<W> {
+  /**
+   * The roster as it stands. A provider whose device does not report it on
+   * its own asks for it here; null when the device gives no usable answer.
+   */
+  read(): Promise<RosterView | null>;
+  encode(command: FacetCommand): W[];
+}
 
 export interface ControlManifest {
   settings: SettingDescriptor[];
@@ -169,6 +158,6 @@ export interface ControlSurface {
   /** A provider rule the command breaks, or null. See SettingBinding.validate. */
   validate(command: ControlCommand): string | null;
   submit(command: ControlCommand): Promise<Submission>;
-  /** The device's pet roster; undefined when it keeps none. */
-  roster?(): RosterView | undefined;
+  /** Reads the device's pet roster, as `RosterBinding.read` does. Absent when it keeps none. */
+  roster?(): Promise<RosterView | null>;
 }

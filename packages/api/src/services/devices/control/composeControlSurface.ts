@@ -1,9 +1,4 @@
-import type {
-  ActionKey,
-  KnownProcedureKey,
-  PetFacetKey,
-  SettingKey,
-} from 'shared';
+import type { ActionKey, KnownProcedureKey, SettingKey } from 'shared';
 
 import type {
   Acceptance,
@@ -12,11 +7,7 @@ import type {
   Confirmer,
   ControlCommand,
   ControlSurface,
-  FacetBinding,
-  FacetCommand,
-  FacetView,
   RosterBinding,
-  RosterView,
   SettingBinding,
   Settlement,
   Submission,
@@ -37,26 +28,13 @@ const commandName = (command: ControlCommand) =>
     ? `${command.facet}/${command.externalPetId}`
     : command.key;
 
-function facetView<W, S, K extends PetFacetKey>(
-  binding: FacetBinding<W, S, K>,
-  state: S,
-): FacetView<K> {
-  const view: FacetView<K> = {
-    descriptor: binding.descriptor(state),
-    busy: binding.busy?.(state) ?? false,
-  };
-  const observed = binding.observe?.(state);
-  if (observed) view.observed = observed;
-  return view;
-}
-
 interface ControlSurfaceParts<W, S, R> {
   /** The provider's current state, handed to every binding. */
   state: () => S;
   settings?: readonly SettingBinding<W, S>[];
   actions?: readonly ActionBinding<W, S>[];
   procedures?: readonly ProcedureBinding<W, S>[];
-  roster?: RosterBinding<W, S>;
+  roster?: RosterBinding<W>;
   channel: WriteChannel<W, R>;
   /** Required as soon as the channel can answer `pending`. */
   confirmer?: Confirmer<R>;
@@ -76,6 +54,7 @@ interface ControlSurfaceParts<W, S, R> {
 export function composeControlSurface<W, S, R = never>(
   parts: ControlSurfaceParts<W, S, R>,
 ): ControlSurface {
+  const { roster } = parts;
   const settings = new Map<SettingKey, SettingBinding<W, S>>(
     (parts.settings ?? []).map((binding) => [binding.key, binding]),
   );
@@ -95,20 +74,7 @@ export function composeControlSurface<W, S, R = never>(
       case 'procedure':
         return procedures.get(command.key);
       case 'facet':
-        return parts.roster?.facets[command.facet];
-    }
-  };
-
-  const encodeFacet = (command: FacetCommand, state: S): W[] | null => {
-    switch (command.facet) {
-      case 'weight':
-        return (
-          parts.roster?.facets.weight?.encode(
-            command.externalPetId,
-            command.value,
-            state,
-          ) ?? null
-        );
+        return roster;
     }
   };
 
@@ -129,7 +95,7 @@ export function composeControlSurface<W, S, R = never>(
             ?.encode(command.step, command.inputs, state) ?? null
         );
       case 'facet':
-        return encodeFacet(command, state);
+        return roster?.encode(command) ?? null;
     }
   };
 
@@ -227,16 +193,7 @@ export function composeControlSurface<W, S, R = never>(
       );
     },
 
-    roster(): RosterView | undefined {
-      const { roster } = parts;
-      if (!roster) return undefined;
-      const state = parts.state();
-      const facets: RosterView['facets'] = {};
-      if (roster.facets.weight) {
-        facets.weight = facetView(roster.facets.weight, state);
-      }
-      return { remotePets: roster.remotePets(state), facets };
-    },
+    roster: roster && (() => roster.read()),
 
     async submit(command): Promise<Submission> {
       if (!bindingFor(command)) {

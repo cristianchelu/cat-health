@@ -13,8 +13,7 @@ export interface RosterLink {
 export type FacetPlan<K extends PetFacetKey> = RosterLink & {
   /** What the device should hold; null for nothing. */
   desired: FacetValue<K> | null;
-  /** Absent when the device cannot report what it holds. */
-  observed?: FacetValue<K> | null;
+  observed: FacetValue<K> | null;
   closeTo: number[];
 } & (
     | { op: 'in_sync' | 'set' | 'clear' }
@@ -67,9 +66,7 @@ export function planFacet<K extends PetFacetKey>({
       ...link,
       desired: value ?? null,
       closeTo,
-      ...(observed
-        ? { observed: observed.get(link.externalPetId) ?? null }
-        : {}),
+      observed: observed.get(link.externalPetId) ?? null,
     };
 
     if (!remotePets.includes(link.externalPetId)) {
@@ -81,14 +78,7 @@ export function planFacet<K extends PetFacetKey>({
     if (value === undefined) {
       return { ...base, op: 'hold', reason: 'no_reading' };
     }
-    if (!facet.storable(value, descriptor)) {
-      return { ...base, op: 'hold', reason: 'out_of_range' };
-    }
-    const current = base.observed;
-    const inSync =
-      current !== undefined &&
-      current !== null &&
-      facet.same(value, current, descriptor);
+    const inSync = base.observed !== null && facet.same(value, base.observed);
     return { ...base, op: inSync ? 'in_sync' : 'set' };
   });
 }
