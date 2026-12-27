@@ -252,6 +252,10 @@ export abstract class BaseESPHomeController implements DeviceController {
         `Received ${data.length} entities from ${this.deviceTypeName} ${this.device.name}`,
       );
 
+      // The list is always whole, and a firmware update can drop entities or
+      // give every one a new key.
+      this.entityDefinitions.clear();
+      this.objectIdToKeyMap.clear();
       for (const entity of data) {
         this.entityDefinitions.set(entity.key, entity);
         // ESPHome ≥2025.10 omits object_id from ListEntities when it is
@@ -263,6 +267,9 @@ export abstract class BaseESPHomeController implements DeviceController {
         if (objectId) {
           this.objectIdToKeyMap.set(objectId, entity.key);
         }
+      }
+      for (const key of this.sensorValues.keys()) {
+        if (!this.entityDefinitions.has(key)) this.sensorValues.delete(key);
       }
 
       this.controlSurface = undefined;

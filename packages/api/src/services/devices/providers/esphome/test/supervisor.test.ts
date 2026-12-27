@@ -111,6 +111,39 @@ describe('ESPHome connection supervision', () => {
     ]);
   });
 
+  it('lists only what a reflashed device has now', async () => {
+    const device = await listen({
+      entities: [
+        { type: 'sensor', key: 1, name: 'Water Level' },
+        { type: 'sensor', key: 2, name: 'Removed' },
+      ],
+    });
+    const controller = new TestController(device.port);
+    cleanups.push(() => controller.disconnect());
+    await controller.connect();
+    await until('first reading', () => controller.readings.includes(42));
+    const { port } = device;
+    await device.close();
+
+    // The same sensor under a new key, as ESPHome 2026.12 lists it.
+    const reflashed = await listen(
+      {
+        entities: [{ type: 'sensor', key: 9, name: 'Water Level' }],
+        states: new Map([[9, 57]]),
+      },
+      port,
+    );
+    cleanups.push(() => reflashed.close());
+    await until('new reading', () => controller.readings.includes(57));
+
+    const { entities, sensors } = controller.getState();
+    assert.deepEqual(
+      entities.map(({ name, value }) => ({ name, value })),
+      [{ name: 'Water Level', value: 57 }],
+    );
+    assert.deepEqual(sensors, { 9: 57 });
+  });
+
   it('keeps retrying a device that is down when the server starts', async () => {
     const port = await reservePort();
     const controller = new TestController(port);
