@@ -12,6 +12,8 @@ interface UseDraftFormOptions<T> {
    * or the draft stays stale while `isDirty` compares against the new baseline.
    */
   baselineKey: string | number;
+  /** Unsaved edits outside this draft that the same Cancel would discard. */
+  hasOtherEdits?: boolean;
 }
 
 interface DiscardConfirmState {
@@ -33,7 +35,7 @@ interface UseDraftFormResult<T> {
    */
   commit: () => void;
   isDirty: boolean;
-  /** If dirty, opens discard confirm; otherwise runs `onProceed` immediately. */
+  /** With edits here or elsewhere, opens discard confirm; otherwise runs `onProceed` immediately. */
   requestDiscard: (onProceed: () => void) => void;
   /** If dirty, opens discard confirm then resets; if clean, no-op. */
   requestReset: () => void;
@@ -44,7 +46,11 @@ function useDraftForm<T>(
   baseline: T,
   options: UseDraftFormOptions<T>,
 ): UseDraftFormResult<T> {
-  const { isEqual = defaultIsEqual, baselineKey } = options;
+  const {
+    isEqual = defaultIsEqual,
+    baselineKey,
+    hasOtherEdits = false,
+  } = options;
   const [draft, setDraft] = React.useState<T>(baseline);
   const [appliedKey, setAppliedKey] = React.useState(baselineKey);
   const [committed, setCommitted] = React.useState<{
@@ -118,14 +124,14 @@ function useDraftForm<T>(
 
   const requestDiscard = React.useCallback(
     (onProceed: () => void) => {
-      if (!isDirty) {
+      if (!isDirty && !hasOtherEdits) {
         onProceed();
         return;
       }
       pendingProceedRef.current = onProceed;
       setDiscardOpen(true);
     },
-    [isDirty],
+    [isDirty, hasOtherEdits],
   );
 
   const requestReset = React.useCallback(() => {

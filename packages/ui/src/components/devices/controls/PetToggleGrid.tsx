@@ -1,15 +1,8 @@
 import * as React from 'react';
 import { DashboardTile } from '@/components/layout/DashboardTile';
 import { ResponsiveTileGrid } from '@/components/layout/ResponsiveTileGrid';
-import Avatar from '@/components/ui/Avatar';
-import { FormTile } from '@/components/ui/form';
 import { Switch } from '@/components/ui/Switch';
-import { cn } from '@/lib/utils';
-import { TileNote, type TileNoteProps } from '@/components/ui/TileNote';
-import './PetToggleGrid.css';
-
-/** What a tile's help glyph opens: a sentence, and maybe a way to act on it. */
-export type PetToggleHelp = Omit<TileNoteProps, 'tone' | 'className'>;
+import { PetTile, type PetTileHelp } from './PetTile';
 
 export interface PetToggleTile {
   id: string;
@@ -24,7 +17,7 @@ export interface PetToggleTile {
   eligible: boolean;
   switchAriaLabel: string;
   /** What the help glyph before the switch opens, when there is one. */
-  help?: PetToggleHelp;
+  help?: PetTileHelp;
 }
 
 interface PetToggleGridProps {
@@ -34,10 +27,7 @@ interface PetToggleGridProps {
   disabled?: boolean;
 }
 
-/**
- * One tile per identity: avatar and name on the left, a switch on the right,
- * with a help glyph before the switch wherever there is something to say.
- */
+/** One `PetTile` per identity, with a switch. */
 const PetToggleGrid: React.FC<PetToggleGridProps> = ({
   pets,
   emptyLabel,
@@ -51,35 +41,20 @@ const PetToggleGrid: React.FC<PetToggleGridProps> = ({
   }
 
   return (
-    <ResponsiveTileGrid className="pet-toggle-grid">
+    <ResponsiveTileGrid>
       {pets.map((pet) => {
         const switchId = `${idBase}-${pet.id}`;
         return (
           <DashboardTile key={pet.id}>
-            <FormTile
-              className={cn('pet-toggle-tile', !pet.eligible && 'is-locked')}
+            <PetTile
+              name={pet.name}
+              subtitle={pet.subtitle}
+              avatarUrl={pet.avatarUrl}
+              icon={pet.icon}
+              help={pet.help}
+              locked={!pet.eligible}
               htmlFor={switchId}
-              label={
-                <span className="pet-toggle-identity">
-                  <Avatar
-                    src={pet.avatarUrl}
-                    alt=""
-                    size="sm"
-                    fallbackIcon={pet.icon}
-                    className="pet-toggle-avatar"
-                  />
-                  <span className="pet-toggle-text">
-                    <span className="pet-toggle-name">{pet.name}</span>
-                    {pet.subtitle ? (
-                      <span className="pet-toggle-subtitle">
-                        {pet.subtitle}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-              }
             >
-              {pet.help ? <TileNote tone="help" {...pet.help} /> : null}
               <Switch
                 id={switchId}
                 checked={pet.on}
@@ -87,7 +62,7 @@ const PetToggleGrid: React.FC<PetToggleGridProps> = ({
                 aria-label={pet.switchAriaLabel}
                 disabled={disabled || !pet.eligible}
               />
-            </FormTile>
+            </PetTile>
           </DashboardTile>
         );
       })}

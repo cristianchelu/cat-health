@@ -1133,6 +1133,13 @@
       "error": "Could not start live feed",
       "connection_lost": "Live feed disconnected",
       "unsupported_mode": "This device does not support WebRTC live feed"
+    },
+    "pet_links": {
+      "title": "Pets",
+      "close_aria": "About {{name}}",
+      "close": "{{name}} and {{others}} are within {{percent}}% of each other, so the device may mix them up.",
+      "select_aria": "Which pet is {{name}}",
+      "save_failed": "Couldn't save the pet links."
     }
   },
   "annotation": {

@@ -27,6 +27,8 @@ import type {
   LiveFeedSessionDTO,
   PostLiveFeedSignalBodyDTO,
   PostLiveFeedSignalResponseDTO,
+  GetDeviceRosterResponseDTO,
+  PutDevicePetLinksBodyDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -144,6 +146,25 @@ export async function patchDeviceSettings(
   const { data } = await apiClient.patch<DeviceWriteAppliedDTO>(
     `/devices/${deviceId}/settings`,
     patch,
+  );
+  return data;
+}
+
+/** What a device should hold about each linked pet, and what it holds. */
+export async function getDeviceRoster(deviceId: number) {
+  const { data } = await apiClient.get<GetDeviceRosterResponseDTO>(
+    `/devices/${deviceId}/roster`,
+  );
+  return data;
+}
+
+export async function putDevicePetLinks(
+  deviceId: number,
+  links: PutDevicePetLinksBodyDTO,
+) {
+  const { data } = await apiClient.put<PutDevicePetLinksBodyDTO>(
+    `/devices/${deviceId}/pet-links`,
+    links,
   );
   return data;
 }

@@ -11,9 +11,25 @@ import {
 import { DeviceSettingsFormView } from './DeviceSettingsFormView';
 import { DeviceSettingsSections } from './DeviceSettingsSections';
 
+/**
+ * A draft kept beside the device's settings, such as its pet links: drawn
+ * above them and saved by the same Save.
+ */
+export interface SettingsFormPart {
+  key: string;
+  section: React.ReactNode;
+  isDirty: boolean;
+  isSaving: boolean;
+  /** A message when its last save failed. */
+  error: string | null;
+  save: () => Promise<void>;
+  reset: () => void;
+}
+
 interface DeviceSettingsFormProps {
   deviceId: number;
   settings: SettingControl[];
+  parts?: SettingsFormPart[];
   onDirtyChange?: (dirty: boolean) => void;
   className?: string;
   accountId?: number;
@@ -23,6 +39,7 @@ interface DeviceSettingsFormProps {
 const DeviceSettingsForm: React.FC<DeviceSettingsFormProps> = ({
   deviceId,
   settings,
+  parts = [],
   onDirtyChange,
   className,
   accountId,
@@ -35,8 +52,19 @@ const DeviceSettingsForm: React.FC<DeviceSettingsFormProps> = ({
     () => controlDraftBaseline(settings),
     [settings],
   );
-  const { draft, patchDraft, isDirty, commit, requestReset, discardConfirm } =
-    useDraftForm(baseline, { baselineKey: JSON.stringify(baseline) });
+  const partsDirty = parts.some((part) => part.isDirty);
+  const {
+    draft,
+    patchDraft,
+    isDirty: settingsDirty,
+    commit,
+    requestDiscard,
+    discardConfirm,
+  } = useDraftForm(baseline, {
+    baselineKey: JSON.stringify(baseline),
+    hasOtherEdits: partsDirty,
+  });
+  const isDirty = settingsDirty || partsDirty;
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -44,46 +72,56 @@ const DeviceSettingsForm: React.FC<DeviceSettingsFormProps> = ({
 
   // A discarded draft takes its refused fields with it.
   React.useEffect(() => {
-    if (!isDirty) setInvalidKeys([]);
-  }, [isDirty]);
+    if (!settingsDirty) setInvalidKeys([]);
+  }, [settingsDirty]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const { patch, invalid } = controlDraftPatch(settings, baseline, draft);
     setInvalidKeys(invalid);
-    if (invalid.length > 0 || Object.keys(patch).length === 0) return;
-    apply.mutate(patch, { onSuccess: () => commit() });
+    if (invalid.length > 0) return;
+    if (Object.keys(patch).length > 0) {
+      apply.mutate(patch, { onSuccess: () => commit() });
+    }
+    for (const part of parts) {
+      if (part.isDirty) void part.save().catch(() => undefined);
+    }
   };
+
+  const resetParts = () => {
+    for (const part of parts) part.reset();
+  };
+
+  const settingsError = apply.isError
+    ? deviceWriteErrorMessage(apply.error, t, t('devices.controls.save_failed'))
+    : null;
 
   return (
     <DeviceSettingsFormView
       className={className}
       grid={
-        <DeviceSettingsSections
-          settings={settings}
-          draft={{ ...baseline, ...draft }}
-          onChange={(key, value) => {
-            setInvalidKeys((keys) => keys.filter((k) => k !== key));
-            patchDraft({ [key]: value });
-          }}
-          invalidKeys={invalidKeys}
-          disabled={apply.isPending}
-          accountId={accountId}
-        />
+        <>
+          {parts.map((part) => (
+            <React.Fragment key={part.key}>{part.section}</React.Fragment>
+          ))}
+          <DeviceSettingsSections
+            settings={settings}
+            draft={{ ...baseline, ...draft }}
+            onChange={(key, value) => {
+              setInvalidKeys((keys) => keys.filter((k) => k !== key));
+              patchDraft({ [key]: value });
+            }}
+            invalidKeys={invalidKeys}
+            disabled={apply.isPending}
+            accountId={accountId}
+          />
+        </>
       }
       onSubmit={handleSubmit}
-      onCancel={requestReset}
+      onCancel={() => requestDiscard(resetParts)}
       isDirty={isDirty}
-      isSaving={apply.isPending}
-      error={
-        apply.isError
-          ? deviceWriteErrorMessage(
-              apply.error,
-              t,
-              t('devices.controls.save_failed'),
-            )
-          : null
-      }
+      isSaving={apply.isPending || parts.some((part) => part.isSaving)}
+      error={settingsError ?? parts.find((part) => part.error)?.error ?? null}
       discardConfirm={discardConfirm}
       copy={{
         save: t('common.save'),

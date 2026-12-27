@@ -1062,6 +1062,13 @@
       "error": "Nu s-a putut porni fluxul live",
       "connection_lost": "Fluxul live s-a deconectat",
       "unsupported_mode": "Acest dispozitiv nu suportă flux live WebRTC"
+    },
+    "pet_links": {
+      "title": "Animale",
+      "close_aria": "Despre {{name}}",
+      "close": "{{name}} și {{others}} sunt la mai puțin de {{percent}}% unul de altul, așa că dispozitivul i-ar putea confunda.",
+      "select_aria": "Ce animal este {{name}}",
+      "save_failed": "Nu s-au putut salva legăturile cu animalele."
     }
   },
   "annotation": {

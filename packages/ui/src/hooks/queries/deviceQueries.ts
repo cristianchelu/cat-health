@@ -23,6 +23,8 @@ import {
   updateDeviceRecognitionConfig,
   unlinkDeviceRecognition,
   patchDeviceSettings,
+  getDeviceRoster,
+  putDevicePetLinks,
   runDeviceAction,
   runProcedureStep,
 } from '@/api/devices';
@@ -48,6 +50,7 @@ import type {
   PatchDeviceSettingsRequestDTO,
   RunDeviceActionRequestDTO,
   RunProcedureStepRequestDTO,
+  PutDevicePetLinksBodyDTO,
 } from 'shared';
 import { accountHealthPollMs } from '@/lib/accountHealth';
 
@@ -425,6 +428,24 @@ export function useApplyDeviceSettings(deviceId: number) {
       patchDeviceSettings(deviceId, patch),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ['device', deviceId] }),
+  });
+}
+
+export function useDeviceRoster(deviceId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['deviceRoster', deviceId],
+    queryFn: () => getDeviceRoster(deviceId),
+    enabled: enabled && deviceId > 0,
+  });
+}
+
+export function useSaveDevicePetLinks(deviceId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (links: PutDevicePetLinksBodyDTO) =>
+      putDevicePetLinks(deviceId, links),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['deviceRoster', deviceId] }),
   });
 }
 

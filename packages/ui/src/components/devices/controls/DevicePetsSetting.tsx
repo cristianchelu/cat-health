@@ -7,11 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { usePets } from '@/hooks/queries/petQueries';
 import { identitiesDraft } from '@/lib/deviceControlDraft';
 import { isPetActive } from '@/lib/pets';
-import {
-  PetToggleGrid,
-  type PetToggleHelp,
-  type PetToggleTile,
-} from './PetToggleGrid';
+import type { PetTileHelp } from './PetTile';
+import { PetToggleGrid, type PetToggleTile } from './PetToggleGrid';
 
 type IdentitiesType = Extract<ControlValueType, { kind: 'identities' }>;
 
@@ -45,7 +42,7 @@ const DevicePetsSetting: React.FC<DevicePetsSettingProps> = ({
   const on = new Set(value);
   const petsById = new Map(pets.map((pet) => [pet.id, pet]));
 
-  const help = (name: string, body: string): PetToggleHelp => ({
+  const help = (name: string, body: string): PetTileHelp => ({
     label: t('devices.controls.pets_help_aria', { name }),
     body,
     action:
