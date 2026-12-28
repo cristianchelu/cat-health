@@ -11,17 +11,13 @@ import {
 } from 'shared';
 
 import type { Database } from '../../database/index.ts';
-import type { LitterboxUseEventData } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
-import {
-  isStraining,
-  mergeAnalyzerIntoLitterboxData,
-} from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { mergeAnalyzerIntoLitterboxData } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
 import { referenceWeights } from '../pets/referenceWeights.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import type { StatePeriod } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
-import { recordVerdict, type HistoryInput } from '../history/eventHistory.ts';
+import { type Answer, recordAnswer } from '../history/changeEvent.ts';
 import { resolveAttribution } from '../history/resolveWho.ts';
 import { getDepositsSinceScoop } from './depositsSinceScoop.ts';
 import { recordVisitWeight } from './visitWeight.ts';
@@ -307,7 +303,7 @@ export class LitterboxVisitTracker {
         })
         .where('id', '=', existing.id)
         .execute();
-      await recordVerdict(
+      await recordAnswer(
         this.deps.db,
         existing.id,
         storedDeviceVerdict(deviceVerdict),
@@ -404,17 +400,14 @@ export class LitterboxVisitTracker {
     }
     const lastWeightG = frame.weights[frame.weights.length - 1];
     const eliminationWeight = Math.round(Math.max(0, lastWeightG));
-    const data: LitterboxUseEventData = {
-      ...previous.data,
-      elimination_weight: eliminationWeight,
-    };
-    await this.deps.db
-      .updateTable('event_record')
-      .set({
-        data: mergeStrainingInto(data),
-      })
-      .where('id', '=', previous.id)
-      .execute();
+    await recordAnswer(this.deps.db, previous.id, {
+      source: 'device',
+      analyzer: firmwareOf(frame),
+      result: {
+        waste_weight_g: eliminationWeight,
+        changes: { data: { elimination_weight: eliminationWeight } },
+      },
+    });
     log(`waste ${eliminationWeight} g patched onto event ${previous.id}`);
     return true;
   }
@@ -664,6 +657,9 @@ function devicePeriods(frame: DecodedLitterboxVisitFrame): StatePeriod[] {
   }));
 }
 
+const firmwareOf = ({ trailer }: DecodedLitterboxVisitFrame): string =>
+  `${trailer.fw.project} ${trailer.fw.version}`;
+
 export function deviceVerdictOf(
   frame: DecodedLitterboxVisitFrame,
 ): LitterboxDeviceVerdict {
@@ -677,12 +673,12 @@ export function deviceVerdictOf(
     cat_weight: Math.round(visit?.cat_weight ?? 0),
     waste_weight: Math.round(visit?.waste_weight ?? 0),
     segments: persistedLitterboxSegments(devicePeriods(frame)),
-    firmware: `${trailer.fw.project} ${trailer.fw.version}`,
+    firmware: firmwareOf(frame),
   };
 }
 
 /** The device's verdict as the verdict store holds it, beside the server's. */
-function storedDeviceVerdict(verdict: LitterboxDeviceVerdict): HistoryInput {
+function storedDeviceVerdict(verdict: LitterboxDeviceVerdict): Answer {
   return {
     source: 'device',
     analyzer: verdict.firmware,
@@ -692,16 +688,5 @@ function storedDeviceVerdict(verdict: LitterboxDeviceVerdict): HistoryInput {
       segments: verdict.segments,
       ...(verdict.cat_weight > 0 ? { cat_weight_g: verdict.cat_weight } : {}),
     },
-  };
-}
-
-/** Straining is judged against the waste, so it follows a patched weight. */
-function mergeStrainingInto(
-  data: LitterboxUseEventData,
-): LitterboxUseEventData {
-  if (data.straining === undefined) return data;
-  return {
-    ...data,
-    straining: isStraining(data.elimination_type, data.elimination_weight),
   };
 }

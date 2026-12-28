@@ -34,10 +34,6 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 
-const AWAITING_CONTRACT = {
-  todo: 'ingest can overwrite what a person decided: which corrections it must keep is not decided yet',
-};
-
 const LIGHT_G = 3500;
 const HEAVY_G = 5200;
 const VISIT_AT = new Date('2026-07-01T12:00:00.000Z');
@@ -287,46 +283,42 @@ describe('litterbox paths against human decisions', () => {
       assert.equal((await visits()).length, 0);
     });
 
-    it(
-      'keeps a waste weight a person corrected when the continuing record arrives',
-      AWAITING_CONTRACT,
-      async () => {
-        const weights = visitWeights();
-        // The cat sat through the device timeout, so the first record closes
-        // with no waste and a later one continues it.
-        const sitting = frameFor([...weights.slice(0, 150), CAT_G, CAT_G]);
-        assert.equal(
-          await tracker.ingestFrame(sitting.frame, sitting.bytes),
-          'recorded_visit',
-        );
-        const [visit] = await visits();
-        assert.ok(visit);
-        const stored = (
-          await send('GET', `/api/events/${visit.id}`)
-        ).json<GetEventDTO>();
-        assert.equal(stored.data.type, 'litterbox_use');
-        if (stored.data.type !== 'litterbox_use') return;
-        await send('PATCH', `/api/events/${visit.id}`, {
-          data: { ...stored.data, elimination_weight: 25 },
-          human_reviewed: true,
-        });
+    it('keeps a waste weight a person corrected when the continuing record arrives', async () => {
+      const weights = visitWeights();
+      // The cat sat through the device timeout, so the first record closes
+      // with no waste and a later one continues it.
+      const sitting = frameFor([...weights.slice(0, 150), CAT_G, CAT_G]);
+      assert.equal(
+        await tracker.ingestFrame(sitting.frame, sitting.bytes),
+        'recorded_visit',
+      );
+      const [visit] = await visits();
+      assert.ok(visit);
+      const stored = (
+        await send('GET', `/api/events/${visit.id}`)
+      ).json<GetEventDTO>();
+      assert.equal(stored.data.type, 'litterbox_use');
+      if (stored.data.type !== 'litterbox_use') return;
+      await send('PATCH', `/api/events/${visit.id}`, {
+        data: { ...stored.data, elimination_weight: 25 },
+        human_reviewed: true,
+      });
 
-        const leaving = frameFor([CAT_G, CAT_G, 2000, 400, 31, 31, 31], {
-          id: sitting.frame.trailer.id + 130,
-          ended: sitting.frame.trailer.id + 145,
-          duration: 15,
-          continued: true,
-          visit: null,
-        });
-        await tracker.ingestFrame(leaving.frame, leaving.bytes);
+      const leaving = frameFor([CAT_G, CAT_G, 2000, 400, 31, 31, 31], {
+        id: sitting.frame.trailer.id + 130,
+        ended: sitting.frame.trailer.id + 145,
+        duration: 15,
+        continued: true,
+        visit: null,
+      });
+      await tracker.ingestFrame(leaving.frame, leaving.bytes);
 
-        const [after] = await visits();
-        assert.equal(
-          after?.data.type === 'litterbox_use' && after.data.elimination_weight,
-          25,
-        );
-      },
-    );
+      const [after] = await visits();
+      assert.equal(
+        after?.data.type === 'litterbox_use' && after.data.elimination_weight,
+        25,
+      );
+    });
   });
 
   it('moves the weight of a visit to the cat a person names', async () => {

@@ -5,6 +5,7 @@ import {
 } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import { petsTooCloseToCall } from '../pets/weightMatch.ts';
+import type { VerdictResult } from '../../database/types/EventHistoryTable.ts';
 import type { HistoryInput } from '../history/eventHistory.ts';
 
 /** Bumped whenever the same trace and reference weights can score differently. */
@@ -85,3 +86,13 @@ export function scoreTrace(
     },
   };
 }
+
+/** What a run of the analyzer makes of a stored visit's own data. */
+export const traceDataChanges = (
+  { elimination_type, segments }: VerdictResult,
+  sampleRateHz: number,
+): Record<string, unknown> => ({
+  elimination_type,
+  segments,
+  sample_rate_hz: sampleRateHz,
+});

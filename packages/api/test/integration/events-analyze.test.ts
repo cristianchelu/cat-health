@@ -4,6 +4,7 @@ import {
   encodeLitterboxRawData,
   LITTERBOX_RAW_DATA_VERSION_1,
   LITTERBOX_RAW_DATA_VERSION_2,
+  type GetEventDTO,
 } from 'shared';
 import type { FastifyInstance } from 'fastify';
 
@@ -115,6 +116,43 @@ describe('events API analyze', () => {
     assert.ok(Array.isArray(updated.data.segments));
     // 1000/137 ≈ 7.299Hz, from the offsets — not the 60s fixture duration.
     assert.equal(updated.data.sample_rate_hz, 7.299);
+  });
+
+  it('draws the trace of a reviewed visit and stores nothing of it', async () => {
+    const visitTime = new Date(Date.UTC(2026, 7, 20, 10, 0, 0));
+    const pet = await insertPet(ctx.db, { name: 'Reviewed Cat' });
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: pet.id,
+      timestamp: new Date(visitTime.getTime() - 60_000),
+      weight: 4200,
+    });
+    const event = await insertLitterboxEvent(ctx.db, {
+      pet_id: pet.id,
+      timestamp: visitTime,
+      elimination_type: 'unknown',
+      human_reviewed: true,
+      raw_data: Buffer.from(
+        encodeLitterboxRawData({
+          version: LITTERBOX_RAW_DATA_VERSION_1,
+          startTimeMs: visitTime.getTime(),
+          weights: gramsPlateauAround(4200, 800),
+        }),
+      ),
+    });
+
+    const analyze = await app.inject({
+      method: 'POST',
+      url: `/api/events/${event.id}/analyze`,
+    });
+
+    const { data } = analyze.json<GetEventDTO>();
+    assert.ok(data.type === 'litterbox_use' && data.segments?.length);
+    assert.equal(data.elimination_type, 'unknown');
+    const stored = await app.inject({
+      method: 'GET',
+      url: `/api/events/${event.id}`,
+    });
+    assert.deepEqual(stored.json<GetEventDTO>().data, event.data);
   });
 
   it('rejects analyze when raw_data is missing', async () => {

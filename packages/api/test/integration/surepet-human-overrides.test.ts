@@ -26,10 +26,6 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 
-const AWAITING_CONTRACT = {
-  todo: 'ingest can overwrite what a person decided: which corrections it must keep is not decided yet',
-};
-
 const HOUSEHOLD_ID = 42;
 const FEEDER_CLOUD_ID = 50002;
 const SECOND_FEEDER_CLOUD_ID = 50003;
@@ -257,38 +253,34 @@ describe('SurePet ingest against human decisions', () => {
       assert.equal(mealAfter?.pet_id, h.jazz.id);
     });
 
-    it(
-      'names the other meals when one names a pet that was deleted',
-      AWAITING_CONTRACT,
-      async () => {
-        const h = await household({
-          links: () => [],
-          sync: { feeding_timeline_backfill_done: true },
-          timeline: {
-            latest: [
-              mealEntry(101, JAZZ_CLOUD, '2026-12-01T07:00:00Z'),
-              mealEntry(102, LUNA_CLOUD, '2026-12-01T08:00:00Z'),
-            ],
-            sinceCursor: [],
-          },
-        });
-        await h.start();
-        await h.linkTags([
-          linkFor(h.luna, LUNA_CLOUD),
-          linkFor(h.jazz, JAZZ_CLOUD),
-        ]);
-        const deleted = await app.inject({
-          method: 'DELETE',
-          url: `/api/pets/${h.jazz.id}`,
-        });
-        assert.equal(deleted.statusCode, 200);
+    it('names the other meals when one names a pet that was deleted', async () => {
+      const h = await household({
+        links: () => [],
+        sync: { feeding_timeline_backfill_done: true },
+        timeline: {
+          latest: [
+            mealEntry(101, JAZZ_CLOUD, '2026-12-01T07:00:00Z'),
+            mealEntry(102, LUNA_CLOUD, '2026-12-01T08:00:00Z'),
+          ],
+          sinceCursor: [],
+        },
+      });
+      await h.start();
+      await h.linkTags([
+        linkFor(h.luna, LUNA_CLOUD),
+        linkFor(h.jazz, JAZZ_CLOUD),
+      ]);
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/pets/${h.jazz.id}`,
+      });
+      assert.equal(deleted.statusCode, 200);
 
-        await h.start();
+      await h.start();
 
-        const lunaMeal = (await h.meals()).at(-1);
-        assert.equal(lunaMeal?.pet_id, h.luna.id);
-      },
-    );
+      const lunaMeal = (await h.meals()).at(-1);
+      assert.equal(lunaMeal?.pet_id, h.luna.id);
+    });
 
     it('keeps a meal a person sent back to unresolved unresolved', async () => {
       const h = await household({
@@ -319,7 +311,9 @@ describe('SurePet ingest against human decisions', () => {
   describe('the feeding sync', () => {
     it(
       'stores the rest of the page, and moves its cursor, when one meal names a deleted pet',
-      AWAITING_CONTRACT,
+      {
+        todo: 'a meal that names a deleted pet fails the insert and stops the page',
+      },
       async () => {
         const h = await household({
           links: ({ luna, jazz }) => [

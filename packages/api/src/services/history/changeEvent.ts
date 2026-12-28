@@ -1,7 +1,10 @@
 import type { Kysely } from 'kysely';
 
 import type { Database } from '../../database/index.ts';
-import type { EventChanges } from '../../database/types/EventHistoryTable.ts';
+import type {
+  EventChanges,
+  HistoryLine,
+} from '../../database/types/EventHistoryTable.ts';
 import type { Event } from '../../database/types/EventTable.ts';
 import { eventAndDescendantIds } from '../events/eventTree.ts';
 import { syncMealMoisture } from '../food/enrichFoodIntake.ts';
@@ -11,7 +14,19 @@ import {
   setVisitWeight,
 } from '../litterbox/visitWeight.ts';
 import { type HistoryInput, insertLines, loadHistory } from './eventHistory.ts';
-import { changesBetween, type EventState, stateOf } from './eventState.ts';
+import {
+  applyChanges,
+  changesBetween,
+  type EventState,
+  stateOf,
+} from './eventState.ts';
+import { replay } from './replay.ts';
+
+/** What a machine says about an event, and in `result.changes` what that makes of its fields. */
+export type Answer = Pick<
+  HistoryInput,
+  'source' | 'analyzer' | 'result' | 'inputs'
+>;
 
 /** An event with the weight under it, as the row and as the state it stands for. It may be a deleted one. */
 interface CurrentEvent {
@@ -34,6 +49,78 @@ async function loadCurrent(
       ? await findVisitWeight(trx, eventId)
       : undefined;
   return { row, state: stateOf(row, weight) };
+}
+
+export interface AnsweredEvent {
+  row: Event;
+  before: EventState;
+  after: EventState;
+}
+
+/**
+ * Adds a machine's answer to a stored event, a deleted one too, and works out
+ * its fields anew. What a person decided stays, with the answer kept beside it.
+ * An answer that repeats its source's last one and changes nothing is not
+ * stored, so a pass over unchanged visits writes nothing. Null when there is no
+ * such event.
+ */
+export function recordAnswer(
+  db: Kysely<Database>,
+  eventId: number,
+  answer: Answer,
+): Promise<AnsweredEvent | null> {
+  return db.transaction().execute(async (trx) => {
+    const [current, history, pets] = await Promise.all([
+      loadCurrent(trx, eventId),
+      loadHistory(trx, eventId),
+      existingPetIds(trx),
+    ]);
+    if (!current) return null;
+
+    const line: HistoryInput = { ...answer, action: 'answer' };
+    const first = missingFirstLine(current, history);
+    const changes = changesBetween(
+      replay([...history, ...first], pets),
+      replay([...history, ...first, line], pets),
+    );
+    const before = current.state;
+    if (Object.keys(changes).length === 0) {
+      if (!repeatsLast(history, answer))
+        await insertLines(trx, eventId, [line]);
+      return { row: current.row, before, after: before };
+    }
+
+    const after = applyChanges(before, changes);
+    await insertLines(trx, eventId, [...first, line]);
+    const row = await writeChanges(trx, current.row, after, changes);
+    return { row, before, after };
+  });
+}
+
+async function existingPetIds(
+  trx: Kysely<Database>,
+): Promise<ReadonlySet<number>> {
+  const pets = await trx.selectFrom('pet').select('id').execute();
+  return new Set(pets.map(({ id }) => id));
+}
+
+/** A line an event was born with says nothing of `changes`, so those do not count then. */
+function repeatsLast(history: readonly HistoryLine[], answer: Answer): boolean {
+  const previous = history.findLast(
+    ({ action, source }) => action === 'answer' && source === answer.source,
+  );
+  if (!previous) return false;
+  const withChanges = previous.result.changes !== undefined;
+  const says = ({ analyzer, result, inputs }: Answer) => {
+    const { changes, ...said } = result;
+    return JSON.stringify([
+      analyzer,
+      said,
+      inputs ?? null,
+      withChanges ? changes : null,
+    ]);
+  };
+  return says(previous) === says(answer);
 }
 
 /**
@@ -85,29 +172,33 @@ async function insertSave(
 ): Promise<void> {
   const history = await loadHistory(trx, current.row.id);
   await insertLines(trx, current.row.id, [
-    ...(history.some(({ action }) => action === 'first')
-      ? []
-      : [firstLine(current)]),
+    ...missingFirstLine(current, history),
     { source: 'person', analyzer: 'manual', ...save },
   ]);
 }
 
-/** The event as it is before anything changes it. */
-function firstLine({ row, state }: CurrentEvent): HistoryInput {
+/** The event as it is before anything changes it, unless its history already has that. */
+function missingFirstLine(
+  { row, state }: CurrentEvent,
+  history: readonly HistoryLine[],
+): HistoryInput[] {
+  if (history.some(({ action }) => action === 'first')) return [];
   const { cat_weight, ...fields } = state;
   const isVisit = state.data.type === 'litterbox_use';
   const isPersons = row.device_id === null;
   const wasTouched =
     row.human_reviewed || row.attributed_by === 'manual' || row.note !== null;
-  return {
-    source: isPersons ? 'person' : 'device',
-    analyzer: isPersons ? 'manual' : 'device',
-    action: 'first',
-    result: {
-      changes: { ...fields, ...(isVisit ? { cat_weight } : {}) },
-      ...(!isPersons && wasTouched ? { before_history: true } : {}),
+  return [
+    {
+      source: isPersons ? 'person' : 'device',
+      analyzer: isPersons ? 'manual' : 'device',
+      action: 'first',
+      result: {
+        changes: { ...fields, ...(isVisit ? { cat_weight } : {}) },
+        ...(!isPersons && wasTouched ? { before_history: true } : {}),
+      },
     },
-  };
+  ];
 }
 
 /** Writes `changes`, which lead to `state`, on the event and what hangs from it. */

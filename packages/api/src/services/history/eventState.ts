@@ -10,6 +10,11 @@ export type EventState = Required<
   Pick<EventChanges, 'who' | 'when' | 'reviewed' | 'note' | 'cat_weight'>
 > & { data: EventData };
 
+/** The same, with `data` as the history keeps it: by key, not yet checked. */
+export type FieldValues = Omit<EventState, 'data'> & {
+  data: Record<string, unknown>;
+};
+
 /** `weight` is the measurement under a visit, when it has one. */
 export function stateOf(
   row: Event,
@@ -43,8 +48,8 @@ export function stateOf(
 
 /** The fields that differ, with their values in `after`. */
 export function changesBetween(
-  before: EventState,
-  after: EventState,
+  before: FieldValues,
+  after: FieldValues,
 ): EventChanges {
   const changes: EventChanges = {};
   if (!isDeepStrictEqual(before.who, after.who)) changes.who = after.who;
@@ -67,24 +72,36 @@ export function changesBetween(
 }
 
 /** An undefined value is an absent key once stored. */
-const presentEntries = (data: EventData): [string, unknown][] =>
+const presentEntries = (data: Record<string, unknown>): [string, unknown][] =>
   Object.entries(data).filter(([, value]) => value !== undefined);
 
+export function mergeChanges(
+  fields: FieldValues,
+  { data = {}, data_removed = [], ...changed }: EventChanges,
+): FieldValues {
+  return {
+    ...fields,
+    ...changed,
+    data: Object.fromEntries(
+      Object.entries({ ...fields.data, ...data }).filter(
+        ([key]) => !data_removed.includes(key),
+      ),
+    ),
+  };
+}
+
+/** `mergeChanges` onto an event as it stands, refusing a result no event can hold. */
 export function applyChanges(
   state: EventState,
-  { data, data_removed = [], ...fields }: EventChanges,
+  changes: EventChanges,
 ): EventState {
-  if (data === undefined && data_removed.length === 0) {
-    return { ...state, ...fields };
+  const { data: merged, ...fields } = mergeChanges(state, changes);
+  if (changes.data === undefined && changes.data_removed === undefined) {
+    return { ...fields, data: state.data };
   }
-  const merged = Object.fromEntries(
-    Object.entries({ ...state.data, ...data }).filter(
-      ([key]) => !data_removed.includes(key),
-    ),
-  );
-  const parsed = parseStoredEventData(merged);
-  if (!parsed) {
+  const data = parseStoredEventData(merged);
+  if (!data) {
     throw new Error(`Changes to a ${state.data.type} event leave it invalid`);
   }
-  return { ...state, ...fields, data: parsed };
+  return { ...fields, data };
 }

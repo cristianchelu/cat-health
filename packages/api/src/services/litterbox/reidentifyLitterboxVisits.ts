@@ -1,20 +1,14 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { Kysely } from 'kysely';
 
 import { decodeLitterboxRawData, deriveLitterboxSampleRateHz } from 'shared';
 
 import type { Database } from '../../database/index.ts';
 import type { Event } from '../../database/types/EventTable.ts';
-import type {
-  LitterboxUseEventData,
-  WeightMeasurementEventData,
-} from '../../domain/events.ts';
-import { mergeAnalyzerIntoLitterboxData } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { recordAnswer } from '../history/changeEvent.ts';
 import { referenceWeights } from '../pets/referenceWeights.ts';
-import { isNonPetCause } from '../../domain/eventAttribution.ts';
-import { recordVerdict } from '../history/eventHistory.ts';
-import type { HistoryLine } from '../../database/types/EventHistoryTable.ts';
-import { recordVisitWeight } from './visitWeight.ts';
-import { scoreTrace } from './scoreTrace.ts';
+import { scoreTrace, traceDataChanges } from './scoreTrace.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
   processed: number;
@@ -22,33 +16,6 @@ export interface ReidentifyLitterboxVisitsResult {
   updated_weight: number;
   updated_analysis: number;
   skipped: number;
-}
-
-function litterboxDataAnalysisChanged(
-  before: LitterboxUseEventData,
-  after: LitterboxUseEventData,
-): boolean {
-  return (
-    before.elimination_type !== after.elimination_type ||
-    (before.straining ?? false) !== (after.straining ?? false) ||
-    before.sample_rate_hz !== after.sample_rate_hz ||
-    JSON.stringify(before.segments ?? null) !==
-      JSON.stringify(after.segments ?? null)
-  );
-}
-
-/**
- * Whether a person has had the last word on a visit's weight: they reviewed
- * the visit as it stands, weight or none, corrected the weight, or removed it.
- */
-function isWeightSettled(
-  visit: Pick<Event, 'human_reviewed'>,
-  weight: Pick<Event, 'human_reviewed'> | undefined,
-  history: readonly HistoryLine[],
-): boolean {
-  if (visit.human_reviewed) return true;
-  if (weight) return weight.human_reviewed;
-  return history.some(({ result }) => result.changes?.cat_weight === null);
 }
 
 async function reidentifyOneVisit(
@@ -78,91 +45,33 @@ async function reidentifyOneVisit(
   }
 
   const sampleRateHz = deriveLitterboxSampleRateHz(decoded, existing.duration);
-  const { analysis, catWeightG, verdict } = scoreTrace(
+  const { catWeightG, verdict } = scoreTrace(
     await referenceWeights(db, row.timestamp),
     weights,
     sampleRateHz,
   );
-  const recorded = await recordVerdict(db, row.id, verdict);
-  if (!recorded) return 'skipped';
-  const { before, after, history } = recorded;
-  const petChanged = before.pet_id !== after.pet_id;
-
-  const newData = row.human_reviewed
-    ? existing
-    : mergeAnalyzerIntoLitterboxData(existing, analysis, sampleRateHz);
-  const analysisChanged =
-    !row.human_reviewed && litterboxDataAnalysisChanged(existing, newData);
-
-  if (analysisChanged) {
-    await db
-      .updateTable('event_record')
-      .set({ data: newData })
-      .where('id', '=', row.id)
-      .execute();
-  }
-
-  const weightChild = await db
-    .selectFrom('event')
-    .selectAll()
-    .where('parent_event_id', '=', row.id)
-    .where('type', '=', 'weight_measurement')
-    .executeTakeFirst();
-
-  if (isWeightSettled(row, weightChild, history)) {
-    // `recordVerdict` moved it along with its visit.
-    const weightChanged = petChanged && weightChild !== undefined;
-    return { petChanged, weightChanged, analysisChanged };
-  }
-
-  // A cat was weighed even when the weight cannot say which.
-  const newWeightGrams = isNonPetCause(after.caused_by) ? null : catWeightG;
-
-  if (newWeightGrams === null) {
-    if (!weightChild) {
-      return { petChanged, weightChanged: false, analysisChanged };
-    }
-    await db
-      .deleteFrom('event_record')
-      .where('id', '=', weightChild.id)
-      .execute();
-    return { petChanged, weightChanged: true, analysisChanged };
-  }
-
-  if (!weightChild) {
-    await recordVisitWeight(
-      db,
-      {
-        deviceId: row.device_id,
-        timestamp: row.timestamp,
-        pet_id: after.pet_id,
-        attributed_by: after.attributed_by ?? undefined,
+  const recorded = await recordAnswer(db, row.id, {
+    ...verdict,
+    result: {
+      ...verdict.result,
+      changes: {
+        data: traceDataChanges(verdict.result, sampleRateHz),
+        cat_weight:
+          catWeightG === null ? null : { grams: catWeightG, reviewed: false },
       },
-      row.id,
-      newWeightGrams,
-    );
-    return { petChanged, weightChanged: true, analysisChanged };
-  }
+    },
+  });
+  if (!recorded) return 'skipped';
 
-  const oldWeight =
-    weightChild.data.type === 'weight_measurement'
-      ? weightChild.data.weight
-      : null;
-  const weightChanged =
-    oldWeight !== newWeightGrams || weightChild.pet_id !== after.pet_id;
-  if (weightChanged) {
-    const data: WeightMeasurementEventData = {
-      type: 'weight_measurement',
-      weight: newWeightGrams,
-    };
-    await db
-      .updateTable('event_record')
-      .set({ ...after, data })
-      .where('id', '=', weightChild.id)
-      .execute();
-  }
-
-  return { petChanged, weightChanged, analysisChanged };
+  const { before, after } = recorded;
+  const petChanged = before.who.pet_id !== after.who.pet_id;
+  return {
+    petChanged,
+    weightChanged:
+      before.cat_weight?.grams !== after.cat_weight?.grams ||
+      (petChanged && after.cat_weight !== null),
+    analysisChanged: !isDeepStrictEqual(before.data, after.data),
+  };
 }
 
 export async function reidentifyLitterboxVisits(

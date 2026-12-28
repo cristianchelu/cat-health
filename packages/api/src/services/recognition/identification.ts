@@ -5,7 +5,8 @@ import { getMediaPath } from '../../mediaPaths.ts';
 import { readBodyWithin } from '../../helpers/boundedFetch.ts';
 import type { HistoryResult } from '../../database/types/EventHistoryTable.ts';
 import { isResolvedCause } from '../../domain/eventAttribution.ts';
-import { insertLines, recordVerdict } from '../history/eventHistory.ts';
+import { recordAnswer } from '../history/changeEvent.ts';
+import { insertLines } from '../history/eventHistory.ts';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import { DEFAULT_RECOGNIZER_MODEL, NON_PET_CAUSES } from 'shared';
@@ -223,16 +224,16 @@ export async function recordIdentification(
     return 'unresolved';
   }
 
-  const recorded = await recordVerdict(db, eventId, {
+  const recorded = await recordAnswer(db, eventId, {
     source: 'recognizer',
     analyzer: model,
     result: historyResult(result),
   });
   if (!isResolvedCause(result.caused_by)) return 'unresolved';
-  if (!recorded || !isResolvedCause(recorded.after.caused_by)) {
+  if (!recorded || !isResolvedCause(recorded.after.who.caused_by)) {
     return 'unresolved';
   }
-  return isResolvedCause(recorded.before.caused_by)
+  return isResolvedCause(recorded.before.who.caused_by)
     ? 'already_attributed'
     : 'applied';
 }

@@ -4,6 +4,7 @@ import type { Database } from '../../../../../database/index.ts';
 import type { EventData } from '../../../../../domain/events.ts';
 import { attributionColumns } from '../../../../../domain/eventAttribution.ts';
 import { openToPet } from '../../../../events/personAnswers.ts';
+import { recordAnswer } from '../../../../history/changeEvent.ts';
 import {
   recordExternalDeviceEvent,
   type RecordExternalDeviceEventInput,
@@ -48,25 +49,19 @@ async function nameStoredRecord<D extends EventData>(
   event: PetKitRecordEvent<D>,
   petId: number,
 ): Promise<void> {
-  const columns = attributionColumns('pet', petId, event.attributed_by ?? null);
-  const stored = db
+  const stored = await db
     .selectFrom('event')
     .select('id')
     .where('device_id', '=', event.deviceId)
     .where('external_id', '=', event.external_id)
-    .where(openToPet);
+    .where(openToPet)
+    .executeTakeFirst();
+  if (!stored) return;
 
-  await db
-    .updateTable('event_record')
-    .set(columns)
-    .where('id', 'in', (eb) =>
-      eb
-        .selectFrom('event')
-        .select('event.id')
-        .where(({ eb, or }) =>
-          or([eb('id', 'in', stored), eb('parent_event_id', 'in', stored)]),
-        )
-        .where(openToPet),
-    )
-    .execute();
+  const who = attributionColumns('pet', petId, event.attributed_by ?? null);
+  await recordAnswer(db, stored.id, {
+    source: 'device',
+    analyzer: 'petkit',
+    result: { candidates: [petId], changes: { who } },
+  });
 }

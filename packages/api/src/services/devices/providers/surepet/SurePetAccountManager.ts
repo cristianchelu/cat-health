@@ -28,6 +28,7 @@ import {
   resolveFoodIdForCompartment,
 } from '../../../food/enrichFoodIntake.ts';
 import { openToPet } from '../../../events/personAnswers.ts';
+import { recordAnswer } from '../../../history/changeEvent.ts';
 import { recordExternalDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
 import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
@@ -968,44 +969,6 @@ export class SurePetAccountManager implements AccountManager {
   }
 
   /**
-   * Names the pet on a meal stored before its chip was matched to a pet, and on
-   * the rows that belong to it.
-   *
-   * Writes the whole attribution, not just `pet_id`: the CHECK allows a pet id
-   * only beside `caused_by = 'pet'`, and a row stored as `unknown` would
-   * otherwise reject the update.
-   */
-  private async assignPetIdToFeedingEvent(
-    eventId: number,
-    petId: number,
-  ): Promise<void> {
-    const columns = attributionColumns('pet', petId, 'microchip');
-
-    const meal = await this.deps.db
-      .updateTable('event_record')
-      .set(columns)
-      .where('id', '=', eventId)
-      .where('id', 'in', (eb) =>
-        eb.selectFrom('event').select('event.id').where(openToPet),
-      )
-      .returning('id')
-      .executeTakeFirst();
-    if (!meal) return;
-
-    await this.deps.db
-      .updateTable('event_record')
-      .set(columns)
-      .where('id', 'in', (eb) =>
-        eb
-          .selectFrom('event')
-          .select('event.id')
-          .where('parent_event_id', '=', eventId)
-          .where(openToPet),
-      )
-      .execute();
-  }
-
-  /**
    * Names stored meals whose chip has since been matched to one of our pets.
    * It runs on every start, and pet links only change through an account edit,
    * which restarts the account, so it is the one place a stored meal is named.
@@ -1051,7 +1014,12 @@ export class SurePetAccountManager implements AccountManager {
       );
       if (resolvedPetId == null) continue;
 
-      await this.assignPetIdToFeedingEvent(row.id, resolvedPetId);
+      const who = attributionColumns('pet', resolvedPetId, 'microchip');
+      await recordAnswer(this.deps.db, row.id, {
+        source: 'device',
+        analyzer: 'microchip',
+        result: { candidates: [resolvedPetId], changes: { who } },
+      });
     }
   }
 

@@ -8,8 +8,8 @@ import {
   type LitterboxUseEliminationType,
 } from 'shared';
 import { referenceWeights } from '../../../pets/referenceWeights.ts';
-import { scoreTrace } from '../../../litterbox/scoreTrace.ts';
-import type { HistoryInput } from '../../../history/eventHistory.ts';
+import { scoreTrace, traceDataChanges } from '../../../litterbox/scoreTrace.ts';
+import type { Answer } from '../../../history/changeEvent.ts';
 import { persistedLitterboxSegments } from './persistedLitterboxSegments.ts';
 import { determineEliminationType, type StateResult } from './StateAnalyzer.ts';
 
@@ -50,42 +50,41 @@ export function mergeAnalyzerIntoLitterboxData(
 }
 
 /**
- * Run `StateAnalyzer` with the same pet-weight context as device ingest; returns merged `data` for persistence, and the verdict
- * behind it. That says what the visit was and leaves out who, which this run does not judge.
+ * Runs `StateAnalyzer` over a stored visit with the same pet weights as device
+ * ingest. It says what the visit was and leaves out who, which this run does
+ * not judge. `answer` is that for the visit's history, and `trace` the part
+ * that describes the trace, whatever a person decided about the visit.
  */
-export async function computeLitterboxAnalysisData(
+export async function analyzeStoredVisit(
   db: Kysely<Database>,
-  params: {
-    timestamp: Date;
-    raw_data: Buffer | null;
-    existing: LitterboxUseEventData;
-  },
+  visit: { timestamp: Date; raw_data: Buffer | null; duration: number },
 ): Promise<
-  | { ok: true; data: LitterboxUseEventData; verdict: HistoryInput }
+  | {
+      ok: true;
+      answer: Answer;
+      trace: Pick<LitterboxUseEventData, 'segments' | 'sample_rate_hz'>;
+    }
   | { ok: false; error: 'no_raw_data' | 'decode_failed' }
 > {
-  const decoded = params.raw_data
+  const decoded = visit.raw_data
     ? decodeLitterboxRawData(
         new Uint8Array(
-          params.raw_data.buffer,
-          params.raw_data.byteOffset,
-          params.raw_data.byteLength,
+          visit.raw_data.buffer,
+          visit.raw_data.byteOffset,
+          visit.raw_data.byteLength,
         ),
       )
     : null;
   const weights = decoded?.weights ?? null;
   if (!weights?.length) {
-    return params.raw_data && params.raw_data.length > 0
+    return visit.raw_data && visit.raw_data.length > 0
       ? { ok: false, error: 'decode_failed' }
       : { ok: false, error: 'no_raw_data' };
   }
 
-  const sampleRateHz = deriveLitterboxSampleRateHz(
-    decoded,
-    params.existing.duration,
-  );
-  const { analysis, verdict } = scoreTrace(
-    await referenceWeights(db, params.timestamp),
+  const sampleRateHz = deriveLitterboxSampleRateHz(decoded, visit.duration);
+  const { verdict } = scoreTrace(
+    await referenceWeights(db, visit.timestamp),
     weights,
     sampleRateHz,
   );
@@ -93,11 +92,14 @@ export async function computeLitterboxAnalysisData(
 
   return {
     ok: true,
-    data: mergeAnalyzerIntoLitterboxData(
-      params.existing,
-      analysis,
-      sampleRateHz,
-    ),
-    verdict: { ...verdict, result: { elimination_type, segments } },
+    answer: {
+      ...verdict,
+      result: {
+        elimination_type,
+        segments,
+        changes: { data: traceDataChanges(verdict.result, sampleRateHz) },
+      },
+    },
+    trace: { segments, sample_rate_hz: sampleRateHz },
   };
 }

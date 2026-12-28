@@ -42,11 +42,14 @@ import {
   deriveMealNutrients,
   syncMealMoisture,
 } from '../services/food/enrichFoodIntake.ts';
-import { deleteEvent, saveEdit } from '../services/history/changeEvent.ts';
-import { recordVerdict } from '../services/history/eventHistory.ts';
+import {
+  deleteEvent,
+  recordAnswer,
+  saveEdit,
+} from '../services/history/changeEvent.ts';
 import type { EventState } from '../services/history/eventState.ts';
 import { isVisitWeight } from '../services/litterbox/visitWeight.ts';
-import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
+import { analyzeStoredVisit } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
 import {
   buildFoodTrends,
@@ -740,10 +743,10 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           message: 'Only litterbox_use events can be analyzed',
         });
       }
-      const result = await computeLitterboxAnalysisData(db, {
+      const result = await analyzeStoredVisit(db, {
         timestamp: eventRow.timestamp,
         raw_data: eventRow.raw_data,
-        existing: existingData,
+        duration: existingData.duration,
       });
 
       if (!result.ok) {
@@ -758,15 +761,16 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      const updated = await db
-        .updateTable('event_record')
-        .set({ data: result.data })
-        .where('id', '=', eventId)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await recordVerdict(db, eventId, result.verdict);
+      const analyzed = await recordAnswer(db, eventId, result.answer);
+      if (!analyzed) return reply.code(404).send(EVENT_NOT_FOUND);
 
-      return requireSerializedEventRow(updated);
+      const { row } = analyzed;
+      if (!row.human_reviewed) return requireSerializedEventRow(row);
+      // A reviewed visit is stored as it was, but its trace can still be drawn.
+      return requireSerializedEventRow({
+        ...row,
+        data: { ...existingData, ...result.trace },
+      });
     },
   );
 
