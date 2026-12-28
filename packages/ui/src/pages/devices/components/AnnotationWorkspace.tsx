@@ -32,6 +32,7 @@ import {
   attributionFromEvent,
   attributionFromSelectValue,
   attributionToPatch,
+  reviewSettlesWho,
   attributionSelectOptions,
   attributionSelectValue,
   causeLabelKey,
@@ -316,10 +317,14 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       const eventData = eventDataRef.current;
       const eventId = eventIdRef.current;
       const previousEliminationType = eventData.elimination_type;
+      const answersWho =
+        nextPetId !== draftBaseline.petId ||
+        (humanReviewed && reviewSettlesWho(event));
       await patchEvent({
         eventId,
         data: {
-          ...attributionToPatch(attributionFromSelectValue(nextPetId)),
+          ...(answersWho &&
+            attributionToPatch(attributionFromSelectValue(nextPetId))),
           data: {
             ...eventData,
             elimination_type: nextElimType,
@@ -337,7 +342,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
         },
       });
     },
-    [patchEvent],
+    [draftBaseline.petId, event, patchEvent],
   );
 
   const handleSave = React.useCallback(async () => {

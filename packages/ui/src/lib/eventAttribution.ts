@@ -1,4 +1,4 @@
-import { NON_PET_CAUSES } from 'shared';
+import { isPetGuessed, NON_PET_CAUSES } from 'shared';
 
 import type { TranslationKey } from '@/lib/translationKey';
 import type {
@@ -55,6 +55,17 @@ export function attributionToPatch(
   attribution: EventAttribution,
 ): Pick<PatchEventRequestDTO, 'pet_id' | 'caused_by'> {
   return { pet_id: attribution.petId, caused_by: attribution.causedBy };
+}
+
+/**
+ * Whether reviewing the whole event also answers who it was. It does where the
+ * answer shown is a guess or a blank; a source that knew keeps the credit.
+ */
+export function reviewSettlesWho(event: {
+  caused_by: EventCauseDTO;
+  attributed_by: EventAttributionSourceDTO | null;
+}): boolean {
+  return isPetGuessed(event) || event.caused_by === 'unknown';
 }
 
 export interface AttributionOptionLabels {

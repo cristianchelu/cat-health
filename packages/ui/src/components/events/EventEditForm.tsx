@@ -30,6 +30,7 @@ import {
   attributionFromSelectValue,
   attributionSelectValue,
   attributionToPatch,
+  reviewSettlesWho,
 } from '@/lib/eventAttribution';
 import { intakeFoodType } from '@/components/food-picker/foodGroups';
 import { FoodBrowsePage } from '@/components/food-picker/FoodBrowsePage';
@@ -336,7 +337,8 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
       await updateEvent({
         eventId: event.id,
         data: {
-          ...(attributionChanged && attributionToPatch(nextAttribution)),
+          ...((attributionChanged || reviewSettlesWho(event)) &&
+            attributionToPatch(nextAttribution)),
           ...(dataPatch && { data: dataPatch }),
           ...statedTime,
           human_reviewed: true,

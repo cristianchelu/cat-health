@@ -819,6 +819,30 @@ describe('EventDetailsModal', () => {
     assert.equal(body.human_reviewed, true);
   });
 
+  for (const [who, event] of [
+    ['a cat the scale guessed', GUESSED_VISIT],
+    ['a drink nobody could name', UNASSIGNED_WATER],
+  ] as const) {
+    it(`stands behind ${who} once the whole event is saved`, async () => {
+      const user = userEvent.setup();
+      await renderModal(event);
+
+      const form = await openEditForm(user);
+      await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => assert.equal(writes().length, 1));
+      const { pet_id, caused_by, human_reviewed } = firstWrite();
+      assert.deepEqual(
+        { pet_id, caused_by, human_reviewed },
+        {
+          pet_id: event.pet_id,
+          caused_by: event.caused_by,
+          human_reviewed: true,
+        },
+      );
+    });
+  }
+
   it('drops the stale segments when the elimination type is corrected', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
