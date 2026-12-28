@@ -290,36 +290,30 @@ describe('SurePet ingest against human decisions', () => {
       },
     );
 
-    it(
-      'keeps a meal a person sent back to unresolved unresolved',
-      AWAITING_CONTRACT,
-      async () => {
-        const h = await household({
-          links: ({ luna }) => [linkFor(luna, LUNA_CLOUD)],
-          sync: { feeding_timeline_backfill_done: true },
-          timeline: {
-            latest: [mealEntry(101, LUNA_CLOUD, '2026-12-01T07:00:00Z')],
-            sinceCursor: [],
-          },
-        });
-        await h.start();
-        const [meal] = await h.meals();
-        assert.ok(meal);
-        assert.equal(meal.pet_id, h.luna.id);
-        // The edit form's "Unresolved", exactly as it sends it.
-        await patchEvent(meal.id, {
-          pet_id: null,
-          caused_by: 'unknown',
-          human_reviewed: true,
-        });
+    it('keeps a meal a person sent back to unresolved unresolved', async () => {
+      const h = await household({
+        links: ({ luna }) => [linkFor(luna, LUNA_CLOUD)],
+        sync: { feeding_timeline_backfill_done: true },
+        timeline: {
+          latest: [mealEntry(101, LUNA_CLOUD, '2026-12-01T07:00:00Z')],
+          sinceCursor: [],
+        },
+      });
+      await h.start();
+      const [meal] = await h.meals();
+      assert.ok(meal);
+      assert.equal(meal.pet_id, h.luna.id);
+      await patchEvent(meal.id, {
+        pet_id: null,
+        caused_by: 'unknown',
+      });
 
-        await h.start();
+      await h.start();
 
-        const [after] = await h.meals();
-        assert.equal(after?.pet_id, null);
-        assert.equal(after?.caused_by, 'unknown');
-      },
-    );
+      const [after] = await h.meals();
+      assert.equal(after?.pet_id, null);
+      assert.equal(after?.caused_by, 'unknown');
+    });
   });
 
   describe('the feeding sync', () => {

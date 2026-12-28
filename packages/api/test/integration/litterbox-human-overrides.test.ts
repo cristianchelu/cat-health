@@ -364,39 +364,35 @@ describe('litterbox paths against human decisions', () => {
   });
 
   describe('recognition', () => {
-    it(
-      'leaves a visit a person marked unresolved alone',
-      AWAITING_CONTRACT,
-      async () => {
-        const visit = await insertLitterboxEvent(ctx.db, {
-          pet_id: lightId,
-          attributed_by: 'weight',
-          device_id: deviceId,
-          timestamp: VISIT_AT,
-        });
-        // The owner answers while the inference call is still in flight.
-        await send('PATCH', `/api/events/${visit.id}`, {
-          pet_id: null,
-          caused_by: 'unknown',
-          human_reviewed: true,
-        });
+    it('leaves a visit a person marked unresolved alone', async () => {
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: lightId,
+        attributed_by: 'weight',
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+      });
+      // The owner answers while the inference call is still in flight.
+      await send('PATCH', `/api/events/${visit.id}`, {
+        pet_id: null,
+        caused_by: 'unknown',
+        human_reviewed: true,
+      });
 
-        await recordIdentification(
-          ctx.db,
-          visit.id,
-          {
-            pet_id: heavyId,
-            caused_by: 'pet',
-            pet_name: 'Heavy Cat',
-            raw_response: 'Heavy Cat',
-          },
-          'mock-model',
-        );
+      await recordIdentification(
+        ctx.db,
+        visit.id,
+        {
+          pet_id: heavyId,
+          caused_by: 'pet',
+          pet_name: 'Heavy Cat',
+          raw_response: 'Heavy Cat',
+        },
+        'mock-model',
+      );
 
-        const [row] = await visits();
-        assert.equal(row?.pet_id, null);
-        assert.equal(row?.caused_by, 'unknown');
-      },
-    );
+      const [row] = await visits();
+      assert.equal(row?.pet_id, null);
+      assert.equal(row?.caused_by, 'unknown');
+    });
   });
 });

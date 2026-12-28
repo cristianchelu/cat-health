@@ -107,14 +107,14 @@ describe('attributionColumnsFromRequest', () => {
     }
   });
 
-  it('credits the source only with a settled cause', () => {
+  it('credits the source, a cause it could not settle included', () => {
     assert.deepEqual(
       attributionColumnsFromRequest({ pet_id: 4, source: 'manual' }),
       { pet_id: 4, caused_by: 'pet', attributed_by: 'manual' },
     );
     assert.deepEqual(
       attributionColumnsFromRequest({ pet_id: null, source: 'manual' }),
-      { pet_id: null, caused_by: 'unknown', attributed_by: null },
+      { pet_id: null, caused_by: 'unknown', attributed_by: 'manual' },
     );
   });
 

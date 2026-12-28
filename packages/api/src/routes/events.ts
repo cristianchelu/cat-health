@@ -521,8 +521,12 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const eventTimestamp =
         bodyTimestamp != null ? new Date(bodyTimestamp) : new Date();
 
-      // `pet_id` is required on POST, so the body always states a decision.
-      const columns = attribution ?? attributionColumns('unknown', null, null);
+      // `pet_id` is required on POST, so one that names no pet and gives no
+      // cause has not answered who it was.
+      const columns =
+        attribution && (attribution.pet_id !== null || caused_by !== undefined)
+          ? attribution
+          : attributionColumns('unknown', null, null);
 
       checkTargetWrite(storedEventData, null);
       await assertPresenceWriteAllowed(db, {

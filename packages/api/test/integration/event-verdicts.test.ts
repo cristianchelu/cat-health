@@ -104,6 +104,35 @@ describe('event verdicts', () => {
     );
   });
 
+  describe('after a person answered who it was', () => {
+    const answers = {
+      'a guess they confirmed': () => ({
+        pet_id: jazz,
+        attributed_by: 'manual' as const,
+      }),
+      'a guess on an event they reviewed': () => ({
+        pet_id: jazz,
+        attributed_by: 'weight' as const,
+        human_reviewed: true,
+      }),
+      'no pet, on an event they reviewed': () => ({
+        pet_id: null,
+        human_reviewed: true,
+      }),
+    };
+    for (const [answer, seed] of Object.entries(answers)) {
+      it(`keeps ${answer} when a re-run and the camera say otherwise`, async () => {
+        const visit = await insertLitterboxEvent(ctx.db, seed());
+        const answered = await attributionOf(visit.id);
+
+        await recordVerdict(ctx.db, visit.id, weightFits(luna));
+        await recordVerdict(ctx.db, visit.id, cameraNames(luna));
+
+        assert.deepEqual(await attributionOf(visit.id), answered);
+      });
+    }
+  });
+
   it('does not bring a cat back when only the waste is reported', async () => {
     const visit = await insertLitterboxEvent(ctx.db, { pet_id: null });
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));

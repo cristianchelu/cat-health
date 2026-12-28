@@ -57,6 +57,8 @@ export function attributionColumns(
  * A `pet_id` on its own means `pet` — clients that predate `caused_by` keep
  * working. Sending both is only an error when they disagree; agreeing is how
  * the UI submits, since it always sends the full decision.
+ *
+ * `unknown` keeps its source: a person who looked and can't tell has answered.
  */
 export function attributionColumnsFromRequest(input: {
   pet_id?: number | null;
@@ -90,7 +92,5 @@ export function attributionColumnsFromRequest(input: {
 
   const cause: EventCauseDTO =
     caused_by ?? (namedPet !== null ? 'pet' : 'unknown');
-  const settledBy = isResolvedCause(cause) ? source : undefined;
-
-  return attributionColumns(cause, namedPet, settledBy ?? null);
+  return attributionColumns(cause, namedPet, source ?? null);
 }

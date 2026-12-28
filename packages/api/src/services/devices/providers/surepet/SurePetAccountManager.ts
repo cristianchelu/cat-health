@@ -27,6 +27,7 @@ import {
   foodCatalogTypeToIntakeType,
   resolveFoodIdForCompartment,
 } from '../../../food/enrichFoodIntake.ts';
+import { openToPet } from '../../../events/personAnswers.ts';
 import { recordExternalDeviceEvent } from '../../../events/recordDeviceEvent.ts';
 import { attributionColumns } from '../../../../domain/eventAttribution.ts';
 import { isRetryableSurePetError, SurePetClient } from './SurePetClient.ts';
@@ -967,12 +968,12 @@ export class SurePetAccountManager implements AccountManager {
   }
 
   /**
-   * Names the pet on a meal stored before its chip was matched to a pet.
+   * Names the pet on a meal stored before its chip was matched to a pet, and on
+   * the rows that belong to it.
    *
    * Writes the whole attribution, not just `pet_id`: the CHECK allows a pet id
    * only beside `caused_by = 'pet'`, and a row stored as `unknown` would
-   * otherwise reject the update. Only rows still open to a chip read are
-   * touched — a cause a person or the feeder settled as not-a-pet stays put.
+   * otherwise reject the update.
    */
   private async assignPetIdToFeedingEvent(
     eventId: number,
@@ -980,20 +981,20 @@ export class SurePetAccountManager implements AccountManager {
   ): Promise<void> {
     const columns = attributionColumns('pet', petId, 'microchip');
 
-    await this.deps.db
+    const meal = await this.deps.db
       .updateTable('event')
       .set(columns)
       .where('id', '=', eventId)
-      .where('pet_id', 'is', null)
-      .where('caused_by', 'in', ['pet', 'unknown'])
-      .execute();
+      .where(openToPet)
+      .returning('id')
+      .executeTakeFirst();
+    if (!meal) return;
 
     await this.deps.db
       .updateTable('event')
       .set(columns)
       .where('parent_event_id', '=', eventId)
-      .where('pet_id', 'is', null)
-      .where('caused_by', 'in', ['pet', 'unknown'])
+      .where(openToPet)
       .execute();
   }
 
@@ -1010,8 +1011,7 @@ export class SurePetAccountManager implements AccountManager {
     const events = await this.deps.db
       .selectFrom('event')
       .select(['id', 'provider_data'])
-      .where('pet_id', 'is', null)
-      .where('caused_by', 'in', ['pet', 'unknown'])
+      .where(openToPet)
       .where('type', '=', 'food_intake')
       .where('device_id', 'in', (eb) =>
         eb

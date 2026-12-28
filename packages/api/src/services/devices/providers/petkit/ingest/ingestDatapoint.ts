@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../../../../database/index.ts';
 import type { EventData } from '../../../../../domain/events.ts';
 import { attributionColumns } from '../../../../../domain/eventAttribution.ts';
+import { openToPet } from '../../../../events/personAnswers.ts';
 import {
   recordExternalDeviceEvent,
   type RecordExternalDeviceEventInput,
@@ -52,7 +53,8 @@ async function nameStoredRecord<D extends EventData>(
     .selectFrom('event')
     .select('id')
     .where('device_id', '=', event.deviceId)
-    .where('external_id', '=', event.external_id);
+    .where('external_id', '=', event.external_id)
+    .where(openToPet);
 
   await db
     .updateTable('event')
@@ -60,14 +62,6 @@ async function nameStoredRecord<D extends EventData>(
     .where((eb) =>
       eb.or([eb('id', 'in', stored), eb('parent_event_id', 'in', stored)]),
     )
-    .where('pet_id', 'is', null)
-    .where('caused_by', 'in', ['pet', 'unknown'])
-    .where('human_reviewed', '=', false)
-    .where((eb) =>
-      eb.or([
-        eb('attributed_by', 'is', null),
-        eb('attributed_by', '!=', 'manual'),
-      ]),
-    )
+    .where(openToPet)
     .execute();
 }

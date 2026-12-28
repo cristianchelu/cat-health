@@ -10,6 +10,7 @@ import {
   isNonPetCause,
   isResolvedCause,
 } from '../../domain/eventAttribution.ts';
+import { isWhoAnswered } from '../events/personAnswers.ts';
 import {
   isWeightMatch,
   resolveAttribution,
@@ -87,7 +88,7 @@ export function recordVerdict(
     const [before, stored, pets] = await Promise.all([
       trx
         .selectFrom('event')
-        .select(['pet_id', 'caused_by', 'attributed_by'])
+        .select(['pet_id', 'caused_by', 'attributed_by', 'human_reviewed'])
         .where('id', '=', eventId)
         .executeTakeFirst(),
       loadVerdicts(trx, eventId),
@@ -102,6 +103,7 @@ export function recordVerdict(
     // One that only says what was left gives no reason to ask again who.
     if (
       verdict.result.candidates === undefined ||
+      isWhoAnswered(before) ||
       isSettledElsewhere(before, verdicts)
     ) {
       return { verdicts, before, after: before };
@@ -140,9 +142,8 @@ function withoutPetsGone(
 }
 
 /**
- * Whether the event's cause is not the verdicts' to change: a person chose it,
- * it was no pet, or it rests on something that left no verdict (a chip, a
- * cloud's pick).
+ * Whether the event's cause is not the verdicts' to change: it was no pet, or it
+ * rests on something that left no verdict (a chip, a cloud's pick).
  */
 function isSettledElsewhere(
   { caused_by, attributed_by }: EventAttributionColumns,

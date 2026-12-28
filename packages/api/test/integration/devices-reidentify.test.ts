@@ -156,7 +156,7 @@ describe('devices API litterbox reidentify', () => {
   /** A visit filed under the light cat whose trace weighs like the heavy one. */
   const insertMislabeledVisit = async (
     at: Date,
-    seed: { human_reviewed?: boolean } = {},
+    seed: { human_reviewed?: boolean; attributed_by?: 'manual' } = {},
   ) => {
     const visit = await insertLitterboxEvent(ctx.db, {
       pet_id: lightPetId,
@@ -165,6 +165,7 @@ describe('devices API litterbox reidentify', () => {
       ...(seed.human_reviewed
         ? { elimination_type: 'urination', elimination_weight: 18 }
         : { elimination_type: 'unknown' }),
+      attributed_by: seed.attributed_by,
       human_reviewed: seed.human_reviewed ?? false,
       raw_data: visitBlob(at, 5200),
     });
@@ -213,7 +214,7 @@ describe('devices API litterbox reidentify', () => {
     assert.equal(reading.weight, 5200);
   });
 
-  it('reassigns a human-reviewed visit but keeps its analysis', async () => {
+  it('leaves a human-reviewed visit as it is', async () => {
     const visit = await insertMislabeledVisit(
       new Date('2026-05-01T14:00:00.000Z'),
       { human_reviewed: true },
@@ -222,10 +223,23 @@ describe('devices API litterbox reidentify', () => {
     await reidentify();
 
     const after = await readVisit(visit.id);
-    assert.equal(after.pet_id, heavyPetId);
+    assert.equal(after.pet_id, lightPetId);
     assert.equal(litterboxData(after).elimination_type, 'urination');
     assert.equal(litterboxData(after).elimination_weight, 18);
-    assert.equal(weightReading(after).pet_id, heavyPetId);
+    assert.equal(weightReading(after).pet_id, lightPetId);
+  });
+
+  it('keeps the cat a person confirmed and still re-analyzes the rest', async () => {
+    const visit = await insertMislabeledVisit(
+      new Date('2026-05-01T14:00:00.000Z'),
+      { attributed_by: 'manual' },
+    );
+
+    const { updated_pet, updated_analysis } = await reidentify();
+
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, lightPetId);
+    assert.deepEqual([updated_pet, updated_analysis], [0, 1]);
   });
 
   it('skips a visit without raw data', async () => {
@@ -258,9 +272,9 @@ describe('devices API litterbox reidentify', () => {
 
     assert.deepEqual(await reidentify(), {
       processed: 3,
-      updated_pet: 2,
+      updated_pet: 1,
       updated_analysis: 1,
-      updated_weight: 2,
+      updated_weight: 1,
       skipped: 1,
     });
   });
