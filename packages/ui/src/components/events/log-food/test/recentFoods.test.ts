@@ -24,6 +24,7 @@ function foodEvent(
     device_id: null,
     timestamp,
     human_reviewed: true,
+    attention: [],
     data: {
       type: 'food_intake',
       food_type: 'wet',
@@ -47,6 +48,7 @@ function otherEvent(timestamp: string): GetEventListItemDTO {
     device_id: null,
     timestamp,
     human_reviewed: false,
+    attention: [],
     data: { type: 'water_intake', amount: 12 },
   };
 }

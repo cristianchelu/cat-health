@@ -100,6 +100,7 @@ const VISIT: GetEventListItemDTO = {
     straining: false,
   },
   human_reviewed: false,
+  attention: ['pet_unconfirmed'],
 };
 
 /** The detail fetch, which is where the weight signal comes from. */

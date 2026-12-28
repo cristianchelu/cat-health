@@ -141,6 +141,7 @@ const UNASSIGNED_WATER: GetEventListItemDTO = {
     excluded_amount: 5,
   },
   human_reviewed: false,
+  attention: ['pet_unknown'],
 };
 
 /** The scale guessed a cat: the one shape that gets the band. */
@@ -163,6 +164,7 @@ const GUESSED_VISIT: GetEventListItemDTO = {
     segments: [{ state: 'occupied', start: 0, end: 3 }],
   },
   human_reviewed: false,
+  attention: ['pet_unconfirmed'],
 };
 
 const STRAINING_VISIT: GetEventListItemDTO = {
@@ -202,6 +204,7 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
   human_reviewed: false,
+  attention: [],
 };
 
 /** You logged it, so nothing was guessed. */
@@ -217,6 +220,7 @@ const MANUAL_MEAL: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'wet', amount: 85 },
   human_reviewed: true,
+  attention: [],
 };
 
 /** The weight guess, once a person reviewed it. */
@@ -224,6 +228,7 @@ const REVIEWED_VISIT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
   id: 15,
   human_reviewed: true,
+  attention: [],
 };
 
 /** The analyzer split the draw: some counted, the rest was spill. */
@@ -247,6 +252,7 @@ const FILTERED_WATER: GetEventListItemDTO = {
     filtered: true,
   },
   human_reviewed: false,
+  attention: ['pet_unconfirmed'],
 };
 
 /** Not about a cat at all: nothing to correct, so the menu is Delete alone. */
@@ -262,6 +268,7 @@ const SCOOP: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
   human_reviewed: false,
+  attention: [],
 };
 
 const ALL_EVENTS = [

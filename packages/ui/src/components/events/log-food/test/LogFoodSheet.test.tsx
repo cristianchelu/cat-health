@@ -115,6 +115,7 @@ function intake(
     device_id: null,
     timestamp,
     human_reviewed: true,
+    attention: [],
     data: { type: 'food_intake', food_type: 'wet', amount, food_id: foodId },
   };
 }

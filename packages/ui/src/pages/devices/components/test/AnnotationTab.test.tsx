@@ -112,6 +112,7 @@ function visit(
       duration: 40,
     },
     human_reviewed: reviewed,
+    attention: [],
   };
 }
 
@@ -132,6 +133,7 @@ const MAINTENANCE: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
   human_reviewed: true,
+  attention: [],
 };
 
 const ALL = [REVIEWED, UNREVIEWED, MAINTENANCE];

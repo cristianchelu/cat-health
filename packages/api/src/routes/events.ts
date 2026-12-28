@@ -50,6 +50,7 @@ import {
   buildWaterTrends,
 } from '../services/analytics/dailyMetricTrends.ts';
 import { loadWeightTrends } from '../services/analytics/weightTrends.ts';
+import { needsAttention } from '../services/events/eventAttention.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
 import { eventAndDescendantIds } from '../services/events/eventTree.ts';
 import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
@@ -143,6 +144,8 @@ function eventListQueries(
     includeChildren = false,
     human_reviewed,
     pet_confirmed,
+    needs_attention,
+    order = 'desc',
     eventType,
   } = filters;
 
@@ -153,7 +156,11 @@ function eventListQueries(
   }
 
   if (pet_id !== undefined) {
-    matching = matching.where('pet_id', '=', pet_id);
+    matching = matching.where((eb) =>
+      needs_attention
+        ? eb.or([eb('pet_id', '=', pet_id), eb('caused_by', '=', 'unknown')])
+        : eb('pet_id', '=', pet_id),
+    );
   } else if (closedPetIds.length > 0) {
     // A closed profile's history stays out of shared timelines; asking for
     // the pet by id still returns it. See `isProfileClosed`.
@@ -165,7 +172,6 @@ function eventListQueries(
     );
   }
 
-  // `caused_by=unknown` is the review queue: everything nothing has decided.
   if (caused_by !== undefined) {
     matching = matching.where('caused_by', '=', caused_by);
   }
@@ -203,6 +209,12 @@ function eventListQueries(
     );
   }
 
+  if (needs_attention !== undefined) {
+    matching = matching.where((eb) =>
+      needs_attention ? needsAttention(eb) : eb.not(needsAttention(eb)),
+    );
+  }
+
   // Asking for a type gets that type; a plain list is of what happened.
   if (eventType !== undefined) {
     matching = matching.where('type', '=', eventType);
@@ -221,7 +233,7 @@ function eventListQueries(
   return {
     page: matching
       .select(EVENT_LIST_COLUMNS)
-      .orderBy('timestamp', 'desc')
+      .orderBy('timestamp', order)
       .limit(limit)
       .offset(offset),
     count: matching.select(db.fn.count<number>('id').as('count')),

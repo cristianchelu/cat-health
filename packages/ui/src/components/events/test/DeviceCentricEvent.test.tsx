@@ -36,6 +36,7 @@ function switchEvent(
     recorded_at: null,
     data,
     human_reviewed: true,
+    attention: [],
     note: null,
     note_updated_at: null,
   };

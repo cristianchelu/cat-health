@@ -2,6 +2,7 @@ import type { EventDataDTO, GetEventDTO, GetEventListItemDTO } from 'shared';
 
 import type { Event } from '../../database/types/EventTable.ts';
 import type { EventData } from '../../domain/events.ts';
+import { attentionReasons } from '../../services/events/eventAttention.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 
 /**
@@ -70,6 +71,7 @@ export function serializeEventListRow(
     recorded_at: row.recorded_at?.toISOString() ?? null,
     data: eventDataToDto(data),
     human_reviewed: row.human_reviewed,
+    attention: attentionReasons(row),
     note: row.note,
     note_updated_at: row.note_updated_at?.toISOString() ?? null,
   };

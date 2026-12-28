@@ -1,3 +1,4 @@
+import type { EventDataDTO } from './schemas/api/eventData.ts';
 import {
   EventAttributionSourceSchema,
   type EventAttributionSourceDTO,
@@ -16,11 +17,33 @@ const ATTRIBUTION_CERTAINTY = {
   weight: 'guessed',
 } as const satisfies Record<EventAttributionSourceDTO, 'known' | 'guessed'>;
 
-/** The sources `ATTRIBUTION_CERTAINTY` counts as knowing, for filters that select on them. */
-export const POSITIVE_ATTRIBUTION_SOURCES: readonly EventAttributionSourceDTO[] =
+const sourcesThatAre = (
+  certainty: 'known' | 'guessed',
+): readonly EventAttributionSourceDTO[] =>
   EventAttributionSourceSchema.anyOf
     .map((literal) => literal.const)
-    .filter((source) => ATTRIBUTION_CERTAINTY[source] === 'known');
+    .filter((source) => ATTRIBUTION_CERTAINTY[source] === certainty);
+
+/** What `ATTRIBUTION_CERTAINTY` says of each source, for filters that select on them. */
+export const POSITIVE_ATTRIBUTION_SOURCES = sourcesThatAre('known');
+export const GUESSED_ATTRIBUTION_SOURCES = sourcesThatAre('guessed');
+
+/**
+ * Event kinds that belong to an animal. A connectivity blip or a scoop has no
+ * pet to get wrong.
+ */
+export const PET_EVENT_TYPES: readonly EventDataDTO['type'][] = [
+  'litterbox_use',
+  'water_intake',
+  'food_intake',
+  'weight_measurement',
+  'pet_presence',
+];
+
+/** Whether this kind of event belongs to an animal at all. */
+export function isPetEvent(type: EventDataDTO['type']): boolean {
+  return PET_EVENT_TYPES.includes(type);
+}
 
 type AttributedEvent = Pick<GetEventListItemDTO, 'pet_id' | 'attributed_by'>;
 
