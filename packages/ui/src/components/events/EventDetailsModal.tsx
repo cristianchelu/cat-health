@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
 import { SheetPages } from '@/components/ui/SheetPages';
 import { SelectPage } from '@/components/ui/SelectPage';
-import { SwipePager, type SwipeStep } from '@/components/ui/SwipePager';
 import { Checkbox } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
@@ -30,6 +29,7 @@ import {
 import EventAdvancedDetails from './EventAdvancedDetails';
 import EventEditForm from './EventEditForm';
 import EventReadPage from './EventReadPage';
+import { SwipePager, type SwipeStep } from './SwipePager';
 import { useAttributionOptions } from './useAttributionOptions';
 import { BROWSE_REUSE_MS, useEventDetail } from './useEventDetail';
 import './EventDetailsModal.css';

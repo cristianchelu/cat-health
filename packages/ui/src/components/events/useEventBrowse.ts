@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { EventType, GetEventListItemDTO } from 'shared';
 
-import type { SwipeStep } from '@/components/ui/SwipePager';
 import {
   eventListQuery,
   findNearestDay,
@@ -11,6 +10,7 @@ import {
 import { useRegionalPreferences } from '@/hooks/context/useRegionalPreferences';
 import { addCalendarDays, formatCalendarDate } from '@/lib/utils';
 import type { EventNeighbours } from './EventDetailsModal';
+import type { SwipeStep } from './SwipePager';
 import { BROWSE_REUSE_MS, eventDetailQuery } from './useEventDetail';
 
 /** How close to an end the next day is fetched. */
