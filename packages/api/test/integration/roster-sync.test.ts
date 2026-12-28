@@ -251,7 +251,7 @@ describe('pet sync', () => {
 
     afterEach(async () => {
       await ctx.db
-        .deleteFrom('event')
+        .deleteFrom('event_record')
         .where('device_id', 'is not', null)
         .execute();
     });

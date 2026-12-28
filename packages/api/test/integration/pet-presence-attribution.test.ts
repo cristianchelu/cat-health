@@ -32,7 +32,7 @@ describe('presence-gated attribution', () => {
   });
 
   beforeEach(async () => {
-    await ctx.db.deleteFrom('event').execute();
+    await ctx.db.deleteFrom('event_record').execute();
     await ctx.db.deleteFrom('pet').execute();
     luna = (await insertPet(ctx.db, { name: 'Luna' })).id;
     jazz = (await insertPet(ctx.db, { name: 'Jazz' })).id;

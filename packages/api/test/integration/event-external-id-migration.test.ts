@@ -12,6 +12,7 @@ import {
   createTestDb,
   destroyTestDb,
   type TestDbContext,
+  withEventTable,
 } from '../helpers/testDb.ts';
 
 const LEGACY_MEAL = {
@@ -44,8 +45,9 @@ describe('lifting device event identity out of data', () => {
         type: 'feeder',
       })
     ).id;
-    await down(ctx.db);
-    const inserted = await sql<{ id: number }>`
+    await withEventTable(ctx.db, async () => {
+      await down(ctx.db);
+      const inserted = await sql<{ id: number }>`
       INSERT INTO event (
         device_id, caused_by, timestamp, recorded_at, data, human_reviewed
       )
@@ -55,8 +57,9 @@ describe('lifting device event identity out of data', () => {
       )
       RETURNING id
     `.execute(ctx.db);
-    mealId = inserted.rows[0]?.id ?? 0;
-    await up(ctx.db);
+      mealId = inserted.rows[0]?.id ?? 0;
+      await up(ctx.db);
+    });
   });
 
   after(async () => {

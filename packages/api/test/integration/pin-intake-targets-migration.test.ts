@@ -8,6 +8,7 @@ import {
   createTestDb,
   destroyTestDb,
   type TestDbContext,
+  withEventTable,
 } from '../helpers/testDb.ts';
 
 describe('pinning pets to the default plan', () => {
@@ -17,11 +18,12 @@ describe('pinning pets to the default plan', () => {
 
   // The migration writes the column under its old name, so the later rename
   // is stepped back around each rerun.
-  const rerun = async () => {
-    await reviewedMigration.down(ctx.db);
-    await up(ctx.db);
-    await reviewedMigration.up(ctx.db);
-  };
+  const rerun = () =>
+    withEventTable(ctx.db, async () => {
+      await reviewedMigration.down(ctx.db);
+      await up(ctx.db);
+      await reviewedMigration.up(ctx.db);
+    });
 
   // `createTestDb` has already run the migration on an empty database, so
   // these pets stand for the ones that existed before it.
@@ -30,7 +32,7 @@ describe('pinning pets to the default plan', () => {
     unpinnedPetId = (await insertPet(ctx.db, { name: 'Unpinned' })).id;
     petWithFoodTargetId = (await insertPet(ctx.db, { name: 'Has a band' })).id;
     await ctx.db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         pet_id: petWithFoodTargetId,
         caused_by: 'pet',

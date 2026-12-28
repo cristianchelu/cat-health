@@ -102,7 +102,7 @@ describe('litterbox paths against human decisions', () => {
 
   beforeEach(async () => {
     await ctx.db
-      .deleteFrom('event')
+      .deleteFrom('event_record')
       .where('device_id', '=', deviceId)
       .execute();
   });
@@ -274,22 +274,18 @@ describe('litterbox paths against human decisions', () => {
       tracker.dispose();
     });
 
-    it(
-      'does not record again a visit a person deleted when its record is delivered again',
-      AWAITING_CONTRACT,
-      async () => {
-        const { bytes, frame } = frameFor(visitWeights());
-        assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_visit');
-        const [visit] = await visits();
-        assert.ok(visit);
-        await send('DELETE', `/api/events/${visit.id}`);
+    it('does not record again a visit a person deleted when its record is delivered again', async () => {
+      const { bytes, frame } = frameFor(visitWeights());
+      assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_visit');
+      const [visit] = await visits();
+      assert.ok(visit);
+      await send('DELETE', `/api/events/${visit.id}`);
 
-        // The broker hands the retained `visit/last` to every new connection.
-        await tracker.ingestFrame(frame, bytes);
+      // The broker hands the retained `visit/last` to every new connection.
+      await tracker.ingestFrame(frame, bytes);
 
-        assert.equal((await visits()).length, 0);
-      },
-    );
+      assert.equal((await visits()).length, 0);
+    });
 
     it(
       'keeps a waste weight a person corrected when the continuing record arrives',

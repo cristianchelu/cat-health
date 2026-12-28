@@ -57,11 +57,16 @@ async function nameStoredRecord<D extends EventData>(
     .where(openToPet);
 
   await db
-    .updateTable('event')
+    .updateTable('event_record')
     .set(columns)
-    .where((eb) =>
-      eb.or([eb('id', 'in', stored), eb('parent_event_id', 'in', stored)]),
+    .where('id', 'in', (eb) =>
+      eb
+        .selectFrom('event')
+        .select('event.id')
+        .where(({ eb, or }) =>
+          or([eb('id', 'in', stored), eb('parent_event_id', 'in', stored)]),
+        )
+        .where(openToPet),
     )
-    .where(openToPet)
     .execute();
 }

@@ -19,6 +19,7 @@ import {
   createTestDb,
   destroyTestDb,
   type TestDbContext,
+  withEventTable,
 } from '../helpers/testDb.ts';
 
 describe('keeping the review flag only where a person set it', () => {
@@ -50,23 +51,24 @@ describe('keeping the review flag only where a person set it', () => {
       external_id: '50002',
       type: 'feeder',
     });
-    await down(ctx.db);
+    await withEventTable(ctx.db, async () => {
+      await down(ctx.db);
 
-    let minute = 0;
-    const legacy = async (
-      name: string,
-      row: {
-        data: object;
-        flag: string | number;
-        petId?: number;
-        attributedBy?: string;
-        deviceId?: number;
-        parent?: string;
-      },
-    ) => {
-      minute += 1;
-      const at = new Date(Date.UTC(2026, 8, 20, 8, minute)).toISOString();
-      const inserted = await sql<{ id: number }>`
+      let minute = 0;
+      const legacy = async (
+        name: string,
+        row: {
+          data: object;
+          flag: string | number;
+          petId?: number;
+          attributedBy?: string;
+          deviceId?: number;
+          parent?: string;
+        },
+      ) => {
+        minute += 1;
+        const at = new Date(Date.UTC(2026, 8, 20, 8, minute)).toISOString();
+        const inserted = await sql<{ id: number }>`
         INSERT INTO event (
           pet_id, caused_by, attributed_by, device_id, parent_event_id,
           timestamp, recorded_at, data, human_verified
@@ -79,95 +81,96 @@ describe('keeping the review flag only where a person set it', () => {
         )
         RETURNING id
       `.execute(ctx.db);
-      ids[name] = inserted.rows[0]?.id ?? 0;
-    };
+        ids[name] = inserted.rows[0]?.id ?? 0;
+      };
 
-    await legacy('loggedMeal', {
-      data: { type: 'food_intake', food_type: 'wet', amount: 85 },
-      flag: 'true',
-      petId: pet.id,
-      attributedBy: 'manual',
-    });
-    await legacy('chipMeal', {
-      data: { type: 'food_intake', food_type: 'dry', amount: 12 },
-      flag: 'true',
-      petId: pet.id,
-      attributedBy: 'microchip',
-      deviceId: feeder.id,
-    });
-    await legacy('correctedMeal', {
-      data: { type: 'food_intake', food_type: 'dry', amount: 7 },
-      flag: 'true',
-      petId: pet.id,
-      attributedBy: 'manual',
-      deviceId: feeder.id,
-    });
-    await legacy('unknownMeal', {
-      data: { type: 'food_intake', food_type: 'dry', amount: 4 },
-      flag: 'true',
-      deviceId: feeder.id,
-    });
-    await legacy('mealMoisture', {
-      data: { type: 'water_intake', amount: 1, source: 'food' },
-      flag: 'true',
-      petId: pet.id,
-      attributedBy: 'microchip',
-      parent: 'chipMeal',
-    });
-    await legacy('online', {
-      data: { type: 'device_connectivity', state: 'online' },
-      flag: 'true',
-      deviceId: litterbox.id,
-    });
-    await legacy('disabled', {
-      data: { type: 'device_enablement', enabled: false },
-      flag: 'true',
-      deviceId: feeder.id,
-    });
-    await legacy('editedVisit', {
-      data: {
-        type: 'litterbox_use',
-        elimination_type: 'urination',
-        elimination_weight: 30,
-        duration: 60,
-      },
-      flag: 'true',
-      petId: pet.id,
-      attributedBy: 'weight',
-      deviceId: litterbox.id,
-    });
-    await legacy('editedWeight', {
-      data: { type: 'weight_measurement', weight: 4200 },
-      flag: 'true',
-      petId: pet.id,
-      deviceId: litterbox.id,
-      parent: 'editedVisit',
-    });
-    await legacy('editedDrink', {
-      data: { type: 'water_intake', amount: 12, source: 'drinking' },
-      flag: 'true',
-      petId: pet.id,
-      attributedBy: 'recognizer',
-      deviceId: fountain.id,
-    });
-    await legacy('untouchedDrink', {
-      data: { type: 'water_intake', amount: 9, source: 'drinking' },
-      flag: 'false',
-      deviceId: fountain.id,
-    });
-    await legacy('earlyVisit', {
-      data: {
-        type: 'litterbox_use',
-        elimination_type: 'defecation',
-        elimination_weight: 20,
-        duration: 50,
-      },
-      flag: 0,
-      petId: pet.id,
-      deviceId: litterbox.id,
-    });
+      await legacy('loggedMeal', {
+        data: { type: 'food_intake', food_type: 'wet', amount: 85 },
+        flag: 'true',
+        petId: pet.id,
+        attributedBy: 'manual',
+      });
+      await legacy('chipMeal', {
+        data: { type: 'food_intake', food_type: 'dry', amount: 12 },
+        flag: 'true',
+        petId: pet.id,
+        attributedBy: 'microchip',
+        deviceId: feeder.id,
+      });
+      await legacy('correctedMeal', {
+        data: { type: 'food_intake', food_type: 'dry', amount: 7 },
+        flag: 'true',
+        petId: pet.id,
+        attributedBy: 'manual',
+        deviceId: feeder.id,
+      });
+      await legacy('unknownMeal', {
+        data: { type: 'food_intake', food_type: 'dry', amount: 4 },
+        flag: 'true',
+        deviceId: feeder.id,
+      });
+      await legacy('mealMoisture', {
+        data: { type: 'water_intake', amount: 1, source: 'food' },
+        flag: 'true',
+        petId: pet.id,
+        attributedBy: 'microchip',
+        parent: 'chipMeal',
+      });
+      await legacy('online', {
+        data: { type: 'device_connectivity', state: 'online' },
+        flag: 'true',
+        deviceId: litterbox.id,
+      });
+      await legacy('disabled', {
+        data: { type: 'device_enablement', enabled: false },
+        flag: 'true',
+        deviceId: feeder.id,
+      });
+      await legacy('editedVisit', {
+        data: {
+          type: 'litterbox_use',
+          elimination_type: 'urination',
+          elimination_weight: 30,
+          duration: 60,
+        },
+        flag: 'true',
+        petId: pet.id,
+        attributedBy: 'weight',
+        deviceId: litterbox.id,
+      });
+      await legacy('editedWeight', {
+        data: { type: 'weight_measurement', weight: 4200 },
+        flag: 'true',
+        petId: pet.id,
+        deviceId: litterbox.id,
+        parent: 'editedVisit',
+      });
+      await legacy('editedDrink', {
+        data: { type: 'water_intake', amount: 12, source: 'drinking' },
+        flag: 'true',
+        petId: pet.id,
+        attributedBy: 'recognizer',
+        deviceId: fountain.id,
+      });
+      await legacy('untouchedDrink', {
+        data: { type: 'water_intake', amount: 9, source: 'drinking' },
+        flag: 'false',
+        deviceId: fountain.id,
+      });
+      await legacy('earlyVisit', {
+        data: {
+          type: 'litterbox_use',
+          elimination_type: 'defecation',
+          elimination_weight: 20,
+          duration: 50,
+        },
+        flag: 0,
+        petId: pet.id,
+        deviceId: litterbox.id,
+      });
 
-    await up(ctx.db);
+      await up(ctx.db);
+    });
   });
 
   after(async () => {

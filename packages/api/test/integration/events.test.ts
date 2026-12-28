@@ -136,7 +136,7 @@ describe('events API list', () => {
     });
 
     await ctx.db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         pet_id: pet.id,
         caused_by: 'pet',

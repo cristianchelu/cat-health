@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import type { EventChanges } from '../../database/types/EventHistoryTable.ts';
 import type { Event } from '../../database/types/EventTable.ts';
+import { eventAndDescendantIds } from '../events/eventTree.ts';
 import { syncMealMoisture } from '../food/enrichFoodIntake.ts';
 import {
   findVisitWeight,
@@ -12,7 +13,7 @@ import {
 import { type HistoryInput, insertLines, loadHistory } from './eventHistory.ts';
 import { changesBetween, type EventState, stateOf } from './eventState.ts';
 
-/** An event with the weight under it, as the row and as the state it stands for. */
+/** An event with the weight under it, as the row and as the state it stands for. It may be a deleted one. */
 interface CurrentEvent {
   row: Event;
   state: EventState;
@@ -23,7 +24,7 @@ async function loadCurrent(
   eventId: number,
 ): Promise<CurrentEvent | null> {
   const row = await trx
-    .selectFrom('event')
+    .selectFrom('event_record')
     .selectAll()
     .where('id', '=', eventId)
     .executeTakeFirst();
@@ -46,25 +47,49 @@ export async function saveEdit(
   edit: (state: EventState) => EventState | Promise<EventState>,
 ): Promise<Event | null> {
   const current = await loadCurrent(trx, eventId);
-  if (!current) return null;
+  if (!current || current.row.deleted_at) return null;
 
   const after = await edit(current.state);
   const changes = changesBetween(current.state, after);
   if (Object.keys(changes).length === 0) return current.row;
 
-  const history = await loadHistory(trx, eventId);
-  await insertLines(trx, eventId, [
+  await insertSave(trx, current, { action: 'edit', result: { changes } });
+  return writeChanges(trx, current.row, after, changes);
+}
+
+/**
+ * Hides an event and all under it. Nothing of it is lost: the rows, their
+ * photos and their traces stay. One time marks all that one delete hid.
+ */
+export async function deleteEvent(
+  trx: Kysely<Database>,
+  eventId: number,
+): Promise<void> {
+  const current = await loadCurrent(trx, eventId);
+  if (!current || current.row.deleted_at) return;
+
+  await insertSave(trx, current, { action: 'delete', result: {} });
+  await trx
+    .updateTable('event_record')
+    .set({ deleted_at: new Date() })
+    .where('id', 'in', await eventAndDescendantIds(trx, eventId))
+    .where('deleted_at', 'is', null)
+    .execute();
+}
+
+/** Adds a person's save, after the event as it was when nothing had changed it yet. */
+async function insertSave(
+  trx: Kysely<Database>,
+  current: CurrentEvent,
+  save: Pick<HistoryInput, 'action' | 'result'>,
+): Promise<void> {
+  const history = await loadHistory(trx, current.row.id);
+  await insertLines(trx, current.row.id, [
     ...(history.some(({ action }) => action === 'first')
       ? []
       : [firstLine(current)]),
-    {
-      source: 'person',
-      analyzer: 'manual',
-      action: 'edit',
-      result: { changes },
-    },
+    { source: 'person', analyzer: 'manual', ...save },
   ]);
-  return writeChanges(trx, current.row, after, changes);
 }
 
 /** The event as it is before anything changes it. */
@@ -112,7 +137,7 @@ async function writeChanges(
     Object.keys(columns).length === 0
       ? row
       : await trx
-          .updateTable('event')
+          .updateTable('event_record')
           .set(columns)
           .where('id', '=', row.id)
           .returningAll()
@@ -121,7 +146,7 @@ async function writeChanges(
   // Children were produced by the event, so they keep its time.
   if (when) {
     await trx
-      .updateTable('event')
+      .updateTable('event_record')
       .set({
         timestamp: saved.timestamp,
         timestamp_precision: saved.timestamp_precision,

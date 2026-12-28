@@ -120,7 +120,7 @@ export function recordVerdict(
       after.attributed_by !== before.attributed_by
     ) {
       await trx
-        .updateTable('event')
+        .updateTable('event_record')
         .set(after)
         .where('id', '=', eventId)
         .execute();

@@ -354,51 +354,47 @@ describe('SurePet ingest against human decisions', () => {
       },
     );
 
-    it(
-      'does not bring back a meal a person deleted when the timeline is walked again',
-      AWAITING_CONTRACT,
-      async () => {
-        const h = await household({
-          links: ({ luna }) => [linkFor(luna, LUNA_CLOUD)],
-          sync: {},
-          timeline: {
-            latest: [mealEntry(101, LUNA_CLOUD, '2026-12-01T07:00:00Z')],
-            sinceCursor: [],
-          },
-        });
-        await h.start();
-        await waitFor('the first walk', async () => {
-          const sync = await h.sync();
-          return sync?.feeding_timeline_backfill_done === true;
-        });
-        const [meal] = await h.meals();
-        assert.ok(meal);
-        const deleted = await app.inject({
-          method: 'DELETE',
-          url: `/api/events/${meal.id}`,
-        });
-        assert.equal(deleted.statusCode, 200);
+    it('does not bring back a meal a person deleted when the timeline is walked again', async () => {
+      const h = await household({
+        links: ({ luna }) => [linkFor(luna, LUNA_CLOUD)],
+        sync: {},
+        timeline: {
+          latest: [mealEntry(101, LUNA_CLOUD, '2026-12-01T07:00:00Z')],
+          sinceCursor: [],
+        },
+      });
+      await h.start();
+      await waitFor('the first walk', async () => {
+        const sync = await h.sync();
+        return sync?.feeding_timeline_backfill_done === true;
+      });
+      const [meal] = await h.meals();
+      assert.ok(meal);
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/events/${meal.id}`,
+      });
+      assert.equal(deleted.statusCode, 200);
 
-        // A second feeder owes the household walk again, from the top.
-        const second = await insertDevice(ctx.db, {
-          provider_account_id: h.account.id,
-          external_id: String(SECOND_FEEDER_CLOUD_ID),
-          type: 'feeder',
-          config: FEEDER_CONFIG,
-        });
-        const walksBefore = h.timeline.walkEnds;
-        const manager = integrationManager.getAccountManager(h.account.id);
-        await manager?.onDeviceRegistered?.(second);
-        await waitFor('the second walk', async () => {
-          const sync = await h.sync();
-          return (
-            h.timeline.walkEnds > walksBefore &&
-            sync?.feeding_timeline_backfill_done === true
-          );
-        });
+      // A second feeder owes the household walk again, from the top.
+      const second = await insertDevice(ctx.db, {
+        provider_account_id: h.account.id,
+        external_id: String(SECOND_FEEDER_CLOUD_ID),
+        type: 'feeder',
+        config: FEEDER_CONFIG,
+      });
+      const walksBefore = h.timeline.walkEnds;
+      const manager = integrationManager.getAccountManager(h.account.id);
+      await manager?.onDeviceRegistered?.(second);
+      await waitFor('the second walk', async () => {
+        const sync = await h.sync();
+        return (
+          h.timeline.walkEnds > walksBefore &&
+          sync?.feeding_timeline_backfill_done === true
+        );
+      });
 
-        assert.deepEqual(await h.meals(), []);
-      },
-    );
+      assert.deepEqual(await h.meals(), []);
+    });
   });
 });

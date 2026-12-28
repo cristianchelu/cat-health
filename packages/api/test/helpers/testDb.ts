@@ -9,6 +9,7 @@ import type { Kysely } from 'kysely';
 import { buildApp, type BuildAppOptions } from '../../src/app.ts';
 import { createDb, type Database } from '../../src/database/index.ts';
 import { migrateToLatest } from '../../src/database/migrate.ts';
+import * as softDelete from '../../src/database/migrations/202612291300_event_soft_delete.ts';
 
 export interface TestDbContext {
   db: Kysely<Database>;
@@ -43,6 +44,19 @@ export async function createTestDb(): Promise<TestDbContext> {
   await copyFile(templatePath, dbPath);
   const db = createDb(dbPath);
   return { db, dbPath, tmpDir };
+}
+
+/**
+ * Runs `work` while `event` is a table, as every migration before soft deletes
+ * knew it, for tests that take one of those down and up again.
+ */
+export async function withEventTable(
+  db: Kysely<Database>,
+  work: () => Promise<void>,
+): Promise<void> {
+  await softDelete.down(db);
+  await work();
+  await softDelete.up(db);
 }
 
 export async function destroyTestDb(ctx: TestDbContext): Promise<void> {

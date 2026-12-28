@@ -247,7 +247,7 @@ describe('coverage of a switched-off device', () => {
     data: Record<string, unknown>,
   ): Promise<void> {
     await ctx.db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         pet_id: null,
         caused_by: 'unknown',

@@ -28,7 +28,7 @@ export async function recordVisitWeight(
 ): Promise<void> {
   const petId = visit.pet_id ?? null;
   await db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       parent_event_id: visitId,
       ...attributionColumns(
@@ -64,13 +64,13 @@ export async function isVisitWeight(
   return parent?.type === 'litterbox_use';
 }
 
-/** The weight measured during a visit, when it has one. */
+/** The weight measured during a visit, when it has one; a deleted visit keeps its own. */
 export function findVisitWeight(
   db: Kysely<Database>,
   visitId: number,
 ): Promise<Event | undefined> {
   return db
-    .selectFrom('event')
+    .selectFrom('event_record')
     .selectAll()
     .where('parent_event_id', '=', visitId)
     .where('type', '=', 'weight_measurement')
@@ -87,7 +87,10 @@ export async function setVisitWeight(
   const existing = await findVisitWeight(db, visit.id);
   if (weight === null) {
     if (existing) {
-      await db.deleteFrom('event').where('id', '=', existing.id).execute();
+      await db
+        .deleteFrom('event_record')
+        .where('id', '=', existing.id)
+        .execute();
     }
     return;
   }
@@ -101,14 +104,14 @@ export async function setVisitWeight(
   };
   if (existing) {
     await db
-      .updateTable('event')
+      .updateTable('event_record')
       .set(columns)
       .where('id', '=', existing.id)
       .execute();
     return;
   }
   await db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       ...columns,
       parent_event_id: visit.id,
@@ -117,6 +120,7 @@ export async function setVisitWeight(
       timestamp_precision: visit.timestamp_precision,
       recorded_at: new Date(),
       raw_data: null,
+      deleted_at: visit.deleted_at,
     })
     .execute();
 }
@@ -128,7 +132,7 @@ export async function nameVisitWeight(
   attribution: EventAttributionColumns,
 ): Promise<void> {
   await db
-    .updateTable('event')
+    .updateTable('event_record')
     .set(attribution)
     .where('parent_event_id', '=', visitId)
     .where('type', '=', 'weight_measurement')

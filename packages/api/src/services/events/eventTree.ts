@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '../../database/index.ts';
 
-/** `eventId` and every event below it through `parent_event_id`. */
+/** `eventId` and every event below it through `parent_event_id`, deleted ones included. */
 export async function eventAndDescendantIds(
   trx: Kysely<Database>,
   eventId: number,
@@ -11,7 +11,8 @@ export async function eventAndDescendantIds(
     WITH RECURSIVE tree(id) AS (
       SELECT ${eventId}
       UNION ALL
-      SELECT event.id FROM event JOIN tree ON event.parent_event_id = tree.id
+      SELECT event_record.id FROM event_record
+      JOIN tree ON event_record.parent_event_id = tree.id
     )
     SELECT id FROM tree
   `.execute(trx);

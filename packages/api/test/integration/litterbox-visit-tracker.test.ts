@@ -83,7 +83,7 @@ describe('LitterboxVisitTracker', () => {
   beforeEach(async () => {
     tracker?.dispose();
     await ctx.db
-      .deleteFrom('event')
+      .deleteFrom('event_record')
       .where('device_id', '=', deviceId)
       .execute();
     tracker = new LitterboxVisitTracker(

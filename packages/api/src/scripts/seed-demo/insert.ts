@@ -181,7 +181,7 @@ export async function runSeedDemo(
   )) {
     const petId = seeded(petIds, checkIn.petKey);
     await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
@@ -215,7 +215,7 @@ export async function runSeedDemo(
     });
 
     const inserted = await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
@@ -231,7 +231,7 @@ export async function runSeedDemo(
     eventCounts.litterbox_use += 1;
 
     await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         parent_event_id: inserted.id,
         ...attributionColumns('pet', petId, 'weight'),
@@ -254,7 +254,7 @@ export async function runSeedDemo(
     const petId = seeded(petIds, checkIn.petKey);
     const dayStart = scenario.dayStarts[checkIn.dayIndex];
     await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         ...attributionColumns('pet', petId, 'weight'),
         device_id: litterboxId,
@@ -271,7 +271,7 @@ export async function runSeedDemo(
   for (const scoop of scenario.scoops) {
     const dayStart = scenario.dayStarts[scoop.dayIndex];
     await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         pet_id: null,
         device_id: litterboxId,
@@ -302,7 +302,7 @@ export async function runSeedDemo(
     );
 
     const inserted = await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         // A demo feeder reads a chip, same as the real one.
         ...attributionColumns('pet', petId, 'microchip'),
@@ -327,7 +327,7 @@ export async function runSeedDemo(
     const moistureMl = foodData.nutrients?.moisture_ml;
     if (moistureMl != null && moistureMl > 0) {
       await db
-        .insertInto('event')
+        .insertInto('event_record')
         .values(
           buildMoistureChildEventValues({
             parentEventId: inserted.id,
@@ -349,7 +349,7 @@ export async function runSeedDemo(
     const petId = seeded(petIds, sip.petKey);
     const dayStart = scenario.dayStarts[sip.dayIndex];
     await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         ...attributionColumns('pet', petId, 'recognizer'),
         device_id: fountainId,

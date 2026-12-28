@@ -92,7 +92,10 @@ describe('what sources say about an event', () => {
   it('goes with its event when that is deleted', async () => {
     const visit = await insertLitterboxEvent(ctx.db, { pet_id: null });
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));
-    await ctx.db.deleteFrom('event').where('id', '=', visit.id).execute();
+    await ctx.db
+      .deleteFrom('event_record')
+      .where('id', '=', visit.id)
+      .execute();
 
     assert.deepEqual(await loadHistory(ctx.db, visit.id), []);
   });
@@ -144,7 +147,7 @@ describe('what sources say about an event', () => {
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));
     // The owner then marked it unresolved.
     await ctx.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set(attributionColumns('unknown', null, null))
       .where('id', '=', visit.id)
       .execute();

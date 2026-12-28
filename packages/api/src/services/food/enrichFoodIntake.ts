@@ -167,6 +167,7 @@ type StoredMeal = Pick<
   | 'attributed_by'
   | 'timestamp'
   | 'timestamp_precision'
+  | 'deleted_at'
 >;
 
 /**
@@ -185,7 +186,7 @@ export async function syncMealMoisture(
   const { pet_id, caused_by, attributed_by } = meal;
   const attribution = { pet_id, caused_by, attributed_by };
   const children = await db
-    .selectFrom('event')
+    .selectFrom('event_record')
     .select(['id', 'data', 'pet_id', 'caused_by', 'attributed_by'])
     .where('parent_event_id', '=', meal.id)
     .execute();
@@ -200,7 +201,7 @@ export async function syncMealMoisture(
   if (!moisture) {
     if (!syncAmount || moistureMl <= 0) return;
     await db
-      .insertInto('event')
+      .insertInto('event_record')
       .values({
         ...buildMoistureChildEventValues({
           parentEventId: meal.id,
@@ -209,13 +210,14 @@ export async function syncMealMoisture(
           moistureMl,
         }),
         timestamp_precision: meal.timestamp_precision,
+        deleted_at: meal.deleted_at,
       })
       .execute();
     return;
   }
 
   if (syncAmount && moistureMl <= 0) {
-    await db.deleteFrom('event').where('id', '=', moisture.id).execute();
+    await db.deleteFrom('event_record').where('id', '=', moisture.id).execute();
     return;
   }
 
@@ -229,7 +231,7 @@ export async function syncMealMoisture(
     return;
   }
   await db
-    .updateTable('event')
+    .updateTable('event_record')
     .set({ ...attribution, data: { ...moisture.data, amount } })
     .where('id', '=', moisture.id)
     .execute();

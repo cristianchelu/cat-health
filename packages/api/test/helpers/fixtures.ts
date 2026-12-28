@@ -156,7 +156,7 @@ export async function insertLitterboxEvent(
   };
 
   return db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       ...attributionColumns(
         seed.caused_by ?? (seed.pet_id != null ? 'pet' : 'unknown'),
@@ -185,7 +185,7 @@ export async function insertWaterIntakeEvent(
   };
 
   return db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       ...attributionColumns('pet', seed.pet_id, seed.attributed_by ?? null),
       device_id: seed.device_id ?? null,
@@ -281,7 +281,7 @@ export async function insertFoodIntakeEvent(
   };
 
   return db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       ...attributionColumns('pet', seed.pet_id, seed.attributed_by ?? null),
       device_id: seed.device_id ?? null,
@@ -301,7 +301,7 @@ export async function insertWeightMeasurementEvent(
   seed: WeightMeasurementEventSeed,
 ): Promise<Event> {
   return db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       ...attributionColumns('pet', seed.pet_id, seed.attributed_by ?? null),
       device_id: seed.device_id ?? null,
@@ -331,7 +331,7 @@ export async function insertPetPresenceEvent(
   };
 
   return db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       ...attributionColumns('pet', seed.pet_id, seed.attributed_by ?? null),
       device_id: null,

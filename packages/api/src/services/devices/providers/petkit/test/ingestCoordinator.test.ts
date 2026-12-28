@@ -80,7 +80,7 @@ async function createHarness(): Promise<Harness> {
 async function failInsertsOf(ctx: TestDbContext, eventId: string) {
   await sql`
     CREATE TRIGGER fail_petkit_ingest
-    BEFORE INSERT ON event
+    BEFORE INSERT ON event_record
     WHEN instr(NEW.provider_data, ${sql.lit(`"${eventId}"`)}) > 0
     BEGIN
       SELECT RAISE(ABORT, 'injected insert failure');
@@ -265,7 +265,7 @@ describe('PetKit record ingest', () => {
     });
     await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
     await h.ctx.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({ human_reviewed: true })
       .where('device_id', '=', h.device.id)
       .execute();
@@ -288,7 +288,7 @@ describe('PetKit record ingest', () => {
     });
     await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
     await h.ctx.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({ attributed_by: 'manual' })
       .where('device_id', '=', h.device.id)
       .execute();

@@ -42,7 +42,7 @@ import {
   deriveMealNutrients,
   syncMealMoisture,
 } from '../services/food/enrichFoodIntake.ts';
-import { saveEdit } from '../services/history/changeEvent.ts';
+import { deleteEvent, saveEdit } from '../services/history/changeEvent.ts';
 import { recordVerdict } from '../services/history/eventHistory.ts';
 import type { EventState } from '../services/history/eventState.ts';
 import { isVisitWeight } from '../services/litterbox/visitWeight.ts';
@@ -58,8 +58,6 @@ import {
   needsAttention,
 } from '../services/events/eventAttention.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
-import { eventAndDescendantIds } from '../services/events/eventTree.ts';
-import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
 import {
   attachUploads,
   heldUploadsFor,
@@ -112,6 +110,10 @@ async function eventMedia(db: Kysely<Database>, eventId: number) {
     .innerJoin('media', 'media.id', 'media_link.media_id')
     .where('media_link.entity_type', '=', 'event')
     .where('media_link.entity_id', '=', String(eventId))
+    // `media_link` knows nothing of the event, so one that is deleted is asked for here.
+    .where(({ exists, selectFrom }) =>
+      exists(selectFrom('event').select('event.id').where('id', '=', eventId)),
+    )
     .select([
       'media.id',
       'media.created_at',
@@ -630,7 +632,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         mediaManager,
         async (trx, files) => {
           const row = await trx
-            .insertInto('event')
+            .insertInto('event_record')
             .values({
               parent_event_id: parent_event_id || null,
               ...columns,
@@ -757,7 +759,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const updated = await db
-        .updateTable('event')
+        .updateTable('event_record')
         .set({ data: result.data })
         .where('id', '=', eventId)
         .returningAll()
@@ -942,7 +944,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const result = await db.transaction().execute(async (trx) => {
         if (Object.keys(fkRepair).length > 0) {
           await trx
-            .updateTable('event')
+            .updateTable('event_record')
             .set(fkRepair)
             .where('id', '=', eventId)
             .execute();
@@ -1010,22 +1012,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      // The children go by cascade, so their media are released first.
-      const filesToUnlink = await db.transaction().execute(async (trx) => {
-        const eventIds = await eventAndDescendantIds(trx, eventId);
-        const files = await releaseEventMedia(trx, { eventIds });
-        await trx
-          .deleteFrom('event')
-          .where('id', '=', eventId)
-          .executeTakeFirstOrThrow();
-        return files;
-      });
-
-      await Promise.all(
-        filesToUnlink.map((filePath) =>
-          mediaManager.unlinkPersistedFile(filePath),
-        ),
-      );
+      await db.transaction().execute((trx) => deleteEvent(trx, eventId));
 
       return { success: true };
     },

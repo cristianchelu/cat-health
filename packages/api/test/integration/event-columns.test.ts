@@ -58,7 +58,7 @@ describe('event columns', () => {
 
   it('keeps how exact a timestamp is', async () => {
     await ctx.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({ timestamp_precision: 'year' })
       .where('id', '=', eventId)
       .execute();
@@ -68,7 +68,7 @@ describe('event columns', () => {
   // Raw SQL, because the column's TypeScript type already refuses the value.
   it('refuses a precision outside the known ones', async () => {
     await assert.rejects(
-      sql`UPDATE event SET timestamp_precision = 'week' WHERE id = ${eventId}`.execute(
+      sql`UPDATE event_record SET timestamp_precision = 'week' WHERE id = ${eventId}`.execute(
         ctx.db,
       ),
       /CHECK constraint failed/,

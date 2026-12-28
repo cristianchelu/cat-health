@@ -300,7 +300,7 @@ export class LitterboxVisitTracker {
         return 'duplicate';
       }
       await this.deps.db
-        .updateTable('event')
+        .updateTable('event_record')
         .set({
           data: { ...existing.data, device_verdict: deviceVerdict },
           raw_data: await rawData(),
@@ -376,7 +376,8 @@ export class LitterboxVisitTracker {
   /**
    * The device does not move its tare while a cat sits through its timeout,
    * so the continuing record's final weight is the waste of the whole
-   * visit; it replaces the placeholder on the visit it continues.
+   * visit; it replaces the placeholder on the visit it continues, a deleted one
+   * included.
    */
   private async patchContinuedVisit(
     frame: DecodedLitterboxVisitFrame,
@@ -384,7 +385,7 @@ export class LitterboxVisitTracker {
     log: (message: string) => void,
   ): Promise<boolean> {
     const previous = await this.deps.db
-      .selectFrom('event')
+      .selectFrom('event_record')
       .select(['id', 'data'])
       .where('device_id', '=', this.deviceId)
       .where('type', '=', 'litterbox_use')
@@ -408,7 +409,7 @@ export class LitterboxVisitTracker {
       elimination_weight: eliminationWeight,
     };
     await this.deps.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({
         data: mergeStrainingInto(data),
       })
@@ -421,11 +422,12 @@ export class LitterboxVisitTracker {
   /**
    * The closest event to `at` in the slack window that could be record
    * `recordId`'s: visits can be seconds apart, so one that already holds a
-   * different record is another visit (see `holdsOtherRecord`).
+   * different record is another visit (see `holdsOtherRecord`). A deleted event
+   * counts, so a record sent again does not bring its visit back.
    */
   private async findEventNear(at: Date, recordId: number) {
     const inWindow = await this.deps.db
-      .selectFrom('event')
+      .selectFrom('event_record')
       .select(['id', 'data', 'timestamp', 'raw_data'])
       .where('device_id', '=', this.deviceId)
       .where('type', 'in', ['litterbox_use', 'litterbox_maintenance'])

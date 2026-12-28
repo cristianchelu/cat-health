@@ -317,7 +317,7 @@ describe('SurePet attribution', () => {
     const [stored] = await rows();
     assert.ok(stored);
     await ctx.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({ caused_by: 'unknown', attributed_by: null })
       .where('id', '=', stored.id)
       .execute();

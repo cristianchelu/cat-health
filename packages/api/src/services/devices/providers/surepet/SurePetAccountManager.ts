@@ -952,7 +952,7 @@ export class SurePetAccountManager implements AccountManager {
     const moistureMl = event.data.nutrients?.moisture_ml;
     if (moistureMl != null) {
       await this.deps.db
-        .insertInto('event')
+        .insertInto('event_record')
         .values(
           buildMoistureChildEventValues({
             parentEventId: resultId,
@@ -982,19 +982,26 @@ export class SurePetAccountManager implements AccountManager {
     const columns = attributionColumns('pet', petId, 'microchip');
 
     const meal = await this.deps.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set(columns)
       .where('id', '=', eventId)
-      .where(openToPet)
+      .where('id', 'in', (eb) =>
+        eb.selectFrom('event').select('event.id').where(openToPet),
+      )
       .returning('id')
       .executeTakeFirst();
     if (!meal) return;
 
     await this.deps.db
-      .updateTable('event')
+      .updateTable('event_record')
       .set(columns)
-      .where('parent_event_id', '=', eventId)
-      .where(openToPet)
+      .where('id', 'in', (eb) =>
+        eb
+          .selectFrom('event')
+          .select('event.id')
+          .where('parent_event_id', '=', eventId)
+          .where(openToPet),
+      )
       .execute();
   }
 

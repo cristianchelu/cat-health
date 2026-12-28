@@ -44,10 +44,10 @@ async function clearDeviceLitterboxVisits(
   }
 
   await ctx.db
-    .deleteFrom('event')
+    .deleteFrom('event_record')
     .where('parent_event_id', 'in', visitIds)
     .execute();
-  await ctx.db.deleteFrom('event').where('id', 'in', visitIds).execute();
+  await ctx.db.deleteFrom('event_record').where('id', 'in', visitIds).execute();
 }
 
 describe('devices API litterbox reidentify', () => {

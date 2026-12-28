@@ -46,7 +46,7 @@ describe('pet status readers', () => {
   });
 
   beforeEach(async () => {
-    await ctx.db.deleteFrom('event').execute();
+    await ctx.db.deleteFrom('event_record').execute();
     await ctx.db.deleteFrom('pet').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('provider_account').execute();
@@ -224,7 +224,7 @@ describe('pet status readers', () => {
 
     it("counts a meal's moisture as water without calling it a drink", async () => {
       await ctx.db
-        .insertInto('event')
+        .insertInto('event_record')
         .values({
           ...attributionColumns('pet', mochi, null),
           device_id: null,
@@ -252,7 +252,7 @@ describe('pet status readers', () => {
         timestamp: LAST_NIGHT,
       });
       await ctx.db
-        .insertInto('event')
+        .insertInto('event_record')
         .values({
           ...attributionColumns('pet', mochi, null),
           device_id: null,
@@ -416,7 +416,7 @@ describe('pet status readers', () => {
 
     it('has a water source once a drink is on record, with no fountain', async () => {
       await ctx.db
-        .insertInto('event')
+        .insertInto('event_record')
         .values({
           ...attributionColumns('pet', mochi, null),
           device_id: null,

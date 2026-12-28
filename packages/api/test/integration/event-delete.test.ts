@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
+import { subDays } from 'date-fns';
+import type { FoodTrendsResponseDTO, GetEventsResponseDTO } from 'shared';
 
 import type { Database } from '../../src/database/index.ts';
 import {
@@ -54,7 +56,7 @@ async function attachFile(
   return join(mediaRoot, name);
 }
 
-describe('deleting an event with media', () => {
+describe('a deleted event', () => {
   let ctx: TestDbContext;
   let app: FastifyInstance;
   let mediaRoot: string;
@@ -74,11 +76,21 @@ describe('deleting an event with media', () => {
     await rm(mediaRoot, { recursive: true, force: true });
   });
 
-  it("releases the children's media along with its own", async () => {
-    const pet = await insertPet(ctx.db, { name: 'Tidy' });
+  const remove = async (id: number) => {
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/events/${id}`,
+    });
+    assert.equal(res.statusCode, 200);
+  };
+
+  const mealWithPhoto = async (photo: string) => {
+    const pet = await insertPet(ctx.db, { name: photo });
     const meal = await insertFoodIntakeEvent(ctx.db, {
       pet_id: pet.id,
       amount: 30,
+      nutrients: { calories: 30 },
+      timestamp: subDays(new Date(), 1),
       food_type: 'wet',
     });
     const child = await insertWeightMeasurementEvent(ctx.db, {
@@ -86,26 +98,69 @@ describe('deleting an event with media', () => {
       parent_event_id: meal.id,
       weight: 4000,
     });
-    const files = [
-      await attachFile(ctx.db, mediaRoot, meal.id, 'meal.jpg'),
-      await attachFile(ctx.db, mediaRoot, child.id, 'child.jpg'),
-    ];
+    const file = await attachFile(ctx.db, mediaRoot, meal.id, photo);
+    return { pet, meal, child, file };
+  };
+
+  it('is in no list, its children included', async () => {
+    const { pet, meal } = await mealWithPhoto('listed.jpg');
+
+    await remove(meal.id);
 
     const res = await app.inject({
-      method: 'DELETE',
+      method: 'GET',
+      url: `/api/events?pet_id=${pet.id}&includeChildren=true`,
+    });
+    assert.equal(res.json<GetEventsResponseDTO>().total, 0);
+    const single = await app.inject({
+      method: 'GET',
       url: `/api/events/${meal.id}`,
     });
-    assert.equal(res.statusCode, 200);
+    assert.equal(single.statusCode, 404);
+  });
 
-    const links = await ctx.db
-      .selectFrom('media_link')
-      .select('id')
-      .where('entity_id', 'in', [String(meal.id), String(child.id)])
-      .execute();
-    assert.deepEqual(links, []);
-    assert.deepEqual(
-      files.map((file) => existsSync(file)),
-      [false, false],
-    );
+  it('keeps its photos, and shows them no more', async () => {
+    const { meal, file } = await mealWithPhoto('kept.jpg');
+
+    await remove(meal.id);
+
+    assert.equal(existsSync(file), true);
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/events/${meal.id}/media`,
+    });
+    assert.deepEqual(res.json(), []);
+  });
+
+  it('takes no more edits', async () => {
+    const { meal } = await mealWithPhoto('edited.jpg');
+    await remove(meal.id);
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/events/${meal.id}`,
+      payload: { note: 'too late' },
+    });
+
+    assert.equal(res.statusCode, 404);
+  });
+
+  it('does not count towards what the cat ate', async () => {
+    const { pet, meal } = await mealWithPhoto('counted.jpg');
+    const eaten = async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events/food-trends/${pet.id}?days=3`,
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      return res
+        .json<FoodTrendsResponseDTO>()
+        .reduce((sum, day) => sum + day.amount, 0);
+    };
+    assert.equal(await eaten(), 30);
+
+    await remove(meal.id);
+
+    assert.equal(await eaten(), 0);
   });
 });

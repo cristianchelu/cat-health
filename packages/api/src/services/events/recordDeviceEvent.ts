@@ -47,7 +47,7 @@ export async function recordDeviceEvent(
   // Stored before the event is announced: a listener may add to its verdicts.
   const inserted = await deps.db.transaction().execute(async (trx) => {
     const event = await trx
-      .insertInto('event')
+      .insertInto('event_record')
       .values(row)
       .returning(['id'])
       .executeTakeFirstOrThrow();
@@ -82,7 +82,7 @@ export async function recordExternalDeviceEvent<D extends EventData>(
     provider_data: input.provider_data ?? null,
   };
   const inserted = await deps.db
-    .insertInto('event')
+    .insertInto('event_record')
     .values(row)
     .onConflict((oc) =>
       oc

@@ -156,7 +156,7 @@ export async function pinDefaultTargets(
 ): Promise<void> {
   const { food, water } = DEFAULT_TARGETS;
   await db
-    .insertInto('event')
+    .insertInto('event_record')
     .values([
       targetEvent(
         petId,
@@ -210,7 +210,7 @@ export async function saveDietaryNeeds(
       targetEvent(petId, data, at.now, 'owner'),
     );
     if (events.length > 0) {
-      await trx.insertInto('event').values(events).execute();
+      await trx.insertInto('event_record').values(events).execute();
     }
     return loadDietaryNeeds(trx, petId, at);
   });

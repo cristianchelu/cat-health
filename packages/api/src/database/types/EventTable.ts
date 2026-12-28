@@ -74,6 +74,11 @@ export type EventTable<TData = EventData> = {
   note: Generated<string | null>;
   /** When the note was last written; null whenever `note` is. */
   note_updated_at: Generated<Date | null>;
+  /**
+   * When a person deleted the event, or null. The `event` view leaves deleted
+   * rows out; only what must see them reads `event_record`.
+   */
+  deleted_at: Generated<Date | null>;
 };
 
 export type Event<TData = EventData> = Selectable<EventTable<TData>>;

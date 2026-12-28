@@ -96,7 +96,7 @@ async function reidentifyOneVisit(
 
   if (analysisChanged) {
     await db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({ data: newData })
       .where('id', '=', row.id)
       .execute();
@@ -122,7 +122,10 @@ async function reidentifyOneVisit(
     if (!weightChild) {
       return { petChanged, weightChanged: false, analysisChanged };
     }
-    await db.deleteFrom('event').where('id', '=', weightChild.id).execute();
+    await db
+      .deleteFrom('event_record')
+      .where('id', '=', weightChild.id)
+      .execute();
     return { petChanged, weightChanged: true, analysisChanged };
   }
 
@@ -153,7 +156,7 @@ async function reidentifyOneVisit(
       weight: newWeightGrams,
     };
     await db
-      .updateTable('event')
+      .updateTable('event_record')
       .set({ ...after, data })
       .where('id', '=', weightChild.id)
       .execute();

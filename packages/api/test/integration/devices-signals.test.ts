@@ -29,7 +29,7 @@ async function insertMaintenanceEvent(
   timestamp: Date,
 ) {
   await ctx.db
-    .insertInto('event')
+    .insertInto('event_record')
     .values({
       device_id: deviceId,
       parent_event_id: null,

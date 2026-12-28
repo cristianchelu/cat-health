@@ -2,7 +2,12 @@ import { mkdirSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import SQLite from 'better-sqlite3';
-import { Kysely, SqliteDialect } from 'kysely';
+import {
+  Kysely,
+  SqliteDialect,
+  type ColumnType,
+  type SelectType,
+} from 'kysely';
 import { SerializePlugin } from 'kysely-plugin-serialize';
 
 import type { PetTable } from './types/PetTable.ts';
@@ -18,9 +23,16 @@ import type { DevicePetLinkTable } from './types/DevicePetLinkTable.ts';
 import type { FoodTable } from './types/FoodTable.ts';
 import type { AppSettingTable } from './types/AppSettingTable.ts';
 
+type ReadOnly<Table> = {
+  [Column in keyof Table]: ColumnType<SelectType<Table[Column]>, never, never>;
+};
+
 export interface Database {
   pet: PetTable;
-  event: EventTable;
+  /** Every event that is not deleted, read only: writes go to `event_record`. */
+  event: ReadOnly<EventTable>;
+  /** Deleted events included. */
+  event_record: EventTable;
   event_history: EventHistoryTable;
   device: DeviceTable;
   media: MediaTable;

@@ -200,7 +200,7 @@ describe('Home Assistant publishing', () => {
     }
     cameraFrames.clear();
     reported = [WATER_LEVEL];
-    await ctx.db.deleteFrom('event').execute();
+    await ctx.db.deleteFrom('event_record').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('pet').execute();
     await ctx.db.deleteFrom('provider_account').execute();

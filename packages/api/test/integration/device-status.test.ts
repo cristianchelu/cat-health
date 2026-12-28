@@ -51,7 +51,7 @@ describe('loadDeviceStatuses', () => {
   });
 
   beforeEach(async () => {
-    await ctx.db.deleteFrom('event').execute();
+    await ctx.db.deleteFrom('event_record').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('provider_account').execute();
     accountId = (await insertProviderAccount(ctx.db)).id;

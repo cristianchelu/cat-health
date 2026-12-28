@@ -39,7 +39,7 @@ describe('events needing attention', () => {
       .id;
   });
 
-  beforeEach(() => ctx.db.deleteFrom('event').execute());
+  beforeEach(() => ctx.db.deleteFrom('event_record').execute());
 
   after(async () => {
     await app.close();

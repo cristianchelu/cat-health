@@ -33,7 +33,7 @@ export async function recordPetPresenceEvent(
   };
 
   const inserted = await deps.db
-    .insertInto('event')
+    .insertInto('event_record')
     .values(event)
     .returning(['id'])
     .executeTakeFirstOrThrow();
