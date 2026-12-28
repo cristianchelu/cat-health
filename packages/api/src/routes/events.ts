@@ -29,6 +29,10 @@ import {
   LitterboxTrendsResponseSchema,
   TREND_WINDOW_MAX_DAYS,
   PutEventAttachmentsRequestSchema,
+  EventHistoryParamsSchema,
+  GetEventHistoryResponseSchema,
+  PostEventUndoBodySchema,
+  PostEventUndoResponseSchema,
   allowsTimestampPrecision,
   isStatedTime,
 } from 'shared';
@@ -44,10 +48,13 @@ import {
 } from '../services/food/enrichFoodIntake.ts';
 import {
   deleteEvent,
+  moveThroughSaves,
   recordAnswer,
   saveEdit,
 } from '../services/history/changeEvent.ts';
+import { loadHistory } from '../services/history/eventHistory.ts';
 import type { EventState } from '../services/history/eventState.ts';
+import { savesOf } from '../services/history/replay.ts';
 import { isVisitWeight } from '../services/litterbox/visitWeight.ts';
 import { analyzeStoredVisit } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
@@ -1021,6 +1028,77 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       return { success: true };
     },
   );
+
+  fastify.get(
+    '/:eventId/history',
+    {
+      schema: {
+        params: EventHistoryParamsSchema,
+        response: {
+          '200': GetEventHistoryResponseSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { eventId } = request.params;
+      const [event, history] = await Promise.all([
+        db
+          .selectFrom('event_record')
+          .select('deleted_at')
+          .where('id', '=', eventId)
+          .executeTakeFirst(),
+        loadHistory(db, eventId),
+      ]);
+      if (!event) return reply.code(404).send(EVENT_NOT_FOUND);
+
+      const { undone, undoable, redoable } = savesOf(history);
+      return {
+        deleted: event.deleted_at !== null,
+        lines: history.map((line) => ({
+          id: line.id,
+          action: line.action,
+          source: line.source,
+          analyzer: line.analyzer,
+          created_at: line.created_at.toISOString(),
+          target_id: line.target_id,
+          undone: undone.has(line.id),
+        })),
+        undo_id: undoable,
+        redo_id: redoable,
+      };
+    },
+  );
+
+  for (const action of ['undo', 'redo'] as const) {
+    fastify.post(
+      `/:eventId/${action}`,
+      {
+        schema: {
+          params: EventHistoryParamsSchema,
+          body: PostEventUndoBodySchema,
+          response: {
+            '200': PostEventUndoResponseSchema,
+            '400': Http400BadRequestSchema,
+            '404': Http404NotFoundSchema,
+            '409': Http409ConflictSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const row = await moveThroughSaves(
+          db,
+          request.params.eventId,
+          action,
+          request.body.target_id,
+        );
+        if (!row) return reply.code(404).send(EVENT_NOT_FOUND);
+        return {
+          event: row.deleted_at ? null : requireSerializedEventRow(row),
+        };
+      },
+    );
+  }
 };
 
 export default eventRoutes;

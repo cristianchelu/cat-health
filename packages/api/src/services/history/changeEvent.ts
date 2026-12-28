@@ -7,6 +7,7 @@ import type {
 } from '../../database/types/EventHistoryTable.ts';
 import type { Event } from '../../database/types/EventTable.ts';
 import { eventAndDescendantIds } from '../events/eventTree.ts';
+import { assertPresenceWriteAllowed } from '../events/petPresence.ts';
 import { syncMealMoisture } from '../food/enrichFoodIntake.ts';
 import {
   findVisitWeight,
@@ -20,7 +21,7 @@ import {
   type EventState,
   stateOf,
 } from './eventState.ts';
-import { replay } from './replay.ts';
+import { replay, savesOf } from './replay.ts';
 
 /** What a machine says about an event, and in `result.changes` what that makes of its fields. */
 export type Answer = Pick<
@@ -156,12 +157,120 @@ export async function deleteEvent(
   if (!current || current.row.deleted_at) return;
 
   await insertSave(trx, current, { action: 'delete', result: {} });
+  await hide(trx, eventId);
+}
+
+async function hide(trx: Kysely<Database>, eventId: number): Promise<void> {
   await trx
     .updateTable('event_record')
     .set({ deleted_at: new Date() })
     .where('id', 'in', await eventAndDescendantIds(trx, eventId))
     .where('deleted_at', 'is', null)
     .execute();
+}
+
+/** Brings back what one delete hid, and not what an earlier one had. */
+async function unhide(
+  trx: Kysely<Database>,
+  { id, deleted_at }: Event,
+): Promise<void> {
+  await trx
+    .updateTable('event_record')
+    .set({ deleted_at: null })
+    .where('id', 'in', await eventAndDescendantIds(trx, id))
+    .where('deleted_at', '=', deleted_at)
+    .execute();
+}
+
+/** An undo or redo the event's history no longer allows. Fastify answers it by its `statusCode`. */
+export class SaveNotLatest extends Error {
+  readonly statusCode = 409;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'SaveNotLatest';
+  }
+}
+
+/**
+ * Undoes a person's save, or puts back one that was undone. `saveId` names the
+ * save the person saw, which must still be the next one in line. What the save
+ * had decided goes back to the save before it, or else to the machines, with
+ * what they have said since. Returns the row, hidden or not; null when there is
+ * no such event.
+ */
+export function moveThroughSaves(
+  db: Kysely<Database>,
+  eventId: number,
+  action: 'undo' | 'redo',
+  saveId: number,
+): Promise<Event | null> {
+  return db.transaction().execute(async (trx) => {
+    const [current, history, pets] = await Promise.all([
+      loadCurrent(trx, eventId),
+      loadHistory(trx, eventId),
+      existingPetIds(trx),
+    ]);
+    if (!current) return null;
+
+    const { undoable, redoable } = savesOf(history);
+    const save = history.find(({ id }) => id === saveId);
+    if (!save || saveId !== (action === 'undo' ? undoable : redoable)) {
+      throw new SaveNotLatest(`That is not the latest save to ${action}`);
+    }
+
+    const line: HistoryInput = {
+      source: 'person',
+      analyzer: 'manual',
+      action,
+      target_id: saveId,
+      result: {},
+    };
+    if (save.action === 'delete') {
+      await assertDeleteMayMove(trx, current.row, action);
+      await insertLines(trx, eventId, [line]);
+      await (action === 'undo' ? unhide(trx, current.row) : hide(trx, eventId));
+      return (await loadCurrent(trx, eventId))?.row ?? null;
+    }
+
+    const changes = changesBetween(
+      replay(history, pets),
+      replay([...history, line], pets),
+    );
+    const after = applyChanges(current.state, changes);
+    if (changes.who || changes.data || changes.data_removed) {
+      await assertPresenceWriteAllowed(trx, {
+        incoming: { petId: after.who.pet_id, data: after.data },
+        existing: { petId: current.row.pet_id, data: current.row.data },
+      });
+    }
+    await insertLines(trx, eventId, [line]);
+    return writeChanges(trx, current.row, after, changes);
+  });
+}
+
+/** Refuses to undo or redo a delete where the event could not be added or deleted by hand now. */
+async function assertDeleteMayMove(
+  trx: Kysely<Database>,
+  { pet_id, data, parent_event_id }: Event,
+  action: 'undo' | 'redo',
+): Promise<void> {
+  const side = { petId: pet_id, data };
+  await assertPresenceWriteAllowed(
+    trx,
+    action === 'undo'
+      ? { incoming: side, existing: null }
+      : { incoming: null, existing: side },
+  );
+  if (action === 'redo' || parent_event_id === null) return;
+  const parent = await trx
+    .selectFrom('event')
+    .select('id')
+    .where('id', '=', parent_event_id)
+    .executeTakeFirst();
+  if (!parent) {
+    throw new SaveNotLatest('The event this one belongs to is deleted');
+  }
 }
 
 /** Adds a person's save, after the event as it was when nothing had changed it yet. */

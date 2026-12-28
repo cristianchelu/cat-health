@@ -287,6 +287,58 @@ export const DeleteEventResponseSchema = Type.Object({
 });
 export type DeleteEventResponseDTO = Static<typeof DeleteEventResponseSchema>;
 
+export const EventHistoryParamsSchema = Type.Object({
+  eventId: Type.Integer(),
+});
+
+const EventHistoryLineSchema = Type.Object({
+  id: Type.Integer(),
+  action: literalUnion([
+    'first',
+    'answer',
+    'failed',
+    'edit',
+    'delete',
+    'undo',
+    'redo',
+  ]),
+  source: literalUnion(['device', 'server', 'recognizer', 'camera', 'person']),
+  analyzer: Type.String(),
+  created_at: Type.String(),
+  /** On an undo or redo, the save it acts on. */
+  target_id: Type.Union([Type.Integer(), Type.Null()]),
+  /** Whether a save is taken back at this moment. */
+  undone: Type.Boolean(),
+});
+export type EventHistoryLineDTO = Static<typeof EventHistoryLineSchema>;
+
+/** What was said and done about an event, oldest first. */
+export const GetEventHistoryResponseSchema = Type.Object({
+  deleted: Type.Boolean(),
+  lines: Type.Array(EventHistoryLineSchema),
+  /** The save an undo takes back next. */
+  undo_id: Type.Union([Type.Integer(), Type.Null()]),
+  /** The save a redo puts back next. */
+  redo_id: Type.Union([Type.Integer(), Type.Null()]),
+});
+export type GetEventHistoryResponseDTO = Static<
+  typeof GetEventHistoryResponseSchema
+>;
+
+/** Names the save the person saw, so a second click is not a second undo. */
+export const PostEventUndoBodySchema = Type.Object({
+  target_id: Type.Integer(),
+});
+export type PostEventUndoBodyDTO = Static<typeof PostEventUndoBodySchema>;
+
+export const PostEventUndoResponseSchema = Type.Object({
+  /** Null when the event is deleted now. */
+  event: Type.Union([GetEventSchema, Type.Null()]),
+});
+export type PostEventUndoResponseDTO = Static<
+  typeof PostEventUndoResponseSchema
+>;
+
 /**
  * The most days one trend may span. Every series is built a day at a time, so
  * the cap keeps one GET from allocating centuries of buckets.
