@@ -58,6 +58,19 @@ export function attentionReasons(row: AttentionRow): AttentionReasonDTO[] {
   return ATTENTION_REASONS.filter((reason) => RULES[reason].holds(row));
 }
 
+/**
+ * Whose list an event needing attention belongs in: the pet it is guessed to
+ * be, or every pet while nobody has named it. An unnamed event is in no pet's
+ * ordinary list, so this is where someone reviewing a pet's day meets it, and
+ * one answer settles it for all of them.
+ */
+export function couldBePet(
+  eb: ExpressionBuilder<Database, 'event'>,
+  petId: number,
+) {
+  return eb.or([eb('pet_id', '=', petId), eb('caused_by', '=', 'unknown')]);
+}
+
 /** Events with at least one attention reason. */
 export function needsAttention(eb: ExpressionBuilder<Database, 'event'>) {
   return eb.or(ATTENTION_REASONS.map((reason) => RULES[reason].where(eb)));

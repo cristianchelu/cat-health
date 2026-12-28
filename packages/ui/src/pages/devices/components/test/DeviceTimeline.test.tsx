@@ -39,6 +39,10 @@ function listEvents(params: Record<string, unknown>): GetEventListItemDTO[] {
 
 function answer(url: string, params: unknown): unknown {
   if (url.endsWith('/settings')) return createDefaultSettingsResponse();
+  if (url.endsWith('/events/first')) {
+    const found = listEvents({ ...(isRecord(params) && params), limit: 1 });
+    return { timestamp: found[0]?.timestamp ?? null };
+  }
   if (!url.endsWith('/events') && !/\/events\/\d+$/.test(url)) return [];
   const detail = /\/events\/(\d+)$/.exec(url);
   if (detail) {

@@ -3,6 +3,8 @@ import type {
   PutEventAttachmentsRequestDTO,
   GetEventsQueryDTO,
   GetEventsResponseDTO,
+  GetFirstEventQueryDTO,
+  GetFirstEventResponseDTO,
   GetEventDTO,
   GetEventWithChildrenDTO,
   PostEventRequestDTO,
@@ -104,6 +106,15 @@ export async function getEvents(query: GetEventsQueryDTO) {
     params: query,
   });
   return data;
+}
+
+/** When the oldest or newest matching event happened, or null without one. */
+export async function getFirstEventTime(query: GetFirstEventQueryDTO) {
+  const { data } = await apiClient.get<GetFirstEventResponseDTO>(
+    '/events/first',
+    { params: query },
+  );
+  return data.timestamp;
 }
 
 /**

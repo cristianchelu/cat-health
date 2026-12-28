@@ -8,6 +8,8 @@ import {
   GetEventSchema,
   GetEventWithChildrenSchema,
   GetEventsQuerySchema,
+  GetFirstEventQuerySchema,
+  GetFirstEventResponseSchema,
   GetEventsResponseSchema,
   PatchEventParamsSchema,
   PatchEventRequestSchema,
@@ -50,7 +52,10 @@ import {
   buildWaterTrends,
 } from '../services/analytics/dailyMetricTrends.ts';
 import { loadWeightTrends } from '../services/analytics/weightTrends.ts';
-import { needsAttention } from '../services/events/eventAttention.ts';
+import {
+  couldBePet,
+  needsAttention,
+} from '../services/events/eventAttention.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
 import { eventAndDescendantIds } from '../services/events/eventTree.ts';
 import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
@@ -121,7 +126,8 @@ async function eventMedia(db: Kysely<Database>, eventId: number) {
   }));
 }
 
-type EventListFilters = Static<typeof GetEventsQuerySchema>;
+type EventListFilters = Static<typeof GetEventsQuerySchema> &
+  Partial<Pick<Static<typeof GetFirstEventQuerySchema>, 'order'>>;
 
 /**
  * One page of `GET /events` and the count of every row its filters match,
@@ -157,9 +163,7 @@ function eventListQueries(
 
   if (pet_id !== undefined) {
     matching = matching.where((eb) =>
-      needs_attention
-        ? eb.or([eb('pet_id', '=', pet_id), eb('caused_by', '=', 'unknown')])
-        : eb('pet_id', '=', pet_id),
+      needs_attention ? couldBePet(eb, pet_id) : eb('pet_id', '=', pet_id),
     );
   } else if (closedPetIds.length > 0) {
     // A closed profile's history stays out of shared timelines; asking for
@@ -419,6 +423,30 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         offset,
         hasMore,
       };
+    },
+  );
+
+  // Answers from the first match alone; the list above also counts them all.
+  fastify.get(
+    '/first',
+    {
+      schema: {
+        querystring: GetFirstEventQuerySchema,
+        response: {
+          '200': GetFirstEventResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const closedPetIds =
+        request.query.pet_id === undefined ? await fetchClosedPetIds(db) : [];
+      const { page } = eventListQueries(
+        db,
+        { ...request.query, limit: 1 },
+        closedPetIds,
+      );
+      const event = await page.executeTakeFirst();
+      return { timestamp: event?.timestamp.toISOString() ?? null };
     },
   );
 

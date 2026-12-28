@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { EventType, GetEventsQueryDTO } from 'shared';
 
-import { getEvents } from '@/api/pets';
+import { getEvents, getFirstEventTime } from '@/api/pets';
 import { useRegionalPreferences } from '@/hooks/context/useRegionalPreferences';
 import {
   addCalendarDays,
@@ -65,9 +65,6 @@ export function useEventList(
   });
 }
 
-/** Looked through before the whole record, which costs far more to search. */
-const NEARBY_DAYS = 30;
-
 /**
  * The closest day on one side of `day` that holds an event in the scope, or
  * null where the record ends.
@@ -83,27 +80,16 @@ export async function findNearestDay(
   const near = addCalendarDays(day, step, timezone);
   if (near > today) return null;
 
-  const nearestWithin = async (far: string | null) => {
-    const startDate = step === 1 ? near : far;
-    const endDate = step === 1 ? (far ?? today) : near;
-    const { startTime, endTime } = dateRangeToTimeRange(
-      { startDate: startDate ?? endDate, endDate, type: 'custom' },
-      timezone,
-    );
-    const { data } = await getEvents({
-      ...scopeQuery(scope),
-      ...(eventType && { eventType }),
-      ...(startDate && { startTime }),
-      endTime,
-      order: step === 1 ? 'asc' : 'desc',
-      limit: 1,
-    });
-    return data[0];
-  };
-
-  const nearby = addCalendarDays(day, step * NEARBY_DAYS, timezone);
-  const found =
-    (await nearestWithin(nearby > today ? today : nearby)) ??
-    (nearby < today ? await nearestWithin(null) : undefined);
-  return found ? formatCalendarDate(new Date(found.timestamp), timezone) : null;
+  const { startTime, endTime } = dateRangeToTimeRange(
+    { startDate: near, endDate: step === 1 ? today : near, type: 'custom' },
+    timezone,
+  );
+  const found = await getFirstEventTime({
+    ...scopeQuery(scope),
+    ...(eventType && { eventType }),
+    ...(step === 1 && { startTime }),
+    endTime,
+    order: step === 1 ? 'asc' : 'desc',
+  });
+  return found && formatCalendarDate(new Date(found), timezone);
 }

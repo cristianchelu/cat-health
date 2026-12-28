@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
-import type { GetEventDTO, GetEventsResponseDTO } from 'shared';
+import type {
+  GetEventDTO,
+  GetEventsResponseDTO,
+  GetFirstEventResponseDTO,
+} from 'shared';
 
 import {
   insertDevice,
@@ -103,7 +107,7 @@ describe('events needing attention', () => {
     ];
     for (const seed of seeds) await visit(seed);
 
-    const all = await list('order=asc&limit=100');
+    const all = await list('limit=100');
     const reasons = new Map(all.data.map((e) => [e.id, e.attention]));
     assert.deepEqual(
       [...reasons].sort(([a], [b]) => a - b).map(([, why]) => why),
@@ -164,19 +168,57 @@ describe('events needing attention', () => {
     assert.deepEqual(res.json<GetEventDTO>().attention, ['pet_unknown']);
   });
 
-  it('finds the first event after a moment when asked oldest first', async () => {
-    const at = (iso: string) =>
-      visit({ pet_id: luna, timestamp: new Date(iso) });
-    await at('2026-11-01T08:00:00Z');
-    const next = await at('2026-11-05T08:00:00Z');
-    await at('2026-11-09T08:00:00Z');
+  describe('the first match', () => {
+    const first = async (query: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events/first?${query}`,
+      });
+      assert.equal(res.statusCode, 200);
+      return res.json<GetFirstEventResponseDTO>().timestamp;
+    };
+    const at = (iso: string, attributed_by?: VisitSeed['attributed_by']) =>
+      visit({ pet_id: luna, timestamp: new Date(iso), attributed_by });
 
-    const found = await list(
-      `pet_id=${luna}&startTime=2026-11-02T00:00:00Z&order=asc&limit=1`,
-    );
-    assert.deepEqual(
-      found.data.map(({ id }) => id),
-      [next],
-    );
+    it('is the oldest after a moment when asked oldest first', async () => {
+      await at('2026-11-01T08:00:00Z');
+      await at('2026-11-05T08:00:00Z');
+      await at('2026-11-09T08:00:00Z');
+
+      assert.equal(
+        await first(`pet_id=${luna}&startTime=2026-11-02T00:00:00Z&order=asc`),
+        '2026-11-05T08:00:00.000Z',
+      );
+    });
+
+    it('is the newest before a moment when asked newest first', async () => {
+      await at('2026-11-01T08:00:00Z');
+      await at('2026-11-05T08:00:00Z');
+      await at('2026-11-09T08:00:00Z');
+
+      assert.equal(
+        await first(`pet_id=${luna}&endTime=2026-11-08T00:00:00Z&order=desc`),
+        '2026-11-05T08:00:00.000Z',
+      );
+    });
+
+    it('passes over what needs nobody', async () => {
+      await at('2026-11-01T08:00:00Z', 'weight');
+      await at('2026-11-05T08:00:00Z', 'manual');
+
+      assert.equal(
+        await first(`pet_id=${luna}&needs_attention=true&order=desc`),
+        '2026-11-01T08:00:00.000Z',
+      );
+    });
+
+    it('is null when nothing matches', async () => {
+      await at('2026-11-01T08:00:00Z', 'manual');
+
+      assert.equal(
+        await first(`pet_id=${luna}&needs_attention=true&order=desc`),
+        null,
+      );
+    });
   });
 });
