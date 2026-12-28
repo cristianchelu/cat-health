@@ -102,10 +102,6 @@
 
   &.selected {
     background-color: var(--color-surface-highlight);
-
-    .picker-row-title {
-      color: var(--color-primary-dark);
-    }
   }
 
   @media (max-width: 767px) {

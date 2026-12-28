@@ -52,7 +52,7 @@
     background-color: var(--color-primary);
   }
 
-  .switch-input:focus + .switch-slider {
+  .switch-input:focus-visible + .switch-slider {
     box-shadow: 0 0 0 3px
       color-mix(in srgb, var(--color-primary) 20%, transparent);
   }

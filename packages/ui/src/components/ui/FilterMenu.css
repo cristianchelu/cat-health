@@ -1,8 +1,0 @@
-/* The panel's rows run edge to edge and pad themselves. */
-.filter-menu {
-  --picker-row-inline: var(--space-md);
-
-  width: 17rem;
-  padding: 0;
-  overflow: hidden;
-}

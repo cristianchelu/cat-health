@@ -1,20 +1,31 @@
 .event-filter-menu {
+  /* Sized as the picker rows under it. */
   .event-filter-menu-attention {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-md);
-    padding: var(--space-md) var(--picker-row-inline, var(--space-md));
-    font-size: var(--text-sm);
+    padding: var(--space-lg) var(--picker-row-inline, var(--space-lg));
+    font-size: var(--text-base);
     font-weight: var(--font-medium);
 
     &:not(:last-child) {
       border-bottom: var(--border-thin);
     }
 
-    > label:first-child {
+    > svg {
+      flex: none;
+      color: var(--color-text-muted);
+    }
+
+    > label:first-of-type {
       flex: 1;
       cursor: pointer;
+    }
+
+    @media (max-width: 767px) {
+      gap: var(--space-sm);
+      padding-block: var(--space-md);
+      font-size: var(--text-sm);
     }
   }
 }
