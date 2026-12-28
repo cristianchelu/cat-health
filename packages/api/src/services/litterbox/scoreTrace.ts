@@ -5,7 +5,7 @@ import {
 } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import { petsTooCloseToCall } from '../pets/weightMatch.ts';
-import type { VerdictInput } from '../verdicts/eventVerdicts.ts';
+import type { HistoryInput } from '../history/eventHistory.ts';
 
 /** Bumped whenever the same trace and reference weights can score differently. */
 const TRACE_ANALYZER = 'state-analyzer 2026.12.27';
@@ -16,7 +16,7 @@ export interface TraceScore {
   candidates: number[];
   /** What the cat weighed, recognised or not; null when that was not measured. */
   catWeightG: number | null;
-  verdict: VerdictInput;
+  verdict: HistoryInput;
 }
 
 /**

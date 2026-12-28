@@ -11,8 +11,8 @@ import type {
 } from 'shared';
 import type { Database } from '../../database/index.ts';
 import type { EventBus, DeviceMediaReadyEvent } from '../devices/EventBus.ts';
-import { loadVerdicts } from '../verdicts/eventVerdicts.ts';
-import { undecidedByWeight } from '../verdicts/resolveVerdicts.ts';
+import { loadHistory } from '../history/eventHistory.ts';
+import { undecidedByWeight } from '../history/resolveWho.ts';
 import {
   identifyPetFromMedia,
   recordIdentification,
@@ -160,7 +160,7 @@ export class RecognitionService {
           .orderBy('media.created_at', 'asc')
           .orderBy('media.id', 'asc')
           .execute(),
-        loadVerdicts(this.db, eventId),
+        loadHistory(this.db, eventId),
       ]);
 
       if (eventMedia.length === 0) {

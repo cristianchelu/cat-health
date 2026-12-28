@@ -1,21 +1,18 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CAT_WEIGHT_RANGE_G,
   type GetEventChildDTO,
   type GetEventListItemDTO,
   type GetEventWithChildrenDTO,
+  type PatchEventRequestDTO,
 } from 'shared';
-import { addEvent } from '@/api/pets';
 import { reidentifyLitterboxVisits } from '@/api/devices';
 import {
   invalidateQueriesAfterEventPatch,
-  useDeleteEvent,
   useUpdateEvent,
 } from '@/hooks/queries/eventQueries';
 import { MeasureOutOfRangeError } from './eventMeasures';
-
-export const MIN_WEIGHT_G = 500;
-export const MAX_WEIGHT_G = 20_000;
 
 export type LitterboxWeightParentEvent =
   | GetEventWithChildrenDTO
@@ -47,14 +44,28 @@ export function parseKgInput(value: string): number | null {
   return Math.round(kg * 1000);
 }
 
+/** Throws when no cat weighs that; null removes the reading. */
+function requireCatWeight(grams: number | null): number | null {
+  if (grams === null) return null;
+  if (grams < CAT_WEIGHT_RANGE_G.min || grams > CAT_WEIGHT_RANGE_G.max) {
+    throw new MeasureOutOfRangeError('weight');
+  }
+  return grams;
+}
+
+/** What a save changes on the visit besides its weight. */
+export type LitterboxVisitPatch = Omit<PatchEventRequestDTO, 'cat_weight_g'>;
+
+interface SaveWeightOptions {
+  /** Run the visits after this one again, now that a cat weighs something else. */
+  reidentify?: boolean;
+  /** Saved in the same request, so one undo takes back all of it. */
+  alongWith?: LitterboxVisitPatch;
+}
+
 /**
- * Writing a visit's cat weight, in the three shapes it takes: correct the
- * reading, add one the sensor never took, or remove one we know is false.
- *
- * Removal deletes the child rather than flagging it: for a reading that is
- * wrong — a zero, a double, two cats on the plate — keeping-but-excluding and
- * deleting are the same analytics outcome, and the visit itself survives
- * either way.
+ * Writing a visit's cat weight: correct the reading, add one the sensor never
+ * took, or remove one that is false (null).
  *
  * Shared by the edit form and the annotation workspace so the two cannot drift
  * on what a weight edit invalidates.
@@ -63,8 +74,7 @@ export function useLitterboxWeightEdit(
   parentEvent: LitterboxWeightParentEvent,
 ) {
   const queryClient = useQueryClient();
-  const { mutateAsync: updateEvent, isPending: isUpdating } = useUpdateEvent();
-  const { mutateAsync: deleteEvent, isPending: isDeleting } = useDeleteEvent();
+  const { mutateAsync: updateEvent, isPending: isSaving } = useUpdateEvent();
 
   const weightChild = findWeightChild(parentEvent);
   const weightGrams =
@@ -72,44 +82,17 @@ export function useLitterboxWeightEdit(
       ? weightChild.data.weight
       : null;
 
-  const refreshAfterChange = React.useCallback(async () => {
-    await queryClient.invalidateQueries({
-      queryKey: ['event', parentEvent.id],
-    });
-    invalidateQueriesAfterEventPatch(queryClient, parentEvent);
-    if (parentEvent.pet_id != null) {
-      await queryClient.invalidateQueries({
-        queryKey: ['weightTrends', parentEvent.pet_id],
-      });
-    }
-  }, [parentEvent, queryClient]);
-
   const saveWeight = React.useCallback(
-    async (grams: number | null, options: { reidentify?: boolean } = {}) => {
-      if (grams === null) {
-        if (weightChild) await deleteEvent(weightChild.id);
-      } else if (grams < MIN_WEIGHT_G || grams > MAX_WEIGHT_G) {
-        throw new MeasureOutOfRangeError('weight');
-      } else if (weightChild) {
-        await updateEvent({
-          eventId: weightChild.id,
-          data: {
-            data: { type: 'weight_measurement', weight: grams },
-            human_reviewed: true,
-          },
-        });
-      } else {
-        await addEvent({
-          parent_event_id: parentEvent.id,
-          pet_id: parentEvent.pet_id,
-          device_id: parentEvent.device_id,
-          timestamp: parentEvent.timestamp,
-          data: { type: 'weight_measurement', weight: grams },
-          human_reviewed: true,
-        });
-      }
+    async (
+      grams: number | null,
+      { reidentify = false, alongWith }: SaveWeightOptions = {},
+    ) => {
+      await updateEvent({
+        eventId: parentEvent.id,
+        data: { ...alongWith, cat_weight_g: requireCatWeight(grams) },
+      });
 
-      if (options.reidentify && parentEvent.device_id != null) {
+      if (reidentify && parentEvent.device_id != null) {
         await reidentifyLitterboxVisits(
           parentEvent.device_id,
           parentEvent.timestamp,
@@ -118,22 +101,14 @@ export function useLitterboxWeightEdit(
         await queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
       }
 
-      await refreshAfterChange();
+      await queryClient.invalidateQueries({
+        queryKey: ['event', parentEvent.id],
+      });
+      // The answer names the cat the weight now belongs to; both histories moved.
+      await queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
     },
-    [
-      deleteEvent,
-      parentEvent,
-      queryClient,
-      refreshAfterChange,
-      updateEvent,
-      weightChild,
-    ],
+    [parentEvent, queryClient, updateEvent],
   );
 
-  return {
-    weightChild,
-    weightGrams,
-    saveWeight,
-    isSaving: isUpdating || isDeleting,
-  };
+  return { weightChild, weightGrams, saveWeight, isSaving };
 }

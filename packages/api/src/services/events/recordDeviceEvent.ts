@@ -5,10 +5,7 @@ import type { EventData, ProviderDataFor } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import type { EventAttributionSourceDTO, EventCauseDTO } from 'shared';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
-import {
-  insertVerdicts,
-  type VerdictInput,
-} from '../verdicts/eventVerdicts.ts';
+import { insertLines, type HistoryInput } from '../history/eventHistory.ts';
 
 /** A device event's insert, with the fields publishing reads made definite. */
 type DeviceEventRow = NewEvent & { device_id: number; timestamp: Date };
@@ -38,7 +35,7 @@ export interface RecordDeviceEventInput {
   attributed_by?: EventAttributionSourceDTO;
   raw_data?: Buffer | null;
   /** What the attribution and the data were resolved from, stored with the event. */
-  verdicts?: readonly VerdictInput[];
+  verdicts?: readonly HistoryInput[];
 }
 
 export async function recordDeviceEvent(
@@ -54,7 +51,7 @@ export async function recordDeviceEvent(
       .values(row)
       .returning(['id'])
       .executeTakeFirstOrThrow();
-    await insertVerdicts(trx, event.id, verdicts);
+    await insertLines(trx, event.id, verdicts);
     return event;
   });
 

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2, Undo2 } from 'lucide-react';
 import {
+  CAT_WEIGHT_RANGE_G,
   EVENT_TIMESTAMP_PRECISIONS,
   isStatedTime,
   overrideWaterAmount,
@@ -50,8 +51,6 @@ import {
 } from './eventTimeModel';
 import {
   gramsToKgInput,
-  MAX_WEIGHT_G,
-  MIN_WEIGHT_G,
   parseKgInput,
   useLitterboxWeightEdit,
 } from './useLitterboxWeightEdit';
@@ -324,26 +323,21 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
     }
 
     try {
-      // The data patch is built first and the weight saved second: both can
-      // reject for range, and a rejected save must leave the whole form
-      // untouched rather than half-applied.
       const dataPatch = buildDataPatch();
-      if (weightChanged) {
-        await saveWeight(grams, { reidentify: reanalyze });
-      }
-
       const nextAttribution = attributionFromSelectValue(attribution);
+      const patch = {
+        ...((attributionChanged || reviewSettlesWho(event)) &&
+          attributionToPatch(nextAttribution)),
+        ...(dataPatch && { data: dataPatch }),
+        ...statedTime,
+        human_reviewed: true,
+      };
 
-      await updateEvent({
-        eventId: event.id,
-        data: {
-          ...((attributionChanged || reviewSettlesWho(event)) &&
-            attributionToPatch(nextAttribution)),
-          ...(dataPatch && { data: dataPatch }),
-          ...statedTime,
-          human_reviewed: true,
-        },
-      });
+      if (weightChanged) {
+        await saveWeight(grams, { reidentify: reanalyze, alongWith: patch });
+      } else {
+        await updateEvent({ eventId: event.id, data: patch });
+      }
       onClose();
     } catch (e) {
       setError(
@@ -577,8 +571,8 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
                       <Input
                         type="number"
                         step="0.01"
-                        min={MIN_WEIGHT_G / 1000}
-                        max={MAX_WEIGHT_G / 1000}
+                        min={CAT_WEIGHT_RANGE_G.min / 1000}
+                        max={CAT_WEIGHT_RANGE_G.max / 1000}
                         value={weightKg}
                         disabled={isBusy}
                         aria-label={t('event_details.edit_weight_label')}

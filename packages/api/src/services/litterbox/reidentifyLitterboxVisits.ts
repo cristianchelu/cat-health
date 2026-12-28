@@ -11,9 +11,9 @@ import type {
 import { mergeAnalyzerIntoLitterboxData } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
 import { referenceWeights } from '../pets/referenceWeights.ts';
 import { isNonPetCause } from '../../domain/eventAttribution.ts';
-import { recordVerdict } from '../verdicts/eventVerdicts.ts';
-import type { Statement } from '../verdicts/resolveVerdicts.ts';
-import { recordVisitWeight } from './recordVisitWeight.ts';
+import { recordVerdict } from '../history/eventHistory.ts';
+import type { HistoryLine } from '../../database/types/EventHistoryTable.ts';
+import { recordVisitWeight } from './visitWeight.ts';
 import { scoreTrace } from './scoreTrace.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
@@ -44,11 +44,11 @@ function litterboxDataAnalysisChanged(
 function isWeightSettled(
   visit: Pick<Event, 'human_reviewed'>,
   weight: Pick<Event, 'human_reviewed'> | undefined,
-  verdicts: readonly Statement[],
+  history: readonly HistoryLine[],
 ): boolean {
   if (visit.human_reviewed) return true;
   if (weight) return weight.human_reviewed;
-  return verdicts.some(({ result }) => result.cat_weight_removed);
+  return history.some(({ result }) => result.changes?.cat_weight === null);
 }
 
 async function reidentifyOneVisit(
@@ -85,7 +85,7 @@ async function reidentifyOneVisit(
   );
   const recorded = await recordVerdict(db, row.id, verdict);
   if (!recorded) return 'skipped';
-  const { before, after, verdicts } = recorded;
+  const { before, after, history } = recorded;
   const petChanged = before.pet_id !== after.pet_id;
 
   const newData = row.human_reviewed
@@ -109,7 +109,7 @@ async function reidentifyOneVisit(
     .where('type', '=', 'weight_measurement')
     .executeTakeFirst();
 
-  if (isWeightSettled(row, weightChild, verdicts)) {
+  if (isWeightSettled(row, weightChild, history)) {
     // `recordVerdict` moved it along with its visit.
     const weightChanged = petChanged && weightChild !== undefined;
     return { petChanged, weightChanged, analysisChanged };

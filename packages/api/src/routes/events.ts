@@ -38,13 +38,14 @@ import type {
   Static,
 } from '@fastify/type-provider-typebox';
 import { MediaManager } from '../services/media/MediaManager.ts';
-import { reconcileFoodIntakeDerived } from '../services/food/enrichFoodIntake.ts';
 import {
-  insertVerdicts,
-  nameVisitWeight,
-  recordVerdict,
-  WEIGHT_REMOVED,
-} from '../services/verdicts/eventVerdicts.ts';
+  deriveMealNutrients,
+  syncMealMoisture,
+} from '../services/food/enrichFoodIntake.ts';
+import { saveEdit } from '../services/history/changeEvent.ts';
+import { recordVerdict } from '../services/history/eventHistory.ts';
+import type { EventState } from '../services/history/eventState.ts';
+import { isVisitWeight } from '../services/litterbox/visitWeight.ts';
 import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
 import {
@@ -98,6 +99,12 @@ const EVENT_NOT_FOUND: Static<typeof Http404NotFoundSchema> = {
   message: 'Event not found',
 };
 
+const VISIT_WEIGHT_REFUSED: Static<typeof Http409ConflictSchema> = {
+  statusCode: 409,
+  error: 'Conflict',
+  message: "A visit's cat weight is saved on the visit, as cat_weight_g",
+};
+
 /** Every medium linked to the event, oldest first, device stills and attachments alike. */
 async function eventMedia(db: Kysely<Database>, eventId: number) {
   const media = await db
@@ -124,6 +131,39 @@ async function eventMedia(db: Kysely<Database>, eventId: number) {
     metadata:
       typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
   }));
+}
+
+/**
+ * The note a save leaves. An empty string clears it, as null does; the same
+ * text keeps the time it was written.
+ */
+function editedNote(
+  text: string | null,
+  current: EventState['note'],
+): EventState['note'] {
+  if (!text) return null;
+  if (text === current?.text) return current;
+  return { text, written_at: new Date().toISOString() };
+}
+
+/** A weight a person entered is theirs, so no re-run takes it anew. */
+function editedWeight(grams: number | null): EventState['cat_weight'] {
+  if (grams === null) return null;
+  return { grams, reviewed: true };
+}
+
+/** `data` as a save leaves it: a meal's nutrients follow its grams and food. */
+function editedData(
+  db: Kysely<Database>,
+  data: EventData,
+  current: EventData,
+): EventData | Promise<EventData> {
+  if (data.type !== 'food_intake') return data;
+  return deriveMealNutrients(
+    db,
+    data,
+    current.type === 'food_intake' ? current.amount : undefined,
+  );
 }
 
 type EventListFilters = Static<typeof GetEventsQuerySchema> &
@@ -568,6 +608,12 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           ? attribution
           : attributionColumns('unknown', null, null);
 
+      const isPartOfVisit = await isVisitWeight(db, {
+        data: storedEventData,
+        parent_event_id: parent_event_id || null,
+      });
+      if (isPartOfVisit) return reply.code(409).send(VISIT_WEIGHT_REFUSED);
+
       checkTargetWrite(storedEventData, null);
       await assertPresenceWriteAllowed(db, {
         incoming: { petId: columns.pet_id, data: storedEventData },
@@ -583,7 +629,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         db,
         mediaManager,
         async (trx, files) => {
-          let row = await trx
+          const row = await trx
             .insertInto('event')
             .values({
               parent_event_id: parent_event_id || null,
@@ -592,7 +638,10 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
               timestamp: eventTimestamp,
               recorded_at: new Date(),
               timestamp_precision: timestampPrecision,
-              data: storedEventData,
+              data:
+                storedEventData.type === 'food_intake'
+                  ? await deriveMealNutrients(trx, storedEventData)
+                  : storedEventData,
               raw_data: null,
               human_reviewed,
               ...(note ? { note, note_updated_at: new Date() } : {}),
@@ -601,26 +650,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
             .executeTakeFirstOrThrow();
 
           if (row.data.type === 'food_intake') {
-            const reconciled = await reconcileFoodIntakeDerived({
-              db: trx,
-              eventId: row.id,
-              data: row.data,
-              attribution: {
-                pet_id: row.pet_id,
-                caused_by: row.caused_by,
-                attributed_by: row.attributed_by,
-              },
-              timestamp: row.timestamp,
-              recomputeNutrients: true,
-            });
-            if (JSON.stringify(reconciled) !== JSON.stringify(row.data)) {
-              row = await trx
-                .updateTable('event')
-                .set({ data: reconciled })
-                .where('id', '=', row.id)
-                .returningAll()
-                .executeTakeFirstOrThrow();
-            }
+            await syncMealMoisture(trx, row, row.data, { amount: true });
           }
 
           await attachUploads(
@@ -765,6 +795,9 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!existing) {
         return reply.code(404).send(EVENT_NOT_FOUND);
       }
+      if (await isVisitWeight(db, existing)) {
+        return reply.code(409).send(VISIT_WEIGHT_REFUSED);
+      }
 
       // SQLite re-checks all FK columns on UPDATE. Orphaned references (e.g. device removed while
       // foreign_keys were off, or manual DB edits) would make any PATCH fail with SQLITE_CONSTRAINT_FOREIGNKEY
@@ -870,21 +903,13 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         data: patchEventData,
         human_reviewed,
         note,
+        cat_weight_g,
         timestamp: patchTimestamp,
         timestamp_precision: patchPrecision,
       } = body;
 
-      const timeUpdate = {
-        ...(patchTimestamp !== undefined
-          ? { timestamp: new Date(patchTimestamp) }
-          : {}),
-        ...(patchPrecision !== undefined
-          ? { timestamp_precision: patchPrecision }
-          : {}),
-      };
-      const touchesTime = Object.keys(timeUpdate).length > 0;
-      if (touchesTime) {
-        const type = (patchEventData ?? existing.data).type;
+      const type = (patchEventData ?? existing.data).type;
+      if (patchTimestamp !== undefined || patchPrecision !== undefined) {
         if (!isStatedTime(type, existing.device_id)) {
           return reply.code(409).send({
             statusCode: 409,
@@ -904,89 +929,53 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      // A note and its timestamp move together: an empty string is the same
-      // intent as null (the owner cleared it), and a cleared note must not
-      // leave a "You · 10:02 AM" line behind with nothing above it.
-      const noteUpdate =
-        note === undefined
-          ? undefined
-          : note
-            ? { note, note_updated_at: new Date() }
-            : { note: null, note_updated_at: null };
+      if (cat_weight_g !== undefined && type !== 'litterbox_use') {
+        return reply.code(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'Only a litterbox visit has a cat weight',
+        });
+      }
 
-      // One transaction: a failed reconcile rolls the whole patch back rather
+      // One transaction: a failed derivation rolls the whole patch back rather
       // than durably landing new grams under old calories.
       const result = await db.transaction().execute(async (trx) => {
-        let row = await trx
-          .updateTable('event')
-          .set({
-            ...fkRepair,
-            ...(human_reviewed !== undefined ? { human_reviewed } : {}),
-            ...(attribution ?? {}),
-            ...(patchEventData !== undefined
-              ? { data: eventDataFromDto(patchEventData) }
-              : {}),
-            ...(noteUpdate ?? {}),
-            ...timeUpdate,
-          })
-          .where('id', '=', eventId)
-          .returningAll()
-          .executeTakeFirstOrThrow();
-
-        if (attribution && row.data.type === 'litterbox_use') {
-          await nameVisitWeight(trx, eventId, attribution);
-        }
-
-        // Children were produced by the event, so they keep its time.
-        if (touchesTime) {
+        if (Object.keys(fkRepair).length > 0) {
           await trx
             .updateTable('event')
-            .set({
-              timestamp: row.timestamp,
-              timestamp_precision: row.timestamp_precision,
-            })
-            .where('parent_event_id', '=', eventId)
+            .set(fkRepair)
+            .where('id', '=', eventId)
             .execute();
         }
-
-        // Reconcile off the row's *final* state — but only when the patch
-        // touched the grams, the food link or the attribution. A note or a
-        // review says nothing about nutrition, and re-deriving on it would
-        // let a later food-catalog edit silently rewrite historical meals.
-        const touchesDerived =
-          patchEventData !== undefined ||
-          attribution !== undefined ||
-          fkRepair.pet_id !== undefined;
-        if (row.data.type === 'food_intake' && touchesDerived) {
-          const previousData = parseStoredEventData(existing.data);
-          const reconciled = await reconcileFoodIntakeDerived({
-            db: trx,
-            eventId,
-            data: row.data,
-            attribution: {
-              pet_id: row.pet_id,
-              caused_by: row.caused_by,
-              attributed_by: row.attributed_by,
-            },
-            timestamp: row.timestamp,
-            recomputeNutrients: patchEventData !== undefined,
-            previousAmount:
-              previousData?.type === 'food_intake'
-                ? previousData.amount
-                : undefined,
-          });
-          if (JSON.stringify(reconciled) !== JSON.stringify(row.data)) {
-            row = await trx
-              .updateTable('event')
-              .set({ data: reconciled })
-              .where('id', '=', eventId)
-              .returningAll()
-              .executeTakeFirstOrThrow();
-          }
-        }
-
-        return row;
+        return saveEdit(trx, eventId, async (state) => ({
+          who: attribution ?? state.who,
+          when: {
+            timestamp:
+              patchTimestamp !== undefined
+                ? new Date(patchTimestamp).toISOString()
+                : state.when.timestamp,
+            precision:
+              patchPrecision !== undefined
+                ? patchPrecision
+                : state.when.precision,
+          },
+          reviewed: human_reviewed ?? state.reviewed,
+          note: note === undefined ? state.note : editedNote(note, state.note),
+          data:
+            patchEventData !== undefined
+              ? await editedData(
+                  trx,
+                  eventDataFromDto(patchEventData),
+                  state.data,
+                )
+              : state.data,
+          cat_weight:
+            cat_weight_g !== undefined
+              ? editedWeight(cat_weight_g)
+              : state.cat_weight,
+        }));
       });
+      if (!result) return reply.code(404).send(EVENT_NOT_FOUND);
 
       return requireSerializedEventRow(result);
     },
@@ -1003,7 +992,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { eventId } = request.params;
 
       const target = await db
@@ -1012,6 +1001,9 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', eventId)
         .executeTakeFirst();
       if (target) {
+        if (await isVisitWeight(db, target)) {
+          return reply.code(409).send(VISIT_WEIGHT_REFUSED);
+        }
         await assertPresenceWriteAllowed(db, {
           incoming: null,
           existing: { petId: target.pet_id, data: target.data },
@@ -1026,12 +1018,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .deleteFrom('event')
           .where('id', '=', eventId)
           .executeTakeFirstOrThrow();
-        if (
-          target?.data.type === 'weight_measurement' &&
-          target.parent_event_id !== null
-        ) {
-          await insertVerdicts(trx, target.parent_event_id, [WEIGHT_REMOVED]);
-        }
         return files;
       });
 

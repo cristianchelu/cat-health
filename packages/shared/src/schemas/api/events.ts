@@ -196,6 +196,9 @@ export type PostEventRequestDTO = Static<typeof PostEventRequestSchema>;
 export const PatchEventParamsSchema = Type.Object({ eventId: Type.Number() });
 export type PatchEventParamsDTO = Static<typeof PatchEventParamsSchema>;
 
+/** What a person may enter as a visit's cat weight. */
+export const CAT_WEIGHT_RANGE_G = { min: 500, max: 20_000 };
+
 export const PatchEventRequestSchema = Type.Object({
   pet_id: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
   /** A non-pet cause clears `pet_id`; a `pet_id` in the same body implies `pet`. */
@@ -207,6 +210,16 @@ export const PatchEventRequestSchema = Type.Object({
     Type.Union([TimestampPrecisionSchema, Type.Null()]),
   ),
   human_reviewed: Type.Optional(Type.Boolean()),
+  /** A visit's cat weight in grams, or null to remove a false one. Only on a visit. */
+  cat_weight_g: Type.Optional(
+    Type.Union([
+      Type.Number({
+        minimum: CAT_WEIGHT_RANGE_G.min,
+        maximum: CAT_WEIGHT_RANGE_G.max,
+      }),
+      Type.Null(),
+    ]),
+  ),
   /**
    * Write or clear the note. An empty string clears it, same as `null` — the
    * UI's "delete everything you typed and save" is the same intent as the

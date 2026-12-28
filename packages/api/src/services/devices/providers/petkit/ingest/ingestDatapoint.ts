@@ -8,7 +8,7 @@ import {
   recordExternalDeviceEvent,
   type RecordExternalDeviceEventInput,
 } from '../../../../events/recordDeviceEvent.ts';
-import { recordVisitWeight } from '../../../../litterbox/recordVisitWeight.ts';
+import { recordVisitWeight } from '../../../../litterbox/visitWeight.ts';
 import type { ProviderDeps } from '../../../types.ts';
 
 /** A PetKit record as the event it becomes, with the identity it is stored under. */

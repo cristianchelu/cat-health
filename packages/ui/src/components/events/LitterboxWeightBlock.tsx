@@ -1,13 +1,12 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pencil } from 'lucide-react';
+import { CAT_WEIGHT_RANGE_G } from 'shared';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, FormActions } from '@/components/ui/form';
 import {
   gramsToKgDisplay,
   gramsToKgInput,
-  MAX_WEIGHT_G,
-  MIN_WEIGHT_G,
   parseKgInput,
   useLitterboxWeightEdit,
   type LitterboxWeightParentEvent,
@@ -75,8 +74,8 @@ const LitterboxWeightBlock = ({ parentEvent }: LitterboxWeightBlockProps) => {
             <input
               type="number"
               step="0.01"
-              min={MIN_WEIGHT_G / 1000}
-              max={MAX_WEIGHT_G / 1000}
+              min={CAT_WEIGHT_RANGE_G.min / 1000}
+              max={CAT_WEIGHT_RANGE_G.max / 1000}
               value={draftKg}
               onChange={(e) => setDraftKg(e.target.value)}
               className="litterbox-weight-block-input"

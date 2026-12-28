@@ -896,6 +896,27 @@ describe('EventDetailsModal', () => {
     assert.equal(isChecked(followUp), true);
   });
 
+  it('saves a weight together with the rest of the edit', async () => {
+    const user = userEvent.setup();
+    await renderModal(GUESSED_VISIT);
+
+    const form = await openEditForm(user);
+    await user.click(within(form).getByRole('combobox', { name: 'Type' }));
+    await user.click(screen.getByRole('option', { name: 'Defecation' }));
+    await user.type(
+      within(form).getByRole('spinbutton', { name: 'Cat weight' }),
+      '4.20',
+    );
+    await user.click(
+      within(form).getByRole('switch', { name: /Re-analyze later visits/ }),
+    );
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => assert.equal(writes().length, 1));
+    assert.equal(firstWriteData().elimination_type, 'defecation');
+    assert.equal(firstWrite().cat_weight_g, 4200);
+  });
+
   it('never offers re-analysis for a cat or type edit', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);

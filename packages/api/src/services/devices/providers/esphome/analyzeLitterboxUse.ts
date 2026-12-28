@@ -9,7 +9,7 @@ import {
 } from 'shared';
 import { referenceWeights } from '../../../pets/referenceWeights.ts';
 import { scoreTrace } from '../../../litterbox/scoreTrace.ts';
-import type { VerdictInput } from '../../../verdicts/eventVerdicts.ts';
+import type { HistoryInput } from '../../../history/eventHistory.ts';
 import { persistedLitterboxSegments } from './persistedLitterboxSegments.ts';
 import { determineEliminationType, type StateResult } from './StateAnalyzer.ts';
 
@@ -61,7 +61,7 @@ export async function computeLitterboxAnalysisData(
     existing: LitterboxUseEventData;
   },
 ): Promise<
-  | { ok: true; data: LitterboxUseEventData; verdict: VerdictInput }
+  | { ok: true; data: LitterboxUseEventData; verdict: HistoryInput }
   | { ok: false; error: 'no_raw_data' | 'decode_failed' }
 > {
   const decoded = params.raw_data

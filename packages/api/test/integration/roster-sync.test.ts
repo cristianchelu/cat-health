@@ -17,7 +17,7 @@ import type {
   ControlSurface,
 } from '../../src/services/devices/control/types.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
-import { recordVisitWeight } from '../../src/services/litterbox/recordVisitWeight.ts';
+import { recordVisitWeight } from '../../src/services/litterbox/visitWeight.ts';
 import { RosterReconciler } from '../../src/services/roster/RosterReconciler.ts';
 import { RosterSync } from '../../src/services/roster/RosterSync.ts';
 import {

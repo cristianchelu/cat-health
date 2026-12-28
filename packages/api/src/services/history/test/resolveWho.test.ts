@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { VerdictResult } from '../../../database/types/EventVerdictTable.ts';
-import { resolveAttribution, type Statement } from '../resolveVerdicts.ts';
+import type { VerdictResult } from '../../../database/types/EventHistoryTable.ts';
+import { resolveAttribution, type Statement } from '../resolveWho.ts';
 
 const JAZZ = 1;
 const LUNA = 2;

@@ -1,11 +1,11 @@
-import type { EventVerdict } from '../../database/types/EventVerdictTable.ts';
+import type { HistoryLine } from '../../database/types/EventHistoryTable.ts';
 import {
   attributionColumns,
   type EventAttributionColumns,
 } from '../../domain/eventAttribution.ts';
 
 /** The part of a verdict resolving reads. */
-export type Statement = Pick<EventVerdict, 'source' | 'result'>;
+export type Statement = Pick<HistoryLine, 'source' | 'result'>;
 
 const UNRESOLVED = attributionColumns('unknown', null, null);
 

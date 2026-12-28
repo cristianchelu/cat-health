@@ -7,7 +7,7 @@ import { SerializePlugin } from 'kysely-plugin-serialize';
 
 import type { PetTable } from './types/PetTable.ts';
 import type { EventTable } from './types/EventTable.ts';
-import type { EventVerdictTable } from './types/EventVerdictTable.ts';
+import type { EventHistoryTable } from './types/EventHistoryTable.ts';
 import type { DeviceTable } from './types/DeviceTable.ts';
 import type { MediaTable } from './types/MediaTable.ts';
 import type { MediaLinkTable } from './types/MediaLinkTable.ts';
@@ -21,7 +21,7 @@ import type { AppSettingTable } from './types/AppSettingTable.ts';
 export interface Database {
   pet: PetTable;
   event: EventTable;
-  event_verdict: EventVerdictTable;
+  event_history: EventHistoryTable;
   device: DeviceTable;
   media: MediaTable;
   media_link: MediaLinkTable;

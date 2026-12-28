@@ -3,10 +3,10 @@ import { after, before, describe, it } from 'node:test';
 
 import { attributionColumns } from '../../src/domain/eventAttribution.ts';
 import {
-  loadVerdicts,
+  loadHistory,
   recordVerdict,
-  type VerdictInput,
-} from '../../src/services/verdicts/eventVerdicts.ts';
+  type HistoryInput,
+} from '../../src/services/history/eventHistory.ts';
 import { insertLitterboxEvent, insertPet } from '../helpers/fixtures.ts';
 import {
   createTestDb,
@@ -14,12 +14,12 @@ import {
   type TestDbContext,
 } from '../helpers/testDb.ts';
 
-const weightFits = (...candidates: number[]): VerdictInput => ({
+const weightFits = (...candidates: number[]): HistoryInput => ({
   source: 'server',
   analyzer: 'weight-match',
   result: { candidates },
 });
-const cameraNames = (petId: number): VerdictInput => ({
+const cameraNames = (petId: number): HistoryInput => ({
   source: 'recognizer',
   analyzer: 'mock-model',
   result: { candidates: [petId] },
@@ -52,7 +52,7 @@ describe('event verdicts', () => {
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));
     await recordVerdict(ctx.db, visit.id, weightFits(luna));
 
-    const verdicts = await loadVerdicts(ctx.db, visit.id);
+    const verdicts = await loadHistory(ctx.db, visit.id);
     assert.deepEqual(
       verdicts.map(({ result }) => result.candidates),
       [[jazz], [luna]],
@@ -65,7 +65,7 @@ describe('event verdicts', () => {
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));
 
-    assert.equal((await loadVerdicts(ctx.db, visit.id)).length, 1);
+    assert.equal((await loadHistory(ctx.db, visit.id)).length, 1);
   });
 
   it('refuses to change a stored verdict', async () => {
@@ -74,7 +74,7 @@ describe('event verdicts', () => {
 
     await assert.rejects(
       ctx.db
-        .updateTable('event_verdict')
+        .updateTable('event_history')
         .set({})
         .set((eb) => ({ id: eb.ref('id') }))
         .where('event_id', '=', visit.id)
@@ -88,7 +88,7 @@ describe('event verdicts', () => {
     await recordVerdict(ctx.db, visit.id, weightFits(jazz));
     await ctx.db.deleteFrom('event').where('id', '=', visit.id).execute();
 
-    assert.deepEqual(await loadVerdicts(ctx.db, visit.id), []);
+    assert.deepEqual(await loadHistory(ctx.db, visit.id), []);
   });
 
   it('leaves a pet read from a chip alone', async () => {

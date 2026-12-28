@@ -2,56 +2,51 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from '../../database/index.ts';
 import type {
-  EventVerdict,
-  NewEventVerdict,
-} from '../../database/types/EventVerdictTable.ts';
+  HistoryLine,
+  NewHistoryLine,
+} from '../../database/types/EventHistoryTable.ts';
 import {
   type EventAttributionColumns,
   isNonPetCause,
   isResolvedCause,
 } from '../../domain/eventAttribution.ts';
 import { isWhoAnswered } from '../events/personAnswers.ts';
+import { nameVisitWeight } from '../litterbox/visitWeight.ts';
 import {
   isWeightMatch,
   resolveAttribution,
   type Statement,
-} from './resolveVerdicts.ts';
+} from './resolveWho.ts';
 
-export type VerdictInput = Omit<NewEventVerdict, 'event_id' | 'created_at'>;
+/** A line without the event it is about and the time it was written. */
+export type HistoryInput = Omit<NewHistoryLine, 'event_id' | 'created_at'>;
 
-/** What deleting a visit's weight leaves on the visit, so no later pass takes it again. */
-export const WEIGHT_REMOVED: VerdictInput = {
-  source: 'person',
-  analyzer: 'manual',
-  result: { cat_weight_removed: true },
-};
-
-/** An event's verdicts, oldest first. */
-export function loadVerdicts(
+/** Everything said and done about an event, oldest first. */
+export function loadHistory(
   db: Kysely<Database>,
   eventId: number,
-): Promise<EventVerdict[]> {
+): Promise<HistoryLine[]> {
   return db
-    .selectFrom('event_verdict')
+    .selectFrom('event_history')
     .selectAll()
     .where('event_id', '=', eventId)
     .orderBy('id')
     .execute();
 }
 
-/** Stores the verdicts an event is born with; `recordVerdict` adds later ones. */
-export async function insertVerdicts(
+/** Adds lines to an event's history without acting on them. */
+export async function insertLines(
   db: Kysely<Database>,
   eventId: number,
-  verdicts: readonly VerdictInput[],
-): Promise<EventVerdict[]> {
-  if (verdicts.length === 0) return [];
+  lines: readonly HistoryInput[],
+): Promise<HistoryLine[]> {
+  if (lines.length === 0) return [];
   const createdAt = new Date();
   return db
-    .insertInto('event_verdict')
+    .insertInto('event_history')
     .values(
-      verdicts.map((verdict) => ({
-        ...verdict,
+      lines.map((line) => ({
+        ...line,
         event_id: eventId,
         created_at: createdAt,
       })),
@@ -60,16 +55,20 @@ export async function insertVerdicts(
     .execute();
 }
 
+/** The lines a source's own judgement is read from. */
+export const answersOf = (lines: readonly HistoryLine[]): HistoryLine[] =>
+  lines.filter(({ action }) => action === 'answer');
+
 const says = ({
   analyzer,
   result,
   inputs,
-}: Pick<VerdictInput, 'analyzer' | 'result' | 'inputs'>) =>
+}: Pick<HistoryInput, 'analyzer' | 'result' | 'inputs'>) =>
   JSON.stringify([analyzer, result, inputs ?? null]);
 
 export interface RecordedVerdict {
-  /** The event's verdicts, the new one included, oldest first. */
-  verdicts: EventVerdict[];
+  /** The event's history, the new line included, oldest first. */
+  history: HistoryLine[];
   before: EventAttributionColumns;
   after: EventAttributionColumns;
 }
@@ -82,23 +81,24 @@ export interface RecordedVerdict {
 export function recordVerdict(
   db: Kysely<Database>,
   eventId: number,
-  verdict: VerdictInput,
+  verdict: HistoryInput,
 ): Promise<RecordedVerdict | null> {
   return db.transaction().execute(async (trx) => {
-    const [before, stored, pets] = await Promise.all([
+    const [before, history, pets] = await Promise.all([
       trx
         .selectFrom('event')
         .select(['pet_id', 'caused_by', 'attributed_by', 'human_reviewed'])
         .where('id', '=', eventId)
         .executeTakeFirst(),
-      loadVerdicts(trx, eventId),
+      loadHistory(trx, eventId),
       trx.selectFrom('pet').select('id').execute(),
     ]);
     if (!before) return null;
 
+    const stored = answersOf(history);
     const previous = stored.findLast(({ source }) => source === verdict.source);
     const repeats = previous !== undefined && says(previous) === says(verdict);
-    const added = repeats ? [] : await insertVerdicts(trx, eventId, [verdict]);
+    const added = repeats ? [] : await insertLines(trx, eventId, [verdict]);
     const verdicts = [...stored, ...added];
     // One that only says what was left gives no reason to ask again who.
     if (
@@ -106,7 +106,7 @@ export function recordVerdict(
       isWhoAnswered(before) ||
       isSettledElsewhere(before, verdicts)
     ) {
-      return { verdicts, before, after: before };
+      return { history: [...history, ...added], before, after: before };
     }
 
     const existing = new Set(pets.map((pet) => pet.id));
@@ -125,7 +125,7 @@ export function recordVerdict(
         .execute();
       await nameVisitWeight(trx, eventId, after);
     }
-    return { verdicts, before, after };
+    return { history: [...history, ...added], before, after };
   });
 }
 
@@ -161,18 +161,4 @@ function isSettledElsewhere(
     default:
       return true;
   }
-}
-
-/** The weight measured during a visit is its cat's, so it goes where the visit goes. */
-export async function nameVisitWeight(
-  db: Kysely<Database>,
-  visitId: number,
-  attribution: EventAttributionColumns,
-): Promise<void> {
-  await db
-    .updateTable('event')
-    .set(attribution)
-    .where('parent_event_id', '=', visitId)
-    .where('type', '=', 'weight_measurement')
-    .execute();
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { insertVerdicts } from '../../src/services/verdicts/eventVerdicts.ts';
+import { insertLines } from '../../src/services/history/eventHistory.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import type { DeviceMediaReadyEvent } from '../../src/services/devices/EventBus.ts';
 import { RecognitionService } from '../../src/services/recognition/RecognitionService.ts';
@@ -215,7 +215,7 @@ describe('RecognitionService', () => {
     await insertPet(ctx.db, { name: 'Heavy' });
     await insertDeviceRecognition(ctx.db, device.id, account.id);
     const { eventId } = await eventWithSnapshot();
-    await insertVerdicts(ctx.db, eventId, [
+    await insertLines(ctx.db, eventId, [
       {
         source: 'server',
         analyzer: 'weight-match',

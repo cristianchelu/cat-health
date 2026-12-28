@@ -162,7 +162,7 @@ describe('litterbox paths against human decisions', () => {
         timestamp: VISIT_AT,
         raw_data: heavyTrace(),
       });
-      const reading = await insertWeightMeasurementEvent(ctx.db, {
+      await insertWeightMeasurementEvent(ctx.db, {
         pet_id: heavyId,
         attributed_by: 'weight',
         device_id: deviceId,
@@ -170,7 +170,7 @@ describe('litterbox paths against human decisions', () => {
         timestamp: VISIT_AT,
         weight: HEAVY_G - 100,
       });
-      return { visit, reading };
+      return { visit };
     };
 
     const weightsUnder = async (visitId: number) => {
@@ -194,8 +194,8 @@ describe('litterbox paths against human decisions', () => {
     });
 
     it('does not bring back a cat weight a person removed', async () => {
-      const { visit, reading } = await weighedVisit();
-      await send('DELETE', `/api/events/${reading.id}`);
+      const { visit } = await weighedVisit();
+      await send('PATCH', `/api/events/${visit.id}`, { cat_weight_g: null });
 
       await reidentify();
 
@@ -233,7 +233,7 @@ describe('litterbox paths against human decisions', () => {
         timestamp: VISIT_AT,
         raw_data: heavyTrace(),
       });
-      const reading = await insertWeightMeasurementEvent(ctx.db, {
+      await insertWeightMeasurementEvent(ctx.db, {
         pet_id: heavyId,
         attributed_by: 'weight',
         device_id: deviceId,
@@ -241,11 +241,7 @@ describe('litterbox paths against human decisions', () => {
         timestamp: VISIT_AT,
         weight: HEAVY_G,
       });
-      // The weight editor's save, exactly as it sends it.
-      await send('PATCH', `/api/events/${reading.id}`, {
-        data: { type: 'weight_measurement', weight: 5000 },
-        human_reviewed: true,
-      });
+      await send('PATCH', `/api/events/${visit.id}`, { cat_weight_g: 5000 });
 
       await reidentify();
 

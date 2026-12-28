@@ -21,10 +21,10 @@ import { referenceWeights } from '../pets/referenceWeights.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import type { StatePeriod } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
-import { recordVerdict, type VerdictInput } from '../verdicts/eventVerdicts.ts';
-import { resolveAttribution } from '../verdicts/resolveVerdicts.ts';
+import { recordVerdict, type HistoryInput } from '../history/eventHistory.ts';
+import { resolveAttribution } from '../history/resolveWho.ts';
 import { getDepositsSinceScoop } from './depositsSinceScoop.ts';
-import { recordVisitWeight } from './recordVisitWeight.ts';
+import { recordVisitWeight } from './visitWeight.ts';
 import { scoreTrace } from './scoreTrace.ts';
 
 /** A visit shorter than this is noise on the native path. */
@@ -680,7 +680,7 @@ export function deviceVerdictOf(
 }
 
 /** The device's verdict as the verdict store holds it, beside the server's. */
-function storedDeviceVerdict(verdict: LitterboxDeviceVerdict): VerdictInput {
+function storedDeviceVerdict(verdict: LitterboxDeviceVerdict): HistoryInput {
   return {
     source: 'device',
     analyzer: verdict.firmware,
