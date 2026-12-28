@@ -24,6 +24,8 @@ export interface SelectTriggerButtonProps {
   disabled?: boolean;
   id?: string;
   className?: string;
+  /** Drawn as the closed control in place of `leading` and `text`. */
+  children?: React.ReactNode;
   onClick: () => void;
 }
 
@@ -41,6 +43,7 @@ export const SelectTriggerButton: React.FC<SelectTriggerButtonProps> = ({
   disabled = false,
   id,
   className,
+  children,
   onClick,
 }) => (
   <button
@@ -52,13 +55,15 @@ export const SelectTriggerButton: React.FC<SelectTriggerButtonProps> = ({
     disabled={disabled}
     onClick={onClick}
   >
-    {leading != null && (
+    {leading != null && !children && (
       <span className="adaptive-select-leading" aria-hidden="true">
         {leading}
       </span>
     )}
     <span className="adaptive-select-value">
-      {text ?? <span className="is-placeholder">{placeholder}</span>}
+      {children ?? text ?? (
+        <span className="is-placeholder">{placeholder}</span>
+      )}
     </span>
     <ChevronDown size={16} aria-hidden="true" />
   </button>
@@ -74,6 +79,8 @@ export interface AdaptiveSelectProps {
   disabled?: boolean;
   id?: string;
   className?: string;
+  /** Drawn as the closed control in place of the chosen option's one line. */
+  children?: React.ReactNode;
   /**
    * Phone only: show the options as a level of the sheet this control lives
    * in, by rendering a `SelectPage` in place of the host's content.
@@ -115,6 +122,7 @@ export const AdaptiveSelect: React.FC<AdaptiveSelectProps> = ({
   disabled = false,
   id,
   className,
+  children,
   onOpenPage,
 }) => {
   const isPhone = useIsPhone();
@@ -134,7 +142,9 @@ export const AdaptiveSelect: React.FC<AdaptiveSelectProps> = ({
         leading={selected?.leading}
         disabled={disabled}
         onClick={onOpenPage}
-      />
+      >
+        {children}
+      </SelectTriggerButton>
     );
   }
 
@@ -143,10 +153,10 @@ export const AdaptiveSelect: React.FC<AdaptiveSelectProps> = ({
       <SelectMenuTrigger
         id={id}
         aria-label={label}
-        leading={selected?.leading}
+        leading={children ? undefined : selected?.leading}
         className={className}
       >
-        <SelectMenuValue placeholder={placeholder} />
+        {children ?? <SelectMenuValue placeholder={placeholder} />}
       </SelectMenuTrigger>
       <SelectMenuContent>
         {groups.map((group) => (

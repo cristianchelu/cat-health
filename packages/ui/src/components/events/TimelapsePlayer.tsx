@@ -15,6 +15,8 @@ interface TimelapsePlayerProps {
   durationSec: number;
   intervalSec?: number;
   alt: string;
+  /** Held on its first frame while false. */
+  isActive?: boolean;
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -42,6 +44,7 @@ const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
   durationSec,
   intervalSec,
   alt,
+  isActive = true,
 }) => {
   const { t } = useTranslation();
   const [frameIndex, setFrameIndex] = React.useState(0);
@@ -78,14 +81,14 @@ const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
   }, [frames, durationSec, intervalSec]);
 
   React.useEffect(() => {
-    if (!isPlaying || frameCount <= 1) return;
+    if (!isActive || !isPlaying || frameCount <= 1) return;
 
     const timer = setInterval(() => {
       setFrameIndex((current) => (current + 1) % frameCount);
     }, playbackIntervalMs);
 
     return () => clearInterval(timer);
-  }, [frameCount, isPlaying, playbackIntervalMs]);
+  }, [frameCount, isActive, isPlaying, playbackIntervalMs]);
 
   const seekToClientX = React.useCallback(
     (clientX: number) => {

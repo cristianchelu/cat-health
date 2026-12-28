@@ -84,6 +84,8 @@
       line-height: var(--line-height-tight);
       color: var(--color-text);
       font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
 
       /* A removed reading states its absence rather than vanishing — but it
          is not a number, so it does not get a number's weight. */

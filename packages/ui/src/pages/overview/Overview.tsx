@@ -3,9 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Clock, Drumstick } from 'lucide-react';
 import { usePetContext } from '@/hooks/context/usePetContext';
-import { usePetEvents } from '@/hooks/queries/petQueries';
+import {
+  useEventList,
+  type EventScope,
+} from '@/hooks/queries/eventListQueries';
 import { useDevices } from '@/hooks/queries/deviceQueries';
 import { useDateWindowNavigation } from '@/hooks/useDateWindowNavigation';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import {
   AppHeader,
   AppHeaderBar,
@@ -21,8 +25,15 @@ import { DateNavigation } from '@/components/ui/DateNavigation';
 import { Button } from '@/components/ui/Button';
 import Timeline from '@/components/ui/Timeline';
 import { EventTimelineItem, TimelineSkeleton } from '@/components/events';
-import { isPetOverviewActivityEvent } from '@/components/events/eventTimelineRegistry';
 import EventDetailsModal from '@/components/events/EventDetailsModal';
+import { useEventBrowse } from '@/components/events/useEventBrowse';
+import EventFilterMenu from '@/components/events/EventFilterMenu';
+import {
+  NO_EVENT_FILTER,
+  passesEventFilter,
+  type EventFilter,
+} from '@/components/events/eventFilter';
+import { isPetOverviewActivityEvent } from '@/components/events/eventTimelineRegistry';
 import LogFoodSheet from '@/components/events/log-food/LogFoodSheet';
 
 import WeightTrendCard from '@/pages/overview/components/WeightTrendCard';
@@ -33,9 +44,12 @@ import LitterboxVisitsCard from '@/pages/overview/components/LitterboxVisitsCard
 import './Overview.css';
 import type { GetEventListItemDTO } from 'shared';
 
+const JOURNAL_TYPES = ['litterbox_use', 'water_intake', 'food_intake'] as const;
+
 const Overview: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const isPhone = useIsPhone();
   const { pets, selectedPet, isLoading: isPetsLoading } = usePetContext();
   const { data: devices, isLoading: isDevicesLoading } = useDevices();
   const petId = selectedPet?.id ?? 0;
@@ -44,32 +58,40 @@ const Overview: React.FC = () => {
     pets.length > 0 && !isDevicesLoading && devices?.length === 0;
   const showWidgetGrid =
     !showNoPetsEmpty && !showNoDevicesEmpty && (!!selectedPet || isPetsLoading);
-  const [selectedEvent, setSelectedEvent] =
-    React.useState<GetEventListItemDTO | null>(null);
   const [showFoodModal, setShowFoodModal] = React.useState(false);
 
   const {
     dateRange,
+    setDateRange,
     isCurrentWindow,
     goToPreviousWindow,
     goToNextWindow,
     resetToCurrentWindow,
   } = useDateWindowNavigation({ days: 1 });
 
-  const handleEventClick = (event: GetEventListItemDTO) => {
-    setSelectedEvent(event);
+  const [filter, setFilter] = React.useState<EventFilter>(NO_EVENT_FILTER);
+  const scope: EventScope = {
+    owner: 'pet',
+    id: petId,
+    needsAttention: filter.needsAttention,
   };
-
-  const handleCloseModal = () => {
-    setSelectedEvent(null);
-  };
+  const isShown = (event: GetEventListItemDTO) =>
+    isPetOverviewActivityEvent(event) && passesEventFilter(event, filter);
+  const { current, browse, open, close } = useEventBrowse({
+    scope,
+    eventType: filter.eventType,
+    includes: isShown,
+    onDayChange: (day) =>
+      setDateRange({ startDate: day, endDate: day, type: 'day' }),
+  });
 
   const {
     data: eventsData,
     isLoading,
     isFetching,
-  } = usePetEvents(petId, dateRange, !!selectedPet);
+  } = useEventList(scope, dateRange, !!selectedPet);
 
+  const shownEvents = eventsData?.data.filter(isShown) ?? [];
   const isActivityLoading = isPetsLoading || isLoading || isFetching;
   const showActivitySkeleton =
     (isPetsLoading || isLoading) && !eventsData?.data?.length;
@@ -152,28 +174,45 @@ const Overview: React.FC = () => {
       </section>
       {!showNoPetsEmpty && (
         <section className="overview-activity">
-          <SectionHeader icon={<Clock />} actions={dateNavigation}>
+          <SectionHeader
+            icon={isPhone ? undefined : <Clock />}
+            actions={
+              <div className="overview-activity-actions">
+                <EventFilterMenu
+                  types={JOURNAL_TYPES.map((type) => ({
+                    type,
+                    label: t(`event_filter.type_option_${type}`),
+                  }))}
+                  value={filter}
+                  onChange={setFilter}
+                />
+                {dateNavigation}
+              </div>
+            }
+          >
             {t('overview.activity')}
           </SectionHeader>
           <div className="overview-timeline-container">
             <Timeline isLoading={showActivityOverlay}>
               {showActivitySkeleton && <TimelineSkeleton />}
-              {!showActivityOverlay && eventsData?.data.length === 0 && (
+              {!showActivityOverlay && shownEvents.length === 0 && (
                 <li className="overview-empty-activity">
-                  {t('overview.no_activity')}
+                  {t(
+                    filter.needsAttention
+                      ? 'event_filter.no_attention'
+                      : 'overview.no_activity',
+                  )}
                 </li>
               )}
-              {eventsData?.data
-                .filter((ev) => isPetOverviewActivityEvent(ev))
-                .map((event) => (
-                  <EventTimelineItem
-                    key={event.id}
-                    onClick={() => handleEventClick(event)}
-                    event={event}
-                    showPet={false}
-                    showDevice={true}
-                  />
-                ))}
+              {shownEvents.map((event) => (
+                <EventTimelineItem
+                  key={event.id}
+                  onClick={() => open(event, shownEvents)}
+                  event={event}
+                  showPet={filter.needsAttention}
+                  showDevice={true}
+                />
+              ))}
             </Timeline>
           </div>
         </section>
@@ -193,9 +232,10 @@ const Overview: React.FC = () => {
        * thumb down.
        */}
       <EventDetailsModal
-        isOpen={selectedEvent !== null}
-        event={selectedEvent}
-        onClose={handleCloseModal}
+        isOpen={current !== null}
+        event={current}
+        onClose={close}
+        browse={browse}
       />
       {selectedPet ? (
         <LogFoodSheet

@@ -4,6 +4,16 @@
   flex-direction: column;
   gap: var(--space-md);
 
+  .device-timeline-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+
+    @media (max-width: 767px) {
+      gap: var(--space-3xs);
+    }
+  }
+
   .device-timeline-content {
     position: relative;
     min-height: 200px;

@@ -388,9 +388,10 @@ async function renderModal(
   );
 }
 
-/** Open the one correction form, from wherever this event offers it. */
+/** Open the one correction form, from the menu every event keeps it in. */
 async function openEditForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
   return screen.getByRole('dialog', { name: /Edit this event/ });
 }
 
@@ -431,10 +432,7 @@ describe('EventDetailsModal', () => {
     await renderModal(UNASSIGNED_WATER);
 
     assert.ok(screen.getByRole('heading', { name: /Water intake/ }));
-    assert.match(
-      screen.getByRole('dialog').textContent ?? '',
-      /Not identified\s*Cat/,
-    );
+    assert.match(screen.getByRole('dialog').textContent ?? '', /Unknown\s*Cat/);
     /* The spill line only appears when some of the draw was excluded. */
     assert.match(
       screen.getByRole('dialog').textContent ?? '',
@@ -491,26 +489,46 @@ describe('EventDetailsModal', () => {
     assert.ok(screen.getByRole('img', { name: 'Event media' }));
   });
 
-  it('asks once where the machine guessed, and confirming is a single write', async () => {
+  it('says how the cat was matched, and confirms the cat alone', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
-
-    const dialog = screen.getByRole('dialog');
-    assert.match(dialog.textContent ?? '', /Matched to\s*Luna\s*by weight/);
+    assert.ok(screen.getByText('Matched by weight'));
 
     await user.click(screen.getByRole('button', { name: 'Looks right' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
     assert.equal(writes()[0].method?.toLowerCase(), 'patch');
     assert.equal(writes()[0].url, '/events/12');
-    assert.deepEqual(writes()[0].body, { human_reviewed: true });
+    assert.deepEqual(writes()[0].body, { pet_id: 1, caused_by: 'pet' });
+  });
+
+  it('corrects a guess from the cat cell itself', async () => {
+    const user = userEvent.setup();
+    await renderModal(GUESSED_VISIT);
+
+    await user.click(screen.getByRole('combobox', { name: 'Cat' }));
+    await user.click(screen.getByRole('option', { name: /Jazz/ }));
+
+    await waitFor(() => assert.equal(writes().length, 1));
+    assert.deepEqual(writes()[0].body, { pet_id: 2, caused_by: 'pet' });
+  });
+
+  it('takes "Not sure" as the answer to a cat nobody could name', async () => {
+    const user = userEvent.setup();
+    await renderModal(UNASSIGNED_WATER);
+
+    await user.click(screen.getByRole('combobox', { name: 'Cat' }));
+    await user.click(screen.getByRole('option', { name: /Not sure/ }));
+
+    await waitFor(() => assert.equal(writes().length, 1));
+    assert.deepEqual(writes()[0].body, { pet_id: null, caused_by: 'unknown' });
   });
 
   it('asks nothing where the hardware knew', async () => {
     await renderModal(MICROCHIP_MEAL);
 
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
-    assert.equal(screen.queryByRole('button', { name: 'Edit' }), null);
+    assert.equal(screen.queryByRole('combobox', { name: 'Cat' }), null);
   });
 
   it('still offers Edit for a microchip meal, as a late second thought', async () => {
@@ -733,17 +751,10 @@ describe('EventDetailsModal', () => {
     assert.equal(within(form).queryByLabelText('Date'), null);
   });
 
-  it('asks who it was when the matcher gave up', async () => {
+  it('offers no guess to agree with when the matcher gave up', async () => {
     await renderModal(UNASSIGNED_WATER);
 
-    assert.match(
-      screen.getByRole('dialog').textContent ?? '',
-      /We couldn't tell which cat this was/,
-    );
-    /* Same word, same destination: an unassigned event and a wrongly-matched
-       one are corrected on the one form. */
-    assert.ok(screen.getByRole('button', { name: 'Edit' }));
-    /* One answer, not two: there is no guess to agree with. */
+    assert.ok(screen.getByRole('combobox', { name: 'Cat' }));
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
   });
 
@@ -751,7 +762,7 @@ describe('EventDetailsModal', () => {
     await renderModal(REVIEWED_VISIT);
 
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
-    assert.equal(screen.queryByRole('button', { name: 'Edit' }), null);
+    assert.equal(screen.queryByRole('combobox', { name: 'Cat' }), null);
   });
 
   it('marks a reviewed event Reviewed', async () => {
@@ -769,17 +780,6 @@ describe('EventDetailsModal', () => {
       ),
       ['Pet identified'],
     );
-  });
-
-  it('keeps Edit under the kebab even while the band is asking', async () => {
-    /* The band's Edit is an invitation beside the question, not the only
-       door: the menu's copy stays put so the way in never moves. */
-    const user = userEvent.setup();
-    await renderModal(GUESSED_VISIT);
-
-    assert.ok(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    assert.ok(screen.getByRole('menuitem', { name: 'Edit' }));
   });
 
   it('draws no separator when Delete is all the menu holds', async () => {

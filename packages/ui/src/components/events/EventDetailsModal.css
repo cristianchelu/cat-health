@@ -22,6 +22,52 @@
   display: flex;
   flex-direction: column;
 
+  /* The clipped surface. The box around it stays open on a desktop so the
+     arrows can stand beside it. */
+  .event-details-frame {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  .swipe-pager {
+    --swipe-pager-max-height: calc(100dvh - var(--space-lg) * 2);
+  }
+
+  &.sheet-inner .swipe-pager {
+    --swipe-pager-max-height: calc(85dvh - var(--space-md));
+  }
+
+  &.dialog-content {
+    overflow: visible;
+  }
+
+  .event-details-earlier,
+  .event-details-later {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .event-details-earlier {
+    right: calc(100% + var(--space-md));
+  }
+
+  .event-details-later {
+    left: calc(100% + var(--space-md));
+  }
+
+  .event-details-position {
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+  }
+
   /* Both panels land here, so the dialog does not resize when you switch. */
   .event-details-stage {
     flex: none;
@@ -115,6 +161,8 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    /* A scroller answers for its own touches: sideways ones are the pager's. */
+    touch-action: pan-y;
   }
 
   .event-details-header {

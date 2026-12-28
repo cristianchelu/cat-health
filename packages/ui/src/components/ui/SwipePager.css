@@ -1,0 +1,71 @@
+/*
+ * The page in the middle is in flow and gives the pager its height; the
+ * neighbours wait out of flow at either edge.
+ */
+.swipe-pager {
+  --swipe-pager-offset: 0px;
+  /* Set by the component, which times the settle. */
+  --swipe-pager-settle: 0ms;
+  /* What a waiting page may grow to; the surface around the pager says. */
+  --swipe-pager-max-height: 100dvh;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: clip;
+  touch-action: pan-y;
+
+  .swipe-pager-slot {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+
+    &[data-slot='previous'],
+    &[data-slot='next'] {
+      position: absolute;
+      inset: 0 0 auto;
+      max-height: var(--swipe-pager-max-height);
+      visibility: hidden;
+    }
+
+    &[data-slot='previous'] {
+      transform: translateX(calc(-100% + var(--swipe-pager-offset)));
+    }
+
+    &[data-slot='next'] {
+      transform: translateX(calc(100% + var(--swipe-pager-offset)));
+    }
+  }
+
+  &[data-moving] {
+    .swipe-pager-slot {
+      flex: none;
+      max-height: var(--swipe-pager-max-height);
+      visibility: visible;
+      will-change: transform;
+    }
+
+    [data-slot='current'] {
+      transform: translateX(var(--swipe-pager-offset));
+    }
+  }
+
+  &[data-settling] {
+    transition: height var(--swipe-pager-settle) ease-out;
+
+    .swipe-pager-slot {
+      transition: transform var(--swipe-pager-settle) ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+
+      .swipe-pager-slot {
+        transition: none;
+      }
+    }
+  }
+}

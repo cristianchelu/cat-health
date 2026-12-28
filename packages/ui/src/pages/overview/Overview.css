@@ -70,6 +70,16 @@
     gap: var(--space-md);
   }
 
+  .overview-activity-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+
+    @media (max-width: 767px) {
+      gap: var(--space-3xs);
+    }
+  }
+
   .overview-timeline-container {
     position: relative;
     min-height: 100px;

@@ -1,0 +1,15 @@
+.event-who-band {
+  /* As tall as the button, so the glyph sits on its line. */
+  .event-who-band-glyph {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height-md);
+  }
+
+  .event-who-band-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+  }
+}

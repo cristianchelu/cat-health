@@ -1,6 +1,7 @@
 import type {
   PostUploadResponseDTO,
   PutEventAttachmentsRequestDTO,
+  GetEventsQueryDTO,
   GetEventsResponseDTO,
   GetEventDTO,
   GetEventWithChildrenDTO,
@@ -98,24 +99,9 @@ export async function deletePetAvatar(id: number) {
   await apiClient.delete(`/pets/${id}/avatar`);
 }
 
-export async function getPetEvents(
-  petId: number,
-  startTime?: string,
-  endTime?: string,
-  limit?: number,
-) {
-  const params: Record<string, unknown> = { pet_id: petId };
-  if (startTime) {
-    params.startTime = startTime;
-  }
-  if (endTime) {
-    params.endTime = endTime;
-  }
-  if (limit) {
-    params.limit = limit;
-  }
+export async function getEvents(query: GetEventsQueryDTO) {
   const { data } = await apiClient.get<GetEventsResponseDTO>('/events', {
-    params,
+    params: query,
   });
   return data;
 }

@@ -10,7 +10,7 @@ import './EventFacts.css';
  * place and says "no reading", because a fact that silently disappears reads
  * as a fact that was never taken.
  */
-const Fact: React.FC<{ fact: EventFact }> = ({ fact }) => {
+export const Fact: React.FC<{ fact: EventFact }> = ({ fact }) => {
   const { t } = useTranslation();
   return (
     <span className="event-fact">
@@ -30,10 +30,17 @@ const Fact: React.FC<{ fact: EventFact }> = ({ fact }) => {
   );
 };
 
+interface EventFactsProps {
+  facts: EventFact[];
+  /** Cells ahead of the facts, for one that is a control. */
+  children?: React.ReactNode;
+}
+
 /** What the sensors said about this event, in reading order. */
-const EventFacts: React.FC<{ facts: EventFact[] }> = ({ facts }) =>
-  facts.length === 0 ? null : (
+const EventFacts: React.FC<EventFactsProps> = ({ facts, children }) =>
+  facts.length === 0 && !children ? null : (
     <div className="event-facts">
+      {children}
       {facts.map((fact) => (
         <Fact key={fact.key} fact={fact} />
       ))}

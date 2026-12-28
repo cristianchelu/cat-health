@@ -1,0 +1,21 @@
+/*
+ * The control's box is drawn in the grid's gaps, so the face, the name and the
+ * label stay on the lines the plain cells keep.
+ */
+.event-cat-select {
+  --event-cat-select-bleed: var(--space-2xs);
+
+  min-width: 0;
+  margin: calc(var(--event-cat-select-bleed) * -1);
+
+  .event-cat-select-control {
+    height: auto;
+    min-height: 0;
+    padding: calc(var(--event-cat-select-bleed) - 1px);
+    padding-inline-end: var(--space-xs);
+  }
+
+  .event-cat-select-face {
+    display: flex;
+  }
+}

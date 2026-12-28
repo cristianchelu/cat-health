@@ -1,9 +1,8 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Cat, CircleHelp, Trash2, Undo2 } from 'lucide-react';
+import { Trash2, Undo2 } from 'lucide-react';
 import {
   EVENT_TIMESTAMP_PRECISIONS,
-  NON_PET_CAUSES,
   isStatedTime,
   overrideWaterAmount,
   parseLitterboxUseEliminationType,
@@ -13,7 +12,6 @@ import {
   type LitterboxUseEliminationType,
 } from 'shared';
 import { DialogDescription, DialogTitle } from '@/components/ui/Dialog';
-import Avatar from '@/components/ui/Avatar';
 import { Switch } from '@/components/ui/Switch';
 import { Callout } from '@/components/ui/Callout';
 import {
@@ -24,7 +22,6 @@ import { SelectPage, type PickerOption } from '@/components/ui/SelectPage';
 import { SheetPages } from '@/components/ui/SheetPages';
 import { Button } from '@/components/ui/Button';
 import { FormActions, FormError, FormField, Input } from '@/components/ui/form';
-import { usePets } from '@/hooks/queries/petQueries';
 import { useUpdateEvent } from '@/hooks/queries/eventQueries';
 import { useFoods } from '@/hooks/queries/foodQueries';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
@@ -33,7 +30,6 @@ import {
   attributionFromSelectValue,
   attributionSelectValue,
   attributionToPatch,
-  causeLabelKey,
 } from '@/lib/eventAttribution';
 import { intakeFoodType } from '@/components/food-picker/foodGroups';
 import { FoodBrowsePage } from '@/components/food-picker/FoodBrowsePage';
@@ -44,8 +40,7 @@ import {
 } from '@/components/food-picker/foodLadder';
 import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
 import type { TranslationKey } from '@/lib/translationKey';
-import { offerablePets } from '@/lib/pets';
-import { CAUSE_ICONS } from './causeIcons';
+import { useAttributionOptions } from './useAttributionOptions';
 import { EventTimeField } from './EventTimeField';
 import {
   eventTimeDraftOf,
@@ -139,7 +134,6 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
 }) => {
   const { t } = useTranslation();
   const { formatEventTime, timezone } = useFormatters();
-  const { data: pets } = usePets();
   const { mutateAsync: updateEvent, isPending: isPatching } = useUpdateEvent();
 
   const isLitterbox = event.data.type === 'litterbox_use';
@@ -230,9 +224,6 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
       : null;
   const amountChanged = amountField != null && amountText !== baselineAmount;
   const foodChanged = isFood && foodId !== baselineFoodId;
-  /* Only a changed attribution is a decision. Restating the current one
-     would stamp `attributed_by: 'manual'` — relabelling a microchip event
-     "corrected by you" when all that moved was a number. */
   const attributionChanged = attribution !== baselineAttribution;
 
   /* Any answer differing from the stored event. Being partway down a picker
@@ -273,50 +264,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
     return overrideWaterAmount(event.data, amount).excluded_amount ?? 0;
   })();
 
-  /**
-   * Cats first, then the honest blank, then the ways an event happens without
-   * one. The non-pet causes settle an event as finally as a cat does, so they
-   * belong in the same list rather than behind a second control — a group
-   * heading is enough to say they are a different kind of answer.
-   */
-  const attributionOptions: PickerOption[] = [
-    ...offerablePets(pets ?? [], [event.pet_id]).map((pet) => ({
-      value: `pet:${pet.id}`,
-      label: pet.name,
-      leading: (
-        <Avatar
-          size="sm"
-          src={pet.avatar_url}
-          alt=""
-          fallbackIcon={<Cat size={16} aria-hidden />}
-        />
-      ),
-    })),
-    {
-      value: 'unknown',
-      label: t('event_details.edit_not_sure'),
-      subline: t('event_details.edit_not_sure_hint'),
-      /* An `Avatar` rather than a bare glyph so the blank keeps the column the
-         faces above it occupy — otherwise its label starts further left than
-         every other row's. */
-      leading: (
-        <Avatar
-          size="sm"
-          alt=""
-          fallbackIcon={<CircleHelp size={16} aria-hidden />}
-        />
-      ),
-    },
-    ...NON_PET_CAUSES.map((cause) => {
-      const Icon = CAUSE_ICONS[cause];
-      return {
-        value: cause,
-        label: t(causeLabelKey(cause)),
-        leading: <Icon size={16} aria-hidden />,
-        group: t('event_details.edit_not_a_cat'),
-      };
-    }),
-  ];
+  const attributionOptions = useAttributionOptions(event);
 
   /**
    * The corrected reading as the event's next `data`, or `undefined` when the

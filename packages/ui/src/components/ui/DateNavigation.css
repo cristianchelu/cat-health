@@ -3,6 +3,11 @@
   align-items: center;
   gap: var(--space-xs);
 
+  /* The buttons are wide enough at touch size to keep their own distance. */
+  @media (max-width: 767px) {
+    gap: var(--space-3xs);
+  }
+
   .date-navigation-display {
     font-variant-numeric: tabular-nums;
     text-align: center;
