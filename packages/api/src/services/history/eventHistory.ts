@@ -13,6 +13,7 @@ import {
 import { isWhoAnswered } from '../events/personAnswers.ts';
 import { nameVisitWeight } from '../litterbox/visitWeight.ts';
 import {
+  isRecognition,
   isWeightMatch,
   resolveAttribution,
   type Statement,
@@ -153,7 +154,7 @@ function isSettledElsewhere(
   if (isNonPetCause(caused_by)) return true;
   switch (attributed_by) {
     case 'recognizer':
-      return !verdicts.some(({ source }) => source === 'recognizer');
+      return !verdicts.some(isRecognition);
     // Visits from before sources were stored were all matched by weight.
     case 'weight':
     case null:

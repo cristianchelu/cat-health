@@ -136,7 +136,7 @@ describe('recordIdentification', () => {
     });
   });
 
-  it('writes nothing for an unknown verdict', async () => {
+  it('leaves the event as it is for an unknown verdict', async () => {
     const event = await insertLitterboxEvent(ctx.db, { pet_id: null });
 
     const outcome = await recordIdentification(

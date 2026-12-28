@@ -23,12 +23,14 @@ export type HistorySource =
 
 /**
  * What a line is. `first` holds the event as it was before its first change,
- * `answer` what a source made of it, `edit` and `delete` a person's save.
+ * `answer` what a source made of it, `failed` that one was asked and could not
+ * answer, `edit` and `delete` a person's save.
  * `undo` and `redo` name the save they act on in `target_id`.
  */
 export type HistoryAction =
   | 'first'
   | 'answer'
+  | 'failed'
   | 'edit'
   | 'delete'
   | 'undo'
@@ -74,6 +76,10 @@ export interface HistoryResult extends VerdictResult {
    * found is lost, so these values count as theirs.
    */
   before_history?: true;
+  /** A model's own words, kept where they named nothing. */
+  reply?: string;
+  /** Why a `failed` line has no answer. */
+  reason?: string;
 }
 
 /** What the source judged by, where a re-run could see something else. */

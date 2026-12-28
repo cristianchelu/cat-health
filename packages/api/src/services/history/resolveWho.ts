@@ -18,6 +18,14 @@ const latest = (
 export const isWeightMatch = ({ source, result }: Statement): boolean =>
   source === 'server' && result.candidates !== undefined;
 
+/**
+ * Whether a statement is a recognizer naming a cause. One that looked and could
+ * not tell is no reason to drop what an earlier look named.
+ */
+export const isRecognition = ({ source, result }: Statement): boolean =>
+  source === 'recognizer' &&
+  (result.caused_by !== undefined || (result.candidates ?? []).length > 0);
+
 /** The pets the last weight match could not choose between; empty when it could. */
 export function undecidedByWeight(
   statements: readonly Statement[],
@@ -38,7 +46,7 @@ export function resolveAttribution(
   const [only] = fits;
   if (fits.length === 1) return attributionColumns('pet', only, 'weight');
 
-  const seen = latest(statements, ({ source }) => source === 'recognizer');
+  const seen = latest(statements, isRecognition);
   const named = seen?.candidates?.[0];
   if (named !== undefined) {
     return fits.length === 0 || fits.includes(named)

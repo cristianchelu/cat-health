@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { insertLines } from '../../src/services/history/eventHistory.ts';
+import {
+  insertLines,
+  loadHistory,
+} from '../../src/services/history/eventHistory.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import type { DeviceMediaReadyEvent } from '../../src/services/devices/EventBus.ts';
 import { RecognitionService } from '../../src/services/recognition/RecognitionService.ts';
@@ -180,6 +183,64 @@ describe('RecognitionService', () => {
       pet_id: petId,
       caused_by: 'pet',
       attributed_by: 'recognizer',
+    });
+  });
+
+  describe('leaves a line on the event', () => {
+    const recognized = async (identify: IdentifyFn) => {
+      await insertDeviceRecognition(ctx.db, device.id, account.id, {
+        model: 'vendor/model',
+      });
+      const service = new RecognitionService(ctx.db, new EventBus(), identify);
+      const { eventId } = await eventWithSnapshot();
+      await service.handleMediaReady(mediaReady(eventId)).catch(() => {});
+      return (await loadHistory(ctx.db, eventId)).map(
+        ({ action, analyzer, result }) => ({ action, analyzer, result }),
+      );
+    };
+    const nobody = {
+      pet_id: null,
+      caused_by: 'unknown' as const,
+      pet_name: 'unknown',
+    };
+
+    it('when the model looked and could not tell', async () => {
+      const lines = await recognized(async () => ({
+        ...nobody,
+        raw_response: 'Unknown, too dark',
+      }));
+
+      assert.deepEqual(lines, [
+        {
+          action: 'answer',
+          analyzer: 'vendor/model',
+          result: { candidates: [], reply: 'Unknown, too dark' },
+        },
+      ]);
+    });
+
+    it('when the lookup timed out', async () => {
+      const lines = await recognized(async () => {
+        throw new DOMException('The operation timed out', 'TimeoutError');
+      });
+
+      assert.deepEqual(lines, [
+        {
+          action: 'failed',
+          analyzer: 'vendor/model',
+          result: { reason: 'timeout' },
+        },
+      ]);
+    });
+
+    it('but not when there were no reference photos to ask with', async () => {
+      const lines = await recognized(async () => ({
+        ...nobody,
+        raw_response: 'No reference images',
+        not_asked: 'no_references',
+      }));
+
+      assert.deepEqual(lines, []);
     });
   });
 

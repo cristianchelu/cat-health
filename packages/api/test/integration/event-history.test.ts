@@ -25,7 +25,13 @@ const cameraNames = (petId: number): HistoryInput => ({
   result: { candidates: [petId] },
 });
 
-describe('event verdicts', () => {
+const cameraCannotTell: HistoryInput = {
+  source: 'recognizer',
+  analyzer: 'mock-model',
+  result: { candidates: [], reply: 'unknown' },
+};
+
+describe('what sources say about an event', () => {
   let ctx: TestDbContext;
   let jazz: number;
   let luna: number;
@@ -149,6 +155,24 @@ describe('event verdicts', () => {
     });
 
     assert.equal((await attributionOf(visit.id)).pet_id, null);
+  });
+
+  it('keeps the cat one look named when a later look cannot tell', async () => {
+    const visit = await insertLitterboxEvent(ctx.db, { pet_id: null });
+    await recordVerdict(ctx.db, visit.id, cameraNames(jazz));
+    await recordVerdict(ctx.db, visit.id, cameraCannotTell);
+
+    assert.equal((await attributionOf(visit.id)).pet_id, jazz);
+  });
+
+  it("keeps a cloud's own pick when the camera cannot tell", async () => {
+    const visit = await insertLitterboxEvent(ctx.db, {
+      pet_id: jazz,
+      attributed_by: 'recognizer',
+    });
+    await recordVerdict(ctx.db, visit.id, cameraCannotTell);
+
+    assert.equal((await attributionOf(visit.id)).pet_id, jazz);
   });
 
   it('settles a visit whose verdict names a pet deleted since', async () => {

@@ -3,9 +3,9 @@ import path from 'path';
 import sharp from 'sharp';
 import { getMediaPath } from '../../mediaPaths.ts';
 import { readBodyWithin } from '../../helpers/boundedFetch.ts';
-import type { VerdictResult } from '../../database/types/EventHistoryTable.ts';
+import type { HistoryResult } from '../../database/types/EventHistoryTable.ts';
 import { isResolvedCause } from '../../domain/eventAttribution.ts';
-import { recordVerdict } from '../history/eventHistory.ts';
+import { insertLines, recordVerdict } from '../history/eventHistory.ts';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import { DEFAULT_RECOGNIZER_MODEL, NON_PET_CAUSES } from 'shared';
@@ -96,19 +96,66 @@ export interface PetIdentificationResult {
   /** The pet's name, or the cause token — display fallback only. */
   pet_name: string;
   raw_response: string;
+  /** Why the model was never asked; absent when it answered, if only `unknown`. */
+  not_asked?: 'missing_photo' | 'no_references';
 }
 
 /**
- * Every path where we could not look. `unknown` is the honest answer: failing to
- * see a cat is not evidence that no cat was there.
+ * Every path where nothing was recognised. `unknown` is the honest answer:
+ * failing to see a cat is not evidence that no cat was there.
  */
-function unidentified(rawResponse: string): PetIdentificationResult {
+function unidentified(
+  rawResponse: string,
+  notAsked?: PetIdentificationResult['not_asked'],
+): PetIdentificationResult {
   return {
     pet_id: null,
     caused_by: 'unknown',
     pet_name: 'unknown',
     raw_response: rawResponse,
+    ...(notAsked ? { not_asked: notAsked } : {}),
   };
+}
+
+/** The inference provider turned a request down. */
+class InferenceRefused extends Error {
+  readonly httpStatus: number;
+
+  constructor(httpStatus: number, body: string) {
+    super(`OpenRouter API error: ${httpStatus} ${body}`);
+    this.name = 'InferenceRefused';
+    this.httpStatus = httpStatus;
+  }
+}
+
+/** The most of a model's reply or an error's text a history line keeps. */
+const REPLY_MAX_LENGTH = 200;
+
+const MISSING_PHOTO = 'missing photo';
+
+function failureReason(error: unknown): string {
+  if (error instanceof InferenceRefused) return `HTTP ${error.httpStatus}`;
+  if (!(error instanceof Error)) return 'unknown error';
+  if (error.name === 'TimeoutError') return 'timeout';
+  if ('code' in error && error.code === 'ENOENT') return MISSING_PHOTO;
+  return error.message.slice(0, REPLY_MAX_LENGTH);
+}
+
+/** Keeps that a lookup was tried and got no answer, which changes nothing on the event. */
+export async function recordFailedIdentification(
+  db: Kysely<Database>,
+  eventId: number,
+  error: unknown,
+  model: string,
+): Promise<void> {
+  await insertLines(db, eventId, [
+    {
+      source: 'recognizer',
+      analyzer: model,
+      action: 'failed',
+      result: { reason: failureReason(error) },
+    },
+  ]);
 }
 
 /**
@@ -155,9 +202,9 @@ export function resolveIdentification(
 }
 
 /**
- * Stores what the recognizer saw and settles the event anew with it. An
- * answer that names nothing is not stored: it covers a frame the model could
- * not judge and one it never got to see alike.
+ * Stores what the recognizer saw and settles the event anew with it. A model
+ * that looked and could not tell has answered too, in its own words; one that
+ * was never asked has not.
  */
 export async function recordIdentification(
   db: Kysely<Database>,
@@ -165,14 +212,23 @@ export async function recordIdentification(
   result: PetIdentificationResult,
   model: string,
 ): Promise<'applied' | 'already_attributed' | 'unresolved'> {
-  const seen = verdictResult(result);
-  if (!seen) return 'unresolved';
+  if (result.not_asked === 'no_references') return 'unresolved';
+  if (result.not_asked === 'missing_photo') {
+    await recordFailedIdentification(
+      db,
+      eventId,
+      new Error(MISSING_PHOTO),
+      model,
+    );
+    return 'unresolved';
+  }
 
   const recorded = await recordVerdict(db, eventId, {
     source: 'recognizer',
     analyzer: model,
-    result: seen,
+    result: historyResult(result),
   });
+  if (!isResolvedCause(result.caused_by)) return 'unresolved';
   if (!recorded || !isResolvedCause(recorded.after.caused_by)) {
     return 'unresolved';
   }
@@ -181,13 +237,15 @@ export async function recordIdentification(
     : 'applied';
 }
 
-function verdictResult({
+function historyResult({
   pet_id,
   caused_by,
-}: PetIdentificationResult): VerdictResult | null {
+  raw_response,
+}: PetIdentificationResult): HistoryResult {
   if (pet_id !== null) return { candidates: [pet_id] };
   const cause = NON_PET_CAUSES.find((candidate) => candidate === caused_by);
-  return cause ? { candidates: [], caused_by: cause } : null;
+  if (cause) return { candidates: [], caused_by: cause };
+  return { candidates: [], reply: raw_response.slice(0, REPLY_MAX_LENGTH) };
 }
 
 /**
@@ -253,7 +311,7 @@ export async function identifyPetFromMedia(
 
     if (!targetMedia) {
       console.warn(`Media ${mediaId} not found`);
-      return unidentified('Media not found');
+      return unidentified('Media not found', 'missing_photo');
     }
 
     const targetImagePath = path.join(getMediaPath(), targetMedia.file_path);
@@ -333,7 +391,7 @@ export async function identifyPetFromMedia(
         'No pets to compare against: none have reference images, or all of ' +
           'them are switched off',
       );
-      return unidentified('No reference images');
+      return unidentified('No reference images', 'no_references');
     }
 
     // 3. Build the prompt: the user's scene context, then our candidate list
@@ -422,7 +480,7 @@ export async function identifyPetFromMedia(
       const errorText = (
         await readBodyWithin(response, INFERENCE_MAX_BYTES)
       ).toString('utf8');
-      throw new Error(`OpenRouter API error: ${response.status} ${errorText}`);
+      throw new InferenceRefused(response.status, errorText);
     }
 
     const result = JSON.parse(

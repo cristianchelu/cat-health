@@ -15,6 +15,7 @@ import { loadHistory } from '../history/eventHistory.ts';
 import { undecidedByWeight } from '../history/resolveWho.ts';
 import {
   identifyPetFromMedia,
+  recordFailedIdentification,
   recordIdentification,
   type PetIdentificationResult,
 } from './identification.ts';
@@ -141,11 +142,12 @@ export class RecognitionService {
   private async identifyForEvent(
     link: RecognitionLink,
     eventId: number,
-  ): Promise<PetIdentificationResult> {
+  ): Promise<void> {
     console.log(`Running pet identification for event ${eventId}`);
+    const model = link.config.model ?? DEFAULT_RECOGNIZER_MODEL;
 
     try {
-      const [event, eventMedia, verdicts] = await Promise.all([
+      const [event, eventMedia, history] = await Promise.all([
         this.db
           .selectFrom('event')
           .select('timestamp')
@@ -163,34 +165,33 @@ export class RecognitionService {
         loadHistory(this.db, eventId),
       ]);
 
+      // Deleted while its photo was on the way.
+      if (!event) return;
+
       if (eventMedia.length === 0) {
         console.warn(
           `Invariant violation: device.event.media_ready fired without linked media for event ${eventId}`,
         );
-        return {
-          pet_id: null,
-          caused_by: 'unknown',
-          pet_name: 'unknown',
-          raw_response: 'No media',
-        };
+        return;
       }
 
       const snapshotMedia = eventMedia.find((m) => m.relation === 'snapshot');
       const mediaId = snapshotMedia?.id ?? eventMedia[0].id;
-      const result = await this.identify(
-        this.db,
-        link.config,
-        link.accountConfig,
-        mediaId,
-        event ? new Date(event.timestamp) : undefined,
-        undecidedByWeight(verdicts),
+      const result = await this.askAbout(eventId, model, () =>
+        this.identify(
+          this.db,
+          link.config,
+          link.accountConfig,
+          mediaId,
+          event.timestamp,
+          undecidedByWeight(history),
+        ),
       );
-
       const outcome = await recordIdentification(
         this.db,
         eventId,
         result,
-        link.config.model ?? DEFAULT_RECOGNIZER_MODEL,
+        model,
       );
 
       if (outcome === 'unresolved') {
@@ -206,10 +207,22 @@ export class RecognitionService {
           `Attributed event ${eventId} as ${result.caused_by} (${result.pet_name})`,
         );
       }
-
-      return result;
     } catch (error) {
       console.error(`Failed to identify pet for event ${eventId}:`, error);
+      throw error;
+    }
+  }
+
+  /** Runs one lookup, leaving a line on the event when it fails. */
+  private async askAbout(
+    eventId: number,
+    model: string,
+    ask: () => Promise<PetIdentificationResult>,
+  ): Promise<PetIdentificationResult> {
+    try {
+      return await ask();
+    } catch (error) {
+      await recordFailedIdentification(this.db, eventId, error, model);
       throw error;
     }
   }
