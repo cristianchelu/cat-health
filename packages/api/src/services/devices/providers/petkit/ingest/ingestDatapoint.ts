@@ -2,8 +2,11 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from '../../../../../database/index.ts';
 import type { EventData } from '../../../../../domain/events.ts';
-import { attributionColumns } from '../../../../../domain/eventAttribution.ts';
-import { openToPet } from '../../../../events/personAnswers.ts';
+import {
+  attributionColumns,
+  isNonPetCause,
+} from '../../../../../domain/eventAttribution.ts';
+import { isWhoAnswered } from '../../../../events/personAnswers.ts';
 import { recordAnswer } from '../../../../history/changeEvent.ts';
 import {
   recordExternalDeviceEvent,
@@ -24,8 +27,8 @@ export interface PetKitRecordEvent<
 
 /**
  * Stores a PetKit record once per device and key. A record already stored
- * whose pet the cloud has since named gets that pet, unless a person has
- * reviewed the event, chosen its pet, or settled it as not a pet's.
+ * whose pet the cloud has since named gets that pet. Where a person already
+ * answered who it was, their answer stands and the cloud's is kept beside it.
  */
 export async function ingestPetKitRecord<D extends EventData>(
   deps: ProviderDeps,
@@ -50,13 +53,14 @@ async function nameStoredRecord<D extends EventData>(
   petId: number,
 ): Promise<void> {
   const stored = await db
-    .selectFrom('event')
-    .select('id')
+    .selectFrom('event_record')
+    .select(['id', 'pet_id', 'caused_by', 'attributed_by', 'human_reviewed'])
     .where('device_id', '=', event.deviceId)
     .where('external_id', '=', event.external_id)
-    .where(openToPet)
     .executeTakeFirst();
   if (!stored) return;
+  const isNamed = stored.pet_id !== null || isNonPetCause(stored.caused_by);
+  if (isNamed && !isWhoAnswered(stored)) return;
 
   const who = attributionColumns('pet', petId, event.attributed_by ?? null);
   await recordAnswer(db, stored.id, {

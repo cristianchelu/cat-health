@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { sql } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { PetKitAccountConfig, PetKitSyncConfig } from 'shared';
 
 import { testAccountDeps } from '../../../../../../test/helpers/accountDeps.ts';
@@ -23,6 +23,15 @@ import type {
   LitterVisitRecord,
   PetOutGraphEntry,
 } from '../../../../../lib/petkit/types/litter.ts';
+import type { Database } from '../../../../../database/index.ts';
+import { attributionColumns } from '../../../../../domain/eventAttribution.ts';
+import {
+  deleteEvent,
+  moveThroughSaves,
+  saveEdit,
+} from '../../../../history/changeEvent.ts';
+import { loadHistory } from '../../../../history/eventHistory.ts';
+import { savesOf } from '../../../../history/replay.ts';
 import type { Device } from '../../../types.ts';
 import { ActivityBridge } from '../ActivityBridge.ts';
 import { PetKitIngestCoordinator } from '../PetKitIngestCoordinator.ts';
@@ -301,6 +310,84 @@ describe('PetKit record ingest', () => {
     );
 
     assert.deepEqual(await storedPets(h), [[T_BASE + 60, null]]);
+  });
+
+  describe('when the cloud names the cat after a person had the last word', () => {
+    const unnamed = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    const ingest = (entry: PetOutGraphEntry) =>
+      h.coordinator.ingestLitterRecords(h.device, [entry], [], new Map());
+
+    /** Stores the visit unnamed, lets `act` save on it, then the cloud names it. */
+    const namedAfter = async (
+      act: (trx: Kysely<Database>, visitId: number) => Promise<unknown>,
+    ) => {
+      await ingest(unnamed);
+      const { id } = await h.ctx.db
+        .selectFrom('event')
+        .select('id')
+        .where('type', '=', 'litterbox_use')
+        .executeTakeFirstOrThrow();
+      await h.ctx.db.transaction().execute((trx) => act(trx, id));
+      await ingest({ ...unnamed, petId: CLOUD_PET_ID });
+      return id;
+    };
+    const undo = async (visitId: number) => {
+      const { undoable } = savesOf(await loadHistory(h.ctx.db, visitId));
+      assert.ok(undoable);
+      await moveThroughSaves(h.ctx.db, visitId, 'undo', undoable);
+    };
+
+    it('shows that cat once their answer is undone', async () => {
+      const other = await insertPet(h.ctx.db, { name: 'Other' });
+      const visitId = await namedAfter((trx, id) =>
+        saveEdit(trx, id, (state) => ({
+          ...state,
+          who: attributionColumns('pet', other.id, 'manual'),
+        })),
+      );
+      assert.deepEqual(await storedPets(h), [[T_BASE + 60, other.id]]);
+
+      await undo(visitId);
+
+      assert.deepEqual(await storedPets(h), [[T_BASE + 60, h.petId]]);
+    });
+
+    it('shows that cat once their delete is undone', async () => {
+      const visitId = await namedAfter(deleteEvent);
+      assert.deepEqual(await storedPets(h), []);
+
+      await undo(visitId);
+
+      assert.deepEqual(await storedPets(h), [[T_BASE + 60, h.petId]]);
+    });
+  });
+
+  it('leaves a cat another source named', async () => {
+    const other = await insertPet(h.ctx.db, { name: 'Other' });
+    const unnamed = graphEntry({
+      eventId: 'g-1',
+      timeIn: T_BASE,
+      timeOut: T_BASE + 60,
+    });
+    await h.coordinator.ingestLitterRecords(h.device, [unnamed], [], new Map());
+    await h.ctx.db
+      .updateTable('event_record')
+      .set(attributionColumns('pet', other.id, 'recognizer'))
+      .where('device_id', '=', h.device.id)
+      .execute();
+
+    await h.coordinator.ingestLitterRecords(
+      h.device,
+      [{ ...unnamed, petId: CLOUD_PET_ID }],
+      [],
+      new Map(),
+    );
+
+    assert.deepEqual(await storedPets(h), [[T_BASE + 60, other.id]]);
   });
 
   it('stores a visit the records and the graph both list once, from the record', async () => {
