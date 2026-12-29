@@ -510,7 +510,15 @@ describe('events API mutations', () => {
         pet_id: null,
         elimination_type: 'urination',
         elimination_weight: 30,
-        segments: [{ state: 'eliminating', start: 0, end: 3 }],
+        segments: [
+          { state: 'entering', start: 0, end: 1 },
+          {
+            state: 'eliminating',
+            start: 1,
+            end: 3,
+            elimination_type: 'urination',
+          },
+        ],
       });
 
     it('leaves the fields it does not name', async () => {
@@ -528,7 +536,7 @@ describe('events API mutations', () => {
       });
     });
 
-    it('drops the segments of a visit whose type changed', async () => {
+    it('calls the bouts of a visit what the visit now is', async () => {
       const { id, data } = await visit();
 
       const res = await patchData(id, {
@@ -539,7 +547,15 @@ describe('events API mutations', () => {
       assert.deepEqual(res.json<GetEventDTO>().data, {
         ...data,
         elimination_type: 'defecation',
-        segments: null,
+        segments: [
+          { state: 'entering', start: 0, end: 1 },
+          {
+            state: 'eliminating',
+            start: 1,
+            end: 3,
+            elimination_type: 'defecation',
+          },
+        ],
       });
     });
 

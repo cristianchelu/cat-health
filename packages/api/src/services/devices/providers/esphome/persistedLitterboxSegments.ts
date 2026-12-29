@@ -1,4 +1,7 @@
-import type { LitterboxAnalysisStatePeriod } from 'shared';
+import type {
+  LitterboxAnalysisStatePeriod,
+  LitterboxUseEliminationType,
+} from 'shared';
 
 import type { StatePeriod } from './StateAnalyzer.ts';
 import { URINATION_VARIANCE_THRESHOLD_G } from './StateAnalyzer.ts';
@@ -27,4 +30,25 @@ export function persistedLitterboxSegments(
     }
     return row;
   });
+}
+
+/**
+ * A visit's segments once the visit is said to be `type`, whatever the analyzer
+ * took it for: its bouts are of that type, so trends count them as such. A
+ * visit of both keeps the analyzer's word on which was which.
+ */
+export function segmentsAs(
+  type: LitterboxUseEliminationType,
+  segments: readonly LitterboxAnalysisStatePeriod[],
+): LitterboxAnalysisStatePeriod[] {
+  if (type === 'both') return [...segments];
+  const isBoutType = type === 'urination' || type === 'defecation';
+  return segments.map(({ state, start, end }) => ({
+    state,
+    start,
+    end,
+    ...(isBoutType && state === 'eliminating'
+      ? { elimination_type: type }
+      : {}),
+  }));
 }

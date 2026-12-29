@@ -270,10 +270,11 @@ describe('devices API litterbox reidentify', () => {
       elimination_type: 'unknown',
     });
 
+    // The reviewed visit keeps its cat and type, and gets the segments it lacked.
     assert.deepEqual(await reidentify(), {
       processed: 3,
       updated_pet: 1,
-      updated_analysis: 1,
+      updated_analysis: 2,
       updated_weight: 1,
       skipped: 1,
     });

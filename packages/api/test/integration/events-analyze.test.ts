@@ -14,6 +14,7 @@ import {
   insertWaterIntakeEvent,
   insertWeightMeasurementEvent,
 } from '../helpers/fixtures.ts';
+import { CAT_G, visitWeights } from '../helpers/litterboxVisitFrames.ts';
 import { gramsPlateauAround } from '../helpers/litterboxAnalyzerFixtures.ts';
 import {
   createTestApp,
@@ -118,41 +119,113 @@ describe('events API analyze', () => {
     assert.equal(updated.data.sample_rate_hz, 7.299);
   });
 
-  it('draws the trace of a reviewed visit and stores nothing of it', async () => {
+  describe('on a visit a person had a word on', () => {
     const visitTime = new Date(Date.UTC(2026, 7, 20, 10, 0, 0));
-    const pet = await insertPet(ctx.db, { name: 'Reviewed Cat' });
-    await insertWeightMeasurementEvent(ctx.db, {
-      pet_id: pet.id,
-      timestamp: new Date(visitTime.getTime() - 60_000),
-      weight: 4200,
-    });
-    const event = await insertLitterboxEvent(ctx.db, {
-      pet_id: pet.id,
-      timestamp: visitTime,
-      elimination_type: 'unknown',
-      human_reviewed: true,
-      raw_data: Buffer.from(
-        encodeLitterboxRawData({
-          version: LITTERBOX_RAW_DATA_VERSION_1,
-          startTimeMs: visitTime.getTime(),
-          weights: gramsPlateauAround(4200, 800),
-        }),
-      ),
+    const weights = visitWeights();
+    let petId: number;
+
+    before(async () => {
+      petId = (await insertPet(ctx.db, { name: 'Reviewed Cat' })).id;
+      await insertWeightMeasurementEvent(ctx.db, {
+        pet_id: petId,
+        timestamp: new Date(visitTime.getTime() - 60_000),
+        weight: CAT_G,
+      });
     });
 
-    const analyze = await app.inject({
-      method: 'POST',
-      url: `/api/events/${event.id}/analyze`,
+    const reviewedVisit = (
+      seed: Partial<Parameters<typeof insertLitterboxEvent>[1]>,
+    ) =>
+      insertLitterboxEvent(ctx.db, {
+        pet_id: petId,
+        timestamp: visitTime,
+        human_reviewed: true,
+        duration: weights.length / 10,
+        raw_data: Buffer.from(
+          encodeLitterboxRawData({
+            version: LITTERBOX_RAW_DATA_VERSION_1,
+            startTimeMs: visitTime.getTime(),
+            weights,
+          }),
+        ),
+        ...seed,
+      });
+    const visitFrom = async (method: 'GET' | 'POST', url: string) => {
+      const res = await app.inject({ method, url: `/api/events/${url}` });
+      assert.equal(res.statusCode, 200, res.body);
+      const { data } = res.json<GetEventDTO>();
+      assert.ok(data.type === 'litterbox_use');
+      return data;
+    };
+
+    it('draws the new segments and keeps the ones it has', async () => {
+      const segments = [{ state: 'occupied', start: 0, end: 3 }];
+      const event = await reviewedVisit({ segments });
+
+      const drawn = await visitFrom('POST', `${event.id}/analyze`);
+
+      assert.notDeepEqual(drawn.segments, segments);
+      assert.deepEqual(await visitFrom('GET', `${event.id}`), event.data);
     });
 
-    const { data } = analyze.json<GetEventDTO>();
-    assert.ok(data.type === 'litterbox_use' && data.segments?.length);
-    assert.equal(data.elimination_type, 'unknown');
-    const stored = await app.inject({
-      method: 'GET',
-      url: `/api/events/${event.id}`,
+    it('stores segments where it had none, by the type it was given', async () => {
+      const analyzed = await visitFrom(
+        'POST',
+        `${(await reviewedVisit({ elimination_type: 'unknown' })).id}/analyze`,
+      );
+      assert.equal(analyzed.elimination_type, 'unknown');
+
+      for (const type of ['urination', 'defecation'] as const) {
+        const event = await reviewedVisit({ elimination_type: type });
+
+        await visitFrom('POST', `${event.id}/analyze`);
+
+        const stored = await visitFrom('GET', `${event.id}`);
+        assert.equal(stored.elimination_type, type);
+        const bouts = stored.segments?.filter(
+          ({ state }) => state === 'eliminating',
+        );
+        assert.ok(bouts?.length);
+        assert.ok(bouts.every((bout) => bout.elimination_type === type));
+      }
     });
-    assert.deepEqual(stored.json<GetEventDTO>().data, event.data);
+
+    it('stores new segments by the type they corrected, short of a review', async () => {
+      const segments = [{ state: 'occupied', start: 0, end: 3 }];
+      const event = await reviewedVisit({ segments, human_reviewed: false });
+      const patch = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${event.id}`,
+        payload: {
+          data: { type: 'litterbox_use', elimination_type: 'defecation' },
+        },
+      });
+      assert.equal(patch.statusCode, 200, patch.body);
+
+      const { elimination_type, segments: stored } = await visitFrom(
+        'POST',
+        `${event.id}/analyze`,
+      );
+
+      assert.equal(elimination_type, 'defecation');
+      const bouts = stored?.filter(({ state }) => state === 'eliminating');
+      assert.ok(bouts?.length);
+      assert.ok(bouts.every((bout) => bout.elimination_type === 'defecation'));
+    });
+
+    it('stores segments again after an old correction took them', async () => {
+      const event = await reviewedVisit({ elimination_type: 'defecation' });
+      const patch = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${event.id}`,
+        payload: { data: { type: 'litterbox_use', segments: null } },
+      });
+      assert.equal(patch.statusCode, 200, patch.body);
+
+      await visitFrom('POST', `${event.id}/analyze`);
+
+      assert.ok((await visitFrom('GET', `${event.id}`)).segments?.length);
+    });
   });
 
   it('rejects analyze when raw_data is missing', async () => {

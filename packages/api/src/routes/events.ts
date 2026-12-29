@@ -759,8 +759,10 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!analyzed) return reply.code(404).send(EVENT_NOT_FOUND);
 
       const { row } = analyzed;
-      if (!row.human_reviewed) return requireSerializedEventRow(row);
-      // A reviewed visit is stored as it was, but its trace can still be drawn.
+      if (!row.human_reviewed || !existingData.segments) {
+        return requireSerializedEventRow(row);
+      }
+      // A reviewed visit keeps its segments, but the new ones can still be drawn.
       return requireSerializedEventRow({
         ...row,
         data: { ...existingData, ...result.trace },

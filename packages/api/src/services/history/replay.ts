@@ -9,7 +9,9 @@ import {
   isNonPetCause,
   isResolvedCause,
 } from '../../domain/eventAttribution.ts';
+import type { LitterboxUseEventData } from '../../domain/events.ts';
 import { isStraining } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { segmentsAs } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import { isWhoAnswered } from '../events/personAnswers.ts';
 import type { HistoryInput } from './eventHistory.ts';
 import { type FieldValues, mergeChanges } from './eventState.ts';
@@ -31,6 +33,12 @@ const LATE_READINGS: ReadonlySet<string> = new Set([
   'amount',
   'duration',
   'elimination_weight',
+]);
+
+/** A visit's segments, and the rate that turns their sample numbers into time. */
+const SEGMENT_FIELDS: ReadonlySet<string> = new Set([
+  'segments',
+  'sample_rate_hz',
 ]);
 
 /**
@@ -175,7 +183,12 @@ function openChanges(
   { data = {}, cat_weight }: EventChanges,
   held: ReadonlySet<string>,
 ): EventChanges {
+  // Nobody enters segments, so only a review keeps them, and only if there are any.
+  const takesSegments =
+    !fields.reviewed ||
+    (fields.data.type === 'litterbox_use' && fields.data.segments == null);
   const isOpen = (key: string) => {
+    if (SEGMENT_FIELDS.has(key)) return takesSegments;
     if (held.has(dataField(key))) return false;
     if (!fields.reviewed || key === DEVICE_VERDICT) return true;
     return LATE_READINGS.has(key) && fields.data[key] === undefined;
@@ -187,6 +200,7 @@ function openChanges(
     data: {
       ...openData,
       ...(isOpen('straining') ? strainingAfter(fields.data, openData) : {}),
+      ...segmentsAfter(fields.data, openData, data.elimination_type),
     },
   };
 
@@ -212,6 +226,19 @@ function strainingAfter(
   return {
     straining: isStraining(visit.elimination_type, visit.elimination_weight),
   };
+}
+
+/** New segments, by the visit's type where that is not the one `said` with them. */
+function segmentsAfter(
+  data: FieldValues['data'],
+  changed: FieldValues['data'],
+  said: unknown,
+): Pick<LitterboxUseEventData, 'segments'> {
+  if (!changed.segments || said === undefined) return {};
+  const visit = parseStoredEventData({ ...data, ...changed });
+  if (visit?.type !== 'litterbox_use' || !visit.segments) return {};
+  if (visit.elimination_type === said) return {};
+  return { segments: segmentsAs(visit.elimination_type, visit.segments) };
 }
 
 /** An event does not outlive its pet, but a history can name one deleted since. */
