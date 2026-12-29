@@ -10,11 +10,14 @@ import {
   type DateRange,
 } from '@/lib/utils';
 
-/** Whose events a list shows, and whether only those needing a person. */
+/** Whose events a list shows, and which of them. */
 export interface EventScope {
   owner: 'pet' | 'device';
   id: number;
+  /** Only those a person still has to settle. */
   needsAttention: boolean;
+  /** The deleted ones in place of the others. */
+  deleted: boolean;
 }
 
 const LIST_KEYS = { pet: 'petEvents', device: 'deviceEvents' } as const;
@@ -23,10 +26,12 @@ function scopeQuery({
   owner,
   id,
   needsAttention,
+  deleted,
 }: EventScope): GetEventsQueryDTO {
   return {
     ...(owner === 'pet' ? { pet_id: id } : { device_id: id }),
     ...(needsAttention && { needs_attention: true }),
+    ...(deleted && { deleted: true }),
   };
 }
 
@@ -35,9 +40,15 @@ export function eventListQuery(
   range: DateRange,
   timezone: string,
 ) {
-  const { owner, id, needsAttention } = scope;
+  const { owner, id, needsAttention, deleted } = scope;
   return queryOptions({
-    queryKey: [LIST_KEYS[owner], id, range, timezone, { needsAttention }],
+    queryKey: [
+      LIST_KEYS[owner],
+      id,
+      range,
+      timezone,
+      { needsAttention, deleted },
+    ],
     queryFn: () =>
       getEvents({
         ...scopeQuery(scope),

@@ -17,18 +17,26 @@ interface TimelineValueProps extends React.ComponentProps<'span'> {
   variant?: TimelineVariant;
 }
 
-const TimelineRoot = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentProps<typeof Card>
->(({ className, children, ...props }, ref) => {
-  return (
-    <Card className={cn('timeline', className)} ref={ref} {...props}>
-      <CardContent className="timeline-body">
-        <ul className="timeline-list">{children}</ul>
-      </CardContent>
-    </Card>
-  );
-});
+interface TimelineProps extends React.ComponentProps<typeof Card> {
+  /** Sits on the surface around it instead of a card, with rows that open nothing. */
+  flush?: boolean;
+}
+
+const TimelineRoot = React.forwardRef<HTMLDivElement, TimelineProps>(
+  ({ className, children, flush = false, ...props }, ref) => {
+    return (
+      <Card
+        className={cn('timeline', flush && 'flush', className)}
+        ref={ref}
+        {...props}
+      >
+        <CardContent className="timeline-body">
+          <ul className="timeline-list">{children}</ul>
+        </CardContent>
+      </Card>
+    );
+  },
+);
 
 const TimelineItem = React.forwardRef<
   HTMLLIElement,
@@ -194,6 +202,7 @@ const Timeline = Object.assign(TimelineRoot, {
 });
 
 export {
+  type TimelineProps,
   type TimelineVariant,
   type TimelineValueProps,
   TimelineContent,

@@ -1,6 +1,6 @@
 .event-filter-menu {
   /* Sized as the picker rows under it. */
-  .event-filter-menu-attention {
+  .event-filter-menu-switch {
     display: flex;
     align-items: center;
     gap: var(--space-md);

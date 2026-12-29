@@ -26,6 +26,8 @@ import type {
   PatchPetRequestDTO,
   DeletePetResponseDTO,
   GetEventMediaResponseDTO,
+  GetEventHistoryResponseDTO,
+  PostEventUndoResponseDTO,
   EventType,
   GetDietaryNeedsResponse,
   PutDietaryNeedsRequest,
@@ -144,6 +146,26 @@ export async function deleteEvent(eventId: number) {
     `/events/${eventId}`,
   );
   return data;
+}
+
+export async function getEventHistory(eventId: number) {
+  const { data } = await apiClient.get<GetEventHistoryResponseDTO>(
+    `/events/${eventId}/history`,
+  );
+  return data;
+}
+
+/** Takes back or puts back the save `targetId`; answers null for an event that is now deleted. */
+export async function stepEventHistory(
+  eventId: number,
+  step: 'undo' | 'redo',
+  targetId: number,
+) {
+  const { data } = await apiClient.post<PostEventUndoResponseDTO>(
+    `/events/${eventId}/${step}`,
+    { target_id: targetId },
+  );
+  return data.event;
 }
 
 export async function updateEvent(

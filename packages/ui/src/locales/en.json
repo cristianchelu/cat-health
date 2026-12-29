@@ -575,12 +575,14 @@
   "event_filter": {
     "menu_label": "Filter",
     "attention_label": "Needs attention",
+    "deleted_label": "Deleted",
     "type_label": "Type",
     "type_option_all": "All",
     "type_option_litterbox_use": "Litter",
     "type_option_water_intake": "Water",
     "type_option_food_intake": "Food",
-    "no_attention": "Nothing needs attention"
+    "no_attention": "Nothing needs attention",
+    "no_deleted": "Nothing deleted"
   },
   "event_details": {
     "earlier_event_action": "Earlier event",
@@ -735,7 +737,30 @@
     "undo_weight_change": "Undo change",
     "weight": "Weight",
     "weight_out_of_range": "Weight must be between 0.5 and 20 kg.",
-    "weight_save_failed": "Could not save weight."
+    "weight_save_failed": "Could not save weight.",
+    "deleted": "Deleted"
+  },
+  "event_history": {
+    "title": "History",
+    "undo_action": "Undo",
+    "redo_action": "Redo",
+    "restore_action": "Restore",
+    "speaker_server": "Analysis",
+    "value_edited": "Edited",
+    "value_deleted": "Deleted",
+    "value_no_answer": "No answer",
+    "value_note": "Note",
+    "value_note_removed": "Note removed",
+    "value_no_straining": "No straining",
+    "was": "was {{value}}",
+    "status_undone": "Undone",
+    "status_unused": "Not used",
+    "value_unused": "{{value}} (not used)",
+    "status_edited_earlier": "Edited earlier",
+    "reason_timeout": "Timed out",
+    "reason_missing_photo": "Missing photo",
+    "load_error": "Could not load the history",
+    "step_error": "Could not change the event"
   },
   "device_types": {
     "litterbox": "Litterbox",

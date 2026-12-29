@@ -8,6 +8,7 @@ import {
   GlassWater,
   List,
   Toilet,
+  Trash2,
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react';
@@ -33,6 +34,29 @@ const TYPE_ICONS: Record<FilterableEventType, LucideIcon> = {
 
 const ALL_TYPES = 'all';
 
+interface FilterSwitchProps {
+  icon: LucideIcon;
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}
+
+const FilterSwitch: React.FC<FilterSwitchProps> = ({
+  icon: Icon,
+  label,
+  checked,
+  onCheckedChange,
+}) => {
+  const id = React.useId();
+  return (
+    <div className="event-filter-menu-switch">
+      <Icon size={18} aria-hidden />
+      <label htmlFor={id}>{label}</label>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+};
+
 interface EventFilterMenuProps {
   /** The kinds this list holds. One kind leaves nothing to choose between. */
   types: { type: FilterableEventType; label: string }[];
@@ -50,7 +74,6 @@ const EventFilterMenu: React.FC<EventFilterMenuProps> = ({
   const [isOpen, setIsOpen] = React.useState(false);
   const isActive = isFilteringEvents(value);
   const menuLabel = t('event_filter.menu_label');
-  const attentionId = React.useId();
   const typeLabel = t('event_filter.type_label');
   const typeOptions: PickerOption[] = [
     {
@@ -84,19 +107,20 @@ const EventFilterMenu: React.FC<EventFilterMenuProps> = ({
       </Button>
       <PickerSheet open={isOpen} onOpenChange={setIsOpen} title={menuLabel}>
         <div className="event-filter-menu">
-          <div className="event-filter-menu-attention">
-            <CircleAlert size={18} aria-hidden />
-            <label htmlFor={attentionId}>
-              {t('event_filter.attention_label')}
-            </label>
-            <Switch
-              id={attentionId}
-              checked={value.needsAttention}
-              onCheckedChange={(needsAttention) =>
-                onChange({ ...value, needsAttention })
-              }
-            />
-          </div>
+          <FilterSwitch
+            icon={CircleAlert}
+            label={t('event_filter.attention_label')}
+            checked={value.needsAttention}
+            onCheckedChange={(needsAttention) =>
+              onChange({ ...value, needsAttention })
+            }
+          />
+          <FilterSwitch
+            icon={Trash2}
+            label={t('event_filter.deleted_label')}
+            checked={value.deleted}
+            onCheckedChange={(deleted) => onChange({ ...value, deleted })}
+          />
           {types.length > 1 && (
             <PickerList
               role="radiogroup"

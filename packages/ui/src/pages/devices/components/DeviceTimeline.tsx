@@ -16,6 +16,7 @@ import EventDetailsModal from '@/components/events/EventDetailsModal';
 import EventFilterMenu from '@/components/events/EventFilterMenu';
 import {
   NO_EVENT_FILTER,
+  emptyEventsKey,
   passesEventFilter,
   type EventFilter,
   type FilterableEventType,
@@ -55,6 +56,7 @@ const DeviceTimeline: React.FC<DeviceTimelineProps> = ({ device }) => {
     owner: 'device',
     id: device.id,
     needsAttention: filter.needsAttention,
+    deleted: filter.deleted,
   };
   const isShown = (event: GetEventListItemDTO) =>
     isDeviceTimelineEvent(event) && passesEventFilter(event, filter);
@@ -115,11 +117,7 @@ const DeviceTimeline: React.FC<DeviceTimelineProps> = ({ device }) => {
             {!isFetching && shownEvents.length === 0 && (
               <li className="device-timeline-empty">
                 <p>
-                  {t(
-                    filter.needsAttention
-                      ? 'event_filter.no_attention'
-                      : 'devices.no_events_for_device',
-                  )}
+                  {t(emptyEventsKey(filter, 'devices.no_events_for_device'))}
                 </p>
               </li>
             )}

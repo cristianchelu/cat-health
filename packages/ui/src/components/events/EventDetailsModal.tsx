@@ -28,6 +28,7 @@ import {
 
 import EventAdvancedDetails from './EventAdvancedDetails';
 import EventEditForm from './EventEditForm';
+import EventHistoryPage from './EventHistoryPage';
 import EventReadPage from './EventReadPage';
 import { SwipePager, type SwipeStep } from './SwipePager';
 import { useAttributionOptions } from './useAttributionOptions';
@@ -72,6 +73,9 @@ function ownsArrowKeys(target: EventTarget | null): boolean {
   );
 }
 
+/** Where the popup is: the event itself, or a page opened from it. */
+type PopupPage = 'read' | 'edit' | 'cause' | 'advanced' | 'history';
+
 const EventPopup: React.FC<
   Omit<EventDetailsModalProps, 'event'> & { event: GetEventListItemDTO }
 > = ({ event, isOpen, onClose, browse }) => {
@@ -94,9 +98,7 @@ const EventPopup: React.FC<
 
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [reidentifyOnDelete, setReidentifyOnDelete] = React.useState(false);
-  const [isEditing, setIsEditing] = React.useState(false);
-  const [showAdvanced, setShowAdvanced] = React.useState(false);
-  const [isPickingCause, setIsPickingCause] = React.useState(false);
+  const [openPage, setOpenPage] = React.useState<PopupPage>('read');
   const editBackRef = React.useRef<(() => boolean) | null>(null);
   const [isNoteDirty, setIsNoteDirty] = React.useState(false);
   const [isEditDirty, setIsEditDirty] = React.useState(false);
@@ -110,9 +112,7 @@ const EventPopup: React.FC<
     if (isOpen) {
       setShowDeleteConfirm(false);
       setReidentifyOnDelete(false);
-      setIsEditing(false);
-      setShowAdvanced(false);
-      setIsPickingCause(false);
+      setOpenPage('read');
       setIsNoteDirty(false);
       setIsEditDirty(false);
       setIsAttachmentsDirty(false);
@@ -135,13 +135,8 @@ const EventPopup: React.FC<
   };
 
   const canDiscardCleanly = !isNoteDirty && !isEditDirty && !isAttachmentsDirty;
-  const page = isEditing
-    ? 'edit'
-    : isPickingCause
-      ? 'cause'
-      : advancedSignal && showAdvanced
-        ? 'advanced'
-        : 'read';
+  const page = openPage === 'advanced' && !advancedSignal ? 'read' : openPage;
+  const backToEvent = () => setOpenPage('read');
   const canStep =
     isOpen && page === 'read' && canDiscardCleanly && !showDeleteConfirm;
 
@@ -194,9 +189,10 @@ const EventPopup: React.FC<
         position={row.id === event.id ? browse?.position : undefined}
         isSavingCause={isUpdating && updating?.eventId === row.id}
         onPickCause={pickCause}
-        onOpenCausePage={() => setIsPickingCause(true)}
-        onEdit={() => setIsEditing(true)}
-        onAdvanced={() => setShowAdvanced(true)}
+        onOpenCausePage={() => setOpenPage('cause')}
+        onEdit={() => setOpenPage('edit')}
+        onAdvanced={() => setOpenPage('advanced')}
+        onHistory={() => setOpenPage('history')}
         onDelete={() => {
           setShowDeleteConfirm(true);
           setReidentifyOnDelete(false);
@@ -233,6 +229,60 @@ const EventPopup: React.FC<
     );
   };
 
+  const renderPage = () => {
+    if (page === 'advanced' && advancedSignal) {
+      return (
+        <EventAdvancedDetails
+          event={displayEvent}
+          signal={advancedSignal}
+          deviceName={
+            devices?.find((d) => d.id === displayEvent.device_id)?.name
+          }
+          onBack={backToEvent}
+        />
+      );
+    }
+    if (page === 'history') {
+      return <EventHistoryPage event={displayEvent} onBack={backToEvent} />;
+    }
+    if (page === 'edit') {
+      return (
+        <EventEditForm
+          event={displayEvent}
+          eventChildren={children}
+          onClose={backToEvent}
+          registerBack={(back) => {
+            editBackRef.current = back;
+          }}
+          onDirtyChange={setIsEditDirty}
+        />
+      );
+    }
+    if (page === 'cause') {
+      return (
+        <SelectPage
+          title={t('event_details.edit_cat_label')}
+          options={options}
+          value={attributionSelectValue(attributionFromEvent(displayEvent))}
+          onBack={backToEvent}
+          onSelect={(value) => {
+            backToEvent();
+            pickCause(displayEvent, value);
+          }}
+        />
+      );
+    }
+    return (
+      <SwipePager
+        current={readPage(event)}
+        previous={browse?.earlier && readPage(browse.earlier)}
+        next={browse?.later && readPage(browse.later)}
+        onStep={step}
+        disabled={!canStep}
+      />
+    );
+  };
+
   return (
     <>
       <Sheet
@@ -255,69 +305,22 @@ const EventPopup: React.FC<
           /* One rung at a time: out of a picker, then out of the form, and
              only from the read surface does Escape close the drawer.
 
-             Gated on `isEditing` because the ref outlives the form: a scrim
+             Gated on the edit page because the ref outlives the form: a scrim
              dismissal mid-picker leaves the last registered closure behind,
              and consulted off the edit surface it would swallow Escape for
              good. While editing it is always this mount's registration —
              the form registers on mount, before any Escape can arrive. */
-          if (isEditing && editBackRef.current?.()) escape.preventDefault();
-          else if (isEditing) {
-            escape.preventDefault();
-            setIsEditing(false);
-          } else if (isPickingCause) {
-            escape.preventDefault();
-            setIsPickingCause(false);
-          } else if (showAdvanced) {
-            escape.preventDefault();
-            setShowAdvanced(false);
-          }
+          if (page === 'read') return;
+          escape.preventDefault();
+          if (page === 'edit' && editBackRef.current?.()) return;
+          backToEvent();
         }}
       >
         {/* The whole surface travels, stage included: it is one page turning
             into another, not a panel swapped under a fixed header. */}
         <div className="event-details-frame">
           <SheetPages page={page} depth={page === 'read' ? 0 : 1}>
-            {advancedSignal && showAdvanced && !isEditing ? (
-              <EventAdvancedDetails
-                event={displayEvent}
-                signal={advancedSignal}
-                deviceName={
-                  devices?.find((d) => d.id === displayEvent.device_id)?.name
-                }
-                onBack={() => setShowAdvanced(false)}
-              />
-            ) : isEditing ? (
-              <EventEditForm
-                event={displayEvent}
-                eventChildren={children}
-                onClose={() => setIsEditing(false)}
-                registerBack={(back) => {
-                  editBackRef.current = back;
-                }}
-                onDirtyChange={setIsEditDirty}
-              />
-            ) : isPickingCause ? (
-              <SelectPage
-                title={t('event_details.edit_cat_label')}
-                options={options}
-                value={attributionSelectValue(
-                  attributionFromEvent(displayEvent),
-                )}
-                onBack={() => setIsPickingCause(false)}
-                onSelect={(value) => {
-                  setIsPickingCause(false);
-                  pickCause(displayEvent, value);
-                }}
-              />
-            ) : (
-              <SwipePager
-                current={readPage(event)}
-                previous={browse?.earlier && readPage(browse.earlier)}
-                next={browse?.later && readPage(browse.later)}
-                onStep={step}
-                disabled={!canStep}
-              />
-            )}
+            {renderPage()}
           </SheetPages>
         </div>
         {browse && !isPhone && page === 'read' && (

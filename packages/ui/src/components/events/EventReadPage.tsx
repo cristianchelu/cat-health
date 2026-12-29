@@ -1,14 +1,16 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Calculator,
   Cat,
   Download,
+  History,
   ImageOff,
   VideoOff,
   MoreVertical,
   Pencil,
-  Sparkles,
   Trash2,
+  Undo2,
   Waves,
 } from 'lucide-react';
 import {
@@ -23,6 +25,7 @@ import { useDevices } from '@/hooks/queries/deviceQueries';
 import {
   useAnalyzeLitterboxEvent,
   useEventMedia,
+  useRestoreEvent,
   useUpdateEvent,
 } from '@/hooks/queries/eventQueries';
 import { DialogTitle } from '@/components/ui/Dialog';
@@ -35,6 +38,7 @@ import {
 } from '@/components/ui/DropdownMenu';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { StatusPill } from '@/components/ui/StatusPill';
 import Avatar from '@/components/ui/Avatar';
 import { FallbackImage } from '@/components/ui/FallbackImage';
 import {
@@ -81,6 +85,7 @@ export interface EventReadPageProps {
   onOpenCausePage: () => void;
   onEdit: () => void;
   onAdvanced: () => void;
+  onHistory: () => void;
   onDelete: () => void;
   onNoteDirtyChange: (dirty: boolean) => void;
   onAttachmentsDirtyChange: (dirty: boolean) => void;
@@ -95,6 +100,7 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
   onOpenCausePage,
   onEdit,
   onAdvanced,
+  onHistory,
   onDelete,
   onNoteDirtyChange,
   onAttachmentsDirtyChange,
@@ -107,7 +113,9 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
   const { mutateAsync: updateEvent } = useUpdateEvent();
   const { mutate: runAnalyze, isPending: isAnalyzing } =
     useAnalyzeLitterboxEvent();
+  const { mutate: restoreEvent, isPending: isRestoring } = useRestoreEvent();
   const { displayEvent, children, advancedSignal } = useEventDetail(event);
+  const isDeleted = displayEvent.deleted;
   const hasLitterboxChartWeights = advancedSignal?.type === 'litterbox_use';
   const options = useAttributionOptions(displayEvent);
 
@@ -218,10 +226,14 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
         label: t('event_details.fact_cat'),
       }
     : null;
-  const isCatUnconfirmed = displayEvent.attention.includes('pet_unconfirmed');
+  // Who a deleted event was about is no longer a question.
+  const isCatUnconfirmed =
+    !isDeleted && displayEvent.attention.includes('pet_unconfirmed');
   const isCatOpen =
     isCatUnconfirmed ||
-    (displayEvent.device_id !== null && displayEvent.caused_by === 'unknown');
+    (!isDeleted &&
+      displayEvent.device_id !== null &&
+      displayEvent.caused_by === 'unknown');
   // Until somebody answers, no option is chosen, so "Not sure" is one too.
   const cause = displayEvent.attention.includes('pet_unknown')
     ? ''
@@ -229,9 +241,7 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
 
   /* A chip read included: the chip names the tag's pet
      (`isPetPositivelyIdentified`), not the amount. */
-  const menuHasEdit = isPetEvent(displayEvent.data.type);
-  const menuHasMoreThanDelete =
-    menuHasEdit || advancedSignal != null || downloadMediaPath != null;
+  const menuHasEdit = !isDeleted && isPetEvent(displayEvent.data.type);
   const Title = isActive ? DialogTitle : 'h2';
 
   return (
@@ -310,6 +320,11 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                 )}
               </span>
               {device && <span>{device.name}</span>}
+              {isDeleted && (
+                <StatusPill variant="off">
+                  {t('event_details.deleted')}
+                </StatusPill>
+              )}
             </div>
           </div>
 
@@ -349,17 +364,21 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                     {t('event_details.advanced_details')}
                   </DropdownMenuItem>
                 )}
-                {hasLitterboxChartWeights && (
+                <DropdownMenuItem opensPage onSelect={() => onHistory()}>
+                  <History size={15} aria-hidden />
+                  {t('event_history.title')}
+                </DropdownMenuItem>
+                {!isDeleted && hasLitterboxChartWeights && (
                   /* TODO: Hide for devices with visit annotation off — needs device context on the event (or similar) without an extra device fetch. */
                   <DropdownMenuItem
                     disabled={isAnalyzing}
                     onSelect={() => runAnalyze(displayEvent.id)}
                   >
-                    <Sparkles size={15} aria-hidden />
+                    <Calculator size={15} aria-hidden />
                     {t('event_details.analyze')}
                   </DropdownMenuItem>
                 )}
-                {downloadMediaPath != null && (
+                {!isDeleted && downloadMediaPath != null && (
                   <DropdownMenuItem
                     onSelect={() => {
                       const link = document.createElement('a');
@@ -373,11 +392,21 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                     {t('event_details.download_media')}
                   </DropdownMenuItem>
                 )}
-                {menuHasMoreThanDelete && <DropdownMenuSeparator />}
-                <DropdownMenuItem tone="danger" onSelect={onDelete}>
-                  <Trash2 size={15} aria-hidden />
-                  {t('event_details.delete_event')}
-                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {isDeleted ? (
+                  <DropdownMenuItem
+                    disabled={isRestoring}
+                    onSelect={() => restoreEvent({ eventId: displayEvent.id })}
+                  >
+                    <Undo2 size={15} aria-hidden />
+                    {t('event_history.restore_action')}
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem tone="danger" onSelect={onDelete}>
+                    <Trash2 size={15} aria-hidden />
+                    {t('event_details.delete_event')}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -405,18 +434,21 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
           />
         )}
 
-        <EventNoteField
-          note={displayEvent.note}
-          noteUpdatedAt={displayEvent.note_updated_at}
-          onSave={handleSaveNote}
-          onDirtyChange={onNoteDirtyChange}
-        />
-
-        <EventAttachments
-          eventId={displayEvent.id}
-          attachments={attachments}
-          onDirtyChange={onAttachmentsDirtyChange}
-        />
+        {!isDeleted && (
+          <>
+            <EventNoteField
+              note={displayEvent.note}
+              noteUpdatedAt={displayEvent.note_updated_at}
+              onSave={handleSaveNote}
+              onDirtyChange={onNoteDirtyChange}
+            />
+            <EventAttachments
+              eventId={displayEvent.id}
+              attachments={attachments}
+              onDirtyChange={onAttachmentsDirtyChange}
+            />
+          </>
+        )}
       </div>
     </>
   );

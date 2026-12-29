@@ -524,12 +524,14 @@
   "event_filter": {
     "menu_label": "Filtrează",
     "attention_label": "De verificat",
+    "deleted_label": "Șterse",
     "type_label": "Tip",
     "type_option_all": "Toate",
     "type_option_litterbox_use": "Litieră",
     "type_option_water_intake": "Apă",
     "type_option_food_intake": "Mâncare",
-    "no_attention": "Nimic de verificat"
+    "no_attention": "Nimic de verificat",
+    "no_deleted": "Nimic șters"
   },
   "event_details": {
     "earlier_event_action": "Evenimentul anterior",
@@ -684,7 +686,30 @@
     "undo_weight_change": "Anulează modificarea",
     "weight": "Greutate",
     "weight_out_of_range": "Greutatea trebuie să fie între 0,5 și 20 kg.",
-    "weight_save_failed": "Nu am putut salva greutatea."
+    "weight_save_failed": "Nu am putut salva greutatea.",
+    "deleted": "Șters"
+  },
+  "event_history": {
+    "title": "Istoric",
+    "undo_action": "Anulează",
+    "redo_action": "Refă",
+    "restore_action": "Restaurează",
+    "speaker_server": "Analiză",
+    "value_edited": "Editat",
+    "value_deleted": "Șters",
+    "value_no_answer": "Fără răspuns",
+    "value_note": "Notiță",
+    "value_note_removed": "Notiță ștearsă",
+    "value_no_straining": "Fără efort",
+    "was": "era {{value}}",
+    "status_undone": "Anulat",
+    "status_unused": "Nefolosit",
+    "value_unused": "{{value}} (nefolosit)",
+    "status_edited_earlier": "Editat anterior",
+    "reason_timeout": "Timp expirat",
+    "reason_missing_photo": "Poză lipsă",
+    "load_error": "Istoricul nu a putut fi încărcat",
+    "step_error": "Evenimentul nu a putut fi schimbat"
   },
   "device_types": {
     "litterbox": "Litieră",

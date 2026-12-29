@@ -9,7 +9,7 @@ import {
   Ban,
   Wrench,
   Video,
-  Sparkles,
+  Calculator,
 } from 'lucide-react';
 import { getEventById } from '@/api/pets';
 import {
@@ -888,7 +888,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
                 {isAnalyzing ? (
                   <Spinner size={16} />
                 ) : (
-                  <Sparkles size={16} aria-hidden />
+                  <Calculator size={16} aria-hidden />
                 )}
               </Button>
               <Button

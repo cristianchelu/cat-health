@@ -30,6 +30,7 @@ import { useEventBrowse } from '@/components/events/useEventBrowse';
 import EventFilterMenu from '@/components/events/EventFilterMenu';
 import {
   NO_EVENT_FILTER,
+  emptyEventsKey,
   passesEventFilter,
   type EventFilter,
 } from '@/components/events/eventFilter';
@@ -74,6 +75,7 @@ const Overview: React.FC = () => {
     owner: 'pet',
     id: petId,
     needsAttention: filter.needsAttention,
+    deleted: filter.deleted,
   };
   const isShown = (event: GetEventListItemDTO) =>
     isPetOverviewActivityEvent(event) && passesEventFilter(event, filter);
@@ -197,11 +199,7 @@ const Overview: React.FC = () => {
               {showActivitySkeleton && <TimelineSkeleton />}
               {!showActivityOverlay && shownEvents.length === 0 && (
                 <li className="overview-empty-activity">
-                  {t(
-                    filter.needsAttention
-                      ? 'event_filter.no_attention'
-                      : 'overview.no_activity',
-                  )}
+                  {t(emptyEventsKey(filter, 'overview.no_activity'))}
                 </li>
               )}
               {shownEvents.map((event) => (

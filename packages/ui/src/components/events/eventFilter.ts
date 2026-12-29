@@ -1,5 +1,7 @@
 import type { EventType, GetEventListItemDTO } from 'shared';
 
+import type { TranslationKey } from '@/lib/translationKey';
+
 export const FILTERABLE_EVENT_TYPES = [
   'litterbox_use',
   'litterbox_maintenance',
@@ -14,23 +16,37 @@ export interface EventFilter {
   eventType: FilterableEventType | null;
   /** Only events a person still has to settle. */
   needsAttention: boolean;
+  /** The deleted events in place of the others. */
+  deleted: boolean;
 }
 
 export const NO_EVENT_FILTER: EventFilter = {
   eventType: null,
   needsAttention: false,
+  deleted: false,
 };
 
 export function isFilteringEvents(filter: EventFilter): boolean {
-  return filter.eventType !== null || filter.needsAttention;
+  return filter.eventType !== null || filter.needsAttention || filter.deleted;
 }
 
 export function passesEventFilter(
   event: GetEventListItemDTO,
   filter: EventFilter,
 ): boolean {
+  if (event.deleted !== filter.deleted) return false;
   if (filter.eventType !== null && event.data.type !== filter.eventType) {
     return false;
   }
   return !filter.needsAttention || event.attention.length > 0;
+}
+
+/** What a list left with no events says. */
+export function emptyEventsKey(
+  filter: EventFilter,
+  unfiltered: TranslationKey,
+): TranslationKey {
+  if (filter.deleted) return 'event_filter.no_deleted';
+  if (filter.needsAttention) return 'event_filter.no_attention';
+  return unfiltered;
 }

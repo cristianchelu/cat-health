@@ -252,6 +252,7 @@
 
     &:not(:last-child)::after {
       content: '';
+      flex-shrink: 0;
       width: 3px;
       height: 3px;
       border-radius: var(--radius-full);
@@ -280,5 +281,43 @@
   .timeline-placeholder {
     color: var(--color-text-muted);
     font-weight: var(--font-medium);
+  }
+
+  &.flush {
+    border-radius: 0;
+
+    &,
+    &:hover {
+      box-shadow: none;
+    }
+
+    @media (max-width: 767px) {
+      --card-padding: var(--space-md);
+    }
+
+    .timeline-item {
+      cursor: default;
+
+      &:hover {
+        background-color: transparent;
+      }
+    }
+
+    /* A row that opens nothing has to say it all, so long values wrap. */
+    .timeline-header {
+      align-items: baseline;
+    }
+
+    .timeline-value,
+    .timeline-meta-item {
+      flex-shrink: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .timeline-title-group {
+      flex-shrink: 0;
+      max-width: 50%;
+    }
   }
 }

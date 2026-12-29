@@ -16,7 +16,9 @@ import {
   putEventAttachments,
   updateEvent,
   deleteEvent,
+  getEventHistory,
   getPetConfirmedEventMedia,
+  stepEventHistory,
 } from '@/api/pets';
 
 /**
@@ -173,6 +175,55 @@ export function useDeleteEvent() {
     },
   });
 }
+
+/** Kept under the event's own key, so whatever changes the event refreshes it. */
+export function useEventHistory(eventId: number) {
+  return useQuery({
+    queryKey: ['event', eventId, 'history'],
+    queryFn: () => getEventHistory(eventId),
+    staleTime: 0,
+  });
+}
+
+/** Undo or redo of any kind of save, so it refreshes what an edit or a delete would. */
+function useHistoryMutation<TVariables extends { eventId: number }>(
+  mutationFn: (variables: TVariables) => Promise<GetEventDTO | null>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (event) => {
+      if (event) applyServerEventToEventCaches(queryClient, event);
+      invalidateQueriesAfterEventPatch(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
+      queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
+    },
+    // A refused step means the history on screen is behind.
+    onSettled: (_event, _error, { eventId }) =>
+      queryClient.invalidateQueries({ queryKey: ['event', eventId] }),
+  });
+}
+
+export const useStepEventHistory = () =>
+  useHistoryMutation(
+    ({
+      eventId,
+      step,
+      targetId,
+    }: {
+      eventId: number;
+      step: 'undo' | 'redo';
+      targetId: number;
+    }) => stepEventHistory(eventId, step, targetId),
+  );
+
+/** Brings a deleted event back: the delete is always the last save, so it is an undo. */
+export const useRestoreEvent = () =>
+  useHistoryMutation(async ({ eventId }: { eventId: number }) => {
+    const { undo_id } = await getEventHistory(eventId);
+    if (undo_id === null) throw new Error('This event has nothing to undo');
+    return stepEventHistory(eventId, 'undo', undo_id);
+  });
 
 export function useAnalyzeLitterboxEvent() {
   const queryClient = useQueryClient();

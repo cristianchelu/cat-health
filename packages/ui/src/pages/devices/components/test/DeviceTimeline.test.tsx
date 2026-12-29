@@ -30,7 +30,8 @@ function listEvents(params: Record<string, unknown>): GetEventListItemDTO[] {
         (typeof startTime !== 'string' || e.timestamp >= startTime) &&
         (typeof endTime !== 'string' || e.timestamp <= endTime) &&
         (eventType === undefined || e.data.type === eventType) &&
-        (params.needs_attention !== true || e.attention.length > 0),
+        (params.needs_attention !== true || e.attention.length > 0) &&
+        e.deleted === (params.deleted === true),
     )
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const ordered = order === 'asc' ? newestFirst.reverse() : newestFirst;
@@ -84,11 +85,15 @@ interface Seed {
   note: string;
   data?: EventDataDTO;
   needsAttention?: boolean;
+  deleted?: boolean;
 }
 
 function store(...seeds: Seed[]) {
   stored = seeds.map(
-    ({ daysAgo, note, data = VISIT, needsAttention = false }, i) => ({
+    (
+      { daysAgo, note, data = VISIT, needsAttention = false, deleted = false },
+      i,
+    ) => ({
       id: i + 1,
       parent_event_id: null,
       pet_id: null,
@@ -103,6 +108,7 @@ function store(...seeds: Seed[]) {
       attention: needsAttention ? ['pet_unknown'] : [],
       note,
       note_updated_at: null,
+      deleted,
     }),
   );
 }
@@ -197,6 +203,34 @@ describe('DeviceTimeline', () => {
 
     await stepEarlier(user);
     await assertShows('open before');
+  });
+
+  it('shows the deleted events in place of the others', async () => {
+    const user = userEvent.setup();
+    store(
+      { daysAgo: 0, note: 'kept' },
+      { daysAgo: 0, note: 'deleted', data: SCOOP, deleted: true },
+    );
+    await renderTimeline('litterbox');
+    await row(/Urination/);
+
+    const filter = await openFilter(user);
+    await user.click(within(filter).getByRole('switch', { name: 'Deleted' }));
+    await user.keyboard('{Escape}');
+
+    await row(/Scoop/);
+    assert.equal(screen.queryByText(/Urination/), null);
+  });
+
+  it('says when nothing was deleted that day', async () => {
+    const user = userEvent.setup();
+    store({ daysAgo: 0, note: 'kept' });
+    await renderTimeline('litterbox');
+
+    const filter = await openFilter(user);
+    await user.click(within(filter).getByRole('switch', { name: 'Deleted' }));
+
+    await screen.findByText('Nothing deleted');
   });
 
   it('narrows the day to one kind of event', async () => {

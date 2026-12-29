@@ -142,6 +142,7 @@ const UNASSIGNED_WATER: GetEventListItemDTO = {
     excluded_amount: 5,
   },
   human_reviewed: false,
+  deleted: false,
   attention: ['pet_unknown'],
 };
 
@@ -165,6 +166,7 @@ const GUESSED_VISIT: GetEventListItemDTO = {
     segments: [{ state: 'occupied', start: 0, end: 3 }],
   },
   human_reviewed: false,
+  deleted: false,
   attention: ['pet_unconfirmed'],
 };
 
@@ -205,6 +207,7 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
   human_reviewed: false,
+  deleted: false,
   attention: [],
 };
 
@@ -221,6 +224,7 @@ const MANUAL_MEAL: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'wet', amount: 85 },
   human_reviewed: true,
+  deleted: false,
   attention: [],
 };
 
@@ -229,6 +233,7 @@ const REVIEWED_VISIT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
   id: 15,
   human_reviewed: true,
+  deleted: false,
   attention: [],
 };
 
@@ -253,6 +258,7 @@ const FILTERED_WATER: GetEventListItemDTO = {
     filtered: true,
   },
   human_reviewed: false,
+  deleted: false,
   attention: ['pet_unconfirmed'],
 };
 
@@ -269,6 +275,7 @@ const SCOOP: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
   human_reviewed: false,
+  deleted: false,
   attention: [],
 };
 
@@ -768,9 +775,8 @@ describe('EventDetailsModal', () => {
     );
   });
 
-  it('draws no separator when Delete is all the menu holds', async () => {
-    /* A scoop has no cat to re-decide, no signal and no clip: Delete stands
-       alone, and a rule over an empty section would read as chrome. */
+  it('leaves out of the menu what an event does not have', async () => {
+    /* A scoop has no cat to re-decide, no signal and no clip. */
     const user = userEvent.setup();
     await renderModal(SCOOP);
 
@@ -780,9 +786,8 @@ describe('EventDetailsModal', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-      ['Delete Event'],
+      ['History', 'Delete Event'],
     );
-    assert.equal(within(menu).queryByRole('separator'), null);
   });
 
   it('re-attributes the event through the edit form, and marks it reviewed', async () => {
