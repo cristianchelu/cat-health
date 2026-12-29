@@ -48,6 +48,8 @@ const PATCHED_MEAL: GetEventDTO = {
 function seedTrends(client: QueryClient) {
   client.setQueryData(['foodTrends', 2], []);
   client.setQueryData(['waterTrends', 2], []);
+  client.setQueryData(['litterboxTrends', 2], []);
+  client.setQueryData(['weightTrends', 2], []);
   client.setQueryData(['petEvents', 2], []);
 }
 
@@ -56,7 +58,7 @@ function isStale(client: QueryClient, key: unknown[]): boolean {
 }
 
 describe('invalidateQueriesAfterEventPatch', () => {
-  it('marks the trend cards stale for intake events', () => {
+  it('marks the intake trends stale for intake events, and no others', () => {
     const client = makeClient();
     seedTrends(client);
 
@@ -65,9 +67,11 @@ describe('invalidateQueriesAfterEventPatch', () => {
     assert.equal(isStale(client, ['foodTrends', 2]), true);
     assert.equal(isStale(client, ['waterTrends', 2]), true);
     assert.equal(isStale(client, ['petEvents', 2]), true);
+    assert.equal(isStale(client, ['litterboxTrends', 2]), false);
+    assert.equal(isStale(client, ['weightTrends', 2]), false);
   });
 
-  it('spares the trend cards for events that cannot move them', () => {
+  it('marks the litterbox and weight trends stale for a visit, and no others', () => {
     const client = makeClient();
     seedTrends(client);
 
@@ -75,8 +79,9 @@ describe('invalidateQueriesAfterEventPatch', () => {
       data: { type: 'litterbox_use' },
     });
 
-    // The lists still refresh; the two trend scans do not.
     assert.equal(isStale(client, ['petEvents', 2]), true);
+    assert.equal(isStale(client, ['litterboxTrends', 2]), true);
+    assert.equal(isStale(client, ['weightTrends', 2]), true);
     assert.equal(isStale(client, ['foodTrends', 2]), false);
     assert.equal(isStale(client, ['waterTrends', 2]), false);
   });
@@ -89,6 +94,8 @@ describe('invalidateQueriesAfterEventPatch', () => {
 
     assert.equal(isStale(client, ['foodTrends', 2]), true);
     assert.equal(isStale(client, ['waterTrends', 2]), true);
+    assert.equal(isStale(client, ['litterboxTrends', 2]), true);
+    assert.equal(isStale(client, ['weightTrends', 2]), true);
   });
 });
 

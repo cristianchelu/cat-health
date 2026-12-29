@@ -71,9 +71,8 @@ export function applyServerEventToEventCaches(
  * Invalidate list queries that are not updated by {@link applyServerEventToEventCaches}.
  * Call `applyServerEventToEventCaches(queryClient, result)` first when you have the patched event body.
  *
- * The overview trend cards only move with intake data — a food patch moves
- * water too, through the moisture child — so other event types skip those
- * refetches. With no event in hand (a delete), assume either could have moved.
+ * A food patch moves water too, through the moisture child, and a visit carries
+ * a weight. With no event in hand (a delete), assume any trend could have moved.
  */
 export function invalidateQueriesAfterEventPatch(
   queryClient: QueryClient,
@@ -85,6 +84,15 @@ export function invalidateQueriesAfterEventPatch(
   if (type == null || type === 'food_intake' || type === 'water_intake') {
     queryClient.invalidateQueries({ queryKey: ['foodTrends'] });
     queryClient.invalidateQueries({ queryKey: ['waterTrends'] });
+  }
+  if (
+    type == null ||
+    type === 'litterbox_use' ||
+    type === 'litterbox_maintenance' ||
+    type === 'weight_measurement'
+  ) {
+    queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
+    queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
   }
 }
 
@@ -196,12 +204,14 @@ function useHistoryMutation<TVariables extends { eventId: number }>(
     onSuccess: (event) => {
       if (event) applyServerEventToEventCaches(queryClient, event);
       invalidateQueriesAfterEventPatch(queryClient);
-      queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
-      queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
     },
-    // A refused step means the history on screen is behind.
+    // Pending until the new history is in, a refused step's too. A refresh that
+    // `onSuccess` started is waited for, not started again.
     onSettled: (_event, _error, { eventId }) =>
-      queryClient.invalidateQueries({ queryKey: ['event', eventId] }),
+      queryClient.invalidateQueries(
+        { queryKey: ['event', eventId] },
+        { cancelRefetch: false },
+      ),
   });
 }
 
@@ -241,8 +251,6 @@ export function useReidentifyLaterVisits() {
         data: { type: 'litterbox_use' },
       });
       queryClient.invalidateQueries({ queryKey: ['event'] });
-      queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
-      queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
     },
   });
 }
@@ -253,8 +261,7 @@ export function useAnalyzeLitterboxEvent() {
     mutationFn: (eventId: number) => analyzeLitterboxEvent(eventId),
     onSuccess: (data) => {
       applyServerEventToEventCaches(queryClient, data);
-      queryClient.invalidateQueries({ queryKey: ['deviceEvents'] });
-      queryClient.invalidateQueries({ queryKey: ['petEvents'] });
+      invalidateQueriesAfterEventPatch(queryClient, data);
     },
   });
 }

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import {
   createDefaultSettingsResponse,
+  type EventHistoryFactsDTO,
   type EventHistoryLineDTO,
   type GetEventHistoryResponseDTO,
   type GetEventListItemDTO,
@@ -66,6 +67,9 @@ let history: GetEventHistoryResponseDTO;
 const steps: { url: string; body: unknown }[] = [];
 /** The status the server refuses the next undo with. */
 let refusal: number | null = null;
+let isHistoryDown = false;
+/** How often the event itself was asked for. */
+let eventReads = 0;
 let closed = 0;
 const queryClients: QueryClient[] = [];
 
@@ -73,6 +77,7 @@ function answer(url: string): unknown {
   if (url.endsWith('/settings')) return createDefaultSettingsResponse();
   if (url.endsWith('/history')) return history;
   if (/\/events\/\d+$/.test(url)) {
+    eventReads += 1;
     return { ...event, raw_data: null, children: [] };
   }
   if (url.endsWith('/pets')) {
@@ -91,6 +96,9 @@ function answer(url: string): unknown {
    restore mid-run lets a late refetch escape to the network. */
 apiClient.defaults.adapter = async (config) => {
   const url = config.url ?? '';
+  if (isHistoryDown && url.endsWith('/history')) {
+    throw new AxiosError('Down', undefined, config);
+  }
   let data = answer(url);
   if (config.method === 'patch') {
     event = { ...event, ...JSON.parse(String(config.data)) };
@@ -122,6 +130,8 @@ beforeEach(() => {
   history = { lines: [], undo_id: null, redo_id: null };
   steps.length = 0;
   refusal = null;
+  isHistoryDown = false;
+  eventReads = 0;
   closed = 0;
 });
 
@@ -164,11 +174,14 @@ async function openHistory(...lines: Partial<EventHistoryLineDTO>[]) {
   return {
     user,
     page,
-    rows: within(page).getAllByRole('listitem'),
+    row: within(within(page).getAllByRole('listitem')[0]),
   };
 }
 
-const cat = (id: number) => ({ pet_ids: [id], caused_by: 'pet' as const });
+const cat = (id: number): EventHistoryFactsDTO['who'] => ({
+  pet_ids: [id],
+  caused_by: 'pet',
+});
 
 describe('an event’s history', () => {
   it('names who said each thing, newest first', async () => {
@@ -198,35 +211,103 @@ describe('an event’s history', () => {
   });
 
   it('shows an edit with what it replaced', async () => {
-    const { rows } = await openHistory({
+    const { row } = await openHistory({
       source: 'person',
       action: 'edit',
       said: { elimination_type: 'defecation', who: cat(JAZZ) },
-      was: { elimination_type: 'urination', who: cat(LUNA) },
+      was: { who: cat(LUNA), elimination_type: 'urination' },
     });
 
-    await within(rows[0]!).findByText('Defecation · Jazz');
-    within(rows[0]!).getByText('was Urination · Luna');
+    await row.findByText('Defecation · Jazz');
+    row.getByText('was Urination · Luna');
+  });
+
+  it('says when an edit made it another kind of event, and whose it was', async () => {
+    const { row } = await openHistory({
+      source: 'person',
+      action: 'edit',
+      said: {
+        kind: 'litterbox_maintenance',
+        who: { pet_ids: [], caused_by: 'human' },
+      },
+      was: { kind: 'litterbox_use', who: cat(LUNA) },
+    });
+
+    await row.findByText('Litterbox maintenance');
+    await row.findByText('was Litterbox visit · Luna');
   });
 
   it('says when an answer was not used', async () => {
-    const { rows } = await openHistory({
+    const { row } = await openHistory({
       said: { elimination_type: 'urination' },
       unused: ['elimination_type'],
     });
 
-    within(rows[0]!).getByText('Not used');
+    row.getByText('Not used');
+  });
+
+  it('says which detail of an answer was not used', async () => {
+    const { row } = await openHistory({
+      said: { elimination_type: 'urination', waste_g: 31 },
+      unused: ['waste_g'],
+    });
+
+    row.getByText('31g (not used)');
+    assert.equal(row.queryByText('Not used'), null);
+  });
+
+  it('says a save was taken back rather than what it replaced', async () => {
+    const { row } = await openHistory({
+      source: 'person',
+      action: 'edit',
+      said: { elimination_type: 'defecation' },
+      was: { elimination_type: 'urination' },
+      undone: true,
+    });
+
+    row.getByText('Undone');
+    assert.equal(row.queryByText('was Urination'), null);
+  });
+
+  it('says what was edited before edits were kept', async () => {
+    const { row } = await openHistory({
+      source: 'person',
+      action: 'first',
+      created_at: null,
+      said: { elimination_type: 'defecation' },
+    });
+
+    row.getByText('Edited earlier');
+  });
+
+  it('dates a line from another day than the event', async () => {
+    const { page } = await openHistory(
+      { said: { elimination_type: 'urination' } },
+      {
+        source: 'person',
+        action: 'edit',
+        created_at: '2026-12-13T08:14:00.000Z',
+        said: { elimination_type: 'defecation' },
+      },
+    );
+
+    const [later, sameDay] = within(page).getAllByRole('listitem');
+    assert.match(later.textContent ?? '', /Dec 13|13 Dec|13\/12|12\/13/);
+    assert.doesNotMatch(
+      sameDay.textContent ?? '',
+      /Dec 10|10 Dec|10\/12|12\/10/,
+    );
   });
 
   it('says why a lookup has no answer', async () => {
-    const { rows } = await openHistory({
+    const { row } = await openHistory({
       source: 'recognizer',
       action: 'failed',
       reason: 'timeout',
     });
 
-    within(rows[0]!).getByText('No answer');
-    within(rows[0]!).getByText('Timed out');
+    row.getByText('No answer');
+    row.getByText('Timed out');
   });
 
   it('offers no undo while no person has saved anything', async () => {
@@ -255,6 +336,42 @@ describe('an event’s history', () => {
         { url: '/events/12/undo', body: { target_id: 5 } },
       ]),
     );
+  });
+
+  it('reads the event once more after an undo', async () => {
+    history = { lines: [], undo_id: 5, redo_id: null };
+    const { user, page } = await openHistory({ action: 'edit' });
+    const before = eventReads;
+    history = { ...history, undo_id: null, redo_id: 5 };
+
+    await user.click(within(page).getByRole('button', { name: 'Undo' }));
+
+    const redo = within(page).getByRole('button', { name: 'Redo' });
+    await waitFor(() => assert.equal(redo.hasAttribute('disabled'), false));
+    assert.equal(eventReads - before, 1);
+  });
+
+  it('says when an undo was refused, and shows what was saved since', async () => {
+    history = { lines: [], undo_id: 5, redo_id: null };
+    const { user, page } = await openHistory({ action: 'edit' });
+    refusal = 409;
+    history = { ...history, lines: [...history.lines, { ...LINE, id: 6 }] };
+
+    await user.click(within(page).getByRole('button', { name: 'Undo' }));
+
+    await within(page).findByText('Could not change the event');
+    await waitFor(() =>
+      assert.equal(within(page).getAllByRole('listitem').length, 2),
+    );
+  });
+
+  it('says when it cannot be loaded', async () => {
+    isHistoryDown = true;
+    const { user, menu } = await openMenu();
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'History' }));
+
+    await screen.findByText('Could not load the history');
   });
 });
 

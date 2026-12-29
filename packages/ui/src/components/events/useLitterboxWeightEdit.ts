@@ -102,8 +102,6 @@ export function useLitterboxWeightEdit(
       await queryClient.invalidateQueries({
         queryKey: ['event', parentEvent.id],
       });
-      // The answer names the cat the weight now belongs to; both histories moved.
-      await queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
     },
     [parentEvent, queryClient, reidentifyLaterVisits, updateEvent],
   );

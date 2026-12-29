@@ -409,7 +409,12 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
     if (selectedEventId == null) return null;
     if (litterboxEventOnPage) return litterboxEventOnPage;
     if (selectedEventFetched) {
-      if (selectedEventFetched.device_id !== deviceId) return null;
+      if (
+        selectedEventFetched.deleted ||
+        selectedEventFetched.device_id !== deviceId
+      ) {
+        return null;
+      }
       if (
         (selectedEventFetched.data as { type?: string }).type !==
         'litterbox_use'

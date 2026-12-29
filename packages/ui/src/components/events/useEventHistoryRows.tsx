@@ -74,7 +74,7 @@ const REASON_KEYS = new Map<string, TranslationKey>([
   [LOOKUP_FAILURE.missingPhoto, 'event_history.reason_missing_photo'],
 ]);
 
-type FactTexts = Partial<Record<EventHistoryFact, string>>;
+type FactTexts = Record<EventHistoryFact, string | undefined>;
 
 const mapFact = <T,>(
   value: T | undefined,
@@ -104,6 +104,7 @@ function useFactTexts(): (facts: EventHistoryFactsDTO) => FactTexts {
   };
 
   return (facts) => ({
+    kind: mapFact(facts.kind, (kind) => t(EVENT_TITLE_KEYS[kind])),
     elimination_type: mapFact(facts.elimination_type, (type) =>
       t(ELIMINATION_LABEL_KEYS[type]),
     ),
@@ -168,9 +169,10 @@ export function useEventHistoryRows(
     const { source, created_at, unused, undone, reason, model } = line;
     const speaker = SPEAKERS[source];
     const device = devices?.find(({ id }) => id === line.device_id);
-    const { headline, details, isMuted } = historyRow(line);
+    const { headline, details, replaced, isMuted } = historyRow(line);
     const said = textsOf(line.said);
-    const was = Object.values(textsOf(line.was)).filter(Boolean).join(' · ');
+    const before = textsOf(line.was);
+    const was = replaced.map((fact) => before[fact]).join(' · ');
 
     const meta: EventHistoryRowProps['meta'] = [];
     const say = (

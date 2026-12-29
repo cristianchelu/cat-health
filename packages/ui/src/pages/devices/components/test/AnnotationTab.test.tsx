@@ -38,7 +38,9 @@ apiClient.defaults.adapter = async (config) => {
       ? createDefaultSettingsResponse()
       : url.endsWith('/media')
         ? []
-        : pageFor(params);
+        : url.endsWith(`/events/${DELETED.id}`)
+          ? { ...DELETED, raw_data: null, children: [] }
+          : pageFor(params);
   return { data, status: 200, statusText: 'OK', headers: {}, config };
 };
 
@@ -119,6 +121,7 @@ function visit(
 
 const REVIEWED = visit(101, { reviewed: true, hour: 8 });
 const UNREVIEWED = visit(102, { eliminationType: 'defecation', hour: 9 });
+const DELETED: GetEventListItemDTO = { ...visit(104), deleted: true };
 /* Something that is not a visit at all — the tab lists litterbox use only. */
 const MAINTENANCE: GetEventListItemDTO = {
   id: 103,
@@ -279,6 +282,13 @@ describe('AnnotationTab', () => {
     assert.ok(
       screen.getByText('Select an event from the list to annotate it.'),
     );
+  });
+
+  it('does not open a deleted visit for editing', async () => {
+    await renderTab('/devices/7?tab=annotation&event=104');
+
+    await screen.findByText('Select an event from the list to annotate it.');
+    assert.equal(screen.queryByRole('button', { name: 'Save Changes' }), null);
   });
 
   it('offers stepping through the visits, but only from one', async () => {
