@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Drawer } from 'vaul';
 
+import { useToastFloor } from '@/hooks/context/useToast';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent } from './Dialog';
@@ -47,6 +48,8 @@ export const Sheet: React.FC<SheetProps> = ({
   children,
 }) => {
   const isPhone = useIsPhone();
+  const [drawer, setDrawer] = React.useState<HTMLElement | null>(null);
+  useToastFloor(open ? drawer : null);
 
   /*
    * The exit animation plays on a drawer that is already `open={false}`, so
@@ -92,6 +95,7 @@ export const Sheet: React.FC<SheetProps> = ({
       <Drawer.Portal>
         <Drawer.Overlay className="sheet-overlay" />
         <Drawer.Content
+          ref={setDrawer}
           className="sheet-content"
           onEscapeKeyDown={onEscapeKeyDown}
         >

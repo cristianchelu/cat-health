@@ -9,6 +9,7 @@ import {
   VideoOff,
   MoreVertical,
   Pencil,
+  ScanSearch,
   Trash2,
   Undo2,
   Waves,
@@ -20,11 +21,13 @@ import {
   type GetEventListItemDTO,
 } from 'shared';
 
+import { useToast } from '@/hooks/context/useToast';
 import { usePets } from '@/hooks/queries/petQueries';
 import { useDevices } from '@/hooks/queries/deviceQueries';
 import {
   useAnalyzeLitterboxEvent,
   useEventMedia,
+  useReidentifyLaterVisits,
   useRestoreEvent,
   useUpdateEvent,
 } from '@/hooks/queries/eventQueries';
@@ -114,8 +117,13 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
   const { mutate: runAnalyze, isPending: isAnalyzing } =
     useAnalyzeLitterboxEvent();
   const { mutate: restoreEvent, isPending: isRestoring } = useRestoreEvent();
+  const { mutate: reidentifyLaterVisits, isPending: isReidentifying } =
+    useReidentifyLaterVisits();
+  const showToast = useToast();
   const { displayEvent, children, advancedSignal } = useEventDetail(event);
   const isDeleted = displayEvent.deleted;
+  const isVisit = displayEvent.data.type === 'litterbox_use';
+  const deviceId = displayEvent.device_id;
   const hasLitterboxChartWeights = advancedSignal?.type === 'litterbox_use';
   const options = useAttributionOptions(displayEvent);
 
@@ -159,6 +167,24 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
      on means "there is a file to hand over". */
   const downloadMediaPath =
     imageFrames[0]?.file_path || deviceMedia[0]?.file_path || undefined;
+
+  const handleRestore = () =>
+    restoreEvent(
+      { eventId: displayEvent.id },
+      {
+        onError: () => showToast({ text: t('event_history.step_error') }),
+      },
+    );
+
+  const handleReidentify = (deviceId: number) =>
+    reidentifyLaterVisits(
+      { deviceId, after: displayEvent.timestamp },
+      {
+        onSuccess: () =>
+          showToast({ text: t('event_details.reidentify_done') }),
+        onError: () => showToast({ text: t('event_details.reidentify_error') }),
+      },
+    );
 
   const handleSaveNote = (note: string) =>
     updateEvent({ eventId: displayEvent.id, data: { note } });
@@ -378,6 +404,15 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                     {t('event_details.analyze')}
                   </DropdownMenuItem>
                 )}
+                {!isDeleted && isVisit && deviceId !== null && (
+                  <DropdownMenuItem
+                    disabled={isReidentifying}
+                    onSelect={() => handleReidentify(deviceId)}
+                  >
+                    <ScanSearch size={15} aria-hidden />
+                    {t('event_details.reidentify_later_visits_action')}
+                  </DropdownMenuItem>
+                )}
                 {!isDeleted && downloadMediaPath != null && (
                   <DropdownMenuItem
                     onSelect={() => {
@@ -396,7 +431,7 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                 {isDeleted ? (
                   <DropdownMenuItem
                     disabled={isRestoring}
-                    onSelect={() => restoreEvent({ eventId: displayEvent.id })}
+                    onSelect={handleRestore}
                   >
                     <Undo2 size={15} aria-hidden />
                     {t('event_history.restore_action')}

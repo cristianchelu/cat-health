@@ -10,6 +10,7 @@ import type {
   PostEventRequestDTO,
   DeleteEventResponseDTO,
   PatchEventRequestDTO,
+  PatchEventResponseDTO,
   GetPetsResponseDTO,
   GetPetResponseDTO,
   PutPetPresenceRequestDTO,
@@ -172,7 +173,7 @@ export async function updateEvent(
   eventId: number,
   input: PatchEventRequestDTO,
 ) {
-  const { data } = await apiClient.patch<GetEventDTO>(
+  const { data } = await apiClient.patch<PatchEventResponseDTO>(
     `/events/${eventId}`,
     input,
   );

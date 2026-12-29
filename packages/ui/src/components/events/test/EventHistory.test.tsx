@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosError } from 'axios';
 import {
   createDefaultSettingsResponse,
   type EventHistoryLineDTO,
@@ -21,6 +22,8 @@ import EventDetailsModal from '../EventDetailsModal.tsx';
 const LUNA = 1;
 const JAZZ = 2;
 const BOX = 7;
+/** The save the server says a change made. */
+const SAVE = 31;
 
 const VISIT: GetEventListItemDTO = {
   id: 12,
@@ -61,6 +64,9 @@ const LINE: EventHistoryLineDTO = {
 let event = VISIT;
 let history: GetEventHistoryResponseDTO;
 const steps: { url: string; body: unknown }[] = [];
+/** The status the server refuses the next undo with. */
+let refusal: number | null = null;
+let closed = 0;
 const queryClients: QueryClient[] = [];
 
 function answer(url: string): unknown {
@@ -86,6 +92,23 @@ function answer(url: string): unknown {
 apiClient.defaults.adapter = async (config) => {
   const url = config.url ?? '';
   let data = answer(url);
+  if (config.method === 'patch') {
+    event = { ...event, ...JSON.parse(String(config.data)) };
+    data = { ...event, raw_data: null, save_id: SAVE };
+  }
+  if (config.method === 'delete') {
+    event = { ...event, deleted: true };
+    data = { success: true, save_id: SAVE };
+  }
+  if (config.method === 'post' && refusal !== null) {
+    throw new AxiosError('Refused', undefined, config, null, {
+      data: {},
+      status: refusal,
+      statusText: '',
+      headers: {},
+      config,
+    });
+  }
   if (config.method === 'post') {
     steps.push({ url, body: JSON.parse(String(config.data)) });
     event = { ...event, deleted: false };
@@ -98,6 +121,8 @@ beforeEach(() => {
   event = VISIT;
   history = { lines: [], undo_id: null, redo_id: null };
   steps.length = 0;
+  refusal = null;
+  closed = 0;
 });
 
 afterEach(() => {
@@ -117,7 +142,7 @@ async function openMenu() {
   await renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
-        <EventDetailsModal event={event} isOpen onClose={() => {}} />
+        <EventDetailsModal event={event} isOpen onClose={() => (closed += 1)} />
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
@@ -236,7 +261,11 @@ describe('an event’s history', () => {
 describe('a deleted event', () => {
   beforeEach(() => {
     event = { ...VISIT, deleted: true };
-    history = { lines: [], undo_id: 9, redo_id: null };
+    history = {
+      lines: [{ ...LINE, id: 9, source: 'person', action: 'delete' }],
+      undo_id: 9,
+      redo_id: null,
+    };
   });
 
   it('can be looked at and restored, not edited', async () => {
@@ -261,5 +290,85 @@ describe('a deleted event', () => {
     assert.deepEqual(steps, [
       { url: '/events/12/undo', body: { target_id: 9 } },
     ]);
+  });
+
+  it('keeps its last edit when it was already restored elsewhere', async () => {
+    const { user, menu } = await openMenu();
+    event = { ...VISIT, deleted: false };
+    history = {
+      lines: [{ ...LINE, id: 9, source: 'person', action: 'edit' }],
+      undo_id: 9,
+      redo_id: null,
+    };
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Restore' }));
+
+    await waitFor(() => assert.equal(screen.queryByText('Deleted'), null));
+    assert.deepEqual(steps, []);
+  });
+
+  it('says so when it could not be restored', async () => {
+    const { user, menu } = await openMenu();
+    refusal = 500;
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Restore' }));
+
+    assert.ok(await screen.findByText('Could not change the event'));
+    assert.ok(screen.getByText('Deleted'));
+  });
+});
+
+describe('the toast after a change', () => {
+  const takesBackTheSave = () =>
+    waitFor(() =>
+      assert.deepEqual(steps, [
+        { url: '/events/12/undo', body: { target_id: SAVE } },
+      ]),
+    );
+  const deleteEvent = async () => {
+    const { user, menu } = await openMenu();
+    await user.click(
+      within(menu).getByRole('menuitem', { name: 'Delete Event' }),
+    );
+    await screen.findByText('Event deleted');
+    return user;
+  };
+  const undo = () => screen.getByRole('button', { name: 'Undo' });
+
+  it('undoes a delete, which closes the popup without asking', async () => {
+    const user = await deleteEvent();
+    assert.equal(closed, 1);
+
+    await user.click(undo());
+
+    await takesBackTheSave();
+  });
+
+  it('undoes a change of cat', async () => {
+    event = {
+      ...VISIT,
+      attributed_by: 'weight',
+      attention: ['pet_unconfirmed'],
+    };
+    const { user } = await openMenu();
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('combobox', { name: 'Cat' }));
+    await user.click(screen.getByRole('option', { name: /Luna/ }));
+    assert.ok(await screen.findByText('Now Luna'));
+
+    await user.click(undo());
+
+    await takesBackTheSave();
+    assert.equal(closed, 0);
+  });
+
+  it('says when the event was changed since, and undoes nothing', async () => {
+    const user = await deleteEvent();
+    refusal = 409;
+
+    await user.click(undo());
+
+    assert.ok(await screen.findByText('Changed since, not undone'));
+    assert.equal(screen.queryByRole('button', { name: 'Undo' }), null);
   });
 });

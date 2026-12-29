@@ -1,4 +1,4 @@
-import React from 'react';
+import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   HeartPulse,
@@ -10,6 +10,7 @@ import { Link, useLocation } from 'react-router';
 
 import { cn } from '@/lib/utils';
 
+import { useToastFloor } from '@/hooks/context/useToast';
 import { isPrimaryNavActive } from '@/components/navigation/isPrimaryNavActive';
 
 import './MobileNav.css';
@@ -17,6 +18,8 @@ import './MobileNav.css';
 const MobileNav: React.FC = () => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const [nav, setNav] = React.useState<HTMLElement | null>(null);
+  useToastFloor(nav);
 
   const navigationItems = [
     { path: '/', label: t('navigation.overview'), icon: <HeartPulse /> },
@@ -30,7 +33,7 @@ const MobileNav: React.FC = () => {
   ];
 
   return (
-    <nav className="mobile-nav">
+    <nav ref={setNav} className="mobile-nav">
       <ul>
         {navigationItems.map((item) => {
           const isActive = isPrimaryNavActive(item.path, pathname);

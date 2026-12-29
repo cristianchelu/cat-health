@@ -4,6 +4,7 @@ import { render, type RenderOptions } from '@testing-library/react';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import i18n from 'i18next';
 import { MemoryRouter, type MemoryRouterProps } from 'react-router';
+import { ToastProvider } from '@/components/ui/Toast';
 import { TooltipProvider } from '@/components/ui/Tooltip';
 
 /**
@@ -41,6 +42,7 @@ const testResources = {
     discard_unsaved_title: 'Discard unsaved changes?',
     discard_unsaved_body: 'Your changes will be lost.',
     close: 'Close',
+    notification: 'Notification',
   },
 };
 
@@ -79,7 +81,9 @@ function Providers({ children, router }: ProvidersProps) {
 
   return (
     <I18nextProvider i18n={i18n}>
-      <TooltipProvider>{content}</TooltipProvider>
+      <TooltipProvider>
+        <ToastProvider>{content}</ToastProvider>
+      </TooltipProvider>
     </I18nextProvider>
   );
 }

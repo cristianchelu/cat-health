@@ -47,7 +47,7 @@ apiClient.defaults.adapter = async (config) => {
   return {
     data:
       config.method === 'delete'
-        ? { success: true }
+        ? { success: true, save_id: 1 }
         : detailOf(eventById(id), true),
     status: 200,
     statusText: 'OK',
@@ -1136,27 +1136,36 @@ describe('EventDetailsModal', () => {
     assert.equal(closed, 1);
   });
 
-  it('confirms a delete, and offers to re-identify what came after it', async () => {
+  it('asks before a delete that would drop an unsaved note', async () => {
+    const user = userEvent.setup();
+    await renderModal(GUESSED_VISIT);
+    await user.click(screen.getByRole('button', { name: 'Add a note…' }));
+    await user.type(screen.getByRole('textbox', { name: 'Note' }), 'Half a th');
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete Event' }));
+    assert.equal(writes().length, 0);
+
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => assert.equal(writes().length, 1));
+    assert.equal(writes()[0].method?.toLowerCase(), 'delete');
+  });
+
+  it('re-identifies the visits after this one from the menu', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
 
     await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Delete Event' }));
-
-    const confirm = screen.getByRole('dialog', { name: 'Delete visit' });
-    assert.ok(
-      within(confirm).getByRole('checkbox', {
-        name: 'Re-identify later visits on this device',
-      }),
-    );
-
     await user.click(
-      within(confirm).getByRole('button', { name: 'Delete visit' }),
+      screen.getByRole('menuitem', { name: 'Re-identify later visits' }),
     );
 
     await waitFor(() => assert.equal(writes().length, 1));
-    assert.equal(writes()[0].method?.toLowerCase(), 'delete');
-    assert.equal(writes()[0].url, '/events/12');
+    assert.equal(
+      writes()[0].url,
+      `/devices/${GUESSED_VISIT.device_id}/litterbox-visits/reidentify`,
+    );
+    assert.ok(await screen.findByText('Visits re-identified'));
   });
 
   it('re-runs the analyzer on demand for a litterbox visit', async () => {

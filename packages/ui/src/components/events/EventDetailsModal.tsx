@@ -1,23 +1,16 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { GetEventListItemDTO } from 'shared';
 
-import { reidentifyLitterboxVisits } from '@/api/devices';
+import { useToast } from '@/hooks/context/useToast';
 import { useDevices } from '@/hooks/queries/deviceQueries';
-import {
-  useUpdateEvent,
-  useDeleteEvent,
-  invalidateQueriesAfterEventPatch,
-} from '@/hooks/queries/eventQueries';
+import { useUpdateEvent, useDeleteEvent } from '@/hooks/queries/eventQueries';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
 import { SheetPages } from '@/components/ui/SheetPages';
 import { SelectPage } from '@/components/ui/SelectPage';
-import { Checkbox } from '@/components/ui/form';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import {
   attributionFromEvent,
@@ -33,6 +26,7 @@ import EventReadPage from './EventReadPage';
 import { SwipePager, type SwipeStep } from './SwipePager';
 import { useAttributionOptions } from './useAttributionOptions';
 import { BROWSE_REUSE_MS, useEventDetail } from './useEventDetail';
+import { useUndoToast } from './useUndoToast';
 import './EventDetailsModal.css';
 
 /** The events on either side of the one shown. Earlier is -1, later is 1. */
@@ -81,42 +75,41 @@ const EventPopup: React.FC<
 > = ({ event, isOpen, onClose, browse }) => {
   const { t } = useTranslation();
   const isPhone = useIsPhone();
-  const queryClient = useQueryClient();
+  const showToast = useToast();
+  const showUndoToast = useUndoToast();
   const { data: devices } = useDevices({ staleTime: BROWSE_REUSE_MS });
   const {
     mutate: updateEvent,
     isPending: isUpdating,
     variables: updating,
   } = useUpdateEvent();
-  const { mutate: deleteEventMutation, isPending: isDeleting } =
-    useDeleteEvent();
+  const { mutate: deleteEvent, isPending: isDeleting } = useDeleteEvent();
   const { displayEvent, children, advancedSignal } = useEventDetail(
     event,
     isOpen,
   );
   const options = useAttributionOptions(displayEvent);
 
-  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
-  const [reidentifyOnDelete, setReidentifyOnDelete] = React.useState(false);
   const [openPage, setOpenPage] = React.useState<PopupPage>('read');
   const editBackRef = React.useRef<(() => boolean) | null>(null);
   const [isNoteDirty, setIsNoteDirty] = React.useState(false);
   const [isEditDirty, setIsEditDirty] = React.useState(false);
   const [isAttachmentsDirty, setIsAttachmentsDirty] = React.useState(false);
-  const [showDiscardConfirm, setShowDiscardConfirm] = React.useState(false);
+  /** What waits for the word on unsaved work. */
+  const [askingBefore, setAskingBefore] = React.useState<
+    'close' | 'delete' | null
+  >(null);
 
   /* Reset on arrival, never on the way out: the drawer is still sliding then,
      and would walk back down its own ladder in full view. */
   const [visit, setVisit] = React.useState({ open: isOpen, id: event.id });
   if (isOpen !== visit.open || (isOpen && event.id !== visit.id)) {
     if (isOpen) {
-      setShowDeleteConfirm(false);
-      setReidentifyOnDelete(false);
       setOpenPage('read');
       setIsNoteDirty(false);
       setIsEditDirty(false);
       setIsAttachmentsDirty(false);
-      setShowDiscardConfirm(false);
+      setAskingBefore(null);
     }
     setVisit({ open: isOpen, id: event.id });
   }
@@ -126,19 +119,35 @@ const EventPopup: React.FC<
     browse?.onStep(direction);
   };
 
+  const showFailure = () => showToast({ text: t('event_history.step_error') });
+
   /** Answers who it was and nothing else: the type and readings stay unchecked. */
   const pickCause = (target: GetEventListItemDTO, value: string) => {
-    updateEvent({
-      eventId: target.id,
-      data: attributionToPatch(attributionFromSelectValue(value)),
-    });
+    const name =
+      value === 'unknown'
+        ? t('event_details.fact_cat_unidentified')
+        : options.find((option) => option.value === value)?.label;
+    updateEvent(
+      {
+        eventId: target.id,
+        data: attributionToPatch(attributionFromSelectValue(value)),
+      },
+      {
+        onSuccess: ({ save_id }) =>
+          showUndoToast({
+            text: t('event_history.now', { name }),
+            eventId: target.id,
+            saveId: save_id,
+          }),
+        onError: showFailure,
+      },
+    );
   };
 
   const canDiscardCleanly = !isNoteDirty && !isEditDirty && !isAttachmentsDirty;
   const page = openPage === 'advanced' && !advancedSignal ? 'read' : openPage;
   const backToEvent = () => setOpenPage('read');
-  const canStep =
-    isOpen && page === 'read' && canDiscardCleanly && !showDeleteConfirm;
+  const canStep = isOpen && page === 'read' && canDiscardCleanly;
 
   const onKey = React.useEffectEvent((e: KeyboardEvent) => {
     if (!canStep || e.defaultPrevented || ownsArrowKeys(e.target)) return;
@@ -154,29 +163,21 @@ const EventPopup: React.FC<
 
   const handleClose = () => {
     if (canDiscardCleanly) onClose();
-    else setShowDiscardConfirm(true);
+    else setAskingBefore('close');
   };
 
-  const handleDeleteConfirm = async () => {
-    const deviceId = displayEvent.device_id;
-    const after = displayEvent.timestamp;
-    const shouldReidentify = reidentifyOnDelete;
-
-    deleteEventMutation(displayEvent.id, {
-      onSuccess: async () => {
-        /* The popup stays mounted after it closes, so this dialog has to be
-           closed too or it offers to delete the event twice. */
-        setShowDeleteConfirm(false);
-        setReidentifyOnDelete(false);
-        if (shouldReidentify && deviceId != null) {
-          await reidentifyLitterboxVisits(deviceId, after);
-          invalidateQueriesAfterEventPatch(queryClient, displayEvent);
-          await queryClient.invalidateQueries({
-            queryKey: ['litterboxTrends'],
-          });
-        }
+  const deleteShownEvent = () => {
+    if (isDeleting) return;
+    deleteEvent(displayEvent.id, {
+      onSuccess: ({ save_id }) => {
+        showUndoToast({
+          text: t('event_history.deleted'),
+          eventId: displayEvent.id,
+          saveId: save_id,
+        });
         onClose();
       },
+      onError: showFailure,
     });
   };
 
@@ -194,8 +195,8 @@ const EventPopup: React.FC<
         onAdvanced={() => setOpenPage('advanced')}
         onHistory={() => setOpenPage('history')}
         onDelete={() => {
-          setShowDeleteConfirm(true);
-          setReidentifyOnDelete(false);
+          if (canDiscardCleanly) deleteShownEvent();
+          else setAskingBefore('delete');
         }}
         onNoteDirtyChange={setIsNoteDirty}
         onAttachmentsDirtyChange={setIsAttachmentsDirty}
@@ -332,38 +333,17 @@ const EventPopup: React.FC<
       </Sheet>
 
       <DiscardUnsavedDialog
-        open={showDiscardConfirm}
+        open={askingBefore !== null}
         onConfirm={() => {
-          setShowDiscardConfirm(false);
+          setAskingBefore(null);
           setIsNoteDirty(false);
           setIsEditDirty(false);
           setIsAttachmentsDirty(false);
-          onClose();
+          if (askingBefore === 'delete') deleteShownEvent();
+          else onClose();
         }}
-        onCancel={() => setShowDiscardConfirm(false)}
+        onCancel={() => setAskingBefore(null)}
       />
-
-      <ConfirmDialog
-        open={showDeleteConfirm}
-        title={t('event_details.delete_visit')}
-        description={t('event_details.confirm_delete_visit')}
-        confirmLabel={t('event_details.delete_visit')}
-        cancelLabel={t('common.cancel')}
-        variant="danger"
-        isConfirming={isDeleting}
-        onConfirm={() => void handleDeleteConfirm()}
-        onCancel={() => {
-          setShowDeleteConfirm(false);
-          setReidentifyOnDelete(false);
-        }}
-      >
-        <Checkbox
-          checked={reidentifyOnDelete}
-          onCheckedChange={setReidentifyOnDelete}
-          disabled={isDeleting || displayEvent.device_id == null}
-          label={t('event_details.reidentify_later_visits')}
-        />
-      </ConfirmDialog>
     </>
   );
 };

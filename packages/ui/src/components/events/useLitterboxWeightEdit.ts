@@ -7,9 +7,8 @@ import {
   type GetEventWithChildrenDTO,
   type PatchEventRequestDTO,
 } from 'shared';
-import { reidentifyLitterboxVisits } from '@/api/devices';
 import {
-  invalidateQueriesAfterEventPatch,
+  useReidentifyLaterVisits,
   useUpdateEvent,
 } from '@/hooks/queries/eventQueries';
 import { MeasureOutOfRangeError } from './eventMeasures';
@@ -75,6 +74,7 @@ export function useLitterboxWeightEdit(
 ) {
   const queryClient = useQueryClient();
   const { mutateAsync: updateEvent, isPending: isSaving } = useUpdateEvent();
+  const { mutateAsync: reidentifyLaterVisits } = useReidentifyLaterVisits();
 
   const weightChild = findWeightChild(parentEvent);
   const weightGrams =
@@ -93,12 +93,10 @@ export function useLitterboxWeightEdit(
       });
 
       if (reidentify && parentEvent.device_id != null) {
-        await reidentifyLitterboxVisits(
-          parentEvent.device_id,
-          parentEvent.timestamp,
-        );
-        invalidateQueriesAfterEventPatch(queryClient, parentEvent);
-        await queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
+        await reidentifyLaterVisits({
+          deviceId: parentEvent.device_id,
+          after: parentEvent.timestamp,
+        });
       }
 
       await queryClient.invalidateQueries({
@@ -107,7 +105,7 @@ export function useLitterboxWeightEdit(
       // The answer names the cat the weight now belongs to; both histories moved.
       await queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
     },
-    [parentEvent, queryClient, updateEvent],
+    [parentEvent, queryClient, reidentifyLaterVisits, updateEvent],
   );
 
   return { weightChild, weightGrams, saveWeight, isSaving };

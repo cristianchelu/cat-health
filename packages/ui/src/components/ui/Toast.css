@@ -1,0 +1,111 @@
+/*
+ * The layer the toast floats in: the window's corner on a desktop, and on a
+ * phone centred above whatever is docked to the bottom (`useToastFloor`).
+ */
+.toast {
+  /* The height of what it stands on, which `ToastProvider` measures. */
+  --toast-floor: 0px;
+
+  position: fixed;
+  right: var(--space-xl);
+  bottom: var(--space-xl);
+  z-index: var(--z-index-tooltip);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (max-width: 767px) {
+    right: auto;
+    left: 50%;
+    bottom: calc(var(--toast-floor) + var(--space-md));
+    transform: translateX(-50%);
+    transition: bottom var(--transition-normal);
+  }
+
+  .toast-message {
+    /* Radix writes how far a swipe has come. */
+    --radix-toast-swipe-move-x: 0px;
+
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    width: max-content;
+    max-width: calc(100vw - var(--space-md) * 2);
+    min-height: var(--control-height-lg);
+    padding-inline: var(--space-md);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-text);
+    color: var(--color-surface);
+    font-size: var(--text-sm);
+    box-shadow: var(--shadow-lg);
+    animation: toast-in var(--transition-normal);
+
+    &:has(.toast-action) {
+      padding-inline-end: var(--space-2xs);
+    }
+
+    &[data-swipe='move'] {
+      transform: translateX(var(--radix-toast-swipe-move-x));
+    }
+
+    &[data-swipe='cancel'] {
+      transition: transform var(--transition-fast);
+    }
+
+    &[data-state='closed'] {
+      animation: toast-out var(--transition-fast) forwards;
+    }
+  }
+
+  .toast-action {
+    color: inherit;
+    font-weight: var(--font-semibold);
+
+    &:hover,
+    &:focus {
+      background-color: color-mix(
+        in srgb,
+        var(--color-surface) 16%,
+        transparent
+      );
+      color: inherit;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    .toast-message,
+    .toast-message[data-state='closed'] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-xs);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The tooltip's colours: a dark page needs it lighter than the text, not darker. */
+@media (prefers-color-scheme: dark) {
+  .toast {
+    .toast-message {
+      background-color: var(--color-surface-highlight);
+      color: var(--color-text);
+    }
+
+    .toast-action:hover,
+    .toast-action:focus {
+      background-color: color-mix(in srgb, var(--color-text) 16%, transparent);
+    }
+  }
+}

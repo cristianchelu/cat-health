@@ -557,7 +557,8 @@
     "unsupported_file_type": "Unsupported file type",
     "upload_photo": "Upload Photo",
     "water_fountain_icon_alt": "Water fountain icon",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "notification": "Notification"
   },
   "event_attribution": {
     "cause_unknown": "Unknown",
@@ -615,14 +616,12 @@
     "band_matched_recognizer": "Matched by camera",
     "band_matched_weight": "Matched by weight",
     "chart_ending_weight": "end {{value}} g",
-    "confirm_delete_visit": "Delete this visit?",
     "connectivity_error": "Error",
     "connectivity_offline": "Offline",
     "connectivity_online": "Online",
     "enablement_enabled": "Enabled",
     "enablement_disabled": "Disabled",
     "delete_event": "Delete Event",
-    "delete_visit": "Delete visit",
     "download_media": "Download Media",
     "edit_when_label": "When",
     "edit_date_label": "Date",
@@ -738,7 +737,10 @@
     "weight": "Weight",
     "weight_out_of_range": "Weight must be between 0.5 and 20 kg.",
     "weight_save_failed": "Could not save weight.",
-    "deleted": "Deleted"
+    "deleted": "Deleted",
+    "reidentify_later_visits_action": "Re-identify later visits",
+    "reidentify_done": "Visits re-identified",
+    "reidentify_error": "Could not re-identify visits"
   },
   "event_history": {
     "title": "History",
@@ -760,7 +762,10 @@
     "reason_timeout": "Timed out",
     "reason_missing_photo": "Missing photo",
     "load_error": "Could not load the history",
-    "step_error": "Could not change the event"
+    "step_error": "Could not change the event",
+    "now": "Now {{name}}",
+    "deleted": "Event deleted",
+    "undo_refused_error": "Changed since, not undone"
   },
   "device_types": {
     "litterbox": "Litterbox",

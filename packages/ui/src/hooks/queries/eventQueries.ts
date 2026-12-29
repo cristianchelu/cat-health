@@ -11,6 +11,7 @@ import {
   type PatchEventRequestDTO,
   type PutEventAttachmentsRequestDTO,
 } from 'shared';
+import { reidentifyLitterboxVisits } from '@/api/devices';
 import {
   analyzeLitterboxEvent,
   putEventAttachments,
@@ -217,13 +218,34 @@ export const useStepEventHistory = () =>
     }) => stepEventHistory(eventId, step, targetId),
   );
 
-/** Brings a deleted event back: the delete is always the last save, so it is an undo. */
+/**
+ * Brings a deleted event back by undoing the delete, which is the last save of
+ * an event that is still deleted. One restored elsewhere is only read anew.
+ */
 export const useRestoreEvent = () =>
   useHistoryMutation(async ({ eventId }: { eventId: number }) => {
-    const { undo_id } = await getEventHistory(eventId);
-    if (undo_id === null) throw new Error('This event has nothing to undo');
+    const { lines, undo_id } = await getEventHistory(eventId);
+    const lastSave = lines.find(({ id }) => id === undo_id);
+    if (undo_id === null || lastSave?.action !== 'delete') return null;
     return stepEventHistory(eventId, 'undo', undo_id);
   });
+
+/** Works out again whose the visits after this one were, by the weights as they are now. */
+export function useReidentifyLaterVisits() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ deviceId, after }: { deviceId: number; after: string }) =>
+      reidentifyLitterboxVisits(deviceId, after),
+    onSuccess: () => {
+      invalidateQueriesAfterEventPatch(queryClient, {
+        data: { type: 'litterbox_use' },
+      });
+      queryClient.invalidateQueries({ queryKey: ['event'] });
+      queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
+      queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
+    },
+  });
+}
 
 export function useAnalyzeLitterboxEvent() {
   const queryClient = useQueryClient();

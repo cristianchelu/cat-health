@@ -384,14 +384,15 @@ export default ComponentName;
 - `useDraftForm` requires a content-aware `baselineKey` (not entity id alone) so server refreshes resync the draft; use `requestReset` for Cancel-that-discards without navigate
 - Full-page leave guard → `useUnsavedBlocker(isDirty)` + `DiscardUnsavedDialog`. **Cancel just navigates** (e.g. `navigate('/settings')`) — do not also call `requestDiscard` before navigate, or the user gets two confirms.
 - Modal dismiss when dirty → `requestDiscard` + swap footer to `FormInlineDiscard` (Keep editing / Discard). **Never** stack a second Dialog over the form modal.
-- True destructives (delete) → `ConfirmDialog` is fine (different intent than discard).
+- What the app can undo → do it at once and offer Undo in a toast (`useToast`), never ask first. Deleting an event and changing its cat are the reference (`useUndoToast`). The undo names the exact save it takes back, and a refusal says so.
+- True destructives (a delete with no way back) → `ConfirmDialog` is fine (different intent than discard).
 - Chart-heavy annotation draft stays local in `AnnotationWorkspace` (custom dirty + `onDirtyChange` for visit/route guards) — do not force it through `useDraftForm` for bout drag perf.
 
 **Chrome:**
 
 - Settings edit pages → `SettingsFormPage` + `LoadingState`
 - Provider / device add + edit → `PageBackLink` + `FormCard` + `FormCardHead` + `FormCardBody` (never fields on the bare page background)
-- Destructives → `ConfirmDialog` (never `window.confirm`)
+- Destructives with no undo → `ConfirmDialog` (never `window.confirm`)
 - Full-page unsaved leave → `DiscardUnsavedDialog`
 - In-modal unsaved discard → `FormInlineDiscard`
 

@@ -5,6 +5,7 @@ import Sidebar from './components/layout/Sidebar';
 import MobileNav from './components/navigation/MobileNav';
 import { PetProvider } from './contexts/PetProvider';
 import RegionalPreferencesProvider from './contexts/RegionalPreferencesProvider';
+import { ToastProvider } from './components/ui/Toast';
 import { TooltipProvider } from './components/ui/Tooltip';
 import { PageMainActionFabSlot } from './components/ui/PageMainAction';
 import { matchShowsPetSelector } from './router/routeHandle';
@@ -26,22 +27,24 @@ function App() {
       <PetProvider>
         <RegionalPreferencesProvider>
           <TooltipProvider delayDuration={300}>
-            <div id="app">
-              <Sidebar
-                isCollapsed={isSidebarCollapsed}
-                onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                showPetSelector={showPetSelector}
-              />
-              <main>
-                <div id="content">
-                  <Outlet />
-                </div>
-              </main>
-              {/* Sits between the scroll area and the nav on purpose — that
+            <ToastProvider>
+              <div id="app">
+                <Sidebar
+                  isCollapsed={isSidebarCollapsed}
+                  onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                  showPetSelector={showPetSelector}
+                />
+                <main>
+                  <div id="content">
+                    <Outlet />
+                  </div>
+                </main>
+                {/* Sits between the scroll area and the nav on purpose — that
                   seam is what the mobile FAB anchors to. */}
-              <PageMainActionFabSlot />
-              <MobileNav />
-            </div>
+                <PageMainActionFabSlot />
+                <MobileNav />
+              </div>
+            </ToastProvider>
           </TooltipProvider>
         </RegionalPreferencesProvider>
       </PetProvider>

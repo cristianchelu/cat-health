@@ -506,7 +506,8 @@
     "unsupported_file_type": "Tip fișier neacceptat",
     "upload_photo": "Încarcă foto",
     "water_fountain_icon_alt": "Pictogramă fântână apă",
-    "yesterday": "Ieri"
+    "yesterday": "Ieri",
+    "notification": "Notificare"
   },
   "event_attribution": {
     "cause_unknown": "Necunoscut",
@@ -564,14 +565,12 @@
     "band_matched_recognizer": "Identificată de cameră",
     "band_matched_weight": "Identificată după greutate",
     "chart_ending_weight": "final {{value}} g",
-    "confirm_delete_visit": "Ștergi această vizită?",
     "connectivity_error": "Eroare",
     "connectivity_offline": "Deconectat",
     "connectivity_online": "Conectat",
     "enablement_enabled": "Activat",
     "enablement_disabled": "Dezactivat",
     "delete_event": "Șterge eveniment",
-    "delete_visit": "Șterge vizita",
     "download_media": "Descarcă media",
     "edit_when_label": "Când",
     "edit_date_label": "Data",
@@ -687,7 +686,10 @@
     "weight": "Greutate",
     "weight_out_of_range": "Greutatea trebuie să fie între 0,5 și 20 kg.",
     "weight_save_failed": "Nu am putut salva greutatea.",
-    "deleted": "Șters"
+    "deleted": "Șters",
+    "reidentify_later_visits_action": "Re-identifică vizitele ulterioare",
+    "reidentify_done": "Vizite re-identificate",
+    "reidentify_error": "Vizitele nu au putut fi re-identificate"
   },
   "event_history": {
     "title": "Istoric",
@@ -709,7 +711,10 @@
     "reason_timeout": "Timp expirat",
     "reason_missing_photo": "Poză lipsă",
     "load_error": "Istoricul nu a putut fi încărcat",
-    "step_error": "Evenimentul nu a putut fi schimbat"
+    "step_error": "Evenimentul nu a putut fi schimbat",
+    "now": "Acum {{name}}",
+    "deleted": "Eveniment șters",
+    "undo_refused_error": "Schimbat între timp, neanulat"
   },
   "device_types": {
     "litterbox": "Litieră",
