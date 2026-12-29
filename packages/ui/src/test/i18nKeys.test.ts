@@ -18,9 +18,6 @@ const BASE_LOCALE = 'en';
  * "no stale entries" test fails if you leave one behind.
  */
 const UNTRANSLATED_RO = new Set([
-  'annotation.confirm_convert_maintenance',
-  'annotation.kbd_shift_m',
-  'annotation.mark_as_maintenance_aria',
   'devices.esphome.empty_entities',
   'devices.esphome.no_reading',
   'devices.esphome.raw_payload',

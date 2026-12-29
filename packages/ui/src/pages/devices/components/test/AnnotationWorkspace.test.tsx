@@ -3,6 +3,7 @@ import { afterEach, describe, it } from 'node:test';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosError } from 'axios';
 import {
   createDefaultSettingsResponse,
   encodeLitterboxRawData,
@@ -27,10 +28,17 @@ const writes: {
   body: PatchEventRequestDTO;
 }[] = [];
 
+let isServerDown = false;
+/** The save the server says a change made. */
+const SAVE = 31;
+
 /* Installed for the life of the process — see LogFoodSheet's test for why a
    restore mid-run lets a late refetch escape to the network. */
 apiClient.defaults.adapter = async (config) => {
   const method = config.method?.toLowerCase();
+  if (method !== 'get' && isServerDown) {
+    throw new AxiosError('Down', undefined, config);
+  }
   if (method !== 'get') {
     const body: PatchEventRequestDTO =
       typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
@@ -43,13 +51,16 @@ apiClient.defaults.adapter = async (config) => {
       ? createDefaultSettingsResponse()
       : url.endsWith('/media')
         ? []
-        : detail();
+        : url.endsWith('/undo')
+          ? { event: detail() }
+          : { ...detail(), save_id: SAVE };
   return { data, status: 200, statusText: 'OK', headers: {}, config };
 };
 
 afterEach(() => {
   cleanup();
   writes.length = 0;
+  isServerDown = false;
   for (const client of queryClients.splice(0)) {
     client.clear();
   }
@@ -294,6 +305,50 @@ describe('AnnotationWorkspace', () => {
     );
     assert.equal(saveButton().hasAttribute('disabled'), true);
     assert.equal(writes.length, 0);
+  });
+
+  describe('marking a visit as maintenance', () => {
+    const mark = (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(screen.getByRole('button', { name: /^Mark as maintenance/ }));
+
+    it('saves at once, and Undo takes back that save', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace();
+
+      await mark(user);
+      await screen.findByText('Marked as maintenance');
+      assert.equal(writes[0].body.data?.type, 'litterbox_maintenance');
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+
+      await waitFor(() => assert.equal(writes.length, 2));
+      assert.equal(writes[1].url, '/events/55/undo');
+      assert.deepEqual(writes[1].body, { target_id: SAVE });
+    });
+
+    it('asks first when it would drop unsaved edits', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace();
+      await user.click(screen.getByLabelText('Straining'));
+
+      await mark(user);
+      const question = await screen.findByRole('dialog');
+      assert.equal(writes.length, 0);
+      await user.click(
+        within(question).getByRole('button', { name: 'Discard' }),
+      );
+
+      await screen.findByText('Marked as maintenance');
+    });
+
+    it('says when it could not be saved', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace();
+      isServerDown = true;
+
+      await mark(user);
+
+      await screen.findByText('Could not change the event');
+    });
   });
 
   it('says when a visit has no bouts yet', async () => {

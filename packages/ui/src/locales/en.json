@@ -1217,7 +1217,7 @@
     "kbd_del": "delete bout",
     "kbd_shift_m": "maintenance (not a visit)",
     "mark_as_maintenance_aria": "Mark as maintenance (not a litter visit)",
-    "confirm_convert_maintenance": "Mark this event as maintenance? Session type, bouts, and elimination details will be removed. This cannot be undone from here.",
+    "marked_as_maintenance": "Marked as maintenance",
     "clear_bouts": "Clear all",
     "reset_detector_bouts": "Reset to detector",
     "confirm_clear_bouts": "Clear all bouts for this event?",

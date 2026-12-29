@@ -18,6 +18,7 @@ import {
   usePatchEvent,
 } from '@/hooks/queries/eventQueries';
 import { usePets } from '@/hooks/queries/petQueries';
+import { useToast } from '@/hooks/context/useToast';
 import { Select } from '@/components/ui/form/Select';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
@@ -26,6 +27,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import WeightSignalChart from '@/components/events/WeightSignalChart';
 import LitterboxWeightBlock from '@/components/events/LitterboxWeightBlock';
+import { useUndoToast } from '@/components/events/useUndoToast';
 import { decodeLitterboxRawData } from '@/components/events/decodeLitterboxRawData';
 import { deriveDetectorBouts } from '@/lib/litterboxDetectorBouts';
 import {
@@ -167,6 +169,8 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
   const { patchEvent, isPatching: isSaving } = usePatchEvent();
   const { mutateAsync: runAnalyzeAsync, isPending: isAnalyzing } =
     useAnalyzeLitterboxEvent();
+  const showToast = useToast();
+  const showUndoToast = useUndoToast();
   const { data: pets } = usePets();
   const { data: media, isLoading: isLoadingMedia } = useEventMedia(event.id);
   /** List rows carry no `raw_data`; the signal (and children) comes from the detail fetch. */
@@ -276,7 +280,10 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     setExcluded(baseline.excluded);
   }, []);
 
-  const [discardOpen, setDiscardOpen] = React.useState(false);
+  /** What waits for the word on unsaved work. */
+  const [askingBefore, setAskingBefore] = React.useState<
+    'cancel' | 'maintenance' | null
+  >(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const handleCancel = React.useCallback(() => {
@@ -284,17 +291,55 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       resetDraftToBaseline();
       return;
     }
-    setDiscardOpen(true);
+    setAskingBefore('cancel');
   }, [isDirty, resetDraftToBaseline]);
 
-  const handleConfirmDiscard = React.useCallback(() => {
-    resetDraftToBaseline();
-    setDiscardOpen(false);
-  }, [resetDraftToBaseline]);
+  const convertToMaintenance = React.useCallback(async () => {
+    if (isSaving) return;
+    try {
+      const { save_id } = await patchEvent({
+        eventId: event.id,
+        data: {
+          // Scooping is a person's doing — resolved, not unresolved, so it must
+          // not come back in the "needs a human" queue.
+          pet_id: null,
+          caused_by: 'human',
+          data: {
+            type: 'litterbox_maintenance',
+            maintenance_type: 'scoop',
+          },
+          human_reviewed: true,
+        },
+      });
+      showUndoToast({
+        text: t('annotation.marked_as_maintenance'),
+        eventId: event.id,
+        saveId: save_id,
+      });
+      onConvertedToMaintenance?.();
+    } catch {
+      showToast({ text: t('event_history.step_error') });
+    }
+  }, [
+    event.id,
+    isSaving,
+    onConvertedToMaintenance,
+    patchEvent,
+    showToast,
+    showUndoToast,
+    t,
+  ]);
 
-  const handleCancelDiscard = React.useCallback(() => {
-    setDiscardOpen(false);
-  }, []);
+  const handleConvertToMaintenance = React.useCallback(() => {
+    if (isDirty) setAskingBefore('maintenance');
+    else void convertToMaintenance();
+  }, [convertToMaintenance, isDirty]);
+
+  const handleConfirmDiscard = () => {
+    setAskingBefore(null);
+    if (askingBefore === 'maintenance') void convertToMaintenance();
+    else resetDraftToBaseline();
+  };
 
   /** Writes what changed on the page, and `reviewed` when that is what was pressed. */
   const flushSave = React.useCallback(
@@ -397,35 +442,12 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     setExcluded((prev) => !prev);
   };
 
-  /** Which destructive/commit confirm dialog is pending; only one can be open at a time. */
+  /** Which bout reset waits to be confirmed; only one can be open at a time. */
   const [pendingConfirm, setPendingConfirm] = React.useState<
-    'maintenance' | 'clear-bouts' | 'reset-detector' | null
+    'clear-bouts' | 'reset-detector' | null
   >(null);
 
-  const handleConvertToMaintenance = React.useCallback(() => {
-    setPendingConfirm('maintenance');
-  }, []);
-
-  const handleConfirmPending = React.useCallback(async () => {
-    if (pendingConfirm === 'maintenance') {
-      await patchEvent({
-        eventId: event.id,
-        data: {
-          // Scooping is a person's doing — resolved, not unresolved, so it must
-          // not come back in the "needs a human" queue.
-          pet_id: null,
-          caused_by: 'human',
-          data: {
-            type: 'litterbox_maintenance',
-            maintenance_type: 'scoop',
-          },
-          human_reviewed: true,
-        },
-      });
-      setPendingConfirm(null);
-      onConvertedToMaintenance?.();
-      return;
-    }
+  const handleConfirmPending = React.useCallback(() => {
     if (pendingConfirm === 'clear-bouts') {
       setSelectedBoutIndex(null);
       setLocalBouts([]);
@@ -440,14 +462,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       }
       setPendingConfirm(null);
     }
-  }, [
-    analysisResult,
-    event.id,
-    onConvertedToMaintenance,
-    patchEvent,
-    pendingConfirm,
-    sampleRate,
-  ]);
+  }, [analysisResult, pendingConfirm, sampleRate]);
 
   const handleCancelPending = React.useCallback(() => {
     setPendingConfirm(null);
@@ -929,7 +944,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
                 type="button"
                 variant="danger"
                 size="sm"
-                onClick={() => void handleConvertToMaintenance()}
+                onClick={handleConvertToMaintenance}
                 disabled={isSaving}
                 icon
                 className="annotation-icon-action-btn"
@@ -1160,21 +1175,9 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       </div>
 
       <DiscardUnsavedDialog
-        open={discardOpen}
+        open={askingBefore !== null}
         onConfirm={handleConfirmDiscard}
-        onCancel={handleCancelDiscard}
-      />
-      <ConfirmDialog
-        open={pendingConfirm === 'maintenance'}
-        title={t('annotation.mark_as_maintenance_aria')}
-        description={t('annotation.confirm_convert_maintenance')}
-        confirmLabel={t('common.confirm')}
-        variant="danger"
-        isConfirming={isSaving}
-        onConfirm={() => {
-          void handleConfirmPending();
-        }}
-        onCancel={handleCancelPending}
+        onCancel={() => setAskingBefore(null)}
       />
       <ConfirmDialog
         open={pendingConfirm === 'clear-bouts'}
@@ -1182,9 +1185,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
         description={t('annotation.confirm_clear_bouts')}
         confirmLabel={t('common.confirm')}
         variant="danger"
-        onConfirm={() => {
-          void handleConfirmPending();
-        }}
+        onConfirm={handleConfirmPending}
         onCancel={handleCancelPending}
       />
       <ConfirmDialog
@@ -1192,9 +1193,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
         title={t('annotation.reset_detector_bouts')}
         description={t('annotation.confirm_reset_detector_bouts')}
         confirmLabel={t('common.confirm')}
-        onConfirm={() => {
-          void handleConfirmPending();
-        }}
+        onConfirm={handleConfirmPending}
         onCancel={handleCancelPending}
       />
     </div>
