@@ -53,7 +53,7 @@ type LitterboxEventSeed = {
 } & Partial<
   Pick<
     LitterboxUseEventData,
-    'elimination_type' | 'elimination_weight' | 'duration'
+    'elimination_type' | 'elimination_weight' | 'duration' | 'segments'
   >
 >;
 
@@ -153,6 +153,7 @@ export async function insertLitterboxEvent(
     elimination_type: seed.elimination_type ?? 'urination',
     elimination_weight: seed.elimination_weight ?? 30,
     duration: seed.duration ?? 60,
+    ...(seed.segments ? { segments: seed.segments } : {}),
   };
 
   return db

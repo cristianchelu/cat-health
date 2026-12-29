@@ -7,7 +7,7 @@ import {
   isStatedTime,
   overrideWaterAmount,
   parseLitterboxUseEliminationType,
-  type EventDataDTO,
+  type EventDataChangesDTO,
   type GetEventChildDTO,
   type GetEventListItemDTO,
   type LitterboxUseEliminationType,
@@ -89,6 +89,16 @@ type EditPage = 'cat' | 'type' | BrowseStep;
 /** Identity of a page for `SheetPages` — a change is what starts a slide. */
 function editPageKey(page: EditPage): string {
   return typeof page === 'string' ? page : `food:${browseStepKey(page)}`;
+}
+
+/**
+ * A field that shows what the event says, also when that changes while the form
+ * is open, until the person gives it a value of their own.
+ */
+function useFieldDraft<T>(stored: T): [T, (next: T) => void] {
+  const [draft, setDraft] = React.useState<{ value: T } | null>(null);
+  const setValue = React.useCallback((value: T) => setDraft({ value }), []);
+  return [draft ? draft.value : stored, setValue];
 }
 
 export interface EventEditFormProps {
@@ -175,13 +185,13 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
     timezone,
   );
 
-  const [attribution, setAttribution] = React.useState(baselineAttribution);
-  const [when, setWhen] = React.useState(baselineTime);
-  const [eliminationType, setEliminationType] = React.useState(baselineType);
-  const [straining, setStraining] = React.useState(baselineStraining);
-  const [weightKg, setWeightKg] = React.useState(baselineWeight);
-  const [amountText, setAmountText] = React.useState(baselineAmount);
-  const [foodId, setFoodId] = React.useState(baselineFoodId);
+  const [attribution, setAttribution] = useFieldDraft(baselineAttribution);
+  const [when, setWhen] = useFieldDraft(baselineTime);
+  const [eliminationType, setEliminationType] = useFieldDraft(baselineType);
+  const [straining, setStraining] = useFieldDraft(baselineStraining);
+  const [weightKg, setWeightKg] = useFieldDraft(baselineWeight);
+  const [amountText, setAmountText] = useFieldDraft(baselineAmount);
+  const [foodId, setFoodId] = useFieldDraft(baselineFoodId);
   const [reanalyze, setReanalyze] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   /* The pages the drawer has walked into, or empty for the form itself. The
@@ -225,6 +235,8 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
   const amountChanged = amountField != null && amountText !== baselineAmount;
   const foodChanged = isFood && foodId !== baselineFoodId;
   const attributionChanged = attribution !== baselineAttribution;
+  const typeChanged = isLitterbox && eliminationType !== baselineType;
+  const strainingChanged = isLitterbox && straining !== baselineStraining;
 
   /* Any answer differing from the stored event. Being partway down a picker
      with nothing changed is deliberately not dirt: leaving loses only a
@@ -235,8 +247,8 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
   const isDirty =
     timeChanged ||
     attributionChanged ||
-    (isLitterbox &&
-      (eliminationType !== baselineType || straining !== baselineStraining)) ||
+    typeChanged ||
+    strainingChanged ||
     weightChanged ||
     amountChanged ||
     foodChanged;
@@ -264,51 +276,48 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
     return overrideWaterAmount(event.data, amount).excluded_amount ?? 0;
   })();
 
+  const selectedFood =
+    isFood && foodId != null
+      ? foods?.find((food) => food.id === foodId)
+      : undefined;
+
   const attributionOptions = useAttributionOptions(event);
 
   /**
-   * The corrected reading as the event's next `data`, or `undefined` when the
-   * reading was not touched. Throws when the number is missing or out of its
-   * window, before anything has been written.
+   * The fields of the reading the person changed, or `undefined` when they
+   * changed none. Throws when a number is missing or out of its window, before
+   * anything has been written.
    */
-  const buildDataPatch = (): EventDataDTO | undefined => {
-    if (event.data.type === 'litterbox_use') {
-      return {
-        ...event.data,
-        elimination_type: eliminationType,
-        straining,
-        // The stored segments describe a different visit once the type
-        // changes; the server re-runs them rather than keeping a lie.
-        ...(eliminationType !== (event.data.elimination_type ?? 'unknown') && {
-          segments: null,
-        }),
-      };
+  const changedData = (): EventDataChangesDTO | undefined => {
+    switch (event.data.type) {
+      case 'litterbox_use':
+        if (!typeChanged && !strainingChanged) return undefined;
+        return {
+          type: 'litterbox_use',
+          ...(typeChanged && { elimination_type: eliminationType }),
+          ...(strainingChanged && { straining }),
+        };
+      case 'food_intake':
+        if (!amountChanged && !foodChanged) return undefined;
+        return {
+          type: 'food_intake',
+          ...(amountChanged && {
+            amount: requireAmount(amountText, FOOD_AMOUNT_RANGE_G, 'food'),
+          }),
+          ...(foodChanged && {
+            food_id: foodId,
+            food_type: selectedFood ? intakeFoodType(selectedFood) : 'unknown',
+          }),
+        };
+      case 'water_intake':
+        if (!amountChanged) return undefined;
+        return {
+          type: 'water_intake',
+          amount: requireAmount(amountText, WATER_AMOUNT_RANGE_ML, 'water'),
+        };
+      default:
+        return undefined;
     }
-
-    if (event.data.type === 'food_intake') {
-      if (!amountChanged && !foodChanged) return undefined;
-      const amount = requireAmount(amountText, FOOD_AMOUNT_RANGE_G, 'food');
-      const base = { ...event.data, amount };
-      if (!foodChanged) return base;
-      const food =
-        foodId != null ? foods?.find((f) => f.id === foodId) : undefined;
-      if (food) {
-        // The server recomputes nutrients and the moisture child from the row.
-        return { ...base, food_id: food.id, food_type: intakeFoodType(food) };
-      }
-      // Unlinked on purpose: the old food's nutrition no longer speaks for
-      // this meal, so it leaves with the link rather than being rescaled.
-      const { food_id: _unlinked, nutrients: _stale, ...rest } = base;
-      return { ...rest, food_type: 'unknown' };
-    }
-
-    if (event.data.type === 'water_intake') {
-      if (!amountChanged) return undefined;
-      const amount = requireAmount(amountText, WATER_AMOUNT_RANGE_ML, 'water');
-      return overrideWaterAmount(event.data, amount);
-    }
-
-    return undefined;
   };
 
   const handleSave = async () => {
@@ -323,7 +332,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
     }
 
     try {
-      const dataPatch = buildDataPatch();
+      const dataPatch = changedData();
       const nextAttribution = attributionFromSelectValue(attribution);
       const patch = {
         ...((attributionChanged || reviewSettlesWho(event)) &&
@@ -352,11 +361,6 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
     value: type,
     label: t(ELIMINATION_LABEL_KEYS[type]),
   }));
-
-  const selectedFood =
-    isFood && foodId != null
-      ? foods?.find((food) => food.id === foodId)
-      : undefined;
 
   const foodTree = React.useMemo(
     () => buildFoodBrowseTree(foods ?? []),

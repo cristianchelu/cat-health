@@ -168,17 +168,15 @@ describe('events API mutations', () => {
     const parent = create.json();
     assert.equal(parent.data.nutrients.calories, 45);
 
-    // What the edit form sends: the stored data with only the amount moved.
     const patch = await app.inject({
       method: 'PATCH',
       url: `/api/events/${parent.id}`,
       payload: {
-        data: { ...parent.data, amount: 25 },
+        data: { type: 'food_intake', amount: 25 },
         human_reviewed: true,
       },
     });
     assert.equal(patch.statusCode, 200);
-    // The stale nutrients in the body were recomputed from the food row.
     assert.equal(patch.json().data.nutrients.calories, 22.5);
     assert.equal(patch.json().data.nutrients.moisture_ml, 20);
 
@@ -481,12 +479,11 @@ describe('events API mutations', () => {
     });
     const parent = create.json();
 
-    // The edit form's unlink patch: no food_id, no nutrients.
     const patch = await app.inject({
       method: 'PATCH',
       url: `/api/events/${parent.id}`,
       payload: {
-        data: { type: 'food_intake', food_type: 'unknown', amount: 50 },
+        data: { type: 'food_intake', food_type: 'unknown', food_id: null },
       },
     });
     assert.equal(patch.statusCode, 200);
@@ -498,6 +495,115 @@ describe('events API mutations', () => {
       url: `/api/events/${parent.id}`,
     });
     assert.equal(detail.json().children.length, 0);
+  });
+
+  describe('changing some of the data', () => {
+    const patchData = async (id: number, data: object) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/events/${id}`,
+        payload: { data },
+      });
+
+    const visit = () =>
+      insertLitterboxEvent(ctx.db, {
+        pet_id: null,
+        elimination_type: 'urination',
+        elimination_weight: 30,
+        segments: [{ state: 'eliminating', start: 0, end: 3 }],
+      });
+
+    it('leaves the fields it does not name', async () => {
+      const { id, data } = await visit();
+
+      const res = await patchData(id, {
+        type: 'litterbox_use',
+        straining: true,
+      });
+
+      assert.equal(res.statusCode, 200, res.body);
+      assert.deepEqual(res.json<GetEventDTO>().data, {
+        ...data,
+        straining: true,
+      });
+    });
+
+    it('drops the segments of a visit whose type changed', async () => {
+      const { id, data } = await visit();
+
+      const res = await patchData(id, {
+        type: 'litterbox_use',
+        elimination_type: 'defecation',
+      });
+
+      assert.deepEqual(res.json<GetEventDTO>().data, {
+        ...data,
+        elimination_type: 'defecation',
+        segments: null,
+      });
+    });
+
+    it('counts the rest of a corrected drink as spilled', async () => {
+      const pet = await insertPet(ctx.db, { name: 'Splashy Cat' });
+      const drink = await ctx.db
+        .insertInto('event_record')
+        .values({
+          pet_id: pet.id,
+          caused_by: 'pet',
+          timestamp: new Date(),
+          recorded_at: new Date(),
+          human_reviewed: false,
+          data: {
+            type: 'water_intake',
+            amount: 30,
+            raw_amount: 45,
+            excluded_amount: 15,
+            filtered: true,
+          },
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+
+      const res = await patchData(drink.id, {
+        type: 'water_intake',
+        amount: 20,
+      });
+
+      assert.deepEqual(res.json<GetEventDTO>().data, {
+        type: 'water_intake',
+        amount: 20,
+        raw_amount: 45,
+        excluded_amount: 25,
+        filtered: true,
+      });
+    });
+
+    it('turns a visit into a scoop, with nothing left of the visit', async () => {
+      const { id } = await visit();
+
+      const res = await patchData(id, {
+        type: 'litterbox_maintenance',
+        maintenance_type: 'scoop',
+      });
+
+      assert.deepEqual(res.json<GetEventDTO>().data, {
+        type: 'litterbox_maintenance',
+        maintenance_type: 'scoop',
+      });
+    });
+
+    it('is refused when it was meant for another type of event', async () => {
+      const { id, data } = await visit();
+
+      const res = await patchData(id, { type: 'food_intake', amount: 20 });
+
+      assert.equal(res.statusCode, 409);
+      const after = await app.inject({
+        method: 'GET',
+        url: `/api/events/${id}`,
+      });
+      assert.deepEqual(after.json<GetEventDTO>().data, data);
+    });
   });
 
   it('patches human_reviewed and deletes an event', async () => {

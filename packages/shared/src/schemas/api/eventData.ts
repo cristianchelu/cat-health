@@ -1,4 +1,10 @@
-import { Type, type Static } from '@fastify/type-provider-typebox';
+import {
+  Type,
+  type Static,
+  type TObject,
+  type TProperties,
+  type TSchema,
+} from '@fastify/type-provider-typebox';
 import { parseWithSchema } from '../runtimeSchema.ts';
 import {
   EnergyPlanSchema,
@@ -325,6 +331,42 @@ export const EventDataSchema = Type.Union([
   WeightTargetEventDataSchema,
 ]);
 export type EventDataDTO = Static<typeof EventDataSchema>;
+
+/** `type` says which event the changes are for; every other field is optional. */
+const changesTo = <Type extends TSchema, Fields extends TProperties>(
+  schema: TObject<{ type: Type } & Fields>,
+) =>
+  Type.Intersect([
+    Type.Object({ type: schema.properties.type }),
+    Type.Partial(Type.Omit(schema, ['type'])),
+  ]);
+
+/**
+ * The fields of an event's `data` that an edit changes. A field left out stays
+ * as it is on the event, so an edit never writes back values it did not touch.
+ * Another `type` turns the event into that type, and then has to be complete.
+ */
+export const EventDataChangesSchema = Type.Union([
+  changesTo(WeightMeasurementEventDataSchema),
+  changesTo(WaterIntakeEventDataSchema),
+  changesTo(LitterboxUseEventDataSchema),
+  Type.Intersect([
+    Type.Object({
+      type: Type.Literal('food_intake'),
+      /** Null takes the food off the meal, and its nutrients with it. */
+      food_id: Type.Optional(Type.Union([Type.Null(), Type.Number()])),
+    }),
+    Type.Partial(Type.Omit(FoodIntakeEventDataSchema, ['type', 'food_id'])),
+  ]),
+  changesTo(FoodServedEventDataSchema),
+  changesTo(LitterboxMaintenanceEventDataSchema),
+  changesTo(DeviceConnectivityEventDataSchema),
+  changesTo(DeviceEnablementEventDataSchema),
+  changesTo(PetPresenceEventDataSchema),
+  IntakeTargetEventDataSchema,
+  WeightTargetEventDataSchema,
+]);
+export type EventDataChangesDTO = Static<typeof EventDataChangesSchema>;
 
 /** Every event type, read off the `type` of each `EventDataSchema` member. */
 export const EventTypeSchema = Type.Index(EventDataSchema, ['type']);

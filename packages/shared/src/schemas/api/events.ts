@@ -4,6 +4,7 @@ import { getPaginatedResponseSchema } from './common.ts';
 import { literalUnion } from '../runtimeSchema.ts';
 import { ATTACHMENTS_PER_EVENT, NewAttachmentSchema } from './media.ts';
 import {
+  EventDataChangesSchema,
   EventDataSchema,
   EventTypeSchema,
   LitterboxUseEliminationTypeSchema,
@@ -203,7 +204,7 @@ export const PatchEventRequestSchema = Type.Object({
   pet_id: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
   /** A non-pet cause clears `pet_id`; a `pet_id` in the same body implies `pet`. */
   caused_by: Type.Optional(EventCauseSchema),
-  data: Type.Optional(EventDataSchema),
+  data: Type.Optional(EventDataChangesSchema),
   /** Only on an event whose time `isStatedTime`; either may be sent alone. */
   timestamp: Type.Optional(Type.String({ format: 'date-time' })),
   timestamp_precision: Type.Optional(

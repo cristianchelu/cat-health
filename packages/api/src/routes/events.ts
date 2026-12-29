@@ -46,6 +46,7 @@ import {
   deriveMealNutrients,
   syncMealMoisture,
 } from '../services/food/enrichFoodIntake.ts';
+import { editedData } from '../services/events/editedData.ts';
 import {
   deleteEvent,
   moveThroughSaves,
@@ -162,20 +163,6 @@ function editedNote(
 function editedWeight(grams: number | null): EventState['cat_weight'] {
   if (grams === null) return null;
   return { grams, reviewed: true };
-}
-
-/** `data` as a save leaves it: a meal's nutrients follow its grams and food. */
-function editedData(
-  db: Kysely<Database>,
-  data: EventData,
-  current: EventData,
-): EventData | Promise<EventData> {
-  if (data.type !== 'food_intake') return data;
-  return deriveMealNutrients(
-    db,
-    data,
-    current.type === 'food_intake' ? current.amount : undefined,
-  );
 }
 
 type EventListFilters = Static<typeof GetEventsQuerySchema> &
@@ -893,25 +880,6 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      // A note or review flag leaves who and what alone, so only a
-      // change to the data or the pet goes through the presence guard.
-      if (body.data !== undefined || attribution !== undefined) {
-        checkTargetWrite(
-          body.data !== undefined ? eventDataFromDto(body.data) : existing.data,
-          existing.data,
-        );
-        await assertPresenceWriteAllowed(db, {
-          incoming: {
-            petId: attribution ? attribution.pet_id : existing.pet_id,
-            data:
-              body.data !== undefined
-                ? eventDataFromDto(body.data)
-                : existing.data,
-          },
-          existing: { petId: existing.pet_id, data: existing.data },
-        });
-      }
-
       const {
         data: patchEventData,
         human_reviewed,
@@ -960,33 +928,43 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
             .where('id', '=', eventId)
             .execute();
         }
-        return saveEdit(trx, eventId, async (state) => ({
-          who: attribution ?? state.who,
-          when: {
-            timestamp:
-              patchTimestamp !== undefined
-                ? new Date(patchTimestamp).toISOString()
-                : state.when.timestamp,
-            precision:
-              patchPrecision !== undefined
-                ? patchPrecision
-                : state.when.precision,
-          },
-          reviewed: human_reviewed ?? state.reviewed,
-          note: note === undefined ? state.note : editedNote(note, state.note),
-          data:
+        return saveEdit(trx, eventId, async (state) => {
+          const who = attribution ?? state.who;
+          const data =
             patchEventData !== undefined
-              ? await editedData(
-                  trx,
-                  eventDataFromDto(patchEventData),
-                  state.data,
-                )
-              : state.data,
-          cat_weight:
-            cat_weight_g !== undefined
-              ? editedWeight(cat_weight_g)
-              : state.cat_weight,
-        }));
+              ? await editedData(trx, state.data, patchEventData)
+              : state.data;
+          // A note or review flag leaves who and what alone, so only a
+          // change to the data or the pet goes through the presence guard.
+          if (patchEventData !== undefined || attribution !== undefined) {
+            checkTargetWrite(data, state.data);
+            await assertPresenceWriteAllowed(trx, {
+              incoming: { petId: who.pet_id, data },
+              existing: { petId: state.who.pet_id, data: state.data },
+            });
+          }
+          return {
+            who,
+            when: {
+              timestamp:
+                patchTimestamp !== undefined
+                  ? new Date(patchTimestamp).toISOString()
+                  : state.when.timestamp,
+              precision:
+                patchPrecision !== undefined
+                  ? patchPrecision
+                  : state.when.precision,
+            },
+            reviewed: human_reviewed ?? state.reviewed,
+            note:
+              note === undefined ? state.note : editedNote(note, state.note),
+            data,
+            cat_weight:
+              cat_weight_g !== undefined
+                ? editedWeight(cat_weight_g)
+                : state.cat_weight,
+          };
+        });
       });
       if (!result) return reply.code(404).send(EVENT_NOT_FOUND);
 

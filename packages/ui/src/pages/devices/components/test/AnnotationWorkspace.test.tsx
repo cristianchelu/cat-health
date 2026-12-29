@@ -213,13 +213,29 @@ describe('AnnotationWorkspace', () => {
     const { body } = writes[0];
     assert.equal(body.pet_id, 2);
     assert.equal(body.caused_by, 'pet');
-    assert.ok(body.data?.type === 'litterbox_use');
-    assert.equal(body.data.elimination_type, 'defecation');
-    assert.equal(body.data.straining, true);
-    /* The type changed, so the analyzer's segments no longer describe it. */
-    assert.equal(body.data.segments, null);
-    assert.deepEqual(body.data.annotation?.bouts, []);
-    assert.equal(body.human_reviewed, false);
+    assert.deepEqual(body.data, {
+      type: 'litterbox_use',
+      elimination_type: 'defecation',
+      straining: true,
+      annotation: { bouts: [], excluded: false },
+    });
+  });
+
+  it('leaves out what the person did not change', async () => {
+    const user = userEvent.setup();
+    await renderWorkspace();
+
+    await user.click(screen.getByLabelText('Straining'));
+    await user.click(saveButton());
+
+    await waitFor(() => assert.equal(writes.length, 1));
+    assert.deepEqual(writes[0].body, {
+      data: {
+        type: 'litterbox_use',
+        straining: true,
+        annotation: { bouts: [], excluded: false },
+      },
+    });
   });
 
   it('leaves who it was alone when only the reading changed', async () => {

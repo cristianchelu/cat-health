@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -596,7 +597,7 @@ describe('EventDetailsModal', () => {
     /* The same wet/dry/treat bucket the log ladder would stamp; the server
        recomputes the nutrients from the row. */
     assert.equal(data.food_type, 'wet');
-    assert.equal(data.amount, 42);
+    assert.equal('amount' in data, false);
   });
 
   it('never claims "Not linked" for a linked meal whose row is missing', async () => {
@@ -615,7 +616,7 @@ describe('EventDetailsModal', () => {
     assert.doesNotMatch(trigger.textContent ?? '', /Not linked/);
   });
 
-  it('corrects the drank amount, and the spill follows the invariant', async () => {
+  it('corrects the drank amount, and says what that counts as spilled', async () => {
     const user = userEvent.setup();
     await renderModal(FILTERED_WATER);
 
@@ -635,14 +636,10 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const data = firstWriteData();
-    assert.equal(data.amount, 20);
-    assert.equal(data.raw_amount, 45);
-    assert.equal(data.excluded_amount, 25);
-    assert.equal(data.filtered, true);
+    assert.deepEqual(firstWriteData(), { type: 'water_intake', amount: 20 });
   });
 
-  it('promises the exact split the save will write, fractions included', async () => {
+  it('names a spill of less than a millilitre', async () => {
     const user = userEvent.setup();
     await renderModal(FILTERED_WATER);
 
@@ -651,23 +648,12 @@ describe('EventDetailsModal', () => {
       name: 'Amount drunk',
     });
     await user.clear(amount);
-    /* A sub-millilitre remainder: rounding would hide the hint entirely
-       while the save still flips the event to filtered. */
     await user.type(amount, '44.6');
 
     assert.match(
       form.textContent ?? '',
       /other 0\.4 ml the sensor saw will count as spilled/,
     );
-
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => assert.equal(writes().length, 1));
-    const data = firstWriteData();
-    assert.equal(data.amount, 44.6);
-    /* The hint and the stored value came from the same arithmetic. */
-    assert.ok(Math.abs(Number(data.excluded_amount) - 0.4) < 1e-9);
-    assert.equal(data.filtered, true);
   });
 
   it('rejects an amount outside its window before anything is written', async () => {
@@ -843,7 +829,7 @@ describe('EventDetailsModal', () => {
     });
   }
 
-  it('drops the stale segments when the elimination type is corrected', async () => {
+  it('saves the type alone when only the type was corrected', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
 
@@ -854,13 +840,13 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const data = firstWriteData();
-    assert.equal(data.elimination_type, 'defecation');
-    /* The old segments describe a different event; the server re-runs them. */
-    assert.equal(data.segments, null);
+    assert.deepEqual(firstWriteData(), {
+      type: 'litterbox_use',
+      elimination_type: 'defecation',
+    });
   });
 
-  it('records straining without touching the segments', async () => {
+  it('saves straining alone when only straining was observed', async () => {
     const user = userEvent.setup();
     await renderModal(GUESSED_VISIT);
 
@@ -871,9 +857,39 @@ describe('EventDetailsModal', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
-    const data = firstWriteData();
-    assert.equal(data.straining, true);
-    assert.notEqual(data.segments, null);
+    assert.deepEqual(firstWriteData(), {
+      type: 'litterbox_use',
+      straining: true,
+    });
+  });
+
+  it('does not write back a reading that changed while the form was open', async () => {
+    const user = userEvent.setup();
+    await renderModal(GUESSED_VISIT);
+
+    const form = await openEditForm(user);
+    await user.click(
+      within(form).getByRole('switch', { name: 'Straining observed' }),
+    );
+    act(() => {
+      queryClients.at(-1)?.setQueryData(['event', GUESSED_VISIT.id], {
+        ...detailOf(GUESSED_VISIT, false),
+        data: { ...GUESSED_VISIT.data, elimination_type: 'defecation' },
+      });
+    });
+    await waitFor(() =>
+      assert.match(
+        within(form).getByRole('combobox', { name: 'Type' }).textContent ?? '',
+        /Defecation/,
+      ),
+    );
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => assert.equal(writes().length, 1));
+    assert.deepEqual(firstWriteData(), {
+      type: 'litterbox_use',
+      straining: true,
+    });
   });
 
   it('offers re-analysis only once the weight has actually changed', async () => {

@@ -170,7 +170,7 @@ describe('what a person saves on an event', () => {
     });
 
     await patch(meal.id, {
-      data: { type: 'food_intake', food_type: 'unknown', amount: 30 },
+      data: { type: 'food_intake', food_type: 'unknown', food_id: null },
     });
 
     const edit = (await lines(meal.id)).at(-1);

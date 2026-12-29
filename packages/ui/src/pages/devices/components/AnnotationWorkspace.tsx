@@ -229,15 +229,6 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     serverDraftBaseline.excluded,
   );
 
-  /** Latest server event snapshot; avoids re-creating `flushSave` when `event.data` identity changes (refetch / mutation). */
-  const eventIdRef = React.useRef(event.id);
-  const eventDataRef = React.useRef<LitterboxUseEventDataDTO>(litterboxData);
-
-  React.useEffect(() => {
-    eventIdRef.current = event.id;
-    eventDataRef.current = litterboxData;
-  });
-
   const isDirty = React.useMemo(
     () =>
       petId !== draftBaseline.petId ||
@@ -305,57 +296,46 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     setDiscardOpen(false);
   }, []);
 
+  /** Writes what changed on the page, and `reviewed` when that is what was pressed. */
   const flushSave = React.useCallback(
-    async (
-      nextBouts: LitterboxBoutAnnotation[],
-      nextPetId: string,
-      nextElimType: LitterboxUseEliminationType,
-      nextStraining: boolean,
-      humanReviewed: boolean,
-      nextExcluded: boolean,
-    ) => {
-      const eventData = eventDataRef.current;
-      const eventId = eventIdRef.current;
-      const previousEliminationType = eventData.elimination_type;
+    async (reviewed?: boolean) => {
       const answersWho =
-        nextPetId !== draftBaseline.petId ||
-        (humanReviewed && reviewSettlesWho(event));
+        petId !== draftBaseline.petId || (reviewed && reviewSettlesWho(event));
       await patchEvent({
-        eventId,
+        eventId: event.id,
         data: {
           ...(answersWho &&
-            attributionToPatch(attributionFromSelectValue(nextPetId))),
+            attributionToPatch(attributionFromSelectValue(petId))),
           data: {
-            ...eventData,
-            elimination_type: nextElimType,
-            straining: nextStraining,
-            ...(previousEliminationType !== nextElimType && {
-              segments: null,
+            type: 'litterbox_use',
+            ...(eliminationType !== draftBaseline.eliminationType && {
+              elimination_type: eliminationType,
             }),
-            annotation: {
-              ...(eventData.annotation ?? {}),
-              bouts: nextBouts,
-              excluded: nextExcluded,
-            },
+            ...(straining !== draftBaseline.straining && { straining }),
+            // Always sent: saving makes the detector's bouts on the page the
+            // person's own, and only this page writes them.
+            annotation: { bouts: localBouts, excluded },
           },
-          human_reviewed: humanReviewed,
+          ...(reviewed !== undefined && { human_reviewed: reviewed }),
         },
       });
     },
-    [draftBaseline.petId, event, patchEvent],
+    [
+      draftBaseline,
+      eliminationType,
+      event,
+      excluded,
+      localBouts,
+      patchEvent,
+      petId,
+      straining,
+    ],
   );
 
   const handleSave = React.useCallback(async () => {
     setSaveError(null);
     try {
-      await flushSave(
-        localBouts,
-        petId,
-        eliminationType,
-        straining,
-        event.human_reviewed,
-        excluded,
-      );
+      await flushSave();
       setDraftBaseline({
         petId,
         eliminationType,
@@ -410,14 +390,7 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
   const handleToggleReviewed = async () => {
     if (isDirty) return;
     const next = !event.human_reviewed;
-    await flushSave(
-      localBouts,
-      petId,
-      eliminationType,
-      straining,
-      next,
-      excluded,
-    );
+    await flushSave(next);
   };
 
   const handleToggleExcluded = () => {
@@ -520,18 +493,19 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
 
   const handleReanalyze = React.useCallback(async () => {
     if (!hasRawData || isDirty || isSaving || isAnalyzing) return;
-    const preserveElim = eliminationType;
-    const preserveStrain = straining;
     try {
       const updated = await runAnalyzeAsync(event.id);
-      if (updated.data.type !== 'litterbox_use') return;
-      eventDataRef.current = {
-        ...updated.data,
-        elimination_type: preserveElim,
-        straining: preserveStrain,
-      };
+      const { data } = updated;
+      if (data.type !== 'litterbox_use') return;
+      // The page keeps the type and straining it shows, so where the analyzer
+      // now says otherwise they are an edit to save.
+      setDraftBaseline((previous) => ({
+        ...previous,
+        eliminationType: data.elimination_type,
+        straining: data.straining ?? false,
+      }));
 
-      const periods = updated.data.segments ?? [];
+      const periods = data.segments ?? [];
       const next =
         periods.length === 0 ? [] : deriveDetectorBouts(periods, sampleRate);
       setSelectedBoutIndex(next.length > 0 ? 0 : null);
@@ -542,7 +516,6 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       // Request failed (e.g. missing raw_data); list/detail queries still refresh on success path only.
     }
   }, [
-    eliminationType,
     event.id,
     hasRawData,
     isDirty,
@@ -550,7 +523,6 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
     isSaving,
     runAnalyzeAsync,
     sampleRate,
-    straining,
   ]);
 
   const videoItems = React.useMemo(
@@ -684,26 +656,12 @@ const AnnotationWorkspaceBody: React.FC<AnnotationWorkspaceBodyProps> = ({
       toggleStraining: () => setStraining((prev) => !prev),
       toggleReviewed: async () => {
         if (isDirty) return;
-        await flushSave(
-          localBouts,
-          petId,
-          eliminationType,
-          straining,
-          !event.human_reviewed,
-          excluded,
-        );
+        await flushSave(!event.human_reviewed);
       },
       toggleExcluded: () => setExcluded((prev) => !prev),
       setReviewed: async (next) => {
         if (isDirty) return;
-        await flushSave(
-          localBouts,
-          petId,
-          eliminationType,
-          straining,
-          next,
-          excluded,
-        );
+        await flushSave(next);
       },
       deleteSelectedBout: () => {
         if (selectedBoutIndex == null) return;
