@@ -133,40 +133,57 @@ function repeatsLast(history: readonly HistoryLine[], answer: Answer): boolean {
   return says(previous) === says(answer);
 }
 
+export interface SavedEvent {
+  row: Event;
+  /** Null when nothing changed, so nothing was saved. */
+  saveId: number | null;
+}
+
 /**
  * Saves what a person changed on an event, as one line of its history. `edit`
- * is given the event as it stands and returns it as it should be. Returns the
- * row as saved, or null when there is no such event.
+ * is given the event as it stands and returns it as it should be. Null when
+ * there is no such event.
  */
 export async function saveEdit(
   trx: Kysely<Database>,
   eventId: number,
   edit: (state: EventState) => EventState | Promise<EventState>,
-): Promise<Event | null> {
+): Promise<SavedEvent | null> {
   const current = await loadCurrent(trx, eventId);
   if (!current || current.row.deleted_at) return null;
 
   const after = await edit(current.state);
   const changes = changesBetween(current.state, after);
-  if (Object.keys(changes).length === 0) return current.row;
+  if (Object.keys(changes).length === 0) {
+    return { row: current.row, saveId: null };
+  }
 
-  await insertSave(trx, current, { action: 'edit', result: { changes } });
-  return writeChanges(trx, current.row, after, changes);
+  const saveId = await insertSave(trx, current, {
+    action: 'edit',
+    result: { changes },
+  });
+  const row = await writeChanges(trx, current.row, after, changes);
+  return { row, saveId };
 }
 
 /**
  * Hides an event and all under it. Nothing of it is lost: the rows, their
  * photos and their traces stay. One time marks all that one delete hid.
+ * Returns the id of the save, or null when there was nothing to delete.
  */
 export async function deleteEvent(
   trx: Kysely<Database>,
   eventId: number,
-): Promise<void> {
+): Promise<number | null> {
   const current = await loadCurrent(trx, eventId);
-  if (!current || current.row.deleted_at) return;
+  if (!current || current.row.deleted_at) return null;
 
-  await insertSave(trx, current, { action: 'delete', result: {} });
+  const saveId = await insertSave(trx, current, {
+    action: 'delete',
+    result: {},
+  });
   await hide(trx, eventId);
+  return saveId;
 }
 
 async function hide(trx: Kysely<Database>, eventId: number): Promise<void> {
@@ -282,17 +299,18 @@ async function assertDeleteMayMove(
   }
 }
 
-/** Adds a person's save, after the event as it was when nothing had changed it yet. */
+/** Adds a person's save, after the event as it was when nothing had changed it yet. Returns its id. */
 async function insertSave(
   trx: Kysely<Database>,
   current: CurrentEvent,
   save: Pick<HistoryInput, 'action' | 'result'>,
-): Promise<void> {
+): Promise<number> {
   const history = await loadHistory(trx, current.row.id);
-  await insertLines(trx, current.row.id, [
-    ...missingFirstLine(current, history),
+  await insertLines(trx, current.row.id, missingFirstLine(current, history));
+  const [{ id }] = await insertLines(trx, current.row.id, [
     { source: 'person', analyzer: 'manual', ...save },
   ]);
+  return id;
 }
 
 /** The event as it is before anything changes it, unless its history already has that. */

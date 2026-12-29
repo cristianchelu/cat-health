@@ -13,6 +13,7 @@ import {
   GetEventsResponseSchema,
   PatchEventParamsSchema,
   PatchEventRequestSchema,
+  PatchEventResponseSchema,
   PostEventRequestSchema,
   WeightTrendParamsSchema,
   WeightTrendQuerySchema,
@@ -783,7 +784,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: PatchEventParamsSchema,
         body: PatchEventRequestSchema,
         response: {
-          '200': GetEventSchema,
+          '200': PatchEventResponseSchema,
           '400': Http400BadRequestSchema,
           '404': Http404NotFoundSchema,
           '409': Http409ConflictSchema,
@@ -928,7 +929,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // One transaction: a failed derivation rolls the whole patch back rather
       // than durably landing new grams under old calories.
-      const result = await db.transaction().execute(async (trx) => {
+      const saved = await db.transaction().execute(async (trx) => {
         if (Object.keys(fkRepair).length > 0) {
           await trx
             .updateTable('event_record')
@@ -974,9 +975,12 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           };
         });
       });
-      if (!result) return reply.code(404).send(EVENT_NOT_FOUND);
+      if (!saved) return reply.code(404).send(EVENT_NOT_FOUND);
 
-      return requireSerializedEventRow(result);
+      return {
+        ...requireSerializedEventRow(saved.row),
+        save_id: saved.saveId,
+      };
     },
   );
 
@@ -1009,9 +1013,11 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      await db.transaction().execute((trx) => deleteEvent(trx, eventId));
+      const saveId = await db
+        .transaction()
+        .execute((trx) => deleteEvent(trx, eventId));
 
-      return { success: true };
+      return { success: true, save_id: saveId };
     },
   );
 

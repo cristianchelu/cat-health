@@ -239,6 +239,15 @@ export const PatchEventRequestSchema = Type.Object({
 });
 export type PatchEventRequestDTO = Static<typeof PatchEventRequestSchema>;
 
+/** The save a request made, for an undo to take back; null when it changed nothing. */
+const SaveIdSchema = Type.Union([Type.Integer(), Type.Null()]);
+
+export const PatchEventResponseSchema = Type.Object({
+  ...GetEventSchema.properties,
+  save_id: SaveIdSchema,
+});
+export type PatchEventResponseDTO = Static<typeof PatchEventResponseSchema>;
+
 /** Which events, whether a page of them is wanted or only the first. */
 const eventFilters = {
   pet_id: Type.Optional(Type.Number()),
@@ -290,6 +299,7 @@ export type DeleteEventParamsDTO = Static<typeof DeleteEventParamsSchema>;
 
 export const DeleteEventResponseSchema = Type.Object({
   success: Type.Boolean(),
+  save_id: SaveIdSchema,
 });
 export type DeleteEventResponseDTO = Static<typeof DeleteEventResponseSchema>;
 

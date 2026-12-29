@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import type {
+  DeleteEventResponseDTO,
   GetEventDTO,
   GetEventHistoryResponseDTO,
+  PatchEventResponseDTO,
   PostEventUndoResponseDTO,
 } from 'shared';
 
@@ -160,6 +162,40 @@ describe('undoing what a person saved on an event', () => {
     assert.equal((await eventNow(visit.id)).note, 'first');
   });
 
+  it('names the save each edit made, which an undo then takes back', async () => {
+    const visit = await guessedVisit();
+    const edited = await patch(visit.id, { pet_id: luna });
+    const { save_id } = edited.json<PatchEventResponseDTO>();
+
+    await send('POST', `${visit.id}/undo`, { target_id: save_id });
+
+    assert.equal((await eventNow(visit.id)).pet_id, jazz);
+  });
+
+  it('names no save where an edit changed nothing', async () => {
+    const visit = await guessedVisit();
+    await patch(visit.id, { pet_id: luna });
+    const again = await patch(visit.id, { pet_id: luna });
+
+    assert.equal(again.json<PatchEventResponseDTO>().save_id, null);
+  });
+
+  it('refuses to undo an edit that another followed', async () => {
+    const visit = await guessedVisit();
+    const edited = await patch(visit.id, { pet_id: luna });
+    const { save_id } = edited.json<PatchEventResponseDTO>();
+    await patch(visit.id, { note: 'Saw it was Luna' });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/events/${visit.id}/undo`,
+      payload: { target_id: save_id },
+    });
+
+    assert.equal(res.statusCode, 409);
+    assert.equal((await eventNow(visit.id)).pet_id, luna);
+  });
+
   it('shows what a machine said after the save', async () => {
     const visit = await guessedVisit();
     const answer = (petId: number) => ({
@@ -313,6 +349,16 @@ describe('undoing what a person saved on an event', () => {
 
       assert.equal(event?.id, visit.id);
       assert.equal(await isListed(weight.id), true);
+    });
+
+    it('names the save an undo takes back', async () => {
+      const visit = await guessedVisit();
+      const deleted = await remove(visit.id);
+      const { save_id } = deleted.json<DeleteEventResponseDTO>();
+
+      await send('POST', `${visit.id}/undo`, { target_id: save_id });
+
+      assert.equal(await isListed(visit.id), true);
     });
 
     it('leaves deleted what was deleted before it', async () => {
