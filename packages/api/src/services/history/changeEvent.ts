@@ -62,15 +62,24 @@ export interface AnsweredEvent {
  * Adds a machine's answer to a stored event, a deleted one too, and works out
  * its fields anew. What a person decided stays, with the answer kept beside it.
  * An answer that repeats its source's last one and changes nothing is not
- * stored, so a pass over unchanged visits writes nothing. Null when there is no
+ * stored, so a pass over unchanged visits writes nothing. `trace` replaces the
+ * event's recording with a better one of the same moment. Null when there is no
  * such event.
  */
 export function recordAnswer(
   db: Kysely<Database>,
   eventId: number,
   answer: Answer,
+  trace?: Buffer,
 ): Promise<AnsweredEvent | null> {
   return db.transaction().execute(async (trx) => {
+    if (trace) {
+      await trx
+        .updateTable('event_record')
+        .set({ raw_data: trace })
+        .where('id', '=', eventId)
+        .execute();
+    }
     const [current, history, pets] = await Promise.all([
       loadCurrent(trx, eventId),
       loadHistory(trx, eventId),

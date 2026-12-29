@@ -34,6 +34,12 @@ const LATE_READINGS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * What a device said, kept beside what the event says. It is no reading a
+ * person reviews, so a reviewed event still takes it.
+ */
+const DEVICE_VERDICT = 'device_verdict';
+
+/**
  * An event's fields after every line of its history, oldest first, that has a
  * `first` line. A person's standing save wins over every machine, whichever
  * came last; among machines the latest answer counts. The answers from before
@@ -171,7 +177,7 @@ function openChanges(
 ): EventChanges {
   const isOpen = (key: string) => {
     if (held.has(dataField(key))) return false;
-    if (!fields.reviewed) return true;
+    if (!fields.reviewed || key === DEVICE_VERDICT) return true;
     return LATE_READINGS.has(key) && fields.data[key] === undefined;
   };
   const openData = Object.fromEntries(

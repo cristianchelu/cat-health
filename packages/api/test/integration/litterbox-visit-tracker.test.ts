@@ -431,7 +431,7 @@ describe('LitterboxVisitTracker', () => {
     let [visit] = await deviceEvents();
     assert.equal(
       visit.data.type === 'litterbox_use' && visit.data.elimination_weight,
-      0,
+      undefined,
     );
 
     const leaving = frameFor([CAT_G, CAT_G, 2000, 400, 31, 31, 31], {

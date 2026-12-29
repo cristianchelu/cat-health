@@ -3,12 +3,9 @@ import { Console } from 'node:console';
 import { Writable } from 'node:stream';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
+import SQLite from 'better-sqlite3';
 import type { FastifyInstance } from 'fastify';
-import {
-  encodeLitterboxRawData,
-  LITTERBOX_RAW_DATA_VERSION_2,
-  type GetEventDTO,
-} from 'shared';
+import { encodeLitterboxRawData, LITTERBOX_RAW_DATA_VERSION_2 } from 'shared';
 
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { LitterboxVisitTracker } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
@@ -25,6 +22,7 @@ import { gramsPlateauAround } from '../helpers/litterboxAnalyzerFixtures.ts';
 import {
   CAT_G,
   frameFor,
+  VISIT_ID,
   visitWeights,
 } from '../helpers/litterboxVisitFrames.ts';
 import {
@@ -283,27 +281,9 @@ describe('litterbox paths against human decisions', () => {
       assert.equal((await visits()).length, 0);
     });
 
-    it('keeps a waste weight a person corrected when the continuing record arrives', async () => {
+    describe('of a cat that sat through the device timeout', () => {
       const weights = visitWeights();
-      // The cat sat through the device timeout, so the first record closes
-      // with no waste and a later one continues it.
       const sitting = frameFor([...weights.slice(0, 150), CAT_G, CAT_G]);
-      assert.equal(
-        await tracker.ingestFrame(sitting.frame, sitting.bytes),
-        'recorded_visit',
-      );
-      const [visit] = await visits();
-      assert.ok(visit);
-      const stored = (
-        await send('GET', `/api/events/${visit.id}`)
-      ).json<GetEventDTO>();
-      assert.equal(stored.data.type, 'litterbox_use');
-      if (stored.data.type !== 'litterbox_use') return;
-      await send('PATCH', `/api/events/${visit.id}`, {
-        data: { ...stored.data, elimination_weight: 25 },
-        human_reviewed: true,
-      });
-
       const leaving = frameFor([CAT_G, CAT_G, 2000, 400, 31, 31, 31], {
         id: sitting.frame.trailer.id + 130,
         ended: sitting.frame.trailer.id + 145,
@@ -311,13 +291,129 @@ describe('litterbox paths against human decisions', () => {
         continued: true,
         visit: null,
       });
-      await tracker.ingestFrame(leaving.frame, leaving.bytes);
 
-      const [after] = await visits();
-      assert.equal(
-        after?.data.type === 'litterbox_use' && after.data.elimination_weight,
-        25,
-      );
+      const sit = async () => {
+        await tracker.ingestFrame(sitting.frame, sitting.bytes);
+        const [visit] = await visits();
+        assert.ok(visit);
+        return visit;
+      };
+      const leave = () => tracker.ingestFrame(leaving.frame, leaving.bytes);
+
+      const visitData = async () => {
+        const [visit] = await visits();
+        assert.ok(visit?.data.type === 'litterbox_use');
+        return visit.data;
+      };
+
+      it('keeps a waste weight a person corrected', async () => {
+        const { id } = await sit();
+        await send('PATCH', `/api/events/${id}`, {
+          data: { type: 'litterbox_use', elimination_weight: 25 },
+          human_reviewed: true,
+        });
+
+        await leave();
+
+        assert.equal((await visitData()).elimination_weight, 25);
+      });
+
+      it('takes the waste after a person reviewed the visit without it', async () => {
+        const { id } = await sit();
+        await send('PATCH', `/api/events/${id}`, {
+          data: { type: 'litterbox_use', elimination_type: 'defecation' },
+          human_reviewed: true,
+        });
+
+        await leave();
+
+        const { elimination_type, elimination_weight, straining } =
+          await visitData();
+        assert.deepEqual(
+          { elimination_type, elimination_weight, straining },
+          {
+            elimination_type: 'defecation',
+            elimination_weight: 31,
+            straining: false,
+          },
+        );
+      });
+
+      it('keeps waste that arrived while a person had the visit open', async () => {
+        const opened = await sit();
+        await leave();
+
+        // The whole visit as it was opened, before its waste was known.
+        await send('PATCH', `/api/events/${opened.id}`, {
+          data: { ...opened.data, elimination_type: 'defecation' },
+          human_reviewed: true,
+        });
+
+        assert.equal((await visitData()).elimination_weight, 31);
+      });
+    });
+
+    describe('attached to a visit already scored from its samples', () => {
+      const scored = () =>
+        insertLitterboxEvent(ctx.db, {
+          pet_id: lightId,
+          attributed_by: 'weight',
+          device_id: deviceId,
+          timestamp: new Date(VISIT_ID * 1000),
+          elimination_type: 'urination',
+        });
+
+      it('is kept beside what a person saved', async () => {
+        const { id } = await scored();
+        await send('PATCH', `/api/events/${id}`, {
+          data: { type: 'litterbox_use', elimination_type: 'defecation' },
+          human_reviewed: true,
+        });
+
+        const { bytes, frame } = frameFor(visitWeights());
+        assert.equal(
+          await tracker.ingestFrame(frame, bytes),
+          'attached_to_existing',
+        );
+
+        const [visit] = await visits();
+        assert.ok(visit?.data.type === 'litterbox_use');
+        assert.equal(visit.data.elimination_type, 'defecation');
+        assert.equal(visit.data.device_verdict?.visit_id, VISIT_ID);
+        assert.equal(visit.raw_data?.[0], 3);
+      });
+
+      it('does not undo a save that lands while the record is read', async () => {
+        await scored();
+        // The counters are read after the visit was looked up and before the
+        // record is written, so a save made here lands between the two.
+        const other = new SQLite(ctx.dbPath);
+        const racing = new LitterboxVisitTracker(deviceId, {
+          db: ctx.db,
+          eventBus: new EventBus(),
+          logger: quiet,
+          readCounters: () => {
+            other
+              .prepare(
+                `update event_record
+                 set data = json_set(data, '$.elimination_type', 'defecation')
+                 where device_id = ?`,
+              )
+              .run(deviceId);
+            return {};
+          },
+        });
+
+        const { bytes, frame } = frameFor(visitWeights());
+        await racing.ingestFrame(frame, bytes);
+        racing.dispose();
+        other.close();
+
+        const [visit] = await visits();
+        assert.ok(visit?.data.type === 'litterbox_use');
+        assert.equal(visit.data.elimination_type, 'defecation');
+        assert.equal(visit.data.device_verdict?.visit_id, VISIT_ID);
+      });
     });
   });
 

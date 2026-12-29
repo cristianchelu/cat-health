@@ -295,18 +295,18 @@ export class LitterboxVisitTracker {
         log(`already recorded as event ${existing.id}`);
         return 'duplicate';
       }
-      await this.deps.db
-        .updateTable('event_record')
-        .set({
-          data: { ...existing.data, device_verdict: deviceVerdict },
-          raw_data: await rawData(),
-        })
-        .where('id', '=', existing.id)
-        .execute();
+      const { result, ...verdict } = storedDeviceVerdict(deviceVerdict);
       await recordAnswer(
         this.deps.db,
         existing.id,
-        storedDeviceVerdict(deviceVerdict),
+        {
+          ...verdict,
+          result: {
+            ...result,
+            changes: { data: { device_verdict: deviceVerdict } },
+          },
+        },
+        await rawData(),
       );
       log(`attached to natively scored event ${existing.id}`);
       return 'attached_to_existing';
@@ -322,7 +322,7 @@ export class LitterboxVisitTracker {
       startTime,
       durationS: trailer.duration,
       weightsG: frame.weights,
-      eliminationWeightG: catInside ? 0 : lastWeightG,
+      eliminationWeightG: catInside ? null : lastWeightG,
       sampleRateHz,
       rawData: await rawData(),
       deviceVerdict,
@@ -372,8 +372,7 @@ export class LitterboxVisitTracker {
   /**
    * The device does not move its tare while a cat sits through its timeout,
    * so the continuing record's final weight is the waste of the whole
-   * visit; it replaces the placeholder on the visit it continues, a deleted one
-   * included.
+   * visit it continues, a deleted one included.
    */
   private async patchContinuedVisit(
     frame: DecodedLitterboxVisitFrame,
@@ -512,7 +511,8 @@ export class LitterboxVisitTracker {
     startTime: Date;
     durationS: number;
     weightsG: number[];
-    eliminationWeightG: number;
+    /** Null while it is not known. */
+    eliminationWeightG: number | null;
     sampleRateHz: number;
     rawData: Buffer;
     deviceVerdict?: LitterboxDeviceVerdict;
@@ -531,7 +531,13 @@ export class LitterboxVisitTracker {
       {
         type: 'litterbox_use',
         elimination_type: 'unknown',
-        elimination_weight: Math.round(Math.max(0, visit.eliminationWeightG)),
+        ...(visit.eliminationWeightG !== null
+          ? {
+              elimination_weight: Math.round(
+                Math.max(0, visit.eliminationWeightG),
+              ),
+            }
+          : {}),
         duration: visit.durationS,
         ...(visit.deviceVerdict ? { device_verdict: visit.deviceVerdict } : {}),
       },
