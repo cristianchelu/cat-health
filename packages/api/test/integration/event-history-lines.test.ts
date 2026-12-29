@@ -34,6 +34,7 @@ const from = (
 describe('the lines of an event’s history', () => {
   let ctx: TestDbContext;
   let app: FastifyInstance;
+  let accountId: number;
   let deviceId: number;
   let jazz: number;
   let luna: number;
@@ -41,10 +42,10 @@ describe('the lines of an event’s history', () => {
   before(async () => {
     ctx = await createTestDb();
     app = await createTestApp(ctx);
-    const account = await insertProviderAccount(ctx.db);
+    accountId = (await insertProviderAccount(ctx.db)).id;
     deviceId = (
       await insertDevice(ctx.db, {
-        provider_account_id: account.id,
+        provider_account_id: accountId,
         type: 'litterbox',
       })
     ).id;
@@ -118,6 +119,65 @@ describe('the lines of an event’s history', () => {
     assert.equal(first?.said.elimination_type, 'urination');
   });
 
+  it('do not credit a device with a cat from before sources were kept', async () => {
+    const seed = { pet_id: jazz, device_id: deviceId };
+    const box = await insertLitterboxEvent(ctx.db, seed);
+    const fountain = await insertWaterIntakeEvent(ctx.db, {
+      ...seed,
+      amount: 12,
+    });
+    const feeder = await insertFoodIntakeEvent(ctx.db, {
+      ...seed,
+      food_type: 'dry',
+      amount: 21,
+    });
+
+    const cats = [];
+    for (const { id } of [box, fountain, feeder]) {
+      const [first] = await linesOf(id);
+      cats.push(first.said.who);
+    }
+
+    // Only a feeder reads the chip.
+    assert.deepEqual(cats, [undefined, undefined, cat(jazz)]);
+  });
+
+  it('count what a person had set before edits were kept as theirs', async () => {
+    const { id } = await insertLitterboxEvent(ctx.db, {
+      pet_id: jazz,
+      attributed_by: 'manual',
+      device_id: deviceId,
+    });
+    const asTheirs = async () => {
+      const [{ source, device_id, created_at, said }] = await linesOf(id);
+      assert.deepEqual(
+        [source, device_id, created_at, said.who],
+        ['person', null, null, cat(jazz)],
+      );
+    };
+
+    await asTheirs();
+    // Now the line is stored, not worked out.
+    await send('PATCH', String(id), { pet_id: luna, caused_by: 'pet' });
+    await asTheirs();
+  });
+
+  it('tell what a person had set after what the device said', async () => {
+    const { id } = await insertLitterboxEvent(ctx.db, {
+      pet_id: jazz,
+      attributed_by: 'manual',
+      device_id: deviceId,
+    });
+    await insertLines(ctx.db, id, [
+      from('device', { elimination_type: 'defecation' }),
+    ]);
+
+    assert.deepEqual(
+      (await linesOf(id)).map(({ source }) => source),
+      ['device', 'person'],
+    );
+  });
+
   it('let a device’s own answer stand for how the event came', async () => {
     const { id } = await visit();
     await insertLines(ctx.db, id, [
@@ -162,6 +222,42 @@ describe('the lines of an event’s history', () => {
     });
   });
 
+  it('say a visit became maintenance, with only what the save replaced', async () => {
+    const { id } = await visit();
+    await send('PATCH', String(id), {
+      pet_id: null,
+      caused_by: 'human',
+      data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
+      human_reviewed: true,
+    });
+
+    const edit = (await linesOf(id)).at(-1);
+
+    assert.deepEqual(edit?.said, {
+      kind: 'litterbox_maintenance',
+      who: { pet_ids: [], caused_by: 'human' },
+    });
+    assert.deepEqual(edit?.was, { kind: 'litterbox_use', who: cat(jazz) });
+  });
+
+  it('say when a meal’s food was taken off it', async () => {
+    const food = await insertFood(ctx.db);
+    const { id, data } = await insertFoodIntakeEvent(ctx.db, {
+      pet_id: jazz,
+      attributed_by: 'microchip',
+      device_id: deviceId,
+      food_type: 'dry',
+      amount: 21,
+      food_id: food.id,
+    });
+    await send('PATCH', String(id), { data: { ...data, food_id: null } });
+
+    const edit = (await linesOf(id)).at(-1);
+
+    assert.equal(edit?.said.food_id, null);
+    assert.equal(edit?.was.food_id, food.id);
+  });
+
   it('say an event was reviewed when a save did nothing else', async () => {
     const { id } = await visit();
     await send('PATCH', String(id), { human_reviewed: true });
@@ -198,6 +294,96 @@ describe('the lines of an event’s history', () => {
     assert.deepEqual(answer?.said, { who: cat(luna) });
     assert.deepEqual(answer?.unused, ['who']);
     assert.equal(answer?.model, 'mock/model');
+  });
+
+  it('take an answer as used once the event shows it after all', async () => {
+    const { id } = await insertWaterIntakeEvent(ctx.db, {
+      pet_id: jazz,
+      attributed_by: 'recognizer',
+      device_id: deviceId,
+      amount: 12,
+    });
+    await send('PATCH', String(id), { pet_id: luna, caused_by: 'pet' });
+    const { undo_id } = await historyOf(id);
+    await recordAnswer(ctx.db, id, from('recognizer', { candidates: [jazz] }));
+    const unused = async () =>
+      (await linesOf(id)).find(({ action }) => action === 'answer')?.unused;
+    assert.deepEqual(await unused(), ['who']);
+
+    await send('POST', `${id}/undo`, { target_id: undo_id });
+
+    assert.deepEqual(await unused(), []);
+  });
+
+  it('mark a type and a waste the event did not take, a gram of rounding aside', async () => {
+    const { id } = await insertLitterboxEvent(ctx.db, {
+      pet_id: jazz,
+      attributed_by: 'weight',
+      device_id: deviceId,
+      elimination_type: 'urination',
+      elimination_weight: 77,
+    });
+    await insertLines(ctx.db, id, [
+      from('device', { elimination_type: 'defecation', waste_weight_g: 78 }),
+      from('device', { elimination_type: 'urination', waste_weight_g: 79 }),
+    ]);
+
+    assert.deepEqual(
+      (await linesOf(id)).map(({ unused }) => unused),
+      [['elimination_type'], ['waste_g']],
+    );
+  });
+
+  it('mark an answer that could not choose only where the event knows better', async () => {
+    const unusedOn = async (petId: number | null, result: VerdictResult) => {
+      const { id } = await insertLitterboxEvent(ctx.db, {
+        pet_id: petId,
+        attributed_by: petId === null ? undefined : 'weight',
+        device_id: deviceId,
+      });
+      await insertLines(ctx.db, id, [from('recognizer', result)]);
+      return (await linesOf(id)).find(({ action }) => action === 'answer')
+        ?.unused;
+    };
+    const undecided = { candidates: [jazz, luna] };
+    const empty = { candidates: [] };
+
+    assert.deepEqual(await unusedOn(null, undecided), []);
+    assert.deepEqual(await unusedOn(jazz, undecided), []);
+    assert.deepEqual(await unusedOn(null, empty), []);
+    assert.deepEqual(await unusedOn(jazz, empty), ['who']);
+  });
+
+  it('mark a cause the event does not have', async () => {
+    const { id } = await insertLitterboxEvent(ctx.db, {
+      pet_id: null,
+      device_id: deviceId,
+    });
+    await insertLines(ctx.db, id, [from('recognizer', { caused_by: 'human' })]);
+
+    const answer = (await linesOf(id)).at(-1);
+
+    assert.deepEqual(answer?.unused, ['who']);
+  });
+
+  it('name the device that spoke, and no model where none was noted', async () => {
+    const { id } = await visit();
+    const camera = await insertDevice(ctx.db, {
+      provider_account_id: accountId,
+      external_id: 'mock-camera',
+      type: 'camera',
+    });
+    await insertLines(ctx.db, id, [
+      { ...from('camera', { candidates: [jazz] }), device_id: camera.id },
+      from('recognizer', { candidates: [jazz] }, 'legacy'),
+    ]);
+
+    const lines = await linesOf(id);
+    const of = (source: string) => lines.find((l) => l.source === source);
+
+    assert.equal(of('camera')?.device_id, camera.id);
+    assert.equal(of('recognizer')?.device_id, null);
+    assert.equal(of('recognizer')?.model, null);
   });
 
   it('keep an answer the event took as taken after a person corrects it', async () => {

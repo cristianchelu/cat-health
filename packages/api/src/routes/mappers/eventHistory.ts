@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from '@fastify/type-provider-typebox';
 import {
   EVENT_HISTORY_FACTS,
-  LitterboxUseEliminationTypeSchema,
+  EventTypeSchema,
   parseWithSchema,
   type EventHistoryFact,
   type EventHistoryFactsDTO,
@@ -16,7 +16,11 @@ import type {
   HistoryLine,
   HistoryResult,
 } from '../../database/types/EventHistoryTable.ts';
-import { isResolvedCause } from '../../domain/eventAttribution.ts';
+import { StoredEliminationTypeSchema } from '../../database/types/storedEventData.ts';
+import {
+  type EventAttributionColumns,
+  isResolvedCause,
+} from '../../domain/eventAttribution.ts';
 import {
   type CurrentEvent,
   missingFirstLine,
@@ -33,7 +37,7 @@ const UNKNOWN_MODEL = 'legacy';
 
 /** The keys of an event's `data` a line of its history shows. */
 const ShownDataSchema = Type.Object({
-  elimination_type: Type.Optional(LitterboxUseEliminationTypeSchema),
+  elimination_type: Type.Optional(StoredEliminationTypeSchema),
   elimination_weight: Type.Optional(Type.Number()),
   straining: Type.Optional(Type.Boolean()),
   amount: Type.Optional(Type.Number()),
@@ -80,9 +84,8 @@ export function historyLinesToDto(
     };
     if (action === 'answer') {
       const said = answeredFacts(result, type);
-      return [
-        { ...base, said, unused: unusedFacts(said, fieldsAfter(index), type) },
-      ];
+      const unused = unusedFacts(said, [fieldsAfter(index), state], type);
+      return [{ ...base, said, unused }];
     }
     if (action === 'edit' && firstAt !== -1 && index > firstAt) {
       const before = fieldsAfter(index - 1);
@@ -126,25 +129,27 @@ function firstLineToDto(
     factsIn({ data, cat_weight }, row.data.type),
   );
   const { who } = factsIn({ who: changes.who }, row.data.type);
-  // A cat the weight or the camera told is no word of the device's.
   const isNamed =
-    isResolvedCause(who?.caused_by ?? 'unknown') &&
+    changes.who !== undefined &&
+    isResolvedCause(changes.who.caused_by) &&
     (before_history ||
-      !['weight', 'recognizer'].includes(changes.who?.attributed_by ?? ''));
-  const line = {
-    id,
-    action: 'first' as const,
-    model: null,
-    said: {
-      ...readings,
-      ...(isNamed ? { who } : {}),
-      ...(straining ? { straining } : {}),
-    },
-    was: {},
-    unused: [],
-    reason: null,
-    undone: false,
-  };
+      source === 'person' ||
+      isNamedByDevice(changes.who, row.data.type));
+  const line: Omit<EventHistoryLineDTO, 'source' | 'device_id' | 'created_at'> =
+    {
+      id,
+      action: 'first',
+      model: null,
+      said: {
+        ...readings,
+        ...(isNamed ? { who } : {}),
+        ...(straining ? { straining } : {}),
+      },
+      was: {},
+      unused: [],
+      reason: null,
+      undone: false,
+    };
   // What the device had said is gone, so the values count as the person's.
   if (before_history) {
     return { ...line, source: 'person', device_id: null, created_at: null };
@@ -155,6 +160,18 @@ function firstLineToDto(
     device_id: row.device_id,
     created_at: (row.recorded_at ?? row.timestamp).toISOString(),
   };
+}
+
+/** Whether the device told who it was, and not a weight match or a photo. */
+function isNamedByDevice(
+  { caused_by, attributed_by }: EventAttributionColumns,
+  type: EventType,
+): boolean {
+  // Of the cats from before sources were stored, only a feeder read a chip.
+  if (caused_by === 'pet' && attributed_by === null) {
+    return type === 'food_intake';
+  }
+  return attributed_by !== 'weight' && attributed_by !== 'recognizer';
 }
 
 function factsIn(
@@ -205,6 +222,19 @@ const withoutNulls = (facts: EventHistoryFactsDTO): EventHistoryFactsDTO =>
 const factNames = (facts: EventHistoryFactsDTO): EventHistoryFact[] =>
   EVENT_HISTORY_FACTS.filter((fact) => facts[fact] !== undefined);
 
+const pickFacts = (
+  facts: EventHistoryFactsDTO,
+  names: readonly EventHistoryFact[],
+): EventHistoryFactsDTO =>
+  Object.fromEntries(
+    names
+      .filter((name) => facts[name] !== undefined)
+      .map((name) => [name, facts[name]]),
+  );
+
+const kindOf = ({ data }: FieldValues): EventType | undefined =>
+  parseWithSchema(EventTypeSchema, data.type) ?? undefined;
+
 function answeredFacts(
   {
     changes = {},
@@ -239,37 +269,57 @@ function savedFacts(
     changesBetween(before, after),
     type,
   );
-  const old = changesBetween(after, before);
-  const oldWho = factsIn({ who: old.who }, type).who;
+  const { who: oldWho, ...oldRest } = factsIn(
+    changesBetween(after, before),
+    type,
+  );
   const isNewWho = who !== undefined && !isDeepStrictEqual(who, oldWho);
-  const changed = { ...(isNewWho ? { who } : {}), ...rest };
-  if (factNames(changed).length > 0) {
-    const { when, data, cat_weight } = old;
-    return {
-      said: changed,
-      was: {
-        ...(isNewWho && oldWho ? { who: oldWho } : {}),
-        ...withoutNulls(factsIn({ when, data, cat_weight }, type)),
-      },
+  const isNewKind = before.data.type !== after.data.type;
+  const changed: EventHistoryFactsDTO = {
+    ...(isNewKind ? { kind: kindOf(after) } : {}),
+    ...(isNewWho ? { who } : {}),
+    ...rest,
+  };
+  const changedNames = factNames(changed);
+  if (changedNames.length > 0) {
+    const old: EventHistoryFactsDTO = {
+      kind: kindOf(before),
+      who: oldWho,
+      ...oldRest,
+      // A note says only whether it was written or removed.
+      note: undefined,
     };
+    return { said: changed, was: withoutNulls(pickFacts(old, changedNames)) };
   }
   // Saying a guess was right changes nothing but whose word it is.
   if (who) return { said: { who }, was: {} };
   return { said: reviewed ? { reviewed } : {}, was: {} };
 }
 
-/** The facts of an answer the event did not take, given its fields right after. */
+/** The facts of an answer the event took at none of `moments`. */
 function unusedFacts(
   said: EventHistoryFactsDTO,
-  { who, data, cat_weight }: FieldValues,
+  moments: readonly FieldValues[],
   type: EventType,
 ): EventHistoryFact[] {
-  const stood = factsIn({ data, cat_weight }, type);
-  return factNames(said).filter((fact) => {
-    if (fact === 'who') return !isWhoTaken(said.who, who);
-    return !isDeepStrictEqual(said[fact], stood[fact]);
-  });
+  const isTaken = (fact: EventHistoryFact, fields: FieldValues): boolean => {
+    if (fact === 'who') return isWhoTaken(said.who, fields.who);
+    const { data, cat_weight } = fields;
+    const stood = factsIn({ data, cat_weight }, type);
+    if (fact === 'waste_g') return isSameWaste(said.waste_g, stood.waste_g);
+    return isDeepStrictEqual(said[fact], stood[fact]);
+  };
+  return factNames(said).filter(
+    (fact) => !moments.some((fields) => isTaken(fact, fields)),
+  );
 }
+
+/**
+ * The box and the server each round the same reading, which put them a gram
+ * apart in 4 of 32 stored answers and never further.
+ */
+const isSameWaste = (a: number | undefined, b: number | undefined): boolean =>
+  a !== undefined && b !== undefined && Math.abs(a - b) <= 1;
 
 /** One that could not tell is taken where the event does not know either. */
 function isWhoTaken(

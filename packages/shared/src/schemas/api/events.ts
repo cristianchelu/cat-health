@@ -309,6 +309,8 @@ export const EventHistoryParamsSchema = Type.Object({
 
 /** What a line of history says of an event; a field it says nothing of is absent. */
 export const EventHistoryFactsSchema = Type.Object({
+  /** Only when a save made it another kind of event. */
+  kind: Type.Optional(EventTypeSchema),
   /** Several pets when the source could not choose between them, none when it named none. */
   who: Type.Optional(
     Type.Object({
