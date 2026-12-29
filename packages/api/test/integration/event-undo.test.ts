@@ -8,6 +8,7 @@ import type {
 } from 'shared';
 
 import { recordAnswer } from '../../src/services/history/changeEvent.ts';
+import { insertLines } from '../../src/services/history/eventHistory.ts';
 import {
   insertDevice,
   insertFood,
@@ -174,6 +175,71 @@ describe('undoing what a person saved on an event', () => {
     assert.equal((await undo(visit.id))?.pet_id, luna);
   });
 
+  it('shows the last of several values a machine gave after the save', async () => {
+    const visit = await guessedVisit();
+    const wasteReads = (grams: number) =>
+      recordAnswer(ctx.db, visit.id, {
+        source: 'device',
+        analyzer: 'mock-box 1.0',
+        result: { changes: { data: { elimination_weight: grams } } },
+      });
+    await patch(visit.id, {
+      data: { type: 'litterbox_use', elimination_weight: 25 },
+    });
+    await wasteReads(31);
+    await wasteReads(33);
+
+    const event = await undo(visit.id);
+
+    assert.ok(event?.data.type === 'litterbox_use');
+    assert.equal(event.data.elimination_weight, 33);
+  });
+
+  it('offers no undo of a save whose earlier values were never kept', async () => {
+    const visit = await guessedVisit();
+    await insertLines(ctx.db, visit.id, [
+      {
+        source: 'person',
+        analyzer: 'manual',
+        action: 'edit',
+        result: { elimination_type: 'urination' },
+      },
+    ]);
+    await patch(visit.id, { note: 'new' });
+    await undo(visit.id);
+
+    assert.equal((await historyOf(visit.id)).undo_id, null);
+  });
+
+  it('of a trip is refused once the profile is closed', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Closed Later' });
+    const trip = await insertPetPresenceEvent(ctx.db, {
+      pet_id: pet.id,
+      timestamp: new Date('2026-11-01T10:00:00.000Z'),
+      state: 'away',
+    });
+    await patch(trip.id, { data: { type: 'pet_presence', state: 'outside' } });
+    await insertPetPresenceEvent(ctx.db, {
+      pet_id: pet.id,
+      timestamp: new Date('2026-11-02T10:00:00.000Z'),
+      state: 'away',
+      context: 'profile_closed',
+    });
+    const { undo_id } = await historyOf(trip.id);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/events/${trip.id}/undo`,
+      payload: { target_id: undo_id },
+    });
+
+    assert.equal(res.statusCode, 409);
+    assert.deepEqual((await eventNow(trip.id)).data, {
+      type: 'pet_presence',
+      state: 'outside',
+    });
+  });
+
   it('is not sure of a cat deleted since', async () => {
     const gone = (await insertPet(ctx.db, { name: 'Gone' })).id;
     const visit = await insertLitterboxEvent(ctx.db, {
@@ -272,6 +338,36 @@ describe('undoing what a person saved on an event', () => {
       await undo(meal.id);
 
       assert.equal(await isListed(meal.id), true);
+      assert.equal(await isListed(part.id), false);
+    });
+
+    it('cannot be undone under an event deleted since', async () => {
+      const meal = await insertFoodIntakeEvent(ctx.db, {
+        pet_id: jazz,
+        food_type: 'wet',
+        amount: 30,
+      });
+      const part = await insertFoodIntakeEvent(ctx.db, {
+        pet_id: jazz,
+        food_type: 'dry',
+        amount: 5,
+      });
+      await ctx.db
+        .updateTable('event_record')
+        .set({ parent_event_id: meal.id })
+        .where('id', '=', part.id)
+        .execute();
+      await remove(part.id);
+      await remove(meal.id);
+      const { undo_id } = await historyOf(part.id);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/events/${part.id}/undo`,
+        payload: { target_id: undo_id },
+      });
+
+      assert.equal(res.statusCode, 409);
       assert.equal(await isListed(part.id), false);
     });
 

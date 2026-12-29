@@ -11,9 +11,11 @@ import {
 import type { EventState } from '../../src/services/history/eventState.ts';
 import { loadHistory } from '../../src/services/history/eventHistory.ts';
 import {
+  insertDevice,
   insertFoodIntakeEvent,
   insertLitterboxEvent,
   insertPet,
+  insertProviderAccount,
 } from '../helpers/fixtures.ts';
 import {
   createTestDb,
@@ -40,11 +42,15 @@ const cameraCannotTell: Answer = {
 
 describe('what sources say about an event', () => {
   let ctx: TestDbContext;
+  let deviceId: number;
   let jazz: number;
   let luna: number;
 
   before(async () => {
     ctx = await createTestDb();
+    const account = await insertProviderAccount(ctx.db);
+    deviceId = (await insertDevice(ctx.db, { provider_account_id: account.id }))
+      .id;
     jazz = (await insertPet(ctx.db, { name: 'Jazz' })).id;
     luna = (await insertPet(ctx.db, { name: 'Luna' })).id;
   });
@@ -240,6 +246,18 @@ describe('what sources say about an event', () => {
       assert.equal((await visitData(visit.id)).elimination_weight, 25);
     });
 
+    it('keeps the values of a visit a person changed before changes were kept', async () => {
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: jazz,
+        attributed_by: 'manual',
+        device_id: deviceId,
+        elimination_weight: 25,
+      });
+      await recordAnswer(ctx.db, visit.id, wasteReads(31));
+
+      assert.equal((await visitData(visit.id)).elimination_weight, 25);
+    });
+
     it('takes a value beside the one a person entered', async () => {
       const visit = await insertLitterboxEvent(ctx.db, { pet_id: jazz });
       await edit(visit.id, setWaste(25));
@@ -302,6 +320,43 @@ describe('what sources say about an event', () => {
         .where('id', '=', meal.id)
         .executeTakeFirstOrThrow();
       assert.equal(data.type === 'food_intake' && data.amount, 18);
+    });
+
+    const isListed = async (parentId: number) => {
+      const rows = await ctx.db
+        .selectFrom('event')
+        .select('type')
+        .where('parent_event_id', '=', parentId)
+        .execute();
+      return rows.length > 0;
+    };
+
+    it('hides the cat weight reported for a deleted visit', async () => {
+      const visit = await insertLitterboxEvent(ctx.db, { pet_id: jazz });
+      await ctx.db.transaction().execute((trx) => deleteEvent(trx, visit.id));
+      await recordAnswer(ctx.db, visit.id, {
+        source: 'server',
+        analyzer: 'mock-analyzer',
+        result: { changes: { cat_weight: { grams: 4200, reviewed: false } } },
+      });
+
+      assert.equal(await isListed(visit.id), false);
+    });
+
+    it('hides the water in a deleted meal', async () => {
+      const meal = await insertFoodIntakeEvent(ctx.db, {
+        pet_id: jazz,
+        food_type: 'wet',
+        amount: 30,
+      });
+      await ctx.db.transaction().execute((trx) => deleteEvent(trx, meal.id));
+      await recordAnswer(ctx.db, meal.id, {
+        source: 'device',
+        analyzer: 'mock-feeder 1.0',
+        result: { changes: { data: { nutrients: { moisture_ml: 24 } } } },
+      });
+
+      assert.equal(await isListed(meal.id), false);
     });
 
     it('settles a deleted visit without bringing it back', async () => {

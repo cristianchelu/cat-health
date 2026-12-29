@@ -180,19 +180,6 @@ describe('what a person saves on an event', () => {
     ]);
   });
 
-  it('marks the first values of an event touched before there was a history', async () => {
-    const visit = await insertLitterboxEvent(ctx.db, {
-      pet_id: jazz,
-      device_id: deviceId,
-      human_reviewed: true,
-    });
-
-    await patch(visit.id, { note: 'again' });
-
-    const [first] = await loadHistory(ctx.db, visit.id);
-    assert.equal(first?.result.before_history, true);
-  });
-
   describe('as the cat weight of a visit', () => {
     const weights = async (visitId: number) =>
       (
