@@ -106,6 +106,6 @@ Use the body for context when the subject alone is not enough (what broke, why t
 ## Pull requests
 
 - Keep changes focused
-- Use semantic commit messages (see above); squash-merge PR titles should follow the same format
+- Use semantic commit messages (see above) on every commit: pull requests are rebased onto `main` and fast-forwarded, so each one lands as written
 - Match existing file and import conventions
 - Run `npm run lint` and `npm run typecheck` before submitting

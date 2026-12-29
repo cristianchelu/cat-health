@@ -63,6 +63,7 @@ Comments are documentation for whoever reads the file next. They are not a messa
 
 - State what the code does, and why it is shaped that way, in plain declarative prose.
 - Keep it to a sentence or two — three at the absolute outside, and treat reaching for a third as a signal the reasoning belongs somewhere else. A decision that genuinely needs paragraphs goes in `{root}/docs/`, and the comment points at it. `summaries/` is not committed, so nothing tracked points into it: a code comment, a test's `todo` reason or a doc must stand without it.
+- Give shared types and non-obvious functions a short doc comment.
 
 #### One owner per rule
 
@@ -98,12 +99,15 @@ The bar a senior reviewer holds every change to.
 
 - Error and missing-record paths are **early returns**: `if (!pet) return reply.code(404).send(PET_NOT_FOUND);` then `return pet;`. Not `return pet ?? reply…`, not a ternary that hides a branch inside an expression.
 - **One level of ternary at most.** A second level becomes a small named function with early returns, or a lookup table. A choice between operations (which write to run, which promise to wait on) is a named `const` or function first, never an expression inside `Promise.all([…])` or an argument list.
+- A growing `if` or `switch` chain over types or providers becomes a **lookup table or a registry** (`devicePageRegistry`).
 
 **One owner per value, not just per comment.**
 
 - A rule both sides of the wire enforce (a pattern, a size limit, an accepted-types list, an enum) is **exported from `shared`** and imported by both, user-facing copy included: the message takes the value as a parameter rather than repeating "2MB". A comment saying "same rule as the API's X" or "the API's limit" is the smell: it means there are two copies.
 - **NEVER** add a function that only renames another (`currentPresence = (db, ids) => presenceAt(db, ids)`). Call the real one.
 - Within one request, **never read the same row twice**: pass what you already loaded (`pet.presence`) instead of querying it again, and fetch independent reads with `Promise.all`.
+
+**Nothing speculative.** Build for what is planned, not for what might happen. Delete code nothing calls. **NEVER** store a value that can be recomputed just to save a code change.
 
 **Derive or map — decide which before writing a second type.** Two declarations that look alike are either the same thing or two things that agree today. Ask which before choosing.
 
@@ -120,7 +124,9 @@ The bar a senior reviewer holds every change to.
 - A derived array or object handed to context or to memoized children is memoized at its source, so consumers do not see a new value every render.
 - The page container owns page chrome (`SettingsFormPage`, title, back, loading); a form component owns only the form.
 
-**Names say what a thing is.** i18n keys and identifiers carry their role. Field labels are `*_label_*` and select options are `*_option_*`; never two keys under one prefix where some are labels and some are options.
+**Names say what a thing is.** i18n keys and identifiers carry their role. Field labels are `*_label_*` and select options are `*_option_*`; never two keys under one prefix where some are labels and some are options. One word for one thing: use the project's existing term before inventing another.
+
+**Every threshold has a source.** A health or detection threshold cites a guideline, vendor code or a measurement ([docs/nutrition-sources.md](docs/nutrition-sources.md) is the model). With no source, leave it out.
 
 **Tests.** One behaviour per `it`; never `cleanup()` and re-render to test a second case inside the same test. A test pins what a user or API consumer would notice, **never how the code is written** — [TESTING.md → Anti-patterns](TESTING.md#anti-patterns) owns the list, query plans and storage layout included. A test named for a regression must fail when that regression is put back; [TESTING.md → Can it fail?](TESTING.md#can-it-fail) lists how tests go blind.
 
@@ -251,8 +257,9 @@ These are the rules that keep chrome from drifting between routes. Each one exis
 **Screens are built from the components that already exist, as they are.** Before writing markup or CSS for anything that looks like a list, row, card, header, field, button group or sheet, find the component that already draws it (`components/ui/`, `components/ui/form/`, `CardList`, `FormSection`, `PickerList`, …) and use it.
 
 - **NEVER** swap a kit component for your own markup because it renders slightly wrong — a missing gap, a column that does not line up, a header that sits too close. A hand-rolled copy forks the look: the next screen uses the real component and the two drift apart.
-- **Fix it at the owner, or stop and ask.** A defect that is plainly the component's own (a missing `gap`) is fixed in that component's stylesheet so every caller gets it, and the summary says so. Anything that changes the component for its other callers, or that the kit simply cannot do, is **flagged to the user before** any workaround: which component, what is wrong, and the options. Asking first is always cheaper than custom markup that has to be torn out later.
-- **A design file is not a licence for custom markup.** When an accepted design needs something the kit lacks, it goes to the user and to the design system's `Design System Gaps.md`; a local one-off ships only with explicit approval.
+- **Fix it at the owner, or stop and ask.** A defect that is plainly the component's own (a missing `gap`) is fixed in that component's stylesheet so every caller gets it, and the summary says so. Anything that changes the component for its other callers is **flagged to the user before** any workaround: which component, what is wrong, and the options. Asking first is always cheaper than custom markup that has to be torn out later.
+- **When nothing in the kit fits, the page may have its own part.** Search `components/` and the other pages' `components/` folders first. Ask before building it, or show a small prototype, and name the new part and the gap it fills in the PR or summary. It lives in that page's `components/` folder. A design file that draws it does not replace asking.
+- **A second page needing it moves it to the shared kit**, and both pages import it. Never copy it, and never import it from another page's folder.
 - A page or feature stylesheet **lays out** kit components (a grid, a measure, a gap between them). It never restyles them or re-creates their parts.
 
 #### Composition over extension
@@ -336,11 +343,18 @@ export default ComponentName;
 
 **UI copy — keep it quiet.** Default surfaces show label, value, and actions only. Do not add helper text, footnotes, or "why this matters" paragraphs unless the user explicitly asks or the interaction is genuinely non-obvious. Explanations belong in edit/confirm flows or docs — not stacked under every read-only field.
 
+#### Screens and behaviour
+
+- **NEVER** select, advance or change a setting on the person's behalf. Show unknown as unknown, never as zero.
+- Cover the empty, error and offline states, and check the screen at phone and desktop widths.
+- Say each thing once: no label, icon or section that repeats what is already on screen.
+- **NEVER** open a dialog or drawer over another. A sub-step is a page inside the open one (`SheetPages`). The exception is a `ConfirmDialog` for a true destructive.
+
 #### Forms
 
 **Contract:** draft locally → primary **Save** persists → **Cancel** discards. Never auto-save (on change / blur / debounce) on anything that looks like a form — including a page of switches, which gets the same row with the primary disabled until dirty. Cancel must not act as a “back” after already saving.
 
-**The commit row** — the reference build is _Form Actions.dc.html_ in the Pet Assistant design project, and a screen that disagrees with it is wrong:
+**The commit row** — a screen that disagrees with these rules is wrong:
 
 - One row per screen, after the last card (or `FormTile` grid), **in the page column** — `FormShell` wraps `FormCard`, never the other way round. A `FormActions` inside a `FormCard` is a bug, and so is a second Save in the page header.
 - `Cancel` (`neutral`) · primary, right-aligned, `padding-top: --space-lg`, **no hairline above it**. One filled button per row.
