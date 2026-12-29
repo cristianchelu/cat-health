@@ -30,12 +30,12 @@ export type Answer = Pick<
 >;
 
 /** An event with the weight under it, as the row and as the state it stands for. It may be a deleted one. */
-interface CurrentEvent {
+export interface CurrentEvent {
   row: Event;
   state: EventState;
 }
 
-async function loadCurrent(
+export async function loadCurrent(
   trx: Kysely<Database>,
   eventId: number,
 ): Promise<CurrentEvent | null> {
@@ -107,7 +107,7 @@ export function recordAnswer(
   });
 }
 
-async function existingPetIds(
+export async function existingPetIds(
   trx: Kysely<Database>,
 ): Promise<ReadonlySet<number>> {
   const pets = await trx.selectFrom('pet').select('id').execute();
@@ -296,7 +296,7 @@ async function insertSave(
 }
 
 /** The event as it is before anything changes it, unless its history already has that. */
-function missingFirstLine(
+export function missingFirstLine(
   { row, state }: CurrentEvent,
   history: readonly HistoryLine[],
 ): HistoryInput[] {

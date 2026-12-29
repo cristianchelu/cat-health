@@ -100,6 +100,7 @@ const VISIT: GetEventListItemDTO = {
     straining: false,
   },
   human_reviewed: false,
+  deleted: false,
   attention: ['pet_unconfirmed'],
 };
 

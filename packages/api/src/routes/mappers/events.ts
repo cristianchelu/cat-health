@@ -41,6 +41,7 @@ export const EVENT_LIST_COLUMNS = [
   'human_reviewed',
   'note',
   'note_updated_at',
+  'deleted_at',
 ] as const satisfies readonly (keyof Event)[];
 
 type EventListRow = Pick<Event, (typeof EVENT_LIST_COLUMNS)[number]>;
@@ -74,6 +75,7 @@ export function serializeEventListRow(
     attention: attentionReasons(row),
     note: row.note,
     note_updated_at: row.note_updated_at?.toISOString() ?? null,
+    deleted: row.deleted_at !== null,
   };
 }
 

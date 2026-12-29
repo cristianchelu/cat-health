@@ -7,7 +7,12 @@ import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { subDays } from 'date-fns';
-import type { FoodTrendsResponseDTO, GetEventsResponseDTO } from 'shared';
+import type {
+  FoodTrendsResponseDTO,
+  GetEventMediaResponseDTO,
+  GetEventsResponseDTO,
+  GetEventWithChildrenDTO,
+} from 'shared';
 
 import type { Database } from '../../src/database/index.ts';
 import {
@@ -112,14 +117,57 @@ describe('a deleted event', () => {
       url: `/api/events?pet_id=${pet.id}&includeChildren=true`,
     });
     assert.equal(res.json<GetEventsResponseDTO>().total, 0);
-    const single = await app.inject({
+  });
+
+  it('is in the list of deleted events, alone', async () => {
+    const { pet, meal } = await mealWithPhoto('deleted-list.jpg');
+    await insertFoodIntakeEvent(ctx.db, {
+      pet_id: pet.id,
+      food_type: 'dry',
+      amount: 5,
+    });
+
+    await remove(meal.id);
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/events?pet_id=${pet.id}&deleted=true`,
+    });
+    const { data } = res.json<GetEventsResponseDTO>();
+    assert.deepEqual(
+      data.map(({ id, deleted }) => ({ id, deleted })),
+      [{ id: meal.id, deleted: true }],
+    );
+  });
+
+  it('can still be opened, with what was deleted with it', async () => {
+    const { pet, meal, child } = await mealWithPhoto('opened.jpg');
+    const deletedBefore = await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: pet.id,
+      parent_event_id: meal.id,
+      weight: 3000,
+    });
+    await ctx.db
+      .updateTable('event_record')
+      .set({ deleted_at: new Date('2026-12-01T10:00:00.000Z') })
+      .where('id', '=', deletedBefore.id)
+      .execute();
+
+    await remove(meal.id);
+
+    const res = await app.inject({
       method: 'GET',
       url: `/api/events/${meal.id}`,
     });
-    assert.equal(single.statusCode, 404);
+    const event = res.json<GetEventWithChildrenDTO>();
+    assert.equal(event.deleted, true);
+    assert.deepEqual(
+      event.children.map(({ id }) => id),
+      [child.id],
+    );
   });
 
-  it('keeps its photos, and shows them no more', async () => {
+  it('keeps its photos', async () => {
     const { meal, file } = await mealWithPhoto('kept.jpg');
 
     await remove(meal.id);
@@ -129,7 +177,7 @@ describe('a deleted event', () => {
       method: 'GET',
       url: `/api/events/${meal.id}/media`,
     });
-    assert.deepEqual(res.json(), []);
+    assert.equal(res.json<GetEventMediaResponseDTO>().length, 1);
   });
 
   it('takes no more edits', async () => {

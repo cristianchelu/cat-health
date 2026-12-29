@@ -49,6 +49,8 @@ import {
 import { editedData } from '../services/events/editedData.ts';
 import {
   deleteEvent,
+  existingPetIds,
+  loadCurrent,
   moveThroughSaves,
   recordAnswer,
   saveEdit,
@@ -86,6 +88,7 @@ import {
   serializeEventListRow,
   serializeEventRow,
 } from './mappers/events.ts';
+import { historyLinesToDto } from './mappers/eventHistory.ts';
 import {
   attributionColumns,
   attributionColumnsFromRequest,
@@ -121,10 +124,6 @@ async function eventMedia(db: Kysely<Database>, eventId: number) {
     .innerJoin('media', 'media.id', 'media_link.media_id')
     .where('media_link.entity_type', '=', 'event')
     .where('media_link.entity_id', '=', String(eventId))
-    // `media_link` knows nothing of the event, so one that is deleted is asked for here.
-    .where(({ exists, selectFrom }) =>
-      exists(selectFrom('event').select('event.id').where('id', '=', eventId)),
-    )
     .select([
       'media.id',
       'media.created_at',
@@ -192,9 +191,12 @@ function eventListQueries(
     needs_attention,
     order = 'desc',
     eventType,
+    deleted = false,
   } = filters;
 
-  let matching = db.selectFrom('event');
+  let matching = db
+    .selectFrom('event_record as event')
+    .where('deleted_at', deleted ? 'is not' : 'is', null);
 
   if (!includeChildren) {
     matching = matching.where('parent_event_id', 'is', null);
@@ -503,15 +505,15 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request, reply) => {
       const { eventId } = request.params;
 
-      const [event, children] = await Promise.all([
+      const [event, everyChild] = await Promise.all([
         db
-          .selectFrom('event')
+          .selectFrom('event_record')
           .selectAll()
           .where('id', '=', eventId)
           .where('parent_event_id', 'is', null)
           .executeTakeFirst(),
         db
-          .selectFrom('event')
+          .selectFrom('event_record')
           .selectAll()
           .where('parent_event_id', '=', eventId)
           .orderBy('id')
@@ -522,6 +524,10 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         return reply.code(404).send(EVENT_NOT_FOUND);
       }
 
+      // One delete marks an event and all it hides with the same time.
+      const children = everyChild.filter(
+        (child) => child.deleted_at?.getTime() === event.deleted_at?.getTime(),
+      );
       const serializedEvent = requireSerializedEventRow(event);
       const serializedChildren = children.flatMap((child) => {
         const serialized = serializeEventRow(child);
@@ -1022,28 +1028,16 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const { eventId } = request.params;
-      const [event, history] = await Promise.all([
-        db
-          .selectFrom('event_record')
-          .select('deleted_at')
-          .where('id', '=', eventId)
-          .executeTakeFirst(),
+      const [event, history, pets] = await Promise.all([
+        loadCurrent(db, eventId),
         loadHistory(db, eventId),
+        existingPetIds(db),
       ]);
       if (!event) return reply.code(404).send(EVENT_NOT_FOUND);
 
-      const { undone, undoable, redoable } = savesOf(history);
+      const { undoable, redoable } = savesOf(history);
       return {
-        deleted: event.deleted_at !== null,
-        lines: history.map((line) => ({
-          id: line.id,
-          action: line.action,
-          source: line.source,
-          analyzer: line.analyzer,
-          created_at: line.created_at.toISOString(),
-          target_id: line.target_id,
-          undone: undone.has(line.id),
-        })),
+        lines: historyLinesToDto(event, history, pets),
         undo_id: undoable,
         redo_id: redoable,
       };

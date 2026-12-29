@@ -79,6 +79,7 @@ const GUESSED_VISIT: GetEventListItemDTO = {
     straining: false,
   },
   human_reviewed: false,
+  deleted: false,
   attention: ['pet_unconfirmed'],
 };
 
@@ -96,6 +97,7 @@ const MICROCHIP_MEAL: GetEventListItemDTO = {
   recorded_at: null,
   data: { type: 'food_intake', food_type: 'dry', amount: 42 },
   human_reviewed: false,
+  deleted: false,
   attention: [],
 };
 

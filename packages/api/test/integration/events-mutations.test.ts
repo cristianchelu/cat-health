@@ -644,11 +644,11 @@ describe('events API mutations', () => {
     assert.equal(del.statusCode, 200);
     assert.equal(del.json().success, true);
 
-    const missing = await app.inject({
+    const list = await app.inject({
       method: 'GET',
-      url: `/api/events/${event.id}`,
+      url: `/api/events?pet_id=${pet.id}`,
     });
-    assert.equal(missing.statusCode, 404);
+    assert.equal(list.json().total, 0);
   });
 
   it('filters the event list by human_reviewed', async () => {

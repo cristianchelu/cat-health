@@ -46,6 +46,7 @@ const CHIP_READ: GetEventListItemDTO = {
     duration: 40,
   },
   human_reviewed: false,
+  deleted: false,
   attention: [],
   note: null,
   note_updated_at: null,

@@ -128,6 +128,8 @@ const GetEventFieldsSchema = Type.Object({
     Type.String({ format: 'date-time' }),
     Type.Null(),
   ]),
+  /** A deleted event is in no list but the one that asks for them, and takes no edits. */
+  deleted: Type.Boolean(),
 });
 
 export const GetEventSchema = GetEventFieldsSchema;
@@ -170,6 +172,7 @@ export const PostEventRequestSchema = Type.Intersect([
     'attention',
     'note',
     'note_updated_at',
+    'deleted',
   ]),
   Type.Object({
     timestamp: Type.Optional(Type.String({ format: 'date-time' })),
@@ -252,6 +255,8 @@ const eventFilters = {
   needs_attention: Type.Optional(Type.Boolean()),
   /** Filters on `data.type` — e.g. `food_intake` for the log flow's recents. */
   eventType: Type.Optional(EventTypeSchema),
+  /** The deleted events in place of the others. */
+  deleted: Type.Optional(Type.Boolean()),
 };
 
 export const GetEventsQuerySchema = Type.Object({
@@ -292,22 +297,67 @@ export const EventHistoryParamsSchema = Type.Object({
   eventId: Type.Integer(),
 });
 
+/** What a line of history says of an event; a field it says nothing of is absent. */
+export const EventHistoryFactsSchema = Type.Object({
+  /** Several pets when the source could not choose between them, none when it named none. */
+  who: Type.Optional(
+    Type.Object({
+      pet_ids: Type.Array(Type.Integer()),
+      caused_by: EventCauseSchema,
+    }),
+  ),
+  elimination_type: Type.Optional(LitterboxUseEliminationTypeSchema),
+  waste_g: Type.Optional(Type.Number()),
+  food_g: Type.Optional(Type.Number()),
+  water_ml: Type.Optional(Type.Number()),
+  /** Null when the meal's food was taken off it. */
+  food_id: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
+  /** Null when the reading was removed. */
+  cat_weight_g: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  straining: Type.Optional(Type.Boolean()),
+  time: Type.Optional(
+    Type.Object({
+      timestamp: Type.String({ format: 'date-time' }),
+      precision: Type.Union([TimestampPrecisionSchema, Type.Null()]),
+    }),
+  ),
+  /** Whether the note was written or removed. */
+  note: Type.Optional(Type.Boolean()),
+  /** Only when the save did nothing else. */
+  reviewed: Type.Optional(Type.Boolean()),
+});
+export type EventHistoryFactsDTO = Static<typeof EventHistoryFactsSchema>;
+
+const EventHistoryFactSchema = Type.KeyOf(EventHistoryFactsSchema);
+export type EventHistoryFact = Static<typeof EventHistoryFactSchema>;
+export const EVENT_HISTORY_FACTS: readonly EventHistoryFact[] =
+  EventHistoryFactSchema.anyOf.map((fact) => fact.const);
+
+/** Why a lookup has no answer, where the reason has a name; others are free text. */
+export const LOOKUP_FAILURE = {
+  timeout: 'timeout',
+  missingPhoto: 'missing photo',
+} as const;
+
 const EventHistoryLineSchema = Type.Object({
-  id: Type.Integer(),
-  action: literalUnion([
-    'first',
-    'answer',
-    'failed',
-    'edit',
-    'delete',
-    'undo',
-    'redo',
-  ]),
+  /** Null on the event as it came, when nothing has changed it. */
+  id: Type.Union([Type.Integer(), Type.Null()]),
+  /** `first` is the event as it came, `failed` a lookup without an answer. */
+  action: literalUnion(['first', 'answer', 'failed', 'edit', 'delete']),
   source: literalUnion(['device', 'server', 'recognizer', 'camera', 'person']),
-  analyzer: Type.String(),
-  created_at: Type.String(),
-  /** On an undo or redo, the save it acts on. */
-  target_id: Type.Union([Type.Integer(), Type.Null()]),
+  /** The device that spoke. */
+  device_id: Type.Union([Type.Integer(), Type.Null()]),
+  /** The model that looked at the photo. */
+  model: Type.Union([Type.String(), Type.Null()]),
+  /** Null on what a person had changed before changes were kept. */
+  created_at: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  said: EventHistoryFactsSchema,
+  /** What a save replaced, for the facts in `said` that had another value. */
+  was: EventHistoryFactsSchema,
+  /** The facts of an answer that did not become the event's. */
+  unused: Type.Array(EventHistoryFactSchema),
+  /** Why a `failed` line has no answer; see `LOOKUP_FAILURE`. */
+  reason: Type.Union([Type.String(), Type.Null()]),
   /** Whether a save is taken back at this moment. */
   undone: Type.Boolean(),
 });
@@ -315,7 +365,6 @@ export type EventHistoryLineDTO = Static<typeof EventHistoryLineSchema>;
 
 /** What was said and done about an event, oldest first. */
 export const GetEventHistoryResponseSchema = Type.Object({
-  deleted: Type.Boolean(),
   lines: Type.Array(EventHistoryLineSchema),
   /** The save an undo takes back next. */
   undo_id: Type.Union([Type.Integer(), Type.Null()]),

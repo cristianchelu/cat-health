@@ -9,7 +9,11 @@ import { recordAnswer } from '../history/changeEvent.ts';
 import { insertLines } from '../history/eventHistory.ts';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
-import { DEFAULT_RECOGNIZER_MODEL, NON_PET_CAUSES } from 'shared';
+import {
+  DEFAULT_RECOGNIZER_MODEL,
+  LOOKUP_FAILURE,
+  NON_PET_CAUSES,
+} from 'shared';
 import { attributionCandidatesAt } from '../events/petPresence.ts';
 import type {
   DeviceRecognitionConfigDTO,
@@ -132,13 +136,12 @@ class InferenceRefused extends Error {
 /** The most of a model's reply or an error's text a history line keeps. */
 const REPLY_MAX_LENGTH = 200;
 
-const MISSING_PHOTO = 'missing photo';
-
 function failureReason(error: unknown): string {
   if (error instanceof InferenceRefused) return `HTTP ${error.httpStatus}`;
   if (!(error instanceof Error)) return 'unknown error';
-  if (error.name === 'TimeoutError') return 'timeout';
-  if ('code' in error && error.code === 'ENOENT') return MISSING_PHOTO;
+  if (error.name === 'TimeoutError') return LOOKUP_FAILURE.timeout;
+  if ('code' in error && error.code === 'ENOENT')
+    return LOOKUP_FAILURE.missingPhoto;
   return error.message.slice(0, REPLY_MAX_LENGTH);
 }
 
@@ -218,7 +221,7 @@ export async function recordIdentification(
     await recordFailedIdentification(
       db,
       eventId,
-      new Error(MISSING_PHOTO),
+      new Error(LOOKUP_FAILURE.missingPhoto),
       model,
     );
     return 'unresolved';
