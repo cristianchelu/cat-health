@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { cleanup, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { subDays } from 'date-fns';
+import { subDays, subSeconds } from 'date-fns';
 import {
   createDefaultSettingsResponse,
   type WeightTrendsResponseDTO,
@@ -36,6 +36,8 @@ interface Weighed {
   targetWeight: number | null;
   daysAgo?: number;
   todayTracked?: boolean;
+  /** What a weigh-in a second before the last one said. */
+  weightJustBefore?: number;
 }
 
 /** Opens the card for a cat last weighed `daysAgo`. */
@@ -44,19 +46,22 @@ async function openCard({
   targetWeight,
   daysAgo = 0,
   todayTracked = true,
+  weightJustBefore = weight,
 }: Weighed) {
   const now = new Date();
-  const pointAt = (day: number) => {
-    const at = subDays(now, day);
-    return {
-      date: formatCalendarDate(at, TIMEZONE),
-      weight,
-      timestamp: at.toISOString(),
-      tracked: true,
-    };
-  };
+  const last = subDays(now, daysAgo);
+  const pointAt = (at: Date, grams: number) => ({
+    date: formatCalendarDate(at, TIMEZONE),
+    weight: grams,
+    timestamp: at.toISOString(),
+    tracked: true,
+  });
   trends = {
-    points: [pointAt(daysAgo + 5), pointAt(daysAgo)],
+    points: [
+      pointAt(subDays(last, 5), weight),
+      pointAt(subSeconds(last, 1), weightJustBefore),
+      pointAt(last, weight),
+    ],
     untrackedIntervals: [],
     untrackedDayIntervals: [],
     rangeStart: subDays(now, 15).toISOString(),
@@ -98,6 +103,16 @@ describe('WeightTrendCard', () => {
   it('says so when she is on target', async () => {
     await openCard({ weight: 6520, targetWeight: 6500 });
     assert.ok(await screen.findByText('On target'));
+  });
+
+  it('shows the latest of several weigh-ins in one day', async () => {
+    await openCard({
+      weight: 4100,
+      weightJustBefore: 4700,
+      targetWeight: 4000,
+    });
+    assert.ok(await screen.findByText('4.10 kg'));
+    assert.ok(screen.getByText('100 g over target'));
   });
 
   it("keeps the time of today's weight for a cat without a target", async () => {

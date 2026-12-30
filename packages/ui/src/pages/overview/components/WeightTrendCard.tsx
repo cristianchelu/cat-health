@@ -48,11 +48,9 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   } else {
     const points = weightData.points;
     const rangeEnd = new Date(weightData.rangeEnd).getTime();
-    const todayKey = formatCalendarDate(new Date(), timezone);
-    const todayPoint = points.find((point) => point.date === todayKey);
-    const latestPoint = points[points.length - 1];
-
-    const lastPoint = todayPoint ?? latestPoint;
+    const lastPoint = points[points.length - 1];
+    const isFromToday =
+      lastPoint.date === formatCalendarDate(new Date(), timezone);
     const target: WeightTarget | null =
       weightData.targetWeight === null
         ? null
@@ -88,7 +86,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
 
     const timeLabelOf = () => {
       const weighedAt = new Date(lastPoint.timestamp);
-      if (!todayPoint) return formatDate(weighedAt, 'short');
+      if (!isFromToday) return formatDate(weighedAt, 'short');
       // Next to the target, a time is only worth the room when it is not today's.
       return targetLabel ? null : formatRelative(weighedAt, new Date());
     };
@@ -101,8 +99,8 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       // buckets that drive `todayTracked`, so a stale day renders as one hatch
       // block instead of fragmented hour-by-hour blips.
       untrackedIntervals: weightData.untrackedDayIntervals,
-      trend: weightTrend(points[0], latestPoint),
-      trendTone: weightTrendTone(points[0], latestPoint, target?.side ?? null),
+      trend: weightTrend(points[0], lastPoint),
+      trendTone: weightTrendTone(points[0], lastPoint, target?.side ?? null),
       target,
       headerWeightLabel,
       targetLabel,
