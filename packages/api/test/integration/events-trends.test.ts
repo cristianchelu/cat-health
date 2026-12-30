@@ -209,6 +209,29 @@ describe('events API trends', () => {
     assert.equal(body.points[0].weight, 4100);
   });
 
+  it('sends the target weight in effect with the weight points', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Target Cat' });
+    const setTarget = (target_weight_kg: number | null) =>
+      app.inject({
+        method: 'PUT',
+        url: `/api/pets/${pet.id}/dietary-needs`,
+        payload: { target_weight_kg },
+      });
+    const sentTarget = async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events/weight-trends/${pet.id}?days=15&timezone=UTC`,
+      });
+      return res.json<WeightTrendsResponseDTO>().targetWeight;
+    };
+
+    assert.equal(await sentTarget(), null);
+    await setTarget(6.5);
+    assert.equal(await sentTarget(), 6500);
+    await setTarget(null);
+    assert.equal(await sentTarget(), null);
+  });
+
   /** A pet with one 50 kcal meal just now, so her food series is not empty. */
   async function fedPet(name: string): Promise<number> {
     const pet = await insertPet(ctx.db, { name });

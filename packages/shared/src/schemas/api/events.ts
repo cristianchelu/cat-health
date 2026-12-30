@@ -442,6 +442,8 @@ export const WeightTrendsResponseSchema = Type.Object({
   rangeStart: Type.String({ format: 'date-time' }),
   rangeEnd: Type.String({ format: 'date-time' }),
   todayTracked: Type.Boolean(),
+  /** The target weight in effect now, in grams like the points; null when none is set. */
+  targetWeight: Type.Union([Type.Number(), Type.Null()]),
 });
 export type WeightTrendsResponseDTO = Static<typeof WeightTrendsResponseSchema>;
 

@@ -3,6 +3,8 @@ import { formatInTimeZone } from 'date-fns-tz';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
+import { loadTargetEvents } from '../nutrition/dietaryNeeds.ts';
+import { targetsAt } from '../nutrition/intakeTargets.ts';
 import {
   isBucketTracked,
   snapIntervalsToBuckets,
@@ -28,9 +30,11 @@ export interface WeightTrendResult {
   rangeStart: string;
   rangeEnd: string;
   todayTracked: boolean;
+  /** The target weight in effect now, in grams; null when none is set. */
+  targetWeight: number | null;
 }
 
-/** A pet's weigh-ins over the last `days`, with the litterbox coverage they are read against. */
+/** A pet's weigh-ins over the last `days`, with the litterbox coverage and target weight they are read against. */
 export async function loadWeightTrends(
   db: Kysely<Database>,
   petId: number,
@@ -51,13 +55,14 @@ export async function loadWeightTrends(
     query = query.where('timestamp', '>=', rangeStart);
   }
 
-  const [weightEvents, untracked] = await Promise.all([
+  const [weightEvents, untracked, targetEvents] = await Promise.all([
     query.execute(),
     loadUntrackedIntervals(db, {
       petId,
       deviceClass: 'litterbox',
       range: { start: rangeStart, end: rangeEnd },
     }),
+    loadTargetEvents(db, [petId], rangeEnd),
   ]);
   const untrackedDayBuckets = snapIntervalsToBuckets(
     untracked,
@@ -101,5 +106,7 @@ export async function loadWeightTrends(
     rangeStart: rangeStart.toISOString(),
     rangeEnd: rangeEnd.toISOString(),
     todayTracked: isBucketTracked(todayKey, untrackedDayBuckets),
+    targetWeight: targetsAt(targetEvents.get(petId) ?? [], rangeEnd)
+      .targetWeightG,
   };
 }
