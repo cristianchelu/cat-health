@@ -79,11 +79,15 @@ const EventPopup: React.FC<
   const showUndoToast = useUndoToast();
   const { data: devices } = useDevices({ staleTime: BROWSE_REUSE_MS });
   const {
-    mutate: updateEvent,
+    mutateAsync: updateEvent,
     isPending: isUpdating,
     variables: updating,
   } = useUpdateEvent();
-  const { mutate: deleteEvent, isPending: isDeleting } = useDeleteEvent();
+  const {
+    mutateAsync: deleteEvent,
+    isPending: isDeleting,
+    variables: deletingId,
+  } = useDeleteEvent();
   const { displayEvent, children, advancedSignal } = useEventDetail(
     event,
     isOpen,
@@ -114,6 +118,15 @@ const EventPopup: React.FC<
     setVisit({ open: isOpen, id: event.id });
   }
 
+  /** The event on screen now, for an answer that comes once the person moved on. */
+  const shownIdRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    shownIdRef.current = isOpen ? event.id : null;
+    return () => {
+      shownIdRef.current = null;
+    };
+  }, [event.id, isOpen]);
+
   const step = (direction: SwipeStep) => {
     if (!(direction === 1 ? browse?.later : browse?.earlier)) return;
     browse?.onStep(direction);
@@ -122,26 +135,28 @@ const EventPopup: React.FC<
   const showFailure = () => showToast({ text: t('event_history.step_error') });
 
   /** Answers who it was and nothing else: the type and readings stay unchecked. */
-  const pickCause = (target: GetEventListItemDTO, value: string) => {
+  const pickCause = async (target: GetEventListItemDTO, value: string) => {
+    const isSame =
+      value === attributionSelectValue(attributionFromEvent(target));
     const name =
       value === 'unknown'
         ? t('event_details.fact_cat_unidentified')
         : options.find((option) => option.value === value)?.label;
-    updateEvent(
-      {
+    try {
+      const { save_id } = await updateEvent({
         eventId: target.id,
         data: attributionToPatch(attributionFromSelectValue(value)),
-      },
-      {
-        onSuccess: ({ save_id }) =>
-          showUndoToast({
-            text: t('event_history.now', { name }),
-            eventId: target.id,
-            saveId: save_id,
-          }),
-        onError: showFailure,
-      },
-    );
+      });
+      showUndoToast({
+        text: isSame
+          ? t('event_history.confirmed')
+          : t('event_history.now', { name }),
+        eventId: target.id,
+        saveId: save_id,
+      });
+    } catch {
+      showFailure();
+    }
   };
 
   const canDiscardCleanly = !isNoteDirty && !isEditDirty && !isAttachmentsDirty;
@@ -166,19 +181,20 @@ const EventPopup: React.FC<
     else setAskingBefore('close');
   };
 
-  const deleteShownEvent = () => {
-    if (isDeleting) return;
-    deleteEvent(displayEvent.id, {
-      onSuccess: ({ save_id }) => {
-        showUndoToast({
-          text: t('event_history.deleted'),
-          eventId: displayEvent.id,
-          saveId: save_id,
-        });
-        onClose();
-      },
-      onError: showFailure,
-    });
+  const deleteShownEvent = async () => {
+    const eventId = displayEvent.id;
+    if (isDeleting && deletingId === eventId) return;
+    try {
+      const { save_id } = await deleteEvent(eventId);
+      showUndoToast({
+        text: t('event_history.deleted'),
+        eventId,
+        saveId: save_id,
+      });
+      if (shownIdRef.current === eventId) onClose();
+    } catch {
+      showFailure();
+    }
   };
 
   const readPage = (row: GetEventListItemDTO) => ({
@@ -189,13 +205,13 @@ const EventPopup: React.FC<
         isActive={isActive && isOpen}
         position={row.id === event.id ? browse?.position : undefined}
         isSavingCause={isUpdating && updating?.eventId === row.id}
-        onPickCause={pickCause}
+        onPickCause={(target, value) => void pickCause(target, value)}
         onOpenCausePage={() => setOpenPage('cause')}
         onEdit={() => setOpenPage('edit')}
         onAdvanced={() => setOpenPage('advanced')}
         onHistory={() => setOpenPage('history')}
         onDelete={() => {
-          if (canDiscardCleanly) deleteShownEvent();
+          if (canDiscardCleanly) void deleteShownEvent();
           else setAskingBefore('delete');
         }}
         onNoteDirtyChange={setIsNoteDirty}
@@ -268,7 +284,7 @@ const EventPopup: React.FC<
           onBack={backToEvent}
           onSelect={(value) => {
             backToEvent();
-            pickCause(displayEvent, value);
+            void pickCause(displayEvent, value);
           }}
         />
       );
@@ -339,7 +355,7 @@ const EventPopup: React.FC<
           setIsNoteDirty(false);
           setIsEditDirty(false);
           setIsAttachmentsDirty(false);
-          if (askingBefore === 'delete') deleteShownEvent();
+          if (askingBefore === 'delete') void deleteShownEvent();
           else onClose();
         }}
         onCancel={() => setAskingBefore(null)}

@@ -714,6 +714,7 @@
     "load_error": "Istoricul nu a putut fi încărcat",
     "step_error": "Evenimentul nu a putut fi schimbat",
     "now": "Acum {{name}}",
+    "confirmed": "Confirmat",
     "deleted": "Eveniment șters",
     "undo_refused_error": "Schimbat între timp, neanulat"
   },

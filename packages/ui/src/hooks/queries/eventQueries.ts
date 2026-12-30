@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAxiosError } from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import apiClient from '@/api/apiClient';
@@ -206,12 +207,16 @@ function useHistoryMutation<TVariables extends { eventId: number }>(
       invalidateQueriesAfterEventPatch(queryClient);
     },
     // Pending until the new history is in, a refused step's too. A refresh that
-    // `onSuccess` started is waited for, not started again.
-    onSettled: (_event, _error, { eventId }) =>
-      queryClient.invalidateQueries(
+    // `onSuccess` started is waited for, not started again. A server that never
+    // answered has no newer history to wait for.
+    onSettled: (_event, error, { eventId }) => {
+      const refreshed = queryClient.invalidateQueries(
         { queryKey: ['event', eventId] },
         { cancelRefetch: false },
-      ),
+      );
+      if (isAxiosError(error) && !error.response) return;
+      return refreshed;
+    },
   });
 }
 

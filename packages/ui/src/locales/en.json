@@ -765,6 +765,7 @@
     "load_error": "Could not load the history",
     "step_error": "Could not change the event",
     "now": "Now {{name}}",
+    "confirmed": "Confirmed",
     "deleted": "Event deleted",
     "undo_refused_error": "Changed since, not undone"
   },

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Outlet, useMatches } from 'react-router';
 import Sidebar from './components/layout/Sidebar';
@@ -8,11 +8,12 @@ import RegionalPreferencesProvider from './contexts/RegionalPreferencesProvider'
 import { ToastProvider } from './components/ui/Toast';
 import { TooltipProvider } from './components/ui/Tooltip';
 import { PageMainActionFabSlot } from './components/ui/PageMainAction';
+import { createQueryClient } from './lib/queryClient';
 import { matchShowsPetSelector } from './router/routeHandle';
 
 import './App.css';
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 if (import.meta.env.DEV) {
   window.__TANSTACK_QUERY_CLIENT__ = queryClient;

@@ -81,6 +81,8 @@ const steps: { url: string; body: unknown }[] = [];
 /** The status the server refuses the next undo with. */
 let refusal: number | null = null;
 let isHistoryDown = false;
+/** Reads hang and writes fail with no answer, as on a dropped connection. */
+let isUnreachable = false;
 /** How often the event itself was asked for. */
 let eventReads = 0;
 let closed = 0;
@@ -110,11 +112,16 @@ function answer(url: string): unknown {
    restore mid-run lets a late refetch escape to the network. */
 apiClient.defaults.adapter = async (config) => {
   const url = config.url ?? '';
+  if (isUnreachable) {
+    if (config.method === 'get') return new Promise(() => {});
+    throw new AxiosError('Unreachable', undefined, config);
+  }
   if (isHistoryDown && url.endsWith('/history')) {
     throw new AxiosError('Down', undefined, config);
   }
   let data = answer(url);
   if (config.method === 'patch') {
+    if (refusal !== null) throw new AxiosError('Refused', undefined, config);
     event = { ...event, ...JSON.parse(String(config.data)) };
     data = { ...event, raw_data: null, save_id: SAVE };
   }
@@ -146,6 +153,7 @@ beforeEach(() => {
   steps.length = 0;
   refusal = null;
   isHistoryDown = false;
+  isUnreachable = false;
   eventReads = 0;
   closed = 0;
 });
@@ -380,6 +388,16 @@ describe('an event’s history', () => {
     );
   });
 
+  it('says an undo failed without waiting for a server that is gone', async () => {
+    history = { lines: [], undo_id: 5, redo_id: null };
+    const { user, page } = await openHistory({ action: 'edit' });
+    isUnreachable = true;
+
+    await user.click(within(page).getByRole('button', { name: 'Undo' }));
+
+    assert.ok(await within(page).findByText('Could not change the event'));
+  });
+
   it('says when it cannot be loaded', async () => {
     isHistoryDown = true;
     const { user, menu } = await openMenu();
@@ -512,6 +530,34 @@ describe('the toast after a change', () => {
 
     await takesBackTheSave();
     assert.equal(closed, 0);
+  });
+
+  it('says a cat was confirmed when it is the one already shown', async () => {
+    event = {
+      ...VISIT,
+      attributed_by: 'weight',
+      attention: ['pet_unconfirmed'],
+    };
+    const { user } = await openMenu();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Looks right' }));
+
+    assert.ok(await screen.findByText('Confirmed'));
+    assert.ok(undo());
+  });
+
+  it('says when a note was not saved, and keeps its text', async () => {
+    const { user } = await openMenu();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Add a note…' }));
+    await user.type(screen.getByRole('textbox'), 'Strained');
+    refusal = 500;
+
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+
+    assert.ok(await screen.findByText('Could not change the event'));
+    assert.ok(screen.getByDisplayValue('Strained'));
   });
 
   it('says when the event was changed since, and undoes nothing', async () => {

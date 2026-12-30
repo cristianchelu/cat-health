@@ -114,10 +114,11 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
   const { data: devices } = useDevices({ staleTime: BROWSE_REUSE_MS });
   const { data: media, isLoading: isLoadingMedia } = useEventMedia(event.id);
   const { mutateAsync: updateEvent } = useUpdateEvent();
-  const { mutate: runAnalyze, isPending: isAnalyzing } =
+  const { mutateAsync: runAnalyze, isPending: isAnalyzing } =
     useAnalyzeLitterboxEvent();
-  const { mutate: restoreEvent, isPending: isRestoring } = useRestoreEvent();
-  const { mutate: reidentifyLaterVisits, isPending: isReidentifying } =
+  const { mutateAsync: restoreEvent, isPending: isRestoring } =
+    useRestoreEvent();
+  const { mutateAsync: reidentifyLaterVisits, isPending: isReidentifying } =
     useReidentifyLaterVisits();
   const showToast = useToast();
   const { displayEvent, children, advancedSignal } = useEventDetail(event);
@@ -168,26 +169,30 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
   const downloadMediaPath =
     imageFrames[0]?.file_path || deviceMedia[0]?.file_path || undefined;
 
+  const showFailure = () => showToast({ text: t('event_history.step_error') });
+
   const handleRestore = () =>
-    restoreEvent(
-      { eventId: displayEvent.id },
-      {
-        onError: () => showToast({ text: t('event_history.step_error') }),
-      },
-    );
+    restoreEvent({ eventId: displayEvent.id }).catch(showFailure);
 
-  const handleReidentify = (deviceId: number) =>
-    reidentifyLaterVisits(
-      { deviceId, after: displayEvent.timestamp },
-      {
-        onSuccess: () =>
-          showToast({ text: t('event_details.reidentify_done') }),
-        onError: () => showToast({ text: t('event_details.reidentify_error') }),
-      },
-    );
+  const handleAnalyze = () => runAnalyze(displayEvent.id).catch(showFailure);
 
-  const handleSaveNote = (note: string) =>
-    updateEvent({ eventId: displayEvent.id, data: { note } });
+  const handleReidentify = async (deviceId: number) => {
+    try {
+      await reidentifyLaterVisits({ deviceId, after: displayEvent.timestamp });
+      showToast({ text: t('event_details.reidentify_done') });
+    } catch {
+      showToast({ text: t('event_details.reidentify_error') });
+    }
+  };
+
+  const handleSaveNote = async (note: string) => {
+    try {
+      await updateEvent({ eventId: displayEvent.id, data: { note } });
+    } catch (error) {
+      showFailure();
+      throw error;
+    }
+  };
 
   const pet =
     displayEvent.pet_id != null
@@ -398,7 +403,7 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                   /* TODO: Hide for devices with visit annotation off — needs device context on the event (or similar) without an extra device fetch. */
                   <DropdownMenuItem
                     disabled={isAnalyzing}
-                    onSelect={() => runAnalyze(displayEvent.id)}
+                    onSelect={() => void handleAnalyze()}
                   >
                     <Calculator size={15} aria-hidden />
                     {t('event_details.analyze')}
@@ -407,7 +412,7 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                 {!isDeleted && isVisit && deviceId !== null && (
                   <DropdownMenuItem
                     disabled={isReidentifying}
-                    onSelect={() => handleReidentify(deviceId)}
+                    onSelect={() => void handleReidentify(deviceId)}
                   >
                     <ScanSearch size={15} aria-hidden />
                     {t('event_details.reidentify_later_visits_action')}
@@ -431,7 +436,7 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
                 {isDeleted ? (
                   <DropdownMenuItem
                     disabled={isRestoring}
-                    onSelect={handleRestore}
+                    onSelect={() => void handleRestore()}
                   >
                     <Undo2 size={15} aria-hidden />
                     {t('event_history.restore_action')}
