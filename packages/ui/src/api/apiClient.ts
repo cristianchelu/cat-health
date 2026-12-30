@@ -21,4 +21,12 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+/**
+ * The server answered that the record is gone. Any other failed refresh leaves
+ * a page with what it last read, and with whatever is being typed on it.
+ */
+export function isNotFoundError(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
 export default apiClient;

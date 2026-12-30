@@ -2,7 +2,9 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Camera, Clock, LayoutGrid, ScanSearch, Settings } from 'lucide-react';
+import { isNotFoundError } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
+import { Callout } from '@/components/ui/Callout';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
@@ -75,7 +77,7 @@ const DeviceDetails: React.FC = () => {
     );
   }
 
-  if (invalidId || error || !device) {
+  if (invalidId || !device || isNotFoundError(error)) {
     return (
       <div className="page-shell-narrow">
         <AppHeader>
@@ -153,6 +155,12 @@ const DeviceDetails: React.FC = () => {
             </TabsList>
           }
         />
+        {error && (
+          <Callout
+            className="device-refresh-error"
+            message={t('devices.error_loading_device')}
+          />
+        )}
         {visibleTabs.includes('overview') && (
           <TabsContent value="overview">
             <div className="device-content">

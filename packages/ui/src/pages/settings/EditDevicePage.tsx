@@ -6,7 +6,7 @@ import {
   useUpdateDevice,
   useDevices,
 } from '@/hooks/queries/deviceQueries';
-import { apiErrorMessage } from '@/api/apiClient';
+import { apiErrorMessage, isNotFoundError } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/PageState';
 import {
@@ -133,7 +133,7 @@ const EditDevicePage: React.FC = () => {
     );
   }
 
-  if (error || !device) {
+  if (!device || isNotFoundError(error)) {
     return (
       <div className="page-shell-narrow page-edit-device">
         {header(t('settings.edit_device_title'))}

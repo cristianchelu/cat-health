@@ -9,6 +9,10 @@
     flex-direction: column;
   }
 
+  .device-refresh-error {
+    margin-bottom: var(--page-section-gap);
+  }
+
   .device-content {
     flex: 1;
   }

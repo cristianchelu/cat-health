@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
+import { isNotFoundError } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
 import AnnotationTab from './components/AnnotationTab';
@@ -50,7 +51,7 @@ const DeviceAnnotationPage: React.FC = () => {
     );
   }
 
-  if (invalidId || error || !device) {
+  if (invalidId || !device || isNotFoundError(error)) {
     return (
       <div className="page-shell-narrow">
         <AppHeader>
