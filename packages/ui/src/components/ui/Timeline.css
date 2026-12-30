@@ -31,11 +31,14 @@
     column-gap: var(--space-sm);
     padding: var(--timeline-item-padding-y) var(--card-padding);
     position: relative;
-    cursor: pointer;
     transition: background-color 0.15s ease;
 
-    &:hover {
-      background-color: var(--color-surface-highlight);
+    &.is-pressable {
+      cursor: pointer;
+
+      &:hover {
+        background-color: var(--color-surface-highlight);
+      }
     }
 
     /* Line segment from icon bottom to item bottom (with spacing) */
@@ -153,6 +156,23 @@
     align-items: center;
     gap: var(--space-xs);
     min-width: 0;
+
+    /* A value outside a group can be a sentence: it wraps, beside a title that
+       keeps its place. */
+    &:has(> .timeline-value) {
+      align-items: baseline;
+
+      > .timeline-value {
+        flex-shrink: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      > .timeline-label {
+        flex-shrink: 0;
+        max-width: 50%;
+      }
+    }
   }
 
   .timeline-value-group {
@@ -246,7 +266,8 @@
 
   .timeline-meta-item {
     display: inline-flex;
-    flex-shrink: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     align-items: center;
     gap: var(--space-3xs);
 
@@ -263,6 +284,7 @@
     }
 
     svg {
+      flex-shrink: 0;
       width: 12px;
       height: 12px;
       opacity: 0.7;
@@ -271,53 +293,10 @@
 
   .timeline-item-skeleton {
     pointer-events: none;
-    cursor: default;
-
-    &:hover {
-      background-color: transparent;
-    }
   }
 
   .timeline-placeholder {
     color: var(--color-text-muted);
     font-weight: var(--font-medium);
-  }
-
-  &.flush {
-    border-radius: 0;
-
-    &,
-    &:hover {
-      box-shadow: none;
-    }
-
-    @media (max-width: 767px) {
-      --card-padding: var(--space-md);
-    }
-
-    .timeline-item {
-      cursor: default;
-
-      &:hover {
-        background-color: transparent;
-      }
-    }
-
-    /* A row that opens nothing has to say it all, so long values wrap. */
-    .timeline-header {
-      align-items: baseline;
-    }
-
-    .timeline-value,
-    .timeline-meta-item {
-      flex-shrink: 1;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    .timeline-title-group {
-      flex-shrink: 0;
-      max-width: 50%;
-    }
   }
 }

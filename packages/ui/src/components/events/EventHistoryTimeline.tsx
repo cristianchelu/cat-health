@@ -37,9 +37,7 @@ const EventHistoryRow: React.FC<EventHistoryRowProps> = ({
         <Timeline.Value variant={isMuted ? 'muted' : 'default'}>
           {value}
         </Timeline.Value>
-        <Timeline.TitleGroup>
-          <Timeline.Title>{speaker}</Timeline.Title>
-        </Timeline.TitleGroup>
+        <Timeline.Title>{speaker}</Timeline.Title>
       </Timeline.Header>
       <Timeline.Meta>
         {meta.map((item) => (
@@ -57,7 +55,7 @@ const EventHistoryRow: React.FC<EventHistoryRowProps> = ({
 const EventHistoryTimeline: React.FC<{
   rows: (EventHistoryRowProps & { key: string })[];
 }> = ({ rows }) => (
-  <Timeline flush>
+  <Timeline>
     {rows.map(({ key, ...row }) => (
       <EventHistoryRow key={key} {...row} />
     ))}

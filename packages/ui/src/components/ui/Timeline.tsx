@@ -17,33 +17,31 @@ interface TimelineValueProps extends React.ComponentProps<'span'> {
   variant?: TimelineVariant;
 }
 
-interface TimelineProps extends React.ComponentProps<typeof Card> {
-  /** Sits on the surface around it instead of a card, with rows that open nothing. */
-  flush?: boolean;
-}
+const TimelineRoot = React.forwardRef<
+  HTMLDivElement,
+  React.ComponentProps<typeof Card>
+>(({ className, children, ...props }, ref) => {
+  return (
+    <Card className={cn('timeline', className)} ref={ref} {...props}>
+      <CardContent className="timeline-body">
+        <ul className="timeline-list">{children}</ul>
+      </CardContent>
+    </Card>
+  );
+});
 
-const TimelineRoot = React.forwardRef<HTMLDivElement, TimelineProps>(
-  ({ className, children, flush = false, ...props }, ref) => {
-    return (
-      <Card
-        className={cn('timeline', flush && 'flush', className)}
-        ref={ref}
-        {...props}
-      >
-        <CardContent className="timeline-body">
-          <ul className="timeline-list">{children}</ul>
-        </CardContent>
-      </Card>
-    );
-  },
-);
-
+/** A row. It answers the pointer only when a press does something. */
 const TimelineItem = React.forwardRef<
   HTMLLIElement,
   React.ComponentProps<'li'>
->(({ className, children, ...props }, ref) => {
+>(({ className, children, onClick, ...props }, ref) => {
   return (
-    <li className={cn('timeline-item', className)} ref={ref} {...props}>
+    <li
+      className={cn('timeline-item', onClick && 'is-pressable', className)}
+      ref={ref}
+      onClick={onClick}
+      {...props}
+    >
       {children}
     </li>
   );
@@ -202,7 +200,6 @@ const Timeline = Object.assign(TimelineRoot, {
 });
 
 export {
-  type TimelineProps,
   type TimelineVariant,
   type TimelineValueProps,
   TimelineContent,
