@@ -115,7 +115,7 @@ export function bandWeightG(
 }
 
 /** The middle value, or the mean of the two middle values. `values` is not empty. */
-function median(values: readonly number[]): number {
+export function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 1) return sorted[middle];

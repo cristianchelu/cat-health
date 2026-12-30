@@ -232,6 +232,69 @@ describe('events API trends', () => {
     assert.equal(await sentTarget(), null);
   });
 
+  describe('a sudden weight change', () => {
+    const suddenChange = async (petId: number, days: number) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events/weight-trends/${petId}?days=${days}&timezone=UTC`,
+      });
+      return res.json<WeightTrendsResponseDTO>().suddenChange;
+    };
+
+    /** A pet at 5 kg all week, whose visit just now weighed her at 4.6 kg. */
+    async function suddenlyLighterPet(name: string) {
+      const pet = await insertPet(ctx.db, { name });
+      const now = new Date();
+      for (const daysAgo of [4, 3, 2, 1]) {
+        await insertWeightMeasurementEvent(ctx.db, {
+          pet_id: pet.id,
+          timestamp: subDays(now, daysAgo),
+          weight: 5000,
+        });
+      }
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: pet.id,
+        timestamp: now,
+      });
+      await insertWeightMeasurementEvent(ctx.db, {
+        pet_id: pet.id,
+        parent_event_id: visit.id,
+        timestamp: now,
+        weight: 4600,
+      });
+      return { petId: pet.id, visitId: visit.id, before: subDays(now, 1) };
+    }
+
+    it('is sent with the visit that showed it', async () => {
+      const { petId, visitId, before } = await suddenlyLighterPet('Light Cat');
+      assert.deepEqual(await suddenChange(petId, 15), {
+        eventId: visitId,
+        referenceWeight: 5000,
+        since: before.toISOString(),
+      });
+    });
+
+    it('does not depend on the range asked for', async () => {
+      const { petId } = await suddenlyLighterPet('Short Range Cat');
+      assert.deepEqual(
+        await suddenChange(petId, 1),
+        await suddenChange(petId, 30),
+      );
+      assert.notEqual(await suddenChange(petId, 1), null);
+    });
+
+    it('is gone once the false weight is removed from the visit', async () => {
+      const { petId, visitId } = await suddenlyLighterPet('Misread Cat');
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${visitId}`,
+        payload: { cat_weight_g: null },
+      });
+      assert.equal(res.statusCode, 200);
+      assert.equal(await suddenChange(petId, 15), null);
+    });
+  });
+
   /** A pet with one 50 kcal meal just now, so her food series is not empty. */
   async function fedPet(name: string): Promise<number> {
     const pet = await insertPet(ctx.db, { name });

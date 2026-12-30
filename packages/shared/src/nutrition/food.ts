@@ -30,7 +30,7 @@ export type FoodPreset = (typeof FOOD_PRESETS)[number];
 export type AgeRange = readonly [from: number, below: number];
 
 /** A kitten until her first birthday, an adult from then on: `aaha-aafp-life-stage-2021`, Table 1. */
-const KITTEN: AgeRange = [0, 12];
+export const KITTEN: AgeRange = [0, 12];
 const ADULT: AgeRange = [12, Infinity];
 
 /**

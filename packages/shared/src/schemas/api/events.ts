@@ -435,6 +435,17 @@ export const WeightTrendPointSchema = Type.Object({
 });
 export type WeightTrendPointDTO = Static<typeof WeightTrendPointSchema>;
 
+/** A sudden loss or gain her latest weigh-in shows; the API's `suddenWeightChange` has the rule. */
+export const SuddenWeightChangeSchema = Type.Object({
+  /** The event the weigh-in is read and corrected on: its litterbox visit, or the weigh-in itself. */
+  eventId: Type.Number(),
+  /** What she weighed before it, in grams like the points: more than now after a loss, less after a gain. */
+  referenceWeight: Type.Number(),
+  /** The last weigh-in before the change. */
+  since: Type.String({ format: 'date-time' }),
+});
+export type SuddenWeightChangeDTO = Static<typeof SuddenWeightChangeSchema>;
+
 export const WeightTrendsResponseSchema = Type.Object({
   points: Type.Array(WeightTrendPointSchema),
   untrackedIntervals: Type.Array(UntrackedIntervalSchema),
@@ -444,6 +455,8 @@ export const WeightTrendsResponseSchema = Type.Object({
   todayTracked: Type.Boolean(),
   /** The target weight in effect now, in grams like the points; null when none is set. */
   targetWeight: Type.Union([Type.Number(), Type.Null()]),
+  /** Null when there is none, and when too few days were weighed to tell. */
+  suddenChange: Type.Union([SuddenWeightChangeSchema, Type.Null()]),
 });
 export type WeightTrendsResponseDTO = Static<typeof WeightTrendsResponseSchema>;
 

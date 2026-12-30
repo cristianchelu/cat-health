@@ -68,6 +68,7 @@ async function openCard({
     rangeEnd: now.toISOString(),
     todayTracked,
     targetWeight,
+    suddenChange: null,
   };
 
   const client = new QueryClient({
