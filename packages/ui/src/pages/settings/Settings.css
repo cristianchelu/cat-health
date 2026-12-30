@@ -14,7 +14,7 @@
   .settings-container {
     display: grid;
     gap: var(--page-section-gap);
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
 
     /* Every section here is a heading over a list, and the heading no longer
        spaces itself. */
@@ -41,12 +41,8 @@
       gap: var(--space-xs);
     }
 
-    @media (min-width: 768px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-
     @media (min-width: 1024px) {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 }
