@@ -583,7 +583,8 @@
     "type_option_water_intake": "Water",
     "type_option_food_intake": "Food",
     "no_attention": "Nothing needs attention",
-    "no_deleted": "Nothing deleted"
+    "no_deleted": "Nothing deleted",
+    "no_match": "No events"
   },
   "event_details": {
     "earlier_event_action": "Earlier event",

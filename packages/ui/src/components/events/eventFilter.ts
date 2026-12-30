@@ -46,7 +46,10 @@ export function emptyEventsKey(
   filter: EventFilter,
   unfiltered: TranslationKey,
 ): TranslationKey {
-  if (filter.deleted) return 'event_filter.no_deleted';
-  if (filter.needsAttention) return 'event_filter.no_attention';
-  return unfiltered;
+  const { eventType, needsAttention, deleted } = filter;
+  if (!isFilteringEvents(filter)) return unfiltered;
+  if (eventType !== null || (needsAttention && deleted)) {
+    return 'event_filter.no_match';
+  }
+  return deleted ? 'event_filter.no_deleted' : 'event_filter.no_attention';
 }

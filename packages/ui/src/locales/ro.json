@@ -532,7 +532,8 @@
     "type_option_water_intake": "Apă",
     "type_option_food_intake": "Mâncare",
     "no_attention": "Nimic de verificat",
-    "no_deleted": "Nimic șters"
+    "no_deleted": "Nimic șters",
+    "no_match": "Niciun eveniment"
   },
   "event_details": {
     "earlier_event_action": "Evenimentul anterior",
