@@ -112,3 +112,111 @@ DOI 10.1093/jas/skaf434.
 - Total water includes food moisture, which is how the app sums intake.
 - The 42–51 band is an association in healthy cats, not a validated minimum.
 - The NRC's 50–60 ml/kg is based on dogs (introduction).
+
+## `poole-2019`
+
+Poole M, Quimby JM, Hu T, Labelle D, Buhles W. _A double-blind,
+placebo-controlled, randomized study to evaluate the weight gain drug,
+mirtazapine transdermal ointment, in cats with unintended weight loss._ J Vet
+Pharmacol Ther 2019;42(2):179–188. DOI 10.1111/jvp.12738.
+
+- Inclusion criteria: cats had "a documented medical history of ≥5% body weight
+  loss without calorie restriction". No time span is given.
+- Discussion: a loss of 5 % or more "in a cat with comorbidities is considered
+  clinically relevant". It credits this to `aaha-2014`, whose notes here have no
+  such figure, so the 5 % is cited to this trial and never to that guideline.
+- Wofford JA et al., J Feline Med Surg 2025;27(11), DOI
+  10.1177/1098612X251379924, takes the same 5 %, "over the past 3 years", in
+  cats with kidney disease.
+
+## `aaha-2024`
+
+Pardo M, Spencer E, et al. _2024 AAHA Fluid Therapy Guidelines for Dogs and
+Cats._ J Am Anim Hosp Assoc 2024;60(4):131–163. DOI 10.5326/JAAHA-MS-7444.
+
+- Table 3, p. 137, dehydration by what an examination finds: under 5 % "not
+  detectable"; 5–6 % some change in skin turgor; 10–12 % evidence of
+  hypovolemia; over 12 % hypovolemic shock, death. It is called an estimate
+  only.
+- The deficit is counted as body weight × % dehydration, so fluid lost is weight
+  lost.
+- Table 15, p. 154, signs of fluid overload: "increased body weight (>10%)". It
+  is about patients on fluids.
+
+## `biourge-1994`
+
+Biourge VC et al. _Experimental induction of hepatic lipidosis in cats._ Am J
+Vet Res 1994;55(9):1291–1302. DOI 10.2460/ajvr.1994.55.09.1291 (abstract only).
+
+- 15 obese cats that ate nothing lost 30–35 % of their weight in 5–7 weeks, and
+  12 of them fell ill with hepatic lipidosis. That is about 4–7 % of the
+  starting weight a week; the paper gives no weekly figure.
+- Biourge V et al., J Nutr 1994;124(7):1094–1103 (abstract only): eight cats,
+  33.2 % in 5–6 weeks.
+
+## Sudden weight change
+
+The weight card raises an alarm when the latest weigh-in is far from the week
+before it: 5 % down, or 10 % up. `SUDDEN_WEIGHT_LOSS` and `SUDDEN_WEIGHT_GAIN`
+are in `weight.ts` and the rule in the API's `suddenWeightChange.ts`.
+
+### A loss: 5 %
+
+**What it rests on.** It is what trials count as real unplanned loss
+(`poole-2019`), and where fluid loss first shows on an examination
+(`aaha-2024`). A cat that eats nothing loses about that much in a week
+(`biourge-1994`), and `aaha-2014` allows 2 % at most even on a diet. So a true
+5 % in a week is a cat that has all but stopped eating or is losing fluid, and a
+target weight doesn't excuse it.
+
+**What speaks against it.**
+
+- No source gives 5 % in a week. The week is the app's own, and a slower loss is
+  left to the trend arrow.
+- The 5 % is what trials agreed to enrol at, not a limit tested against
+  outcomes.
+- Older rules of thumb say 10 %, with no time span: VCA's page on weight loss in
+  cats and AAHA's nutritional assessment guidelines (both seen as excerpts).
+  Waiting for 10 % in a week would mean waiting for signs of hypovolemia.
+- The 2022 ISFM guidelines on the inappetent hospitalised cat (DOI
+  10.1177/1098612X221106353) were not available to read. Their excerpts go by
+  food intake and give no percentage.
+
+### A gain: 10 %
+
+**What it rests on.** `aaha-2024` lists a gain of more than 10 % among the signs
+of fluid overload. Fat doesn't come that fast: the quickest gain found is 17 % in
+the first month after castration, about 4 % a week, a mean of six cats quoted in
+Wei A et al., J Nutr Sci 2014;3:e37, DOI 10.1017/jns.2014.37.
+
+**What speaks against it.**
+
+- The guideline's figure is for patients on fluids. No study was found that ties
+  a cat's weight gain at home to fluid in the chest or belly.
+- Hansen B, _Fluid Overload_, Front Vet Sci 2021;8:668688, DOI
+  10.3389/fvets.2021.668688, says most studies use "at least 5–10%". The app
+  takes the upper end: beyond weight regained, our two cats raised it five times
+  at 5 % and once at 10 %.
+
+**What doesn't count as a gain.** Weight regained: a weigh-in no higher than what
+she held in the four weeks before that week. Nor a kitten's growth, up to the
+12 months `aaha-aafp-life-stage-2021` gives. The four weeks have no source.
+
+### Both ways
+
+**Why the second heaviest day.** The middle of the week sinks along with her and
+hides a steady fall: 6 % lost evenly over five days never reached 5 % under it.
+The heaviest day lets a single heavy reading raise the alarm. A gain is measured
+from the second lightest day for the same reasons. Neither this, the seven days,
+nor the three weighed days a reference needs has a source. They were chosen on
+our two cats' record from April 2024 to December 2026. A loss was raised 18 times
+there: 5 lasted, 3 came partly back and 10 were gone within weeks.
+
+**Why one reading is enough.** A false alarm that a person corrects costs less
+than an emergency nobody saw.
+
+**What it can't tell.** No study was found of how far a healthy cat's weight
+swings from day to day at home; ours stay within 1.5–1.7 % of their own week on 99
+days of 100. The alarm ends by itself about a week after she settles at the new
+weight, and it is silent when fewer than three of the days before were weighed.
+Silence never means she is well.

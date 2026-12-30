@@ -71,6 +71,38 @@ export const NUTRITION_SOURCES = {
     url: 'https://doi.org/10.1093/jas/skaf434',
     checkedAt: '2026-11-07',
   },
+  'poole-2019': {
+    label: 'Poole et al. 2019',
+    title:
+      'A double-blind, placebo-controlled, randomized study to evaluate the weight gain drug, mirtazapine transdermal ointment, in cats with unintended weight loss',
+    authors: 'Poole M, Quimby JM, Hu T, Labelle D, Buhles W',
+    published: 'J Vet Pharmacol Ther 2019;42(2):179–188',
+    year: 2019,
+    doi: '10.1111/jvp.12738',
+    url: 'https://doi.org/10.1111/jvp.12738',
+    checkedAt: '2026-12-31',
+  },
+  'aaha-2024': {
+    label: 'AAHA 2024',
+    title: '2024 AAHA Fluid Therapy Guidelines for Dogs and Cats',
+    authors: 'Pardo M, Spencer E, et al.',
+    published: 'J Am Anim Hosp Assoc 2024;60(4):131–163',
+    year: 2024,
+    doi: '10.5326/JAAHA-MS-7444',
+    url: 'https://doi.org/10.5326/JAAHA-MS-7444',
+    checkedAt: '2026-12-31',
+  },
+  'biourge-1994': {
+    label: 'Biourge et al. 1994',
+    title: 'Experimental induction of hepatic lipidosis in cats',
+    authors:
+      'Biourge VC, Groff JM, Munn RJ, Kirk CA, Nyland TG, Madeiros VA, Morris JG, Rogers QR',
+    published: 'Am J Vet Res 1994;55(9):1291–1302',
+    year: 1994,
+    doi: '10.2460/ajvr.1994.55.09.1291',
+    url: 'https://doi.org/10.2460/ajvr.1994.55.09.1291',
+    checkedAt: '2026-12-31',
+  },
 } satisfies Record<string, NutritionSource>;
 
 /** A source's id, as models, comments and the reading notes name it. */

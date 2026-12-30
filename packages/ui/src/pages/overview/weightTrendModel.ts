@@ -1,6 +1,6 @@
 import { differenceInDays } from 'date-fns';
 import { daysInWeek } from 'date-fns/constants';
-import { MAX_WEEKLY_WEIGHT_LOSS } from 'shared';
+import { MAX_WEEKLY_WEIGHT_LOSS, NEGLIGIBLE_WEIGHT_CHANGE } from 'shared';
 
 export type WeightTrend = 'gaining' | 'stable' | 'losing';
 export type WeightTrendTone = 'good' | 'warning' | 'neutral';
@@ -12,13 +12,6 @@ interface Weight {
   timestamp: string;
 }
 
-/**
- * A difference smaller than this share of the weight is no difference, over
- * time or from the target. It has no published source: it keeps ordinary
- * day-to-day swings quiet.
- */
-const NEGLIGIBLE_SHARE = 0.01;
-
 function changeShare(first: Weight, last: Weight): number {
   if (first.weight <= 0) return 0;
   return (last.weight - first.weight) / first.weight;
@@ -27,7 +20,7 @@ function changeShare(first: Weight, last: Weight): number {
 /** Which way the weight went between two weigh-ins. */
 export function weightTrend(first: Weight, last: Weight): WeightTrend {
   const change = changeShare(first, last);
-  if (Math.abs(change) < NEGLIGIBLE_SHARE) return 'stable';
+  if (Math.abs(change) < NEGLIGIBLE_WEIGHT_CHANGE) return 'stable';
   return change > 0 ? 'gaining' : 'losing';
 }
 
@@ -39,7 +32,8 @@ export interface WeightTarget {
 
 /** Which side of the target a weight is on. */
 export function targetSide(weight: number, target: number): TargetSide {
-  if (Math.abs(weight - target) < target * NEGLIGIBLE_SHARE) return 'on';
+  if (Math.abs(weight - target) < target * NEGLIGIBLE_WEIGHT_CHANGE)
+    return 'on';
   return weight > target ? 'over' : 'under';
 }
 
