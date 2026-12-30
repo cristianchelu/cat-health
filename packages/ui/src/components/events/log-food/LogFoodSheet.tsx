@@ -22,6 +22,7 @@ import {
 } from '@/hooks/queries/petQueries';
 import { addEvent } from '@/api/pets';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
+import { useToast } from '@/hooks/context/useToast';
 import type { DateRange } from '@/lib/utils';
 import { isBarcodeScanSupported } from '@/lib/barcodeScan';
 import { AmountStep } from './AmountStep';
@@ -65,6 +66,7 @@ const LogFoodSheet: React.FC<LogFoodSheetProps> = ({
   scanSupported = isBarcodeScanSupported(),
 }) => {
   const { t } = useTranslation();
+  const showToast = useToast();
   const queryClient = useQueryClient();
   const { formatDate } = useFormatters();
   const { data: foods = [], isLoading: isLoadingFoods } = useFoods(isOpen);
@@ -122,6 +124,7 @@ const LogFoodSheet: React.FC<LogFoodSheetProps> = ({
       }
       onClose();
     },
+    onError: () => showToast({ text: t('log_food.save_error') }),
   });
 
   const push = (next: LadderStep) => setStack((prev) => [...prev, next]);

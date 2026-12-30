@@ -3,6 +3,7 @@ import { afterEach, describe, it } from 'node:test';
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosError } from 'axios';
 import type { GetEventListItemDTO, GetFoodDTO } from 'shared';
 
 import LogFoodSheet from '../LogFoodSheet.tsx';
@@ -13,6 +14,7 @@ import { renderWithProviders } from '@/test/render.tsx';
 const queryClients: QueryClient[] = [];
 
 let onPost: ((body: unknown) => void) | null = null;
+let isServerDown = false;
 
 /*
  * Nothing in this file may reach the network. Installed for the life of the
@@ -24,6 +26,7 @@ let onPost: ((body: unknown) => void) | null = null;
  */
 apiClient.defaults.adapter = async (config) => {
   if (config.method?.toLowerCase() === 'post') {
+    if (isServerDown) throw new AxiosError('Down', undefined, config);
     onPost?.(
       typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
     );
@@ -37,6 +40,7 @@ apiClient.defaults.adapter = async (config) => {
 afterEach(() => {
   cleanup();
   onPost = null;
+  isServerDown = false;
   for (const client of queryClients.splice(0)) {
     client.clear();
   }
@@ -367,6 +371,21 @@ describe('LogFoodSheet ladder', () => {
       screen.queryByRole('button', { name: 'Scan a barcode' }),
       null,
     );
+  });
+
+  it('says when the meal was not logged, and stays on the amount', async () => {
+    const [tuna] = library();
+    let closed = 0;
+    const user = userEvent.setup();
+    await renderSheet({ foods: [tuna], onClose: () => (closed += 1) });
+    await user.click(rowNamed(/Tuna in Gravy/));
+    isServerDown = true;
+
+    await user.click(screen.getByRole('button', { name: 'Log 85 g' }));
+
+    assert.ok(await screen.findByText('Could not log the meal'));
+    assert.ok(screen.getByRole('button', { name: 'Log 85 g' }));
+    assert.equal(closed, 0);
   });
 
   it('points at the food library when there is nothing to log', async () => {

@@ -67,7 +67,8 @@ interface PetFormProps {
   onCancel: () => void;
   onCloseProfile?: () => Promise<void>;
   onReopenProfile?: () => Promise<void>;
-  onDelete?: () => void;
+  /** Calls back once the pet is gone, before the page is left. */
+  onDelete?: (onDeleted: () => void) => void;
   isSubmitting?: boolean;
   isDeleting?: boolean;
   isChangingProfile?: boolean;
@@ -430,9 +431,8 @@ const PetForm: React.FC<PetFormProps> = ({
           isConfirming={isDeleting}
           onConfirm={() => {
             setDeleteOpen(false);
-            // The pet is going away, so pending edits to it are moot.
-            markSaved();
-            onDelete();
+            // Once the pet is gone, pending edits to it are moot.
+            onDelete(markSaved);
           }}
           onCancel={() => setDeleteOpen(false)}
         />

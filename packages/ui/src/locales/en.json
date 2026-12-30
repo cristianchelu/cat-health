@@ -111,7 +111,8 @@
     "scan_hint": "Point at the barcode on the pack",
     "scan_no_match": "No match in your library",
     "scan_rescan": "Scan again",
-    "scan_denied": "Camera access was denied"
+    "scan_denied": "Camera access was denied",
+    "save_error": "Could not log the meal"
   },
   "litterbox_details": {
     "title": "Litterbox visits",
@@ -523,7 +524,8 @@
       "delete_confirm_title": "Delete {{name}} forever?",
       "delete_confirm_desc": "This erases {{name}} and every recorded event. It cannot be undone.",
       "delete_confirm": "Delete forever",
-      "lifecycle_error": "Could not update the profile."
+      "lifecycle_error": "Could not update the profile.",
+      "delete_error": "Could not delete {{name}}"
     }
   },
   "common": {

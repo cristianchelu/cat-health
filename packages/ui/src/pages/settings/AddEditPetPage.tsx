@@ -17,6 +17,7 @@ import {
   useDeletePetAvatar,
 } from '@/hooks/queries/petQueries';
 import { SettingsFormPage } from '@/components/ui/SettingsFormPage';
+import { useToast } from '@/hooks/context/useToast';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import './AddEditPetPage.css';
 
@@ -24,6 +25,7 @@ const AddEditPetPage: React.FC = () => {
   const { t } = useTranslation();
   const { id } = useParams<{ id?: string }>();
   const isEditing = Boolean(id);
+  const showToast = useToast();
   const back = useBackNavigation({
     to: '/settings',
     label: t('navigation.settings'),
@@ -89,11 +91,20 @@ const AddEditPetPage: React.FC = () => {
     }
   };
 
-  const handleDelete = () => {
-    if (!isEditing) return;
-    deletePetMutation.mutate(undefined, {
-      onSuccess: () => back.go(),
-    });
+  const handleDelete = (onDeleted: () => void) => {
+    deletePetMutation
+      .mutateAsync(undefined, {
+        // Skipped once the person has left, so it never moves another page.
+        onSuccess: () => {
+          onDeleted();
+          back.go();
+        },
+      })
+      .catch(() =>
+        showToast({
+          text: t('settings.pet_form.delete_error', { name: pet?.name }),
+        }),
+      );
   };
 
   return (

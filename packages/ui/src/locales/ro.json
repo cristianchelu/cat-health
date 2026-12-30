@@ -111,7 +111,8 @@
     "scan_hint": "Îndreaptă camera spre codul de bare de pe ambalaj",
     "scan_no_match": "Niciun sortiment cu acest cod",
     "scan_rescan": "Scanează din nou",
-    "scan_denied": "Accesul la cameră a fost refuzat"
+    "scan_denied": "Accesul la cameră a fost refuzat",
+    "save_error": "Masa nu a putut fi notată"
   },
   "litterbox_details": {
     "title": "Vizite la litieră",
@@ -472,7 +473,8 @@
       "delete_confirm_title": "Ștergi definitiv pe {{name}}?",
       "delete_confirm_desc": "Se șterg {{name}} și toate evenimentele înregistrate. Acțiunea nu poate fi anulată.",
       "delete_confirm": "Șterge definitiv",
-      "lifecycle_error": "Profilul nu a putut fi actualizat."
+      "lifecycle_error": "Profilul nu a putut fi actualizat.",
+      "delete_error": "Nu s-a putut șterge {{name}}"
     }
   },
   "common": {
