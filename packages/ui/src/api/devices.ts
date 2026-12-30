@@ -30,7 +30,7 @@ import type {
   GetDeviceRosterResponseDTO,
   PutDevicePetLinksBodyDTO,
 } from 'shared';
-import apiClient from './apiClient';
+import apiClient, { NO_TIMEOUT } from './apiClient';
 
 export async function getProviders() {
   const { data } =
@@ -82,6 +82,7 @@ export async function reloadProviderAccount(id: number) {
 export async function getRemotePets(accountId: number) {
   const { data } = await apiClient.get<GetProviderRemotePetsResponseDTO>(
     `/devices/accounts/${accountId}/remote-pets`,
+    NO_TIMEOUT,
   );
   return data;
 }
@@ -100,6 +101,7 @@ export async function clearAccountPublishing(accountId: number) {
 export async function discoverDevices(accountId: number) {
   const { data } = await apiClient.get<GetDiscoveredDevicesResponseDTO>(
     `/devices/accounts/${accountId}/discover`,
+    NO_TIMEOUT,
   );
   return data;
 }
@@ -154,6 +156,7 @@ export async function patchDeviceSettings(
 export async function getDeviceRoster(deviceId: number) {
   const { data } = await apiClient.get<GetDeviceRosterResponseDTO>(
     `/devices/${deviceId}/roster`,
+    NO_TIMEOUT,
   );
   return data;
 }
@@ -299,7 +302,7 @@ export async function getLiveFeedSession(
 ) {
   const { data } = await apiClient.get<LiveFeedSessionDTO>(
     `/devices/${deviceId}/live-feed`,
-    { signal },
+    { ...NO_TIMEOUT, signal },
   );
   return data;
 }

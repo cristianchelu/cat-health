@@ -494,6 +494,8 @@
     "loading": "Se încarcă...",
     "loading_pets": "Se încarcă animalele...",
     "no_pets_found": "Nu s-au găsit animale",
+    "no_network": "Fără rețea",
+    "server_unavailable": "Server indisponibil",
     "poop_icon_alt": "Pictogramă defecare",
     "remove_avatar_label": "Elimină avatarul selectat",
     "save": "Salvează",

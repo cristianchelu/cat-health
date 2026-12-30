@@ -545,6 +545,8 @@
     "loading": "Loading...",
     "loading_pets": "Loading pets...",
     "no_pets_found": "No pets found",
+    "no_network": "No network",
+    "server_unavailable": "Server unavailable",
     "poop_icon_alt": "Poop icon",
     "remove_avatar_label": "Remove selected avatar",
     "save": "Save",
