@@ -5,9 +5,15 @@ import { cn } from '@/lib/utils';
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
 import type { UntrackedIntervalDTO, WeightTrendPointDTO } from 'shared';
 
+import {
+  weightAt,
+  weightScale,
+  type WeightScale,
+  type WeightTarget,
+  type WeightTrend,
+  type WeightTrendTone,
+} from '../weightTrendModel';
 import './WeightTrendCard.css';
-
-export type WeightTrend = 'gaining' | 'stable' | 'losing';
 
 export type WeightTrendCardState =
   | { status: 'loading' }
@@ -20,10 +26,14 @@ export type WeightTrendCardState =
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
       trend: WeightTrend;
+      trendTone: WeightTrendTone;
+      target: WeightTarget | null;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
-      /** Preformatted relative/short timestamp for the header weight. */
-      timeLabel: string;
+      /** How far the header weight is from the target (e.g. "670 g over target"), when both are known. */
+      targetLabel: string | null;
+      /** Preformatted relative/short timestamp for the header weight, or null to leave it out. */
+      timeLabel: string | null;
     };
 
 export interface WeightTrendCardViewProps {
@@ -37,10 +47,6 @@ export interface WeightTrendCardViewProps {
 
 const CHART_WIDTH = 300;
 const CHART_HEIGHT = 75;
-
-// Weight is stored in grams; clamp the y-axis to at least this many grams so
-// day-to-day noise on an otherwise-flat weight doesn't produce a spiky chart.
-const MIN_WEIGHT_RANGE_G = 500;
 
 interface ChartPoint {
   x: number;
@@ -202,8 +208,7 @@ function toChartPoints(
   points: DailyWeightPoint[],
   rangeStart: number,
   rangeEnd: number,
-  paddedMinWeight: number,
-  paddedWeightRange: number,
+  scale: WeightScale,
 ): ChartPoint[] {
   return points.map((point) => ({
     x: timeToX(
@@ -212,11 +217,124 @@ function toChartPoints(
       rangeEnd,
       CHART_WIDTH,
     ),
-    y:
-      (1 - (point.weight - paddedMinWeight) / paddedWeightRange) * CHART_HEIGHT,
+    y: weightAt(scale, point.weight) * CHART_HEIGHT,
     weight: point.weight,
     timestamp: point.timestamp,
   }));
+}
+
+interface GradientProps {
+  id: string;
+  /** The heights the fade starts and ends at. */
+  from: number;
+  to: number;
+  fromOpacity: number;
+  toOpacity: number;
+}
+
+const FillGradient: React.FC<GradientProps> = ({
+  id,
+  from,
+  to,
+  fromOpacity,
+  toOpacity,
+}) => (
+  <linearGradient
+    id={id}
+    gradientUnits="userSpaceOnUse"
+    x1="0"
+    x2="0"
+    y1={from}
+    y2={to}
+  >
+    <stop
+      offset="0%"
+      stopColor="var(--color-primary)"
+      stopOpacity={fromOpacity}
+    />
+    <stop
+      offset="100%"
+      stopColor="var(--color-primary)"
+      stopOpacity={toOpacity}
+    />
+  </linearGradient>
+);
+
+interface AreaProps {
+  path: string;
+  /** Height of the curve's highest point. */
+  curveTop: number;
+}
+
+const WeightArea: React.FC<AreaProps> = ({ path, curveTop }) => (
+  <>
+    <defs>
+      <FillGradient
+        id="weight-trend-fill"
+        from={curveTop}
+        to={CHART_HEIGHT}
+        fromOpacity={0.3}
+        toOpacity={0.1}
+      />
+    </defs>
+    <path d={path} fill="url(#weight-trend-fill)" />
+  </>
+);
+
+/** The area under the curve, stronger where it rises above the target. */
+const WeightAreaAgainstTarget: React.FC<AreaProps & { targetY: number }> = ({
+  path,
+  curveTop,
+  targetY,
+}) => {
+  const isAllBelow = curveTop >= targetY;
+  return (
+    <>
+      <defs>
+        <FillGradient
+          id="weight-trend-fill"
+          from={Math.max(curveTop, targetY)}
+          to={CHART_HEIGHT}
+          fromOpacity={isAllBelow ? 0.4 : 0.3}
+          toOpacity={0.1}
+        />
+        <FillGradient
+          id="weight-trend-fill-over"
+          from={curveTop}
+          to={targetY}
+          fromOpacity={0.7}
+          toOpacity={0.45}
+        />
+        <clipPath id="weight-trend-below-target">
+          <rect
+            y={targetY}
+            width={CHART_WIDTH}
+            height={CHART_HEIGHT - targetY}
+          />
+        </clipPath>
+        <clipPath id="weight-trend-above-target">
+          <rect width={CHART_WIDTH} height={targetY} />
+        </clipPath>
+      </defs>
+      <path
+        d={path}
+        fill="url(#weight-trend-fill)"
+        clipPath="url(#weight-trend-below-target)"
+      />
+      <path
+        d={path}
+        fill="url(#weight-trend-fill-over)"
+        clipPath="url(#weight-trend-above-target)"
+      />
+    </>
+  );
+};
+
+/** The target's height on the chart, held at the edge it lies beyond when it is off the scale. */
+function targetHeight(scale: WeightScale, target: WeightTarget): number {
+  if (scale.targetBeyond === 'above') return 0;
+  if (scale.targetBeyond === 'below') return CHART_HEIGHT;
+  return weightAt(scale, target.weight) * CHART_HEIGHT;
 }
 
 const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
@@ -248,7 +366,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
             className="weight-trend-info weight-trend-info--pending"
             aria-hidden
           >
-            <ArrowRight className={cn('trend-icon', 'stable')} />
+            <ArrowRight className={cn('trend-icon', 'stable', 'neutral')} />
             <div className="weight-value">{placeholder}</div>
             <div className="weight-time">{' '}</div>
           </div>
@@ -265,7 +383,10 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
     rangeEnd,
     untrackedIntervals,
     trend,
+    trendTone,
+    target,
     headerWeightLabel,
+    targetLabel,
     timeLabel,
   } = state;
 
@@ -275,34 +396,25 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   // a gap when history is shorter than the requested range.
   const chartStart = new Date(dailyPoints[0].timestamp).getTime();
 
-  const weights = dailyPoints.map((point) => point.weight);
-  const minWeight = Math.min(...weights);
-  const maxWeight = Math.max(...weights);
-  const dataMidWeight = (minWeight + maxWeight) / 2;
-  const displayWeightRange =
-    Math.max(maxWeight - minWeight, MIN_WEIGHT_RANGE_G) * 1.2;
-  const paddedMinWeight = dataMidWeight - displayWeightRange / 2;
-  const paddedWeightRange = displayWeightRange;
-
+  const scale = weightScale(
+    dailyPoints.map((point) => point.weight),
+    target,
+  );
   const chartPoints = extendToChartEdge(
-    toChartPoints(
-      dailyPoints,
-      chartStart,
-      rangeEnd,
-      paddedMinWeight,
-      paddedWeightRange,
-    ),
+    toChartPoints(dailyPoints, chartStart, rangeEnd, scale),
     CHART_WIDTH,
   );
   const areaPath = createSmoothAreaPath(chartPoints, CHART_HEIGHT);
   const linePath = createSmoothLinePath(chartPoints);
+  const curveTop = Math.min(...chartPoints.map((point) => point.y));
+  const targetY = target && targetHeight(scale, target);
 
   return (
     <Card className="weight-trend-card">
       <CardHeader>
         <Scale style={{ marginRight: 'auto' }} />
         <div className="weight-trend-info">
-          <ArrowRight className={cn('trend-icon', trend)} />
+          <ArrowRight className={cn('trend-icon', trend, trendTone)} />
           <div
             className={cn('weight-value', {
               'weight-value--untracked': headerWeightLabel == null,
@@ -310,7 +422,9 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
           >
             {headerWeightLabel ?? placeholder}
           </div>
-          <div className="weight-time">{timeLabel}</div>
+          <div className="weight-time">
+            {[targetLabel, timeLabel].filter(Boolean).join(' · ')}
+          </div>
         </div>
       </CardHeader>
       <CardContent noPadding className="weight-chart-slot">
@@ -319,27 +433,15 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
           className="weight-chart"
           preserveAspectRatio="none"
         >
-          <defs>
-            <linearGradient
-              id="weightGradient"
-              x1="0%"
-              y1="0%"
-              x2="0%"
-              y2="100%"
-            >
-              <stop
-                offset="0%"
-                stopColor="var(--color-primary)"
-                stopOpacity="0.3"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--color-primary)"
-                stopOpacity="0.1"
-              />
-            </linearGradient>
-          </defs>
-          {areaPath ? <path d={areaPath} fill="url(#weightGradient)" /> : null}
+          {targetY === null ? (
+            <WeightArea path={areaPath} curveTop={curveTop} />
+          ) : (
+            <WeightAreaAgainstTarget
+              path={areaPath}
+              curveTop={curveTop}
+              targetY={targetY}
+            />
+          )}
           {linePath ? (
             <path
               d={linePath}
@@ -359,6 +461,14 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
             chartHeight={CHART_HEIGHT}
             fadeFromTop
           />
+          {targetY !== null && scale.targetBeyond === null && (
+            <line
+              className="target-line"
+              x2={CHART_WIDTH}
+              y1={targetY}
+              y2={targetY}
+            />
+          )}
         </svg>
       </CardContent>
     </Card>

@@ -271,7 +271,7 @@ export function usePetDietaryNeeds(petId: number) {
   });
 }
 
-/** Saves a pet's dietary needs; the trends are judged against the bands, so they refetch too. */
+/** Saves a pet's dietary needs; the trends are judged against the bands and the target weight, so they refetch too. */
 export function useSavePetDietaryNeeds(petId: number) {
   const queryClient = useQueryClient();
   const { timezone } = useRegionalPreferences();
@@ -282,6 +282,7 @@ export function useSavePetDietaryNeeds(petId: number) {
       queryClient.setQueryData(['dietaryNeeds', petId, timezone], needs);
       queryClient.invalidateQueries({ queryKey: ['foodTrends', petId] });
       queryClient.invalidateQueries({ queryKey: ['waterTrends', petId] });
+      queryClient.invalidateQueries({ queryKey: ['weightTrends', petId] });
     },
   });
 }

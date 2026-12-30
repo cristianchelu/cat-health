@@ -36,8 +36,10 @@ defers to it for the weight-loss protocol.
   is the food floor, `FLOOR_RER_FACTOR` in `food.ts`.
 - Monitoring and Maintenance: the desired rate of loss in cats is 0.5–2 % of
   body weight a week. Faster, raise calories 10 %; slower, cut 10–20 %. Follow
-  up every 2 weeks until the rate settles, then monthly. The app does not check
-  the rate yet.
+  up every 2 weeks until the rate settles, then monthly. The upper end is
+  `MAX_WEEKLY_WEIGHT_LOSS` in `weight.ts`: past it, the weight card's trend
+  arrow warns even when she is losing toward her target. Too slow is not
+  flagged.
 
 ### Lose without a target weight (not built)
 

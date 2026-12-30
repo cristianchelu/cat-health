@@ -14,16 +14,22 @@
 
   .trend-icon {
     &.gaining {
-      color: var(--color-success);
       transform: rotate(-45deg);
     }
     &.losing {
-      color: var(--color-warning);
       transform: rotate(45deg);
     }
     &.stable {
-      color: var(--color-text-light);
       transform: rotate(0deg);
+    }
+    &.good {
+      color: var(--color-success);
+    }
+    &.warning {
+      color: var(--color-warning);
+    }
+    &.neutral {
+      color: var(--color-text-light);
     }
     transition:
       color var(--transition-fast),
@@ -38,7 +44,15 @@
   }
 
   .weight-chart-slot {
+    position: relative;
     min-height: var(--overview-weight-chart-min-height);
+  }
+
+  .target-line {
+    stroke: var(--color-text-muted);
+    stroke-width: 1px;
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
   }
 
   .weight-trend-info--pending {

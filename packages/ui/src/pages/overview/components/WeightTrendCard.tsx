@@ -7,9 +7,14 @@ import {
   useFormatters,
 } from '@/hooks/context/useRegionalPreferences';
 import { formatCalendarDate } from '@/lib/utils';
+import {
+  targetSide,
+  weightTrend,
+  weightTrendTone,
+  type WeightTarget,
+} from '../weightTrendModel';
 import WeightTrendCardView, {
   type WeightTrendCardState,
-  type WeightTrend,
 } from './WeightTrendCardView';
 
 interface WeightTrendCardProps {
@@ -47,18 +52,14 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     const todayPoint = points.find((point) => point.date === todayKey);
     const latestPoint = points[points.length - 1];
 
-    const oldestWeight = points[0]?.weight ?? 0;
-    const latestWeight = latestPoint?.weight ?? 0;
-    const weightChange = latestWeight - oldestWeight;
-    const weightChangePercent =
-      oldestWeight > 0 ? (weightChange / oldestWeight) * 100 : 0;
-
-    const trend: WeightTrend =
-      Math.abs(weightChangePercent) < 1
-        ? 'stable'
-        : weightChangePercent > 0
-          ? 'gaining'
-          : 'losing';
+    const lastPoint = todayPoint ?? latestPoint;
+    const target: WeightTarget | null =
+      weightData.targetWeight === null
+        ? null
+        : {
+            weight: weightData.targetWeight,
+            side: targetSide(lastPoint.weight, weightData.targetWeight),
+          };
 
     const formatWeight = (weight: number) =>
       `${formatNumber(weight / 1000, {
@@ -66,18 +67,31 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
         maximumFractionDigits: 2,
       })} kg`;
 
-    const headerWeight = !weightData.todayTracked
-      ? null
-      : (todayPoint?.weight ?? latestPoint?.weight ?? null);
-    const headerWeightLabel =
-      headerWeight == null ? null : formatWeight(headerWeight);
+    const formatDifference = (difference: number) => {
+      const grams = Math.round(difference / 10) * 10;
+      return grams < 1000 ? `${formatNumber(grams)} g` : formatWeight(grams);
+    };
 
-    const headerTimestamp = todayPoint?.timestamp ?? latestPoint?.timestamp;
-    const timeLabel = headerTimestamp
-      ? todayPoint
-        ? formatRelative(new Date(headerTimestamp), new Date())
-        : formatDate(new Date(headerTimestamp), 'short')
-      : '';
+    const targetLabelOf = ({ weight, side }: WeightTarget) => {
+      if (side === 'on') return t('overview.weight_on_target');
+      const amount = formatDifference(Math.abs(lastPoint.weight - weight));
+      return side === 'over'
+        ? t('overview.weight_over_target', { amount })
+        : t('overview.weight_under_target', { amount });
+    };
+
+    const isWeightKnown = weightData.todayTracked;
+    const headerWeightLabel = isWeightKnown
+      ? formatWeight(lastPoint.weight)
+      : null;
+    const targetLabel = isWeightKnown && target ? targetLabelOf(target) : null;
+
+    const timeLabelOf = () => {
+      const weighedAt = new Date(lastPoint.timestamp);
+      if (!todayPoint) return formatDate(weighedAt, 'short');
+      // Next to the target, a time is only worth the room when it is not today's.
+      return targetLabel ? null : formatRelative(weighedAt, new Date());
+    };
 
     state = {
       status: 'data',
@@ -87,9 +101,12 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       // buckets that drive `todayTracked`, so a stale day renders as one hatch
       // block instead of fragmented hour-by-hour blips.
       untrackedIntervals: weightData.untrackedDayIntervals,
-      trend,
+      trend: weightTrend(points[0], latestPoint),
+      trendTone: weightTrendTone(points[0], latestPoint, target?.side ?? null),
+      target,
       headerWeightLabel,
-      timeLabel,
+      targetLabel,
+      timeLabel: timeLabelOf(),
     };
   }
 
