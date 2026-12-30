@@ -176,4 +176,20 @@ describe('foods API', () => {
 
     assert.equal(create.statusCode, 400);
   });
+
+  for (const { method, payload } of [
+    { method: 'GET' },
+    { method: 'PATCH', payload: { name: 'Nobody' } },
+    { method: 'DELETE' },
+  ] as const) {
+    it(`answers ${method} with a 404 for a food that does not exist`, async () => {
+      const res = await app.inject({
+        method,
+        url: '/api/foods/70001',
+        payload,
+      });
+
+      assert.equal(res.statusCode, 404);
+    });
+  }
 });

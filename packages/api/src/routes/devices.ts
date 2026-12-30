@@ -83,6 +83,16 @@ function accountNotFound(
   };
 }
 
+function deviceNotFound(
+  deviceId: number,
+): Static<typeof Http404NotFoundSchema> {
+  return {
+    statusCode: 404,
+    error: 'Not Found',
+    message: `Device ${deviceId} not found`,
+  };
+}
+
 const NOT_A_PUBLISHING_ACCOUNT: Static<typeof Http404NotFoundSchema> = {
   statusCode: 404,
   error: 'Not Found',
@@ -956,10 +966,11 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: GetDeviceParamsSchema,
         response: {
           '200': GetDeviceResponseSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const device = await db
         .selectFrom('device')
@@ -985,7 +996,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         ])
         .where('device.id', '=', id)
         .executeTakeFirst();
-      if (!device) throw new Error('Device not found');
+      if (!device) return reply.code(404).send(deviceNotFound(id));
       const mapped = await mapDevice(device);
       mapped.camera_link = toCameraLink(device);
       mapped.recognition = toRecognitionLink(device);
@@ -1005,10 +1016,11 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: ReidentifyLitterboxVisitsQuerySchema,
         response: {
           '200': ReidentifyLitterboxVisitsResponseSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const { after } = request.query;
 
@@ -1017,9 +1029,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .select('id')
         .where('id', '=', id)
         .executeTakeFirst();
-      if (!device) {
-        throw new Error('Device not found');
-      }
+      if (!device) return reply.code(404).send(deviceNotFound(id));
 
       const afterDate = after ? new Date(after) : new Date(0);
       return reidentifyLitterboxVisits(db, id, afterDate);
@@ -1072,11 +1082,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .where('device.id', '=', id)
           .executeTakeFirst();
         if (!existing) {
-          return reply.code(404).send({
-            statusCode: 404,
-            error: 'Not Found',
-            message: `Device ${id} not found`,
-          });
+          return reply.code(404).send(deviceNotFound(id));
         }
         const previousConfig = parseJsonValue(existing.config);
         const nextConfig = keepStoredSecrets(
@@ -1134,7 +1140,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('device.id', '=', id)
         .executeTakeFirst();
 
-      if (!device) throw new Error('Device not found');
+      if (!device) return reply.code(404).send(deviceNotFound(id));
 
       const mapped = await mapDevice(device);
       mapped.camera_link = toCameraLink(device);
@@ -1473,10 +1479,11 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: PutDeviceCameraRequestSchema,
         response: {
           '200': GetDeviceResponseSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const { camera_id, config } = request.body;
 
@@ -1486,7 +1493,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .select('id')
         .where('id', '=', id)
         .executeTakeFirst();
-      if (!device) throw new Error('Device not found');
+      if (!device) return reply.code(404).send(deviceNotFound(id));
 
       await db.transaction().execute(async (trx) => {
         await trx
@@ -1598,11 +1605,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .executeTakeFirst();
       if (!device) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: `Device ${id} not found`,
-        });
+        return reply.code(404).send(deviceNotFound(id));
       }
 
       const account = await db

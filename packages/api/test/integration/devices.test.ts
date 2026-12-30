@@ -67,6 +67,48 @@ describe('devices API', () => {
     });
   });
 
+  describe('one device', () => {
+    let ctx: TestDbContext;
+    let app: FastifyInstance;
+
+    before(async () => {
+      ctx = await createTestDb();
+      app = await createTestApp(ctx, {
+        integrationManager: createTestIntegrationManager(ctx.db),
+      });
+    });
+
+    after(async () => {
+      await app.close();
+      await destroyTestDb(ctx);
+    });
+
+    const requests = [
+      { method: 'GET', url: '/api/devices/70001' },
+      {
+        method: 'PATCH',
+        url: '/api/devices/70001',
+        payload: { name: 'Renamed' },
+      },
+      {
+        method: 'PUT',
+        url: '/api/devices/70001/camera',
+        payload: { camera_id: 70002 },
+      },
+      {
+        method: 'POST',
+        url: '/api/devices/70001/litterbox-visits/reidentify',
+      },
+    ] as const;
+    for (const request of requests) {
+      it(`is a 404 to ${request.method} ${request.url} when it does not exist`, async () => {
+        const res = await app.inject(request);
+
+        assert.equal(res.statusCode, 404);
+      });
+    }
+  });
+
   describe('account discovery', () => {
     let ctx: TestDbContext;
 

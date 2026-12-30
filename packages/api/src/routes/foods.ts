@@ -7,10 +7,20 @@ import {
   DeleteFoodParamsSchema,
   DeleteFoodResponseSchema,
 } from 'shared';
-import { type FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import type {
+  FastifyPluginAsyncTypebox,
+  Static,
+} from '@fastify/type-provider-typebox';
 import type { GetFoodDTO } from 'shared';
 import type { Food, FoodUpdate } from '../database/types/FoodTable.ts';
 import { readFoodNutrients } from '../services/food/enrichFoodIntake.ts';
+import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
+
+const FOOD_NOT_FOUND: Static<typeof Http404NotFoundSchema> = {
+  statusCode: 404,
+  error: 'Not Found',
+  message: 'Food not found',
+};
 
 function toFoodResponse(row: Food): GetFoodDTO {
   return { ...row, nutrients: readFoodNutrients(row) };
@@ -78,17 +88,18 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: GetFoodParamsSchema,
         response: {
           '200': GetFoodSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const row = await db
         .selectFrom('food')
         .selectAll()
         .where('id', '=', id)
         .executeTakeFirst();
-      if (!row) throw new Error('Food not found');
+      if (!row) return reply.code(404).send(FOOD_NOT_FOUND);
       return toFoodResponse(row);
     },
   );
@@ -101,10 +112,11 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: PatchFoodRequestSchema,
         response: {
           '200': GetFoodSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const data = request.body;
 
@@ -127,7 +139,7 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .selectAll()
           .where('id', '=', id)
           .executeTakeFirst();
-        if (!existing) throw new Error('Food not found');
+        if (!existing) return reply.code(404).send(FOOD_NOT_FOUND);
         return toFoodResponse(existing);
       }
 
@@ -137,7 +149,7 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .returningAll()
         .executeTakeFirst();
-      if (!result) throw new Error('Food not found');
+      if (!result) return reply.code(404).send(FOOD_NOT_FOUND);
       return toFoodResponse(result);
     },
   );
@@ -149,17 +161,18 @@ const foodRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: DeleteFoodParamsSchema,
         response: {
           '200': DeleteFoodResponseSchema,
+          '404': Http404NotFoundSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const existing = await db
         .selectFrom('food')
         .select('id')
         .where('id', '=', id)
         .executeTakeFirst();
-      if (!existing) throw new Error('Food not found');
+      if (!existing) return reply.code(404).send(FOOD_NOT_FOUND);
       await db.deleteFrom('food').where('id', '=', id).execute();
       return { success: true };
     },
