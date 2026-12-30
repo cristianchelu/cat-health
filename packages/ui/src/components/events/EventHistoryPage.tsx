@@ -4,6 +4,7 @@ import { Redo2, Undo2 } from 'lucide-react';
 import type { GetEventListItemDTO } from 'shared';
 
 import { Button } from '@/components/ui/Button';
+import { LoadError } from '@/components/ui/LoadError';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { SheetPageFrame } from '@/components/ui/SheetPageFrame';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
@@ -91,9 +92,7 @@ const EventHistoryPage: React.FC<EventHistoryPageProps> = ({
         <EmptyState tone="error" message={t('event_history.step_error')} />
       )}
       {history && <EventHistoryTimeline rows={rows} />}
-      {!history && isError && (
-        <EmptyState tone="error" message={t('event_history.load_error')} />
-      )}
+      {!history && isError && <LoadError />}
       {!history && !isError && <LoadingState />}
     </SheetPageFrame>
   );

@@ -15,6 +15,7 @@ import { SortControl } from '@/components/ui/SortControl';
 import { MetaLine } from '@/components/ui/MetaLine';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { deviceInactiveReason } from '@/lib/deviceMonitoring';
+import { LoadError } from '@/components/ui/LoadError';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import {
@@ -115,11 +116,8 @@ const DevicesPage: React.FC = () => {
 
       {devicesQuery.isPending ? (
         <LoadingState message={t('settings.loading_devices')} />
-      ) : devicesQuery.error ? (
-        <EmptyState
-          tone="error"
-          message={t('settings.error_loading_devices')}
-        />
+      ) : !devices ? (
+        <LoadError />
       ) : (
         <>
           {deviceCount >= TOOLBAR_MIN_DEVICES && (

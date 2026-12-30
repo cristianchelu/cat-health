@@ -6,6 +6,8 @@ import { usePetLitterboxTrends } from '@/hooks/queries/petQueries';
 import { useDateWindowNavigation } from '@/hooks/useDateWindowNavigation';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { daysToUntrackedIntervals } from '@/lib/untrackedIntervals';
+import { LoadError } from '@/components/ui/LoadError';
+import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { DateNavigation } from '@/components/ui/DateNavigation';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import {
@@ -90,7 +92,11 @@ function hoursBetweenEventsToSeries(
 const LitterboxDetails: React.FC = () => {
   const { t } = useTranslation();
   const { dateFnsLocale, timezone } = useFormatters();
-  const { selectedPet } = usePetContext();
+  const {
+    selectedPet,
+    isLoading: isPetsLoading,
+    isLoadingError: isPetsError,
+  } = usePetContext();
   const {
     dateRange,
     startTime,
@@ -101,27 +107,15 @@ const LitterboxDetails: React.FC = () => {
     resetToCurrentWindow,
   } = useDateWindowNavigation({ days: 30 });
 
-  const { data, isLoading, isFetching, error } = usePetLitterboxTrends(
+  const {
+    data,
+    isPending: isLoading,
+    isFetching,
+    isLoadingError,
+  } = usePetLitterboxTrends(
     selectedPet?.id ?? 0,
     { startTime, endTime, detail: true },
     !!selectedPet,
-  );
-
-  if (!selectedPet) {
-    return (
-      <div className="page-litterbox-details">
-        <Card>
-          <CardContent empty>{t('common.no_pets_found')}</CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const analytics = data?.analytics;
-  const allEvents = data?.days.flatMap((day) => day.events) ?? [];
-  const untrackedIntervals = daysToUntrackedIntervals(
-    data?.days ?? [],
-    timezone,
   );
 
   const rangeActions = (
@@ -133,6 +127,56 @@ const LitterboxDetails: React.FC = () => {
       onReset={resetToCurrentWindow}
       isToday={isCurrentWindow}
     />
+  );
+
+  const header = (
+    <AppHeader className="litterbox-details-header">
+      <AppHeaderBar
+        back={{ to: '/', label: t('navigation.overview') }}
+        title={t('litterbox_details.title')}
+        actions={selectedPet && rangeActions}
+        /* A date range and two steppers do not fit beside the title. */
+        actionsOwnRow
+      />
+      {/*
+        A detail page, so it keeps its title bar — but the pet strip still
+        rides along underneath, because the numbers on this page are one cat's
+        and switching is how you compare them.
+      */}
+      <AppHeaderRow>
+        <PetSelector variant="mobile" />
+      </AppHeaderRow>
+    </AppHeader>
+  );
+
+  if (!selectedPet) {
+    const placeholder = () => {
+      if (isPetsLoading) return <LoadingState />;
+      if (isPetsError) return <LoadError />;
+      return <EmptyState message={t('common.no_pets_found')} />;
+    };
+    return (
+      <div className="page-litterbox-details">
+        {header}
+        {placeholder()}
+      </div>
+    );
+  }
+
+  if (isLoadingError) {
+    return (
+      <div className="page-litterbox-details">
+        {header}
+        <LoadError />
+      </div>
+    );
+  }
+
+  const analytics = data?.analytics;
+  const allEvents = data?.days.flatMap((day) => day.events) ?? [];
+  const untrackedIntervals = daysToUntrackedIntervals(
+    data?.days ?? [],
+    timezone,
   );
 
   const urinationIntervalSeries = hoursBetweenEventsToSeries(
@@ -153,23 +197,7 @@ const LitterboxDetails: React.FC = () => {
 
   return (
     <div className="page-litterbox-details">
-      <AppHeader className="litterbox-details-header">
-        <AppHeaderBar
-          back={{ to: '/', label: t('navigation.overview') }}
-          title={t('litterbox_details.title')}
-          actions={rangeActions}
-          /* A date range and two steppers do not fit beside the title. */
-          actionsOwnRow
-        />
-        {/*
-          A detail page, so it keeps its title bar — but the pet strip still
-          rides along underneath, because the numbers on this page are one cat's
-          and switching is how you compare them.
-        */}
-        <AppHeaderRow>
-          <PetSelector variant="mobile" />
-        </AppHeaderRow>
-      </AppHeader>
+      {header}
 
       <section className="litterbox-details-chart-grid">
         <section className="litterbox-details-chart-section litterbox-details-chart-section--wide">
@@ -178,22 +206,16 @@ const LitterboxDetails: React.FC = () => {
           </SectionHeader>
           <Card
             className="litterbox-details-chart-card"
-            isLoading={isFetching && !isLoading}
+            isLoading={isFetching || isLoading}
           >
             <CardContent className="litterbox-details-chart-body">
-              {error ? (
-                <p className="litterbox-details-empty">
-                  {t('litterbox_details.error_loading')}
-                </p>
-              ) : (
-                <div className="litterbox-details-dot-timeline">
-                  <LitterboxTrendGrid
-                    days={data?.days ?? []}
-                    showColumnLabels
-                    locale={dateFnsLocale}
-                  />
-                </div>
-              )}
+              <div className="litterbox-details-dot-timeline">
+                <LitterboxTrendGrid
+                  days={data?.days ?? []}
+                  showColumnLabels
+                  locale={dateFnsLocale}
+                />
+              </div>
             </CardContent>
           </Card>
         </section>

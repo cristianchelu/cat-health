@@ -14,6 +14,8 @@ import {
   Select,
   Textarea,
 } from '@/components/ui/form';
+import { isNotFoundError } from '@/api/apiClient';
+import { LoadError } from '@/components/ui/LoadError';
 import { SettingsFormPage } from '@/components/ui/SettingsFormPage';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import { useAppForm, useUnsavedBlocker } from '@/hooks/form';
@@ -128,7 +130,11 @@ const AddEditFoodPage: React.FC = () => {
     label: t('navigation.settings'),
   });
 
-  const { data: food, isLoading } = useFood(foodId, !isNew);
+  const {
+    data: food,
+    isPending: isLoading,
+    error: foodError,
+  } = useFood(foodId, !isNew);
   const createFood = useCreateFood();
   const updateFoodMutation = useUpdateFood(foodId);
 
@@ -192,6 +198,17 @@ const AddEditFoodPage: React.FC = () => {
   };
 
   const isPending = createFood.isPending || updateFoodMutation.isPending;
+
+  if (!isNew && !food && foodError) {
+    return (
+      <SettingsFormPage
+        title={t('settings.edit_food_title')}
+        back={{ to: back.to, label: back.label, onNavigate: back.go }}
+      >
+        <LoadError isGone={isNotFoundError(foodError)} />
+      </SettingsFormPage>
+    );
+  }
 
   return (
     /*

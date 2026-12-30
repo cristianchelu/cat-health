@@ -39,15 +39,15 @@ const LitterboxVisitsCard: React.FC<LitterboxVisitsCardProps> = ({
 
   const {
     data,
-    isLoading: isQueryLoading,
-    error,
+    isPending: isQueryLoading,
+    isLoadingError,
   } = usePetLitterboxTrends(petId, { startTime, endTime }, petId > 0);
   const isLoading = isQueryLoading || isPending;
 
   let state: LitterboxVisitsCardState;
   if (isLoading) {
     state = { status: 'loading' };
-  } else if (error) {
+  } else if (isLoadingError) {
     state = { status: 'error' };
   } else {
     state = {
@@ -65,7 +65,7 @@ const LitterboxVisitsCard: React.FC<LitterboxVisitsCardProps> = ({
   return (
     <LitterboxVisitsCardView
       state={state}
-      errorLabel={t('overview.error_loading')}
+      errorLabel={t('common.could_not_load')}
       ariaLabel={t('litterbox_details.open_details')}
       onOpen={() => navigate('/overview/litterbox')}
     />

@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/PageMainAction';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { DateNavigation } from '@/components/ui/DateNavigation';
+import { LoadError } from '@/components/ui/LoadError';
 import { Button } from '@/components/ui/Button';
 import Timeline from '@/components/ui/Timeline';
 import { EventTimelineItem, TimelineSkeleton } from '@/components/events';
@@ -51,10 +52,15 @@ const Overview: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isPhone = useIsPhone();
-  const { pets, selectedPet, isLoading: isPetsLoading } = usePetContext();
-  const { data: devices, isLoading: isDevicesLoading } = useDevices();
+  const {
+    pets,
+    selectedPet,
+    isLoading: isPetsLoading,
+    isLoadingError: isPetsError,
+  } = usePetContext();
+  const { data: devices, isPending: isDevicesLoading } = useDevices();
   const petId = selectedPet?.id ?? 0;
-  const showNoPetsEmpty = !isPetsLoading && pets.length === 0;
+  const showNoPetsEmpty = !isPetsLoading && !isPetsError && pets.length === 0;
   const showNoDevicesEmpty =
     pets.length > 0 && !isDevicesLoading && devices?.length === 0;
   const showWidgetGrid =
@@ -89,8 +95,9 @@ const Overview: React.FC = () => {
 
   const {
     data: eventsData,
-    isLoading,
+    isPending: isLoading,
     isFetching,
+    isLoadingError: isEventsError,
   } = useEventList(scope, dateRange, !!selectedPet);
 
   const shownEvents = eventsData?.data.filter(isShown) ?? [];
@@ -144,6 +151,7 @@ const Overview: React.FC = () => {
         </AppHeaderRow>
       </AppHeader>
 
+      {isPetsError && <LoadError />}
       <section className="widget-grid">
         {showNoPetsEmpty && (
           <div className="empty-state">
@@ -174,7 +182,7 @@ const Overview: React.FC = () => {
           <LitterboxVisitsCard petId={petId} isPending={isPetsLoading} />
         )}
       </section>
-      {!showNoPetsEmpty && (
+      {!showNoPetsEmpty && !isPetsError && (
         <section className="overview-activity">
           <SectionHeader
             icon={isPhone ? undefined : <Clock />}
@@ -199,7 +207,9 @@ const Overview: React.FC = () => {
               {showActivitySkeleton && <TimelineSkeleton />}
               {!showActivityOverlay && shownEvents.length === 0 && (
                 <li className="overview-empty-activity">
-                  {t(emptyEventsKey(filter, 'overview.no_activity'))}
+                  {isEventsError
+                    ? t('common.could_not_load')
+                    : t(emptyEventsKey(filter, 'overview.no_activity'))}
                 </li>
               )}
               {shownEvents.map((event) => (

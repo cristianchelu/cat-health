@@ -6,6 +6,7 @@ import {
   type SettingControl,
 } from 'shared';
 import { FoodPickerSheet } from '@/components/food-picker/FoodPickerSheet';
+import { LoadError } from '@/components/ui/LoadError';
 import { useFoods } from '@/hooks/queries/foodQueries';
 import {
   resizeCompartments,
@@ -38,8 +39,10 @@ const DeviceCompartmentsSetting: React.FC<DeviceCompartmentsSettingProps> = ({
   error,
 }) => {
   const { t } = useTranslation();
-  const { data: foods = [] } = useFoods();
+  const { data: foods = [], isLoadingError } = useFoods();
   const [picking, setPicking] = React.useState<number | null>(null);
+
+  if (isLoadingError) return <LoadError />;
 
   const resolved = resolveControlType(setting.type, t);
   const layout =

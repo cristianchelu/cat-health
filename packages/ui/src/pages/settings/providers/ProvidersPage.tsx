@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/PageMainAction';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { MetaLine } from '@/components/ui/MetaLine';
+import { LoadError } from '@/components/ui/LoadError';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { accountHealthPresentation } from '@/lib/accountHealth';
 import {
@@ -112,8 +113,8 @@ const ProvidersPage: React.FC = () => {
     accountsQuery.isPending ||
     providersQuery.isPending ||
     devicesQuery.isPending;
-  const error =
-    accountsQuery.error ?? providersQuery.error ?? devicesQuery.error;
+  const hasLoadError =
+    !accountsQuery.data || !providersQuery.data || !devicesQuery.data;
 
   const row = (account: ProviderAccountDTO) => (
     <ProviderRow
@@ -141,11 +142,8 @@ const ProvidersPage: React.FC = () => {
 
       {isLoading ? (
         <LoadingState message={t('settings.loading_providers')} />
-      ) : error ? (
-        <EmptyState
-          tone="error"
-          message={t('settings.error_loading_providers')}
-        />
+      ) : hasLoadError ? (
+        <LoadError />
       ) : (
         <>
           {userAccounts.length > 0 ? (

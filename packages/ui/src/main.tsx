@@ -22,6 +22,7 @@ import ProviderAccountPage from './pages/settings/providers/ProviderAccountPage'
 import DevicesPage from './pages/settings/devices/DevicesPage';
 import AddEditFoodPage from './pages/settings/AddEditFoodPage.tsx';
 import EditDevicePage from './pages/settings/EditDevicePage.tsx';
+import NotFoundPage from './pages/NotFoundPage.tsx';
 
 import { petSelectorRouteHandle } from './router/routeHandle';
 
@@ -65,6 +66,7 @@ const router = createBrowserRouter(
         { path: '/settings/devices/:id', element: <EditDevicePage /> },
         { path: '/settings/foods/new', element: <AddEditFoodPage /> },
         { path: '/settings/foods/:id', element: <AddEditFoodPage /> },
+        { path: '*', element: <NotFoundPage /> },
       ],
     },
   ],

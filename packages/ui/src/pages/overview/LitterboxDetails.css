@@ -114,13 +114,6 @@
     }
   }
 
-  .litterbox-details-empty {
-    margin: 0;
-    padding: var(--space-md);
-    color: var(--color-text-muted);
-    text-align: center;
-  }
-
   @media (max-width: 900px) {
     .litterbox-details-chart-grid {
       grid-template-columns: 1fr;

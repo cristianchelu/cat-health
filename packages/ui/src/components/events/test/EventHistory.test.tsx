@@ -404,7 +404,7 @@ describe('an event’s history', () => {
 
     await user.click(within(menu).getByRole('menuitem', { name: 'History' }));
 
-    await screen.findByText('Could not load the history');
+    await screen.findByText('Could not load');
   });
 });
 

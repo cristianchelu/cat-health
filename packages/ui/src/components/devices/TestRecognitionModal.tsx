@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
+import { LoadError } from '@/components/ui/LoadError';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { MediaGrid } from '@/components/ui/MediaGrid';
 import { MediaTile } from '@/components/ui/MediaTile';
@@ -100,7 +101,11 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
   };
 
   // The source device's photos whose pet is ground truth (`pet_confirmed`).
-  const { data: allMedia, isLoading } = useQuery({
+  const {
+    data: allMedia,
+    isLoading,
+    isLoadingError,
+  } = useQuery({
     queryKey: ['testRecognitionMedia', deviceId],
     queryFn: async () => {
       const { data: eventsResponse } =
@@ -169,6 +174,7 @@ const TestRecognitionModal: React.FC<TestRecognitionModalProps> = ({
           {isLoading && (
             <LoadingState message={t('pet_recognizer.loading_images')} />
           )}
+          {isLoadingError && <LoadError />}
 
           {!isLoading && allMedia && allMedia.length === 0 && (
             <EmptyState

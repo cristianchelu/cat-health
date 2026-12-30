@@ -8,7 +8,11 @@ import { PetContext } from './PetContext';
 const NO_PETS: GetPetResponseDTO[] = [];
 
 export function PetProvider({ children }: { children: ReactNode }) {
-  const { data: allPets = NO_PETS, isLoading, error } = usePets();
+  const {
+    data: allPets = NO_PETS,
+    isPending: isLoading,
+    isLoadingError,
+  } = usePets();
   const pets = useMemo(() => allPets.filter(isPetActive), [allPets]);
   const [selectedPet, setSelectedPet] = useState<GetPetResponseDTO | null>(
     null,
@@ -37,7 +41,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
         pets,
         allPets,
         isLoading,
-        error,
+        isLoadingError,
       }}
     >
       {children}

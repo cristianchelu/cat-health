@@ -27,6 +27,8 @@ import {
   useSettings,
   useUpdateSettings,
 } from '@/hooks/queries/settingsQueries';
+import { LoadError } from '@/components/ui/LoadError';
+import { LoadingState } from '@/components/ui/PageState';
 import { Input } from '@/components/ui/form/Input';
 import { Button } from '@/components/ui/Button';
 import { FormError } from '@/components/ui/form';
@@ -38,10 +40,18 @@ import './Settings.css';
 
 const Settings: React.FC = () => {
   const { t } = useTranslation();
-  const { allPets } = usePetContext();
+  const {
+    allPets,
+    isLoading: isPetsPending,
+    isLoadingError: isPetsError,
+  } = usePetContext();
   const devicesQuery = useDevices();
   const accountsQuery = useProviderAccounts();
-  const { data: foods = [] } = useFoods();
+  const {
+    data: foods = [],
+    isPending: isFoodsPending,
+    isLoadingError: isFoodsError,
+  } = useFoods();
   const { data: settings } = useSettings();
   const updateSettings = useUpdateSettings();
 
@@ -100,6 +110,8 @@ const Settings: React.FC = () => {
           <SectionHeader icon={<Cat size="1em" />}>
             {t('settings.pets')}
           </SectionHeader>
+          {isPetsPending && <LoadingState />}
+          {isPetsError && <LoadError />}
           <CardList>
             {allPets.map((pet) => (
               <CardListItem
@@ -150,8 +162,8 @@ const Settings: React.FC = () => {
               <CardListContent
                 title={t('settings.providers')}
                 description={
-                  accountsQuery.isError
-                    ? t('settings.error_loading_providers')
+                  accountsQuery.isLoadingError
+                    ? t('common.could_not_load')
                     : visibleAccountCount === undefined
                       ? undefined
                       : t('settings.providers_summary', {
@@ -168,8 +180,8 @@ const Settings: React.FC = () => {
               <CardListContent
                 title={t('settings.devices')}
                 description={
-                  devicesQuery.isError
-                    ? t('settings.error_loading_devices')
+                  devicesQuery.isLoadingError
+                    ? t('common.could_not_load')
                     : deviceCount === undefined
                       ? undefined
                       : t('settings.device_count', { count: deviceCount })
@@ -182,6 +194,8 @@ const Settings: React.FC = () => {
           <SectionHeader icon={<Drumstick size="1em" />}>
             {t('settings.foods')}
           </SectionHeader>
+          {isFoodsPending && <LoadingState />}
+          {isFoodsError && <LoadError />}
           <CardList>
             {foods.map((food) => (
               <CardListItem

@@ -16,6 +16,8 @@ import {
   useUploadPetAvatar,
   useDeletePetAvatar,
 } from '@/hooks/queries/petQueries';
+import { isNotFoundError } from '@/api/apiClient';
+import { LoadError } from '@/components/ui/LoadError';
 import { SettingsFormPage } from '@/components/ui/SettingsFormPage';
 import { useToast } from '@/hooks/context/useToast';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
@@ -32,7 +34,11 @@ const AddEditPetPage: React.FC = () => {
   });
 
   const petId = parseInt(id || '0');
-  const { data: pet, isLoading } = usePet(petId, isEditing);
+  const {
+    data: pet,
+    isPending: isLoading,
+    error: petError,
+  } = usePet(petId, isEditing);
 
   const createPetMutation = useCreatePet();
   const updatePetMutation = useUpdatePet(petId);
@@ -106,6 +112,17 @@ const AddEditPetPage: React.FC = () => {
         }),
       );
   };
+
+  if (isEditing && !pet && petError) {
+    return (
+      <SettingsFormPage
+        title={t('settings.edit_pet')}
+        back={{ to: back.to, label: back.label, onNavigate: back.go }}
+      >
+        <LoadError isGone={isNotFoundError(petError)} />
+      </SettingsFormPage>
+    );
+  }
 
   return (
     <SettingsFormPage

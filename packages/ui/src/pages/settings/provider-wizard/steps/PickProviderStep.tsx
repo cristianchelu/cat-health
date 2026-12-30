@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { LoadError } from '@/components/ui/LoadError';
 import { useProviders } from '@/hooks/queries/deviceQueries';
 import {
   getProviderBrand,
@@ -35,7 +36,7 @@ export const PickProviderStep: React.FC<PickProviderStepProps> = ({
   onContinue,
 }) => {
   const { t } = useTranslation();
-  const { data: providers = [] } = useProviders();
+  const { data: providers = [], isLoadingError } = useProviders();
   const headingId = React.useId();
 
   // Internal providers are not user-addable, and a provider with no connect
@@ -62,12 +63,16 @@ export const PickProviderStep: React.FC<PickProviderStepProps> = ({
       </p>
 
       {/* The heading is the prompt; a legend would repeat it to a screen reader. */}
-      <ProviderPickerList
-        labelledBy={headingId}
-        groups={groups}
-        value={value}
-        onChange={onChange}
-      />
+      {isLoadingError ? (
+        <LoadError />
+      ) : (
+        <ProviderPickerList
+          labelledBy={headingId}
+          groups={groups}
+          value={value}
+          onChange={onChange}
+        />
+      )}
 
       {/* Back/exit lives in the wizard header; a Cancel here would duplicate it. */}
       <div className="connect-provider-actions">

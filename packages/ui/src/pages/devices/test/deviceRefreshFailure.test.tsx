@@ -39,7 +39,7 @@ const DEVICE: GetDeviceResponseDTO = {
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
 };
-const LOAD_ERROR = 'Error loading device';
+const LOAD_ERROR = 'Could not load';
 
 /** The status a read of the device is refused with; null leaves it unanswered. */
 let refusal: number | null = null;
@@ -134,7 +134,7 @@ describe('a device that could not be read again', () => {
 
     await refresh();
 
-    assert.ok(screen.getByRole('heading', { name: LOAD_ERROR }));
+    assert.ok(screen.getByText('Not found'));
     assert.equal(screen.queryByRole('button', { name: 'History' }), null);
   });
 });

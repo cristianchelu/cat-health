@@ -25,8 +25,8 @@ let isServerDown = false;
  * The stub answers by shape, so a query whose payload is an array gets one.
  */
 apiClient.defaults.adapter = async (config) => {
+  if (isServerDown) throw new AxiosError('Down', undefined, config);
   if (config.method?.toLowerCase() === 'post') {
-    if (isServerDown) throw new AxiosError('Down', undefined, config);
     onPost?.(
       typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
     );
@@ -143,6 +143,8 @@ function library() {
 
 interface RenderOptions {
   foods?: GetFoodDTO[];
+  /** False for a library that has yet to be read. */
+  hasReadFoods?: boolean;
   recents?: GetEventListItemDTO[];
   onClose?: () => void;
   scanSupported?: boolean;
@@ -150,6 +152,7 @@ interface RenderOptions {
 
 async function renderSheet({
   foods = library(),
+  hasReadFoods = true,
   recents = [],
   onClose = () => {},
   scanSupported = false,
@@ -164,7 +167,7 @@ async function renderSheet({
     },
   });
   queryClients.push(client);
-  client.setQueryData(['foods'], foods);
+  if (hasReadFoods) client.setQueryData(['foods'], foods);
   client.setQueryData(['recentFoodIntakes', 1], {
     data: recents,
     total: recents.length,
@@ -393,5 +396,13 @@ describe('LogFoodSheet ladder', () => {
 
     assert.ok(screen.getByRole('link', { name: 'Foods' }));
     assert.equal(screen.queryByText('Browse'), null);
+  });
+
+  it('does not call the library empty when it could not be read', async () => {
+    isServerDown = true;
+    await renderSheet({ hasReadFoods: false });
+
+    assert.ok(await screen.findByText('Could not load'));
+    assert.equal(screen.queryByRole('link', { name: 'Foods' }), null);
   });
 });

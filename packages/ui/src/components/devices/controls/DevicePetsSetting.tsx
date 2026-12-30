@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { Tag } from 'lucide-react';
 import type { ControlValueType, SettingControl } from 'shared';
 import { Button } from '@/components/ui/Button';
+import { LoadError } from '@/components/ui/LoadError';
 import { usePets } from '@/hooks/queries/petQueries';
 import { identitiesDraft } from '@/lib/deviceControlDraft';
 import { isPetActive } from '@/lib/pets';
@@ -38,7 +39,9 @@ const DevicePetsSetting: React.FC<DevicePetsSettingProps> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: pets = [] } = usePets();
+  const { data: pets = [], isLoadingError } = usePets();
+  if (isLoadingError) return <LoadError />;
+
   const on = new Set(value);
   const petsById = new Map(pets.map((pet) => [pet.id, pet]));
 

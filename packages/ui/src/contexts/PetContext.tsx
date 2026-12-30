@@ -9,7 +9,8 @@ interface PetContextType {
   /** Every pet, closed profiles included, for Settings. */
   allPets: GetPetResponseDTO[];
   isLoading: boolean;
-  error: Error | null;
+  /** There are no pets to offer because they could not be read. */
+  isLoadingError: boolean;
 }
 
 export const PetContext = createContext<PetContextType | undefined>(undefined);

@@ -218,8 +218,9 @@ export function useDevice(
     queryKey: ['device', deviceId],
     queryFn: () => getDevice(deviceId),
     enabled,
-    refetchInterval:
-      options?.refetchInterval === false
+    // A first read that failed would otherwise flip between error and loading.
+    refetchInterval: (query) =>
+      query.state.data === undefined
         ? false
         : (options?.refetchInterval ?? 1000),
   });

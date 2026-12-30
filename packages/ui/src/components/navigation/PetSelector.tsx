@@ -19,7 +19,7 @@ interface PetSelectorProps {
 const PetSelector: React.FC<PetSelectorProps> = ({ variant = 'desktop' }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pets, isLoading, error, selectedPet, setSelectedPet } =
+  const { pets, isLoading, isLoadingError, selectedPet, setSelectedPet } =
     usePetContext();
 
   if (isLoading) {
@@ -36,13 +36,7 @@ const PetSelector: React.FC<PetSelectorProps> = ({ variant = 'desktop' }) => {
     );
   }
 
-  if (error) {
-    return (
-      <div className={cn('pet-selector', variant)}>
-        <div className="error">{t('common.error_loading_pets')}</div>
-      </div>
-    );
-  }
+  if (isLoadingError) return null;
 
   if (pets.length === 0) {
     return (

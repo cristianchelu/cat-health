@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { FormActions } from '@/components/ui/form';
+import { LoadError } from '@/components/ui/LoadError';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { MediaGrid } from '@/components/ui/MediaGrid';
 import { MediaTile } from '@/components/ui/MediaTile';
@@ -31,11 +32,11 @@ const ReferenceImagePicker: React.FC<ReferenceImagePickerProps> = ({
   const { t } = useTranslation();
 
   const { data: pet } = usePet(petId, isOpen);
-  const { data: confirmedMedia, isLoading } = usePetConfirmedEventMedia(
-    sourceDeviceId,
-    petId,
-    isOpen,
-  );
+  const {
+    data: confirmedMedia,
+    isLoading,
+    isLoadingError,
+  } = usePetConfirmedEventMedia(sourceDeviceId, petId, isOpen);
   const candidateMedia = React.useMemo(() => {
     if (!confirmedMedia || !excludeMediaIds?.length) return confirmedMedia;
     const excluded = new Set(excludeMediaIds);
@@ -106,6 +107,7 @@ const ReferenceImagePicker: React.FC<ReferenceImagePickerProps> = ({
           {isLoading && (
             <LoadingState message={t('pet_recognizer.loading_images')} />
           )}
+          {isLoadingError && <LoadError />}
 
           {!isLoading && candidateMedia && candidateMedia.length === 0 && (
             <EmptyState>

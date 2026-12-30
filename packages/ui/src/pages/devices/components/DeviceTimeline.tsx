@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Timeline from '@/components/ui/Timeline';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { DateNavigation } from '@/components/ui/DateNavigation';
-import { EmptyState } from '@/components/ui/PageState';
+import { LoadError } from '@/components/ui/LoadError';
 import {
   useEventList,
   type EventScope,
@@ -69,9 +69,9 @@ const DeviceTimeline: React.FC<DeviceTimelineProps> = ({ device }) => {
   });
   const {
     data: events,
-    isLoading,
+    isPending: isLoading,
     isFetching,
-    error,
+    isLoadingError,
   } = useEventList(scope, dateRange);
 
   const shownEvents = events?.data.filter(isShown) ?? [];
@@ -104,17 +104,12 @@ const DeviceTimeline: React.FC<DeviceTimelineProps> = ({ device }) => {
       ></SectionHeader>
 
       <div className="device-timeline-content">
-        {error && (
-          <EmptyState
-            tone="error"
-            message={t('devices.error_loading_events')}
-          />
-        )}
-
-        {!error && (
+        {isLoadingError ? (
+          <LoadError />
+        ) : (
           <Timeline isLoading={isFetching}>
             {isLoading && <TimelineSkeleton />}
-            {!isFetching && shownEvents.length === 0 && (
+            {!isLoading && !isFetching && shownEvents.length === 0 && (
               <li className="device-timeline-empty">
                 <p>
                   {t(emptyEventsKey(filter, 'devices.no_events_for_device'))}

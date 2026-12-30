@@ -8,6 +8,7 @@ import { PickerSheet } from '@/components/ui/PickerSheet';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { Button } from '@/components/ui/Button';
 import { MetaLine } from '@/components/ui/MetaLine';
+import { LoadError } from '@/components/ui/LoadError';
 import { LoadingState } from '@/components/ui/PageState';
 import { FoodBrowseLevel } from '@/components/food-picker/FoodBrowseLevel';
 import { PickerRow } from '@/components/ui/PickerRow';
@@ -69,7 +70,11 @@ const LogFoodSheet: React.FC<LogFoodSheetProps> = ({
   const showToast = useToast();
   const queryClient = useQueryClient();
   const { formatDate } = useFormatters();
-  const { data: foods = [], isLoading: isLoadingFoods } = useFoods(isOpen);
+  const {
+    data: foods = [],
+    isLoading: isLoadingFoods,
+    isLoadingError: isFoodsError,
+  } = useFoods(isOpen);
   const { data: recentEvents } = useRecentFoodIntakes(petId, isOpen);
   const { data: foodTrends } = usePetFoodTrends(petId, 7);
 
@@ -228,6 +233,8 @@ const LogFoodSheet: React.FC<LogFoodSheetProps> = ({
     }
 
     if (isLoadingFoods) return <LoadingState message={t('common.loading')} />;
+
+    if (isFoodsError) return <LoadError />;
 
     if (foods.length === 0) {
       return (

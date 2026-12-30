@@ -5,7 +5,7 @@ import { Droplet, MapPin, Scale, Utensils } from 'lucide-react';
 import type { PetFactGroup } from 'shared';
 import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import { LitterboxIcon } from '@/components/icons/LitterboxIcon';
-import { Callout } from '@/components/ui/Callout';
+import { LoadError } from '@/components/ui/LoadError';
 import { useAccountPublishing } from '@/hooks/queries/deviceQueries';
 import type { TranslationKey } from '@/lib/translationKey';
 import type { ProviderAccountFormValues } from '../../provider-wizard/flows/accountConfigTypes.ts';
@@ -80,11 +80,7 @@ const PublishingSection: React.FC<PublishingSectionProps> = ({
   const { data: catalog, isError } = useAccountPublishing(accountId);
   const { field } = useController({ control, name: 'config.publishing' });
 
-  if (isError) {
-    return (
-      <Callout tone="error" message={t('settings.publishing_load_error')} />
-    );
-  }
+  if (isError) return <LoadError />;
   if (!catalog) return null;
 
   const draft = readPublishingDraft(field.value);

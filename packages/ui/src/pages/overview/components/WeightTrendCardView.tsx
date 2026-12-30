@@ -12,6 +12,7 @@ export type WeightTrend = 'gaining' | 'stable' | 'losing';
 export type WeightTrendCardState =
   | { status: 'loading' }
   | { status: 'empty' }
+  | { status: 'error' }
   | {
       status: 'data';
       points: WeightTrendPointDTO[];
@@ -29,6 +30,7 @@ export interface WeightTrendCardViewProps {
   state: WeightTrendCardState;
   /** Text rendered in the chart slot when there is no weight history. */
   emptyLabel: string;
+  errorLabel: string;
   /** Placeholder shown when the header weight is unavailable (e.g. "-.-- kg"). */
   placeholder: string;
 }
@@ -220,9 +222,10 @@ function toChartPoints(
 const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   state,
   emptyLabel,
+  errorLabel,
   placeholder,
 }) => {
-  if (state.status === 'empty') {
+  if (state.status === 'empty' || state.status === 'error') {
     return (
       <Card className="weight-trend-card">
         <CardHeader>
@@ -230,7 +233,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
           <span className="weight-value">{placeholder}</span>
         </CardHeader>
         <CardContent noPadding empty className="weight-chart-slot">
-          <p>{emptyLabel}</p>
+          <p>{state.status === 'error' ? errorLabel : emptyLabel}</p>
         </CardContent>
       </Card>
     );

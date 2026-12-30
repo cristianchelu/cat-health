@@ -19,15 +19,17 @@ const WaterConsumptionCard: React.FC<WaterConsumptionCardProps> = ({
   const { t } = useTranslation();
   const {
     data: waterData,
-    isLoading: isQueryLoading,
-    error,
+    isPending: isQueryLoading,
+    isLoadingError,
   } = usePetWaterTrends(petId, DAYS);
   const isLoading = isQueryLoading || isPending;
 
   let state: WaterConsumptionCardState;
   if (isLoading) {
     state = { status: 'loading' };
-  } else if (error || !waterData || waterData.length === 0) {
+  } else if (isLoadingError) {
+    state = { status: 'error' };
+  } else if (!waterData || waterData.length === 0) {
     state = { status: 'empty' };
   } else {
     const todayData = waterData[waterData.length - 1];
@@ -47,6 +49,7 @@ const WaterConsumptionCard: React.FC<WaterConsumptionCardProps> = ({
     <WaterConsumptionCardView
       state={state}
       unit="ml"
+      errorLabel={t('common.could_not_load')}
       emptyLabel={t('overview.no_water_data')}
     />
   );

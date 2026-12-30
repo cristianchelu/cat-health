@@ -17,6 +17,7 @@ import { isRecord } from '@/lib/utils';
 import { useUnsavedBlocker } from '@/hooks/form';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
+import { LoadError } from '@/components/ui/LoadError';
 import { LoadingState } from '@/components/ui/PageState';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import Stepper from '@/components/ui/Stepper';
@@ -76,9 +77,16 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { data: providers = [], isPending: providersPending } = useProviders();
-  const { data: accounts = [], isPending: accountsPending } =
-    useProviderAccounts();
+  const {
+    data: providers = [],
+    isPending: providersPending,
+    isLoadingError: isProvidersError,
+  } = useProviders();
+  const {
+    data: accounts = [],
+    isPending: accountsPending,
+    isLoadingError: isAccountsError,
+  } = useProviderAccounts();
   const { data: existingDevices = [] } = useDevices();
   const addDevice = useAddDevice();
   const createAccount = useCreateProviderAccount();
@@ -396,6 +404,17 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
 
   const selectionMode = flow?.buildDeviceFromDiscovery ? 'multi' : 'single';
 
+  const selectAccountStep = () => {
+    if (isProvidersError || isAccountsError) return <LoadError />;
+    if (seedPending) return <LoadingState />;
+    return (
+      <SelectAccountStep
+        accounts={accounts}
+        onContinue={handleContinueFromAccount}
+      />
+    );
+  };
+
   return (
     <div className="page-shell-narrow page-provider-wizard">
       {/*
@@ -436,16 +455,7 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
       )}
 
       {state.step === 'pick' && entry === 'add-device' && (
-        <div className="step-container">
-          {seedPending ? (
-            <LoadingState />
-          ) : (
-            <SelectAccountStep
-              accounts={accounts}
-              onContinue={handleContinueFromAccount}
-            />
-          )}
-        </div>
+        <div className="step-container">{selectAccountStep()}</div>
       )}
 
       {state.step === 'connect' && (

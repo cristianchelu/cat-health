@@ -17,6 +17,7 @@ export interface FoodIntakeSeriesPoint {
 export type FoodIntakeCardState =
   | { status: 'loading' }
   | { status: 'empty' }
+  | { status: 'error' }
   | {
       status: 'data';
       todayValue: number | null;
@@ -29,6 +30,7 @@ export interface FoodIntakeCardViewProps {
   unit: string;
   /** Text rendered in the chart slot when there is no data. */
   emptyLabel: string;
+  errorLabel: string;
 }
 
 const PLACEHOLDER = '---';
@@ -37,8 +39,9 @@ const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
   state,
   unit,
   emptyLabel,
+  errorLabel,
 }) => {
-  if (state.status === 'empty') {
+  if (state.status === 'empty' || state.status === 'error') {
     return (
       <Card className="food-intake-card">
         <CardHeader>
@@ -48,7 +51,7 @@ const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
           </span>
         </CardHeader>
         <CardContent empty className="overview-metric-chart-slot">
-          <p>{emptyLabel}</p>
+          <p>{state.status === 'error' ? errorLabel : emptyLabel}</p>
         </CardContent>
       </Card>
     );

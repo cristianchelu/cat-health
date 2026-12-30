@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Camera, Clock, LayoutGrid, ScanSearch, Settings } from 'lucide-react';
 import { isNotFoundError } from '@/api/apiClient';
-import { Button } from '@/components/ui/Button';
+import { LoadError } from '@/components/ui/LoadError';
 import { Callout } from '@/components/ui/Callout';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
@@ -59,11 +59,11 @@ const DeviceDetails: React.FC = () => {
 
   const {
     data: device,
-    isLoading,
+    isPending,
     error,
   } = useDevice(deviceId ?? 0, !invalidId);
 
-  if (isLoading) {
+  if (isPending && !invalidId) {
     return (
       <div className="page-shell-narrow">
         <AppHeader>
@@ -83,11 +83,10 @@ const DeviceDetails: React.FC = () => {
         <AppHeader>
           <AppHeaderBar
             back={{ to: back.to, label: back.label, onNavigate: back.go }}
-            title={t('devices.error_loading_device')}
+            title={t('navigation.devices')}
           />
         </AppHeader>
-        <p>{t('devices.error_loading_device')}</p>
-        <Button onClick={back.go}>{t('devices.back_to_devices')}</Button>
+        <LoadError isGone={invalidId || isNotFoundError(error)} />
       </div>
     );
   }
@@ -158,7 +157,7 @@ const DeviceDetails: React.FC = () => {
         {error && (
           <Callout
             className="device-refresh-error"
-            message={t('devices.error_loading_device')}
+            message={t('common.could_not_load')}
           />
         )}
         {visibleTabs.includes('overview') && (

@@ -66,7 +66,11 @@ const FeederSettingsTab: React.FC<FeederSettingsTabProps> = ({
   onDirtyChange,
 }) => {
   const { t } = useTranslation();
-  const { data: foods = [], isLoading: isLoadingFoods } = useFoods();
+  const {
+    data: foods = [],
+    isLoading: isLoadingFoods,
+    isLoadingError: isFoodsError,
+  } = useFoods();
   const updateDevice = useUpdateDevice(device.id);
   const applySettings = useApplyDeviceSettings(device.id);
   const deviceSettings = React.useMemo(
@@ -225,19 +229,20 @@ const FeederSettingsTab: React.FC<FeederSettingsTabProps> = ({
   const ownsFoods = deviceSettings.some(
     (setting) => setting.type.kind === 'compartments',
   );
+  const foodsNote = () => {
+    if (isLoadingFoods) return t('common.loading');
+    if (isFoodsError) return t('common.could_not_load');
+    return (
+      <>
+        {t('devices.feeder.food_compartment_no_foods')}{' '}
+        <Link to="/settings">{t('settings.foods')}</Link>
+      </>
+    );
+  };
   const foodsEmpty = (
     <Card>
       <CardContent>
-        <p className="feeder-settings-muted">
-          {isLoadingFoods ? (
-            t('common.loading')
-          ) : (
-            <>
-              {t('devices.feeder.food_compartment_no_foods')}{' '}
-              <Link to="/settings">{t('settings.foods')}</Link>
-            </>
-          )}
-        </p>
+        <p className="feeder-settings-muted">{foodsNote()}</p>
       </CardContent>
     </Card>
   );

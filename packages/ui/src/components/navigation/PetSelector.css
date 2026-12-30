@@ -48,7 +48,6 @@
   }
 
   .loading,
-  .error,
   .empty {
     display: flex;
     align-items: center;
@@ -58,10 +57,6 @@
     text-align: center;
     font-size: var(--text-sm);
     color: var(--color-text-muted);
-  }
-
-  .error {
-    color: var(--color-error);
   }
 
   /*

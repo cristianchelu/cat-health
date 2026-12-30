@@ -7,8 +7,7 @@ import {
   useDevices,
 } from '@/hooks/queries/deviceQueries';
 import { apiErrorMessage, isNotFoundError } from '@/api/apiClient';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/PageState';
+import { LoadError } from '@/components/ui/LoadError';
 import {
   FormCard,
   FormCardBody,
@@ -46,7 +45,7 @@ const EditDevicePage: React.FC = () => {
 
   const {
     data: device,
-    isLoading,
+    isPending,
     error,
   } = useDevice(deviceId, !!id, {
     refetchInterval: false,
@@ -124,7 +123,7 @@ const EditDevicePage: React.FC = () => {
     </AppHeader>
   );
 
-  if (isLoading) {
+  if (isPending) {
     return (
       <div className="page-shell-narrow page-edit-device">
         {header(t('settings.edit_device_title'))}
@@ -137,10 +136,7 @@ const EditDevicePage: React.FC = () => {
     return (
       <div className="page-shell-narrow page-edit-device">
         {header(t('settings.edit_device_title'))}
-        <EmptyState tone="error">
-          <p>{t('devices.error_loading_device')}</p>
-          <Button onClick={back.go}>{t('settings.back')}</Button>
-        </EmptyState>
+        <LoadError isGone={isNotFoundError(error)} />
       </div>
     );
   }

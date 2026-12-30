@@ -14,6 +14,8 @@ import {
   AppHeaderBar,
   AppHeaderRow,
 } from '@/components/ui/AppHeader';
+import { LoadError } from '@/components/ui/LoadError';
+import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import type { Readout } from '@/components/ui/ReadoutGrid';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import PetSelector from '@/components/navigation/PetSelector';
@@ -68,11 +70,17 @@ function shownBand<Band>(needs: {
  */
 const Health: React.FC = () => {
   const { t } = useTranslation();
-  const { selectedPet } = usePetContext();
+  const {
+    selectedPet,
+    pets,
+    isLoading: isPetsLoading,
+    isLoadingError: isPetsError,
+  } = usePetContext();
   const { timezone } = useRegionalPreferences();
   const { formatNumber } = useFormatters();
   const petId = selectedPet?.id ?? 0;
-  const { data: needs } = usePetDietaryNeeds(petId);
+  const { data: needs, isLoadingError: isNeedsError } =
+    usePetDietaryNeeds(petId);
   const saveMutation = useSavePetDietaryNeeds(petId);
   const [editing, setEditing] = React.useState<IntakeKind | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -180,6 +188,14 @@ const Health: React.FC = () => {
     });
   };
 
+  const placeholder = () => {
+    if (isPetsError || isNeedsError) return <LoadError />;
+    if (!isPetsLoading && pets.length === 0) {
+      return <EmptyState message={t('common.no_pets_found')} />;
+    }
+    return <LoadingState />;
+  };
+
   return (
     <div className="page-health">
       {/* Same chrome as the overview: on a phone the pet strip is the app bar. */}
@@ -196,6 +212,8 @@ const Health: React.FC = () => {
           <PetSelector variant="mobile" />
         </AppHeaderRow>
       </AppHeader>
+
+      {!needs && placeholder()}
 
       {needs && (
         <div className="health-columns">

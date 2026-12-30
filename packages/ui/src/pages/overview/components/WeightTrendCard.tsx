@@ -28,13 +28,15 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   const { formatDate, formatNumber } = useFormatters();
   const {
     data: weightData,
-    isLoading: isQueryLoading,
-    error,
+    isPending: isQueryLoading,
+    isLoadingError,
   } = usePetWeightTrends(petId, 15);
   const isLoading = isQueryLoading || isPending;
 
   let state: WeightTrendCardState;
-  if (!isLoading && (error || !weightData || weightData.points.length === 0)) {
+  if (!isLoading && isLoadingError) {
+    state = { status: 'error' };
+  } else if (!isLoading && weightData?.points.length === 0) {
     state = { status: 'empty' };
   } else if (isLoading || !weightData) {
     state = { status: 'loading' };
@@ -94,6 +96,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   return (
     <WeightTrendCardView
       state={state}
+      errorLabel={t('common.could_not_load')}
       emptyLabel={t('overview.no_weight_data')}
       placeholder={WEIGHT_PLACEHOLDER}
     />

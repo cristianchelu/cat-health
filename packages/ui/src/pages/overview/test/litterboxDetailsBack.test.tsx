@@ -79,7 +79,7 @@ async function renderColdStart() {
             pets: [LUNA],
             allPets: [LUNA],
             isLoading: false,
-            error: null,
+            isLoadingError: false,
           }}
         >
           <RouterProvider router={router} />

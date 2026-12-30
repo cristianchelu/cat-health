@@ -10,11 +10,10 @@ import {
   useUpdateProviderAccount,
   useDevices,
 } from '@/hooks/queries/deviceQueries';
-import { apiErrorMessage } from '@/api/apiClient';
+import { apiErrorMessage, isNotFoundError } from '@/api/apiClient';
 import { backState } from '@/lib/navigationBack';
 import { isRecord } from '@/lib/utils';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/PageState';
+import { LoadError } from '@/components/ui/LoadError';
 import {
   FormCard,
   FormCardBody,
@@ -73,12 +72,16 @@ const ProviderAccountPage: React.FC = () => {
     label: t('settings.providers'),
   });
 
-  const { data: providers = [], isLoading: providersLoading } = useProviders();
+  const {
+    data: providers = [],
+    isPending: providersLoading,
+    isLoadingError: isProvidersError,
+  } = useProviders();
   const { data: accounts = [] } = useProviderAccounts();
   const { data: devices = [] } = useDevices();
   const {
     data: account,
-    isLoading: accountLoading,
+    isPending: accountLoading,
     error: loadError,
   } = useProviderAccount(accountId, accountId > 0);
   const updateAccount = useUpdateProviderAccount(accountId);
@@ -88,7 +91,7 @@ const ProviderAccountPage: React.FC = () => {
    * and saving replaces `config` wholesale — so rendering the form before that
    * query lands would let a save drop every pet link on the account.
    */
-  const isLoading = accountLoading || providersLoading;
+  const isLoading = accountId > 0 && (accountLoading || providersLoading);
 
   const [serverError, setServerError] = React.useState<string | undefined>();
   const [blocked, setBlocked] = React.useState(false);
@@ -222,14 +225,12 @@ const ProviderAccountPage: React.FC = () => {
     );
   }
 
-  if (loadError || !account) {
+  const isGone = accountId === 0 || isNotFoundError(loadError);
+  if (isGone || !account || isProvidersError) {
     return (
       <div className="page-shell-narrow page-provider-account">
         {header(t('settings.edit_provider_title'))}
-        <EmptyState tone="error">
-          <p>{t('settings.error_loading_provider')}</p>
-          <Button onClick={back.go}>{t('settings.back')}</Button>
-        </EmptyState>
+        <LoadError isGone={isGone} />
       </div>
     );
   }

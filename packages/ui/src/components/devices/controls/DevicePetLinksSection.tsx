@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleDashed, PawPrint } from 'lucide-react';
 import type { GetDeviceRosterResponseDTO } from 'shared';
+import { LoadError } from '@/components/ui/LoadError';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { usePets } from '@/hooks/queries/petQueries';
 import { offerablePets } from '@/lib/pets';
@@ -28,7 +29,9 @@ const DevicePetLinksSection: React.FC<DevicePetLinksSectionProps> = ({
   disabled,
 }) => {
   const { t } = useTranslation();
-  const { data: pets = [] } = usePets();
+  const { data: pets = [], isLoadingError } = usePets();
+  if (isLoadingError) return <LoadError />;
+
   const petsById = new Map(pets.map((pet) => [pet.id, pet]));
 
   const offered = offerablePets(pets, Object.values(links));

@@ -11,6 +11,7 @@ import {
   PageMainActionFab,
   PageMainAction,
 } from '@/components/ui/PageMainAction';
+import { LoadError } from '@/components/ui/LoadError';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { rankDeviceSignals } from '@/lib/deviceSignalRanking';
@@ -42,7 +43,7 @@ const ATTENTION_ORDER: Record<SignalTone, number> = {
 const Devices: React.FC = () => {
   const { t } = useTranslation();
   const { intlLanguageTag } = useRegionalPreferences();
-  const { data: devices, isLoading, error } = useDevices();
+  const { data: devices, isPending: isLoading, isLoadingError } = useDevices();
 
   const collator = React.useMemo(
     () => new Intl.Collator(intlLanguageTag),
@@ -110,7 +111,7 @@ const Devices: React.FC = () => {
         devices={sorted}
         emptyReason={emptyReason}
         isLoading={isLoading}
-        hasError={Boolean(error)}
+        hasError={isLoadingError}
       />
 
       <PageMainActionFab
@@ -137,7 +138,7 @@ const DeviceGrid: React.FC<{
   }
 
   if (hasError) {
-    return <EmptyState message={t('devices.error_loading')} />;
+    return <LoadError />;
   }
 
   if (devices.length === 0) {

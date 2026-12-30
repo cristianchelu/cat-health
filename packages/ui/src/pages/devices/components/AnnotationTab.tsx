@@ -356,10 +356,11 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
     return opts;
   }, [reviewedFilter, offset]);
 
-  const { data: eventsPage, isLoading } = useDeviceAnnotationEvents(
-    deviceId,
-    queryOpts,
-  );
+  const {
+    data: eventsPage,
+    isLoading,
+    isLoadingError,
+  } = useDeviceAnnotationEvents(deviceId, queryOpts);
   const { data: pets } = usePets();
 
   const petMap = React.useMemo(() => {
@@ -660,6 +661,12 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
   }, [selectedEventId, listLoadingInitial, filteredEvents]);
 
+  const eventsCountLabel = () => {
+    if (isLoading) return t('devices.loading_events');
+    if (isLoadingError) return t('common.could_not_load');
+    return t('annotation.event_count', { count: eventsPage?.total ?? 0 });
+  };
+
   return (
     <div className="annotation-tab">
       <div className="annotation-tab-list">
@@ -709,11 +716,7 @@ const AnnotationTab: React.FC<AnnotationTabProps> = ({ deviceId }) => {
           />
         </div>
 
-        <div className="annotation-list-count">
-          {isLoading
-            ? t('devices.loading_events')
-            : t('annotation.event_count', { count: eventsPage?.total ?? 0 })}
-        </div>
+        <div className="annotation-list-count">{eventsCountLabel()}</div>
 
         <ul
           className="annotation-list-items"

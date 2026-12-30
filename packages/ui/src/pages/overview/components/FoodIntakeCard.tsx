@@ -19,15 +19,17 @@ const FoodIntakeCard: React.FC<FoodIntakeCardProps> = ({
   const { t } = useTranslation();
   const {
     data: foodData,
-    isLoading: isQueryLoading,
-    error,
+    isPending: isQueryLoading,
+    isLoadingError,
   } = usePetFoodTrends(petId, DAYS);
   const isLoading = isQueryLoading || isPending;
 
   let state: FoodIntakeCardState;
   if (isLoading) {
     state = { status: 'loading' };
-  } else if (error || !foodData || foodData.length === 0) {
+  } else if (isLoadingError) {
+    state = { status: 'error' };
+  } else if (!foodData || foodData.length === 0) {
     state = { status: 'empty' };
   } else {
     const todayData = foodData[foodData.length - 1];
@@ -47,6 +49,7 @@ const FoodIntakeCard: React.FC<FoodIntakeCardProps> = ({
     <FoodIntakeCardView
       state={state}
       unit="kcal"
+      errorLabel={t('common.could_not_load')}
       emptyLabel={t('overview.no_activity')}
     />
   );

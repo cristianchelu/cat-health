@@ -2,8 +2,8 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
 import { isNotFoundError } from '@/api/apiClient';
-import { Button } from '@/components/ui/Button';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
+import { LoadError } from '@/components/ui/LoadError';
 import AnnotationTab from './components/AnnotationTab';
 import { useDevice } from '@/hooks/queries/deviceQueries';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
@@ -20,7 +20,7 @@ const DeviceAnnotationPage: React.FC = () => {
 
   const {
     data: device,
-    isLoading,
+    isPending,
     error,
   } = useDevice(deviceId ?? 0, !invalidId);
 
@@ -33,7 +33,7 @@ const DeviceAnnotationPage: React.FC = () => {
     label: device?.name ?? t('navigation.devices'),
   });
 
-  if (isLoading) {
+  if (isPending && !invalidId) {
     return (
       <div className="page-shell-narrow">
         <AppHeader>
@@ -61,11 +61,10 @@ const DeviceAnnotationPage: React.FC = () => {
               label: listBack.label,
               onNavigate: listBack.go,
             }}
-            title={t('devices.error_loading_device')}
+            title={t('navigation.devices')}
           />
         </AppHeader>
-        <p>{t('devices.error_loading_device')}</p>
-        <Button onClick={listBack.go}>{t('devices.back_to_devices')}</Button>
+        <LoadError isGone={invalidId || isNotFoundError(error)} />
       </div>
     );
   }
