@@ -212,12 +212,12 @@ describe('an event’s history', () => {
         .getAllByRole('listitem')
         .map(
           (row) =>
-            /Hall box|Analysis|Photo recognition|Set by hand/.exec(
+            /Hall box|Analysis|Photo recognition|You/.exec(
               row.textContent ?? '',
             )?.[0],
         );
       assert.deepEqual(speakers, [
-        'Set by hand',
+        'You',
         'Photo recognition',
         'Analysis',
         'Hall box',

@@ -41,7 +41,7 @@ const EventNote: React.FC<EventNoteProps> = ({
         {note}
         {noteUpdatedAt && (
           <span className="event-note-field-meta">
-            {t('event_details.note_author_you')} ·{' '}
+            {t('event_details.author_you')} ·{' '}
             {formatDateTime(new Date(noteUpdatedAt))}
           </span>
         )}

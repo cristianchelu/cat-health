@@ -39,7 +39,7 @@ const SPEAKERS: Record<
   person: {
     icon: <Pencil />,
     color: 'var(--color-secondary)',
-    label: sourceLabelKey('manual'),
+    label: 'event_details.author_you',
   },
   recognizer: {
     icon: <Sparkles />,
