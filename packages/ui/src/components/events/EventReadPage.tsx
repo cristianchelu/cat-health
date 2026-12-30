@@ -59,8 +59,8 @@ import { buildEventFacts, type EventFact } from './buildEventFacts';
 import EventCatSelect from './EventCatSelect';
 import EventWhoBand from './EventWhoBand';
 import EventCheck from './meta/EventCheck';
-import EventNoteField from './EventNoteField';
-import { EventAttachments } from './EventAttachments';
+import EventNoteField, { EventNote } from './EventNoteField';
+import { EventAttachmentGrid, EventAttachments } from './EventAttachments';
 import { useAttributionOptions } from './useAttributionOptions';
 import { BROWSE_REUSE_MS, useEventDetail } from './useEventDetail';
 
@@ -469,7 +469,19 @@ const EventReadPage: React.FC<EventReadPageProps> = ({
           />
         )}
 
-        {!isDeleted && (
+        {isDeleted ? (
+          <>
+            {displayEvent.note && (
+              <EventNote
+                note={displayEvent.note}
+                noteUpdatedAt={displayEvent.note_updated_at}
+              />
+            )}
+            {attachments.length > 0 && (
+              <EventAttachmentGrid attachments={attachments} />
+            )}
+          </>
+        ) : (
           <>
             <EventNoteField
               note={displayEvent.note}

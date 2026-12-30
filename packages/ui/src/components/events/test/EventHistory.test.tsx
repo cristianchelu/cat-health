@@ -10,6 +10,7 @@ import {
   type EventHistoryLineDTO,
   type GetEventHistoryResponseDTO,
   type GetEventListItemDTO,
+  type GetEventMediaResponseDTO,
 } from 'shared';
 
 import apiClient from '@/api/apiClient';
@@ -62,7 +63,19 @@ const LINE: EventHistoryLineDTO = {
   undone: false,
 };
 
+const SLIP: GetEventMediaResponseDTO[number] = {
+  id: 5,
+  created_at: 0,
+  file_path: '2026/12/10/slip.pdf',
+  mime_type: 'application/pdf',
+  file_size: 10,
+  description: 'Vet slip',
+  metadata: null,
+  relation: 'attachment',
+};
+
 let event = VISIT;
+let media: GetEventMediaResponseDTO = [];
 let history: GetEventHistoryResponseDTO;
 const steps: { url: string; body: unknown }[] = [];
 /** The status the server refuses the next undo with. */
@@ -76,6 +89,7 @@ const queryClients: QueryClient[] = [];
 function answer(url: string): unknown {
   if (url.endsWith('/settings')) return createDefaultSettingsResponse();
   if (url.endsWith('/history')) return history;
+  if (url.endsWith('/media')) return media;
   if (/\/events\/\d+$/.test(url)) {
     eventReads += 1;
     return { ...event, raw_data: null, children: [] };
@@ -127,6 +141,7 @@ apiClient.defaults.adapter = async (config) => {
 
 beforeEach(() => {
   event = VISIT;
+  media = [];
   history = { lines: [], undo_id: null, redo_id: null };
   steps.length = 0;
   refusal = null;
@@ -394,7 +409,27 @@ describe('a deleted event', () => {
         .map((item) => item.textContent),
       ['History', 'Restore'],
     );
-    assert.equal(screen.queryByText('Add a note'), null);
+    for (const name of ['Add a note…', 'Add attachment']) {
+      assert.equal(screen.queryByRole('button', { name, hidden: true }), null);
+    }
+  });
+
+  it('shows its note and files, with no way to change them', async () => {
+    event = {
+      ...event,
+      note: 'Strained for a while',
+      note_updated_at: '2026-12-10T09:00:00.000Z',
+    };
+    media = [SLIP];
+    await openMenu();
+
+    assert.ok(screen.getByText('Strained for a while'));
+    assert.ok(
+      await screen.findByRole('button', { name: 'Vet slip', hidden: true }),
+    );
+    for (const name of ['Edit note', 'Add attachment', 'Edit attachments']) {
+      assert.equal(screen.queryByRole('button', { name, hidden: true }), null);
+    }
   });
 
   it('is an ordinary event again once restored', async () => {

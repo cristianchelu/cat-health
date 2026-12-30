@@ -41,6 +41,42 @@ const PROBLEM_KEYS = {
   count: 'event_details.attachment_count_error',
 } as const satisfies Record<AttachmentProblem, string>;
 
+/** What a file without a title is called. */
+const kindLabelKey = (mimeType: string) =>
+  mimeType === 'application/pdf'
+    ? 'event_details.attachment_pdf_label'
+    : 'event_details.attachment_photo_label';
+
+/** The files on an event, each opened from its tile. */
+const EventAttachmentGrid: React.FC<{
+  attachments: GetEventMediaResponseDTO;
+}> = ({ attachments }) => {
+  const { t } = useTranslation();
+  return (
+    <MediaGrid size="sm">
+      {attachments.map((media) => {
+        const title = media.description ?? t(kindLabelKey(media.mime_type));
+        return (
+          <MediaTile
+            key={media.id}
+            src={
+              media.mime_type.startsWith('image/')
+                ? `api/media/${media.file_path}`
+                : undefined
+            }
+            alt={title}
+            footer={<span>{title}</span>}
+            fallback={<FileText size={20} aria-hidden="true" />}
+            onClick={() =>
+              window.open(`api/media/${media.file_path}`, '_blank', 'noopener')
+            }
+          />
+        );
+      })}
+    </MediaGrid>
+  );
+};
+
 /**
  * The files a person attached to an event: a grid to open them from, and a
  * list with its own Cancel and Save to add, title and remove them, the way
@@ -66,11 +102,6 @@ const EventAttachments: React.FC<EventAttachmentsProps> = ({
     onDirtyChange?.(isDirty);
     return () => onDirtyChange?.(false);
   }, [isDirty, onDirtyChange]);
-
-  const fallbackTitle = (mimeType: string) =>
-    mimeType === 'application/pdf'
-      ? t('event_details.attachment_pdf_label')
-      : t('event_details.attachment_photo_label');
 
   const setUpload = (key: string, upload: UploadState) =>
     setItems(
@@ -164,12 +195,12 @@ const EventAttachments: React.FC<EventAttachmentsProps> = ({
             <li key={item.key} className="event-attachments-row">
               <AttachmentTile
                 item={item}
-                alt={item.title || fallbackTitle(mimeTypeOf(item))}
+                alt={item.title || t(kindLabelKey(mimeTypeOf(item)))}
                 failedLabel={t('event_details.attachment_upload_error')}
               />
               <Input
                 aria-label={t('event_details.attachment_title_label')}
-                placeholder={fallbackTitle(mimeTypeOf(item))}
+                placeholder={t(kindLabelKey(mimeTypeOf(item)))}
                 value={item.title}
                 maxLength={ATTACHMENT_TITLE_MAX_LENGTH}
                 disabled={isSaving}
@@ -235,31 +266,7 @@ const EventAttachments: React.FC<EventAttachmentsProps> = ({
     <div className="event-attachments">
       {fileInput}
       {attachments.length > 0 && (
-        <MediaGrid size="sm">
-          {attachments.map((media) => {
-            const title = media.description ?? fallbackTitle(media.mime_type);
-            return (
-              <MediaTile
-                key={media.id}
-                src={
-                  media.mime_type.startsWith('image/')
-                    ? `api/media/${media.file_path}`
-                    : undefined
-                }
-                alt={title}
-                footer={<span>{title}</span>}
-                fallback={<FileText size={20} aria-hidden="true" />}
-                onClick={() =>
-                  window.open(
-                    `api/media/${media.file_path}`,
-                    '_blank',
-                    'noopener',
-                  )
-                }
-              />
-            );
-          })}
-        </MediaGrid>
+        <EventAttachmentGrid attachments={attachments} />
       )}
       <div className="event-attachments-tools">
         {addButton}
@@ -328,4 +335,4 @@ function useObjectUrl(file: File | undefined): string | undefined {
 
 EventAttachments.displayName = 'EventAttachments';
 
-export { EventAttachments, type EventAttachmentsProps };
+export { EventAttachmentGrid, EventAttachments, type EventAttachmentsProps };

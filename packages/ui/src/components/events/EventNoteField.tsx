@@ -19,6 +19,38 @@ interface EventNoteFieldProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
+interface EventNoteProps {
+  note: string;
+  noteUpdatedAt: string | null;
+  /** What can be done with the note, at the end of its row. */
+  children?: React.ReactNode;
+}
+
+/** A written note and when it was written, to read. */
+const EventNote: React.FC<EventNoteProps> = ({
+  note,
+  noteUpdatedAt,
+  children,
+}) => {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatters();
+  return (
+    <div className="event-note-field is-filled">
+      <StickyNote aria-hidden />
+      <span className="event-note-field-body">
+        {note}
+        {noteUpdatedAt && (
+          <span className="event-note-field-meta">
+            {t('event_details.note_author_you')} ·{' '}
+            {formatDateTime(new Date(noteUpdatedAt))}
+          </span>
+        )}
+      </span>
+      {children}
+    </div>
+  );
+};
+
 /**
  * The one free-text field on an otherwise read-only surface.
  *
@@ -35,7 +67,6 @@ const EventNoteField: React.FC<EventNoteFieldProps> = ({
   onDirtyChange,
 }) => {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatters();
   const [isEditing, setIsEditing] = React.useState(false);
   const [draft, setDraft] = React.useState('');
   const [isSaving, setIsSaving] = React.useState(false);
@@ -121,17 +152,7 @@ const EventNoteField: React.FC<EventNoteFieldProps> = ({
   }
 
   return (
-    <div className="event-note-field is-filled">
-      <StickyNote aria-hidden />
-      <span className="event-note-field-body">
-        {note}
-        {noteUpdatedAt && (
-          <span className="event-note-field-meta">
-            {t('event_details.note_author_you')} ·{' '}
-            {formatDateTime(new Date(noteUpdatedAt))}
-          </span>
-        )}
-      </span>
+    <EventNote note={note} noteUpdatedAt={noteUpdatedAt}>
       <Button
         type="button"
         variant="ghost"
@@ -143,8 +164,9 @@ const EventNoteField: React.FC<EventNoteFieldProps> = ({
       >
         <Pencil size={15} aria-hidden />
       </Button>
-    </div>
+    </EventNote>
   );
 };
 
+export { EventNote };
 export default EventNoteField;
