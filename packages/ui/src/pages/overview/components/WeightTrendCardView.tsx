@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
-import { ArrowRight, Scale } from 'lucide-react';
+import { ArrowRight, ChevronsDown, ChevronsUp, Scale } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
 import type { UntrackedIntervalDTO, WeightTrendPointDTO } from 'shared';
@@ -13,7 +13,19 @@ import {
   type WeightTrend,
   type WeightTrendTone,
 } from '../weightTrendModel';
+import { openableCard } from './openableCard';
 import './WeightTrendCard.css';
+
+/** A sudden change, drawn over the trend and the target. */
+export interface WeightAlarm {
+  direction: 'down' | 'up';
+  /** The last weigh-in before the change, in epoch ms: where the chart turns red. */
+  since: number;
+  /** What it is, for a screen reader. */
+  label: string;
+  /** Opens the weigh-in, to read or correct it. */
+  onOpen: () => void;
+}
 
 export type WeightTrendCardState =
   | { status: 'loading' }
@@ -28,10 +40,11 @@ export type WeightTrendCardState =
       trend: WeightTrend;
       trendTone: WeightTrendTone;
       target: WeightTarget | null;
+      alarm: WeightAlarm | null;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
-      /** How far the header weight is from the target (e.g. "670 g over target"), when both are known. */
-      targetLabel: string | null;
+      /** How far the header weight is from the target, or from before a sudden change, when it is known. */
+      differenceLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight, or null to leave it out. */
       timeLabel: string | null;
     };
@@ -225,6 +238,7 @@ function toChartPoints(
 
 interface GradientProps {
   id: string;
+  color?: string;
   /** The heights the fade starts and ends at. */
   from: number;
   to: number;
@@ -234,6 +248,7 @@ interface GradientProps {
 
 const FillGradient: React.FC<GradientProps> = ({
   id,
+  color = 'var(--color-primary)',
   from,
   to,
   fromOpacity,
@@ -247,17 +262,25 @@ const FillGradient: React.FC<GradientProps> = ({
     y1={from}
     y2={to}
   >
-    <stop
-      offset="0%"
-      stopColor="var(--color-primary)"
-      stopOpacity={fromOpacity}
-    />
-    <stop
-      offset="100%"
-      stopColor="var(--color-primary)"
-      stopOpacity={toOpacity}
-    />
+    <stop offset="0%" stopColor={color} stopOpacity={fromOpacity} />
+    <stop offset="100%" stopColor={color} stopOpacity={toOpacity} />
   </linearGradient>
+);
+
+interface LineProps {
+  path: string;
+  color: string;
+}
+
+const WeightLine: React.FC<LineProps> = ({ path, color }) => (
+  <path
+    d={path}
+    fill="none"
+    stroke={color}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  />
 );
 
 interface AreaProps {
@@ -330,6 +353,46 @@ const WeightAreaAgainstTarget: React.FC<AreaProps & { targetY: number }> = ({
   );
 };
 
+/** The curve and its area turning red from the last weigh-in before a sudden change. */
+const AlarmOverlay: React.FC<
+  AreaProps & { linePath: string; /** Where the red starts. */ fromX: number }
+> = ({ path, linePath, curveTop, fromX }) => (
+  <>
+    <defs>
+      <linearGradient
+        id="weight-alarm-fade"
+        gradientUnits="userSpaceOnUse"
+        x1={fromX}
+        x2={fromX + (CHART_WIDTH - fromX) / 2}
+        y1="0"
+        y2="0"
+      >
+        <stop offset="0%" stopColor="white" stopOpacity="0" />
+        <stop offset="100%" stopColor="white" />
+      </linearGradient>
+      <mask id="weight-alarm-mask">
+        <rect
+          width={CHART_WIDTH}
+          height={CHART_HEIGHT}
+          fill="url(#weight-alarm-fade)"
+        />
+      </mask>
+      <FillGradient
+        id="weight-alarm-fill"
+        color="var(--color-error)"
+        from={curveTop}
+        to={CHART_HEIGHT}
+        fromOpacity={0.75}
+        toOpacity={0.35}
+      />
+    </defs>
+    <g mask="url(#weight-alarm-mask)">
+      <path d={path} fill="url(#weight-alarm-fill)" />
+      <WeightLine path={linePath} color="var(--color-error)" />
+    </g>
+  </>
+);
+
 /** The target's height on the chart, held at the edge it lies beyond when it is off the scale. */
 function targetHeight(scale: WeightScale, target: WeightTarget): number {
   if (scale.targetBeyond === 'above') return 0;
@@ -385,8 +448,9 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
     trend,
     trendTone,
     target,
+    alarm,
     headerWeightLabel,
-    targetLabel,
+    differenceLabel,
     timeLabel,
   } = state;
 
@@ -409,12 +473,24 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   const curveTop = Math.min(...chartPoints.map((point) => point.y));
   const targetY = target && targetHeight(scale, target);
 
+  const arrow = () => {
+    if (!alarm) {
+      return <ArrowRight className={cn('trend-icon', trend, trendTone)} />;
+    }
+    if (headerWeightLabel === null) return null;
+    const Arrow = alarm.direction === 'down' ? ChevronsDown : ChevronsUp;
+    return <Arrow className={cn('alarm-arrow', alarm.direction)} />;
+  };
+
   return (
-    <Card className="weight-trend-card">
+    <Card
+      className={cn('weight-trend-card', { alarming: alarm !== null })}
+      {...(alarm && openableCard(alarm.onOpen))}
+    >
       <CardHeader>
         <Scale style={{ marginRight: 'auto' }} />
         <div className="weight-trend-info">
-          <ArrowRight className={cn('trend-icon', trend, trendTone)} />
+          {arrow()}
           <div
             className={cn('weight-value', {
               'weight-value--untracked': headerWeightLabel == null,
@@ -423,7 +499,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
             {headerWeightLabel ?? placeholder}
           </div>
           <div className="weight-time">
-            {[targetLabel, timeLabel].filter(Boolean).join(' · ')}
+            {[differenceLabel, timeLabel].filter(Boolean).join(' · ')}
           </div>
         </div>
       </CardHeader>
@@ -432,6 +508,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
           className="weight-chart"
           preserveAspectRatio="none"
+          {...(alarm && { role: 'img', 'aria-label': alarm.label })}
         >
           {targetY === null ? (
             <WeightArea path={areaPath} curveTop={curveTop} />
@@ -442,16 +519,15 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
               targetY={targetY}
             />
           )}
-          {linePath ? (
-            <path
-              d={linePath}
-              fill="none"
-              stroke="var(--color-primary)"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <WeightLine path={linePath} color="var(--color-primary)" />
+          {alarm && (
+            <AlarmOverlay
+              path={areaPath}
+              linePath={linePath}
+              curveTop={curveTop}
+              fromX={timeToX(alarm.since, chartStart, rangeEnd, CHART_WIDTH)}
             />
-          ) : null}
+          )}
           <UntrackedRegionOverlay
             intervals={untrackedIntervals}
             minTime={chartStart}

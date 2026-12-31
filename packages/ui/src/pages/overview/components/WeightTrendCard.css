@@ -36,6 +36,23 @@
       transform var(--transition-fast);
   }
 
+  &.alarming {
+    cursor: pointer;
+  }
+
+  .alarm-arrow {
+    --drift: 15%;
+    color: var(--color-error);
+    animation: weight-alarm-drift 2s ease-in-out infinite;
+
+    &.up {
+      --drift: -15%;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
   .weight-chart {
     width: 100%;
     height: 100%;
@@ -82,5 +99,20 @@
       line-height: 100%;
       color: var(--color-text-light);
     }
+  }
+}
+
+@keyframes weight-alarm-drift {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--drift)));
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--drift));
   }
 }

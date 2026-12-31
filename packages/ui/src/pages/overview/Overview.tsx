@@ -26,6 +26,7 @@ import { LoadError } from '@/components/ui/LoadError';
 import { Button } from '@/components/ui/Button';
 import Timeline from '@/components/ui/Timeline';
 import { EventTimelineItem, TimelineSkeleton } from '@/components/events';
+import { useToast } from '@/hooks/context/useToast';
 import EventDetailsModal from '@/components/events/EventDetailsModal';
 import { useEventBrowse } from '@/components/events/useEventBrowse';
 import EventFilterMenu from '@/components/events/EventFilterMenu';
@@ -85,13 +86,20 @@ const Overview: React.FC = () => {
   };
   const isShown = (event: GetEventListItemDTO) =>
     isPetOverviewActivityEvent(event) && passesEventFilter(event, filter);
-  const { current, browse, open, close } = useEventBrowse({
+  const { current, browse, open, openById, close } = useEventBrowse({
     scope,
     eventType: filter.eventType,
     includes: isShown,
     onDayChange: (day) =>
       setDateRange({ startDate: day, endDate: day, type: 'day' }),
   });
+
+  const showToast = useToast();
+  const openWeighIn = (eventId: number) => {
+    openById(eventId).catch(() =>
+      showToast({ text: t('common.could_not_load') }),
+    );
+  };
 
   const {
     data: eventsData,
@@ -170,7 +178,11 @@ const Overview: React.FC = () => {
           </div>
         )}
         {showWidgetGrid && (
-          <WeightTrendCard petId={petId} isPending={isPetsLoading} />
+          <WeightTrendCard
+            petId={petId}
+            isPending={isPetsLoading}
+            onOpenEvent={openWeighIn}
+          />
         )}
         {showWidgetGrid && (
           <WaterConsumptionCard petId={petId} isPending={isPetsLoading} />

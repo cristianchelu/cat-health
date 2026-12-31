@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { subDays, subSeconds } from 'date-fns';
 import {
@@ -17,6 +17,7 @@ import WeightTrendCard from '../WeightTrendCard.tsx';
 const TIMEZONE = 'UTC';
 const queryClients: QueryClient[] = [];
 let trends: WeightTrendsResponseDTO;
+let openedEvents: number[] = [];
 
 apiClient.defaults.adapter = async (config) => ({
   data: trends,
@@ -38,6 +39,8 @@ interface Weighed {
   todayTracked?: boolean;
   /** What a weigh-in a second before the last one said. */
   weightJustBefore?: number;
+  /** What she weighed before a sudden change, when there was one. */
+  referenceWeight?: number;
 }
 
 /** Opens the card for a cat last weighed `daysAgo`. */
@@ -47,7 +50,9 @@ async function openCard({
   daysAgo = 0,
   todayTracked = true,
   weightJustBefore = weight,
+  referenceWeight,
 }: Weighed) {
+  openedEvents = [];
   const now = new Date();
   const last = subDays(now, daysAgo);
   const pointAt = (at: Date, grams: number) => ({
@@ -68,7 +73,14 @@ async function openCard({
     rangeEnd: now.toISOString(),
     todayTracked,
     targetWeight,
-    suddenChange: null,
+    suddenChange:
+      referenceWeight === undefined
+        ? null
+        : {
+            eventId: 77,
+            referenceWeight,
+            since: subDays(last, 1).toISOString(),
+          },
   };
 
   const client = new QueryClient({
@@ -84,7 +96,10 @@ async function openCard({
   await renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
-        <WeightTrendCard petId={1} />
+        <WeightTrendCard
+          petId={1}
+          onOpenEvent={(eventId) => openedEvents.push(eventId)}
+        />
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
@@ -128,7 +143,46 @@ describe('WeightTrendCard', () => {
 
   it('makes no claim about her target on a day she could not be weighed', async () => {
     await openCard({ weight: 7170, targetWeight: 6500, todayTracked: false });
-    await screen.findByText('-.-- kg');
+    // The number's placeholder also stands in while the card loads.
+    await screen.findByText(/^today at/);
+    assert.ok(screen.getByText('-.-- kg'));
     assert.equal(screen.queryByText(/over/), null);
+  });
+
+  it('says how much she suddenly lost, in place of the target', async () => {
+    await openCard({ weight: 6600, targetWeight: 6500, referenceWeight: 7020 });
+    assert.ok(await screen.findByText('420 g lost'));
+    assert.ok(screen.getByRole('img', { name: 'Sudden weight loss' }));
+  });
+
+  it('says how much she suddenly gained', async () => {
+    await openCard({ weight: 5060, targetWeight: null, referenceWeight: 4540 });
+    assert.ok(await screen.findByText('520 g gained'));
+    assert.ok(screen.getByRole('img', { name: 'Sudden weight gain' }));
+  });
+
+  it('keeps the alarm on a day she could not be weighed', async () => {
+    await openCard({
+      weight: 6600,
+      targetWeight: 6500,
+      referenceWeight: 7020,
+      daysAgo: 1,
+      todayTracked: false,
+    });
+    assert.ok(await screen.findByRole('img', { name: 'Sudden weight loss' }));
+    assert.ok(screen.getByText('-.-- kg'));
+    assert.equal(screen.queryByText(/lost/), null);
+  });
+
+  it('opens the weigh-in behind a sudden change', async () => {
+    await openCard({ weight: 6600, targetWeight: null, referenceWeight: 7020 });
+    fireEvent.click(await screen.findByRole('button'));
+    assert.deepEqual(openedEvents, [77]);
+  });
+
+  it('is no button without a sudden change', async () => {
+    await openCard({ weight: 6600, targetWeight: null });
+    await screen.findByText('6.60 kg');
+    assert.equal(screen.queryByRole('button'), null);
   });
 });

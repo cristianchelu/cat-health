@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { compareAsc } from 'date-fns';
 import type { EventType, GetEventListItemDTO } from 'shared';
 
 import {
@@ -128,16 +129,8 @@ export function useEventBrowse({
 
   const current = run?.events[run.index] ?? null;
 
-  const open = (
-    event: GetEventListItemDTO,
-    dayEvents: GetEventListItemDTO[],
-  ) => {
-    // A tap asks afresh; only going from one event to the next reuses.
-    void queryClient.invalidateQueries({
-      queryKey: eventDetailQuery(event.id).queryKey,
-      refetchType: 'none',
-    });
-    const events = [...dayEvents].reverse();
+  /** `events` is the event's own day, oldest first. */
+  const start = (event: GetEventListItemDTO, events: GetEventListItemDTO[]) => {
     const day = dayOf(event);
     lastRunId.current += 1;
     setRun({
@@ -147,6 +140,38 @@ export function useEventBrowse({
       firstDay: day,
       lastDay: day,
     });
+  };
+
+  const open = (
+    event: GetEventListItemDTO,
+    dayEvents: GetEventListItemDTO[],
+  ) => {
+    // A tap asks afresh; only going from one event to the next reuses.
+    void queryClient.invalidateQueries({
+      queryKey: eventDetailQuery(event.id).queryKey,
+      refetchType: 'none',
+    });
+    start(event, [...dayEvents].reverse());
+  };
+
+  /** Opens an event that is not in the list, or not on the day it shows. */
+  const openById = async (eventId: number) => {
+    const runBefore = lastRunId.current;
+    const event = await queryClient.fetchQuery({
+      ...eventDetailQuery(eventId),
+      staleTime: 0,
+      // Someone is waiting on the tap, so a failure is said at once.
+      retry: false,
+    });
+    const others = (await loadDay(dayOf(event))).filter(
+      ({ id }) => id !== eventId,
+    );
+    // Something else was opened while this one loaded.
+    if (lastRunId.current !== runBefore) return;
+    start(
+      event,
+      [...others, event].sort((a, b) => compareAsc(a.timestamp, b.timestamp)),
+    );
   };
 
   const step = (direction: SwipeStep) => {
@@ -172,5 +197,5 @@ export function useEventBrowse({
     onStep: step,
   };
 
-  return { current, browse, open, close: () => setRun(null) };
+  return { current, browse, open, openById, close: () => setRun(null) };
 }

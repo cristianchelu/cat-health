@@ -5,6 +5,7 @@ import PoopIcon from '@/components/icons/PoopIcon';
 import { LitterboxTrendGrid } from '@/components/litterbox';
 import type { LitterboxTrendsResponseDTO } from 'shared';
 
+import { openableCard } from './openableCard';
 import './LitterboxVisitsCard.css';
 
 export type LitterboxVisitsCardState =
@@ -37,20 +38,6 @@ const LitterboxVisitsCardView: React.FC<LitterboxVisitsCardViewProps> = ({
   onOpen,
 }) => {
   const isLoading = state.status === 'loading';
-  // The card is disabled only while loading; the error card still navigates.
-  const clickable = !isLoading;
-
-  const handleClick = () => {
-    if (clickable) onOpen();
-  };
-
-  const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
-    if (!clickable) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onOpen();
-    }
-  };
 
   const peeLabel =
     state.status === 'data' ? (state.timeSincePee ?? PLACEHOLDER) : PLACEHOLDER;
@@ -104,11 +91,11 @@ const LitterboxVisitsCardView: React.FC<LitterboxVisitsCardViewProps> = ({
     <Card
       className="litterbox-visits-card litterbox-visits-card--interactive"
       isLoading={isLoading}
-      role="button"
-      tabIndex={clickable ? 0 : -1}
       aria-label={ariaLabel}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
+      // Only a loading card is closed; one that failed to load still opens.
+      {...(isLoading
+        ? { role: 'button', 'aria-disabled': true }
+        : openableCard(onOpen))}
     >
       <CardHeader>
         <Toilet style={{ marginRight: 'auto' }} />
