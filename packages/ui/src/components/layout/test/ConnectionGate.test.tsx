@@ -32,10 +32,22 @@ apiClient.defaults.adapter = async (config) => {
   if (status !== 200) throw refusal(config, status);
   return { data: {}, status, statusText: 'OK', headers: {}, config };
 };
-watchConnection();
+
+/** What `redirect: 'manual'` yields in a browser; Node cannot construct one. */
+const LOGIN_REDIRECT = { type: 'opaqueredirect', status: 0 } as Response;
+
+/** Whether a login proxy answers in place of the server. */
+let isSignedOut = false;
+globalThis.fetch = async (_input, init) => {
+  if (isSignedOut && init?.redirect === 'manual') return LOGIN_REDIRECT;
+  throw new TypeError('Failed to fetch');
+};
+
+let openedPages: string[] = [];
+watchConnection((url) => openedPages.push(url));
 
 beforeEach(() => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
 });
 
 /** Lets time pass in small steps, so each check is answered before the next. */
@@ -52,8 +64,12 @@ async function pass(ms: number) {
 afterEach(async () => {
   statusOf = () => 200;
   hasNetwork = true;
+  isSignedOut = false;
   await pass(1500);
   cleanup();
+  openedPages = [];
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   mock.timers.reset();
 });
 
@@ -131,5 +147,43 @@ describe('a lost connection', () => {
     await pass(3000);
 
     assert.equal(screen.queryByRole('alert'), null);
+  });
+});
+
+describe('an expired sign-in at a login proxy', () => {
+  beforeEach(() => {
+    statusOf = () => null;
+    isSignedOut = true;
+  });
+
+  it('loads the same page from the server, where the proxy can ask for it', async () => {
+    window.history.replaceState(null, '', '/devices/2?tab=battery#top');
+    await openAppAndRead('/pets');
+
+    await pass(3000);
+
+    assert.deepEqual(openedPages, [
+      `${window.location.origin}/devices/2?tab=battery&sign-in=1#top`,
+    ]);
+  });
+
+  it('tries again later when the page came back still signed out', async () => {
+    await openAppAndRead('/pets');
+    await pass(3000);
+    assert.equal(openedPages.length, 1);
+
+    await pass(60_000);
+
+    assert.ok(openedPages.length > 1);
+  });
+
+  it('leaves the page alone when the server is down', async () => {
+    isSignedOut = false;
+    await openAppAndRead('/pets');
+
+    await pass(3000);
+
+    assert.ok(screen.getByRole('alert'));
+    assert.deepEqual(openedPages, []);
   });
 });

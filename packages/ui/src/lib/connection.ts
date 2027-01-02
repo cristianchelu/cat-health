@@ -1,12 +1,17 @@
 import * as React from 'react';
 import { onlineManager } from '@tanstack/react-query';
 import axios from 'axios';
-import apiClient from '@/api/apiClient';
+import apiClient, { API_BASE_URL } from '@/api/apiClient';
+import { withSignInParam } from './loginProxy';
 
 const CHECK_EVERY_MS = 1000;
 const CHECK_TIMEOUT_MS = 3000;
 /** A drop shorter than this passes without a word. */
 const LOST_AFTER_MS = 2000;
+
+const LAST_SIGN_IN_KEY = 'lastSignInAttempt';
+/** Keeps a page that comes back still signed out from reloading without end. */
+const SIGN_IN_AGAIN_AFTER_MS = 30_000;
 
 /** Nothing answered, or only a proxy in front of the server did. */
 function isUnanswered(error: unknown): boolean {
@@ -24,11 +29,42 @@ async function isServerReachable(): Promise<boolean> {
 }
 
 /**
+ * Whether a login proxy answers in place of the server. It redirects to a login
+ * page on another host, which a normal request reports as a network failure.
+ */
+async function isSignInExpired(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/healthcheck`, {
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    return response.type === 'opaqueredirect';
+  } catch {
+    return false;
+  }
+}
+
+/** Only a page load that reaches the server can show the proxy's login page. */
+async function signInAgain(loadPage: (url: string) => void): Promise<void> {
+  const lastAttempt = window.sessionStorage.getItem(LAST_SIGN_IN_KEY);
+  const isTooSoon =
+    lastAttempt !== null &&
+    Date.now() - Number(lastAttempt) < SIGN_IN_AGAIN_AFTER_MS;
+  if (isTooSoon || !(await isSignInExpired())) return;
+
+  window.sessionStorage.setItem(LAST_SIGN_IN_KEY, String(Date.now()));
+  loadPage(withSignInParam(window.location.href));
+}
+
+/**
  * Makes `onlineManager` say whether the server answers, so queries pause with
  * what they loaded while it does not and refetch once it does. A failed request
  * only prompts a check, since an offline device or a slow page fails one too.
  */
-export function watchConnection(): void {
+export function watchConnection(
+  loadPage = (url: string) => window.location.assign(url),
+): void {
   let isChecking = false;
   let nextCheck: ReturnType<typeof setTimeout> | undefined;
 
@@ -37,8 +73,9 @@ export function watchConnection(): void {
     isChecking = true;
     clearTimeout(nextCheck);
     const isReachable = await isServerReachable();
-    isChecking = false;
     onlineManager.setOnline(isReachable);
+    if (!isReachable) await signInAgain(loadPage);
+    isChecking = false;
     if (!isReachable) nextCheck = setTimeout(check, CHECK_EVERY_MS);
   };
 

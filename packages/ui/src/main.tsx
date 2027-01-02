@@ -24,9 +24,16 @@ import AddEditFoodPage from './pages/settings/AddEditFoodPage.tsx';
 import EditDevicePage from './pages/settings/EditDevicePage.tsx';
 import NotFoundPage from './pages/NotFoundPage.tsx';
 
+import { withoutSignInParam } from './lib/loginProxy';
 import { petSelectorRouteHandle } from './router/routeHandle';
 
 import './index.css';
+
+window.history.replaceState(
+  window.history.state,
+  '',
+  withoutSignInParam(window.location.href),
+);
 
 const router = createBrowserRouter(
   [
