@@ -1,60 +1,64 @@
 import * as React from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import axios from 'axios';
+import axios, { AxiosError, type AxiosResponse } from 'axios';
 import apiClient, { API_BASE_URL } from '@/api/apiClient';
-import { withSignInParam } from './loginProxy';
 
 const CHECK_EVERY_MS = 1000;
 const CHECK_TIMEOUT_MS = 3000;
 /** A drop shorter than this passes without a word. */
 const LOST_AFTER_MS = 2000;
 
-const LAST_SIGN_IN_KEY = 'lastSignInAttempt';
-/** Keeps a page that comes back still signed out from reloading without end. */
-const SIGN_IN_AGAIN_AFTER_MS = 30_000;
+const RELOADED_AT_KEY = 'reloadedForLoginAt';
+/** Keeps a page that comes back without a login from reloading without end. */
+const RELOAD_AGAIN_AFTER_MS = 30_000;
 
-/** Nothing answered, or only a proxy in front of the server did. */
-function isUnanswered(error: unknown): boolean {
+/** Whether a failed request may mean that the server itself was not reached. */
+function isDoubtful(error: unknown): boolean {
   if (!axios.isAxiosError(error) || axios.isCancel(error)) return false;
-  return !error.response || error.response.status >= 500;
+  if (!error.response) return true;
+  const { status } = error.response;
+  return status === 401 || status === 403 || status >= 500;
 }
 
-async function isServerReachable(): Promise<boolean> {
-  try {
-    await apiClient.get('/healthcheck', { timeout: CHECK_TIMEOUT_MS });
-    return true;
-  } catch (error) {
-    return !isUnanswered(error);
-  }
+function isWebPage(response: AxiosResponse): boolean {
+  return String(response.headers['content-type']).includes('text/html');
 }
+
+/** Who answers at the server's address: a login in front of it counts as `other`. */
+type Answerer = 'server' | 'other' | 'nobody';
 
 /**
- * Whether a login proxy answers in place of the server. It redirects to a login
- * page on another host, which a normal request reports as a network failure.
+ * Redirects are not followed, since one to a login on another host would fail
+ * like a server that is down. A 5xx is a proxy saying the server is.
  */
-async function isSignInExpired(): Promise<boolean> {
+async function findAnswerer(): Promise<Answerer> {
   try {
     const response = await fetch(`${API_BASE_URL}/healthcheck`, {
       redirect: 'manual',
       cache: 'no-store',
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
-    return response.type === 'opaqueredirect';
+    if (response.status >= 500) return 'nobody';
+    const isJson = response.headers
+      .get('content-type')
+      ?.includes('application/json');
+    return response.ok && isJson ? 'server' : 'other';
   } catch {
-    return false;
+    return 'nobody';
   }
 }
 
-/** Only a page load that reaches the server can show the proxy's login page. */
-async function signInAgain(loadPage: (url: string) => void): Promise<void> {
-  const lastAttempt = window.sessionStorage.getItem(LAST_SIGN_IN_KEY);
-  const isTooSoon =
-    lastAttempt !== null &&
-    Date.now() - Number(lastAttempt) < SIGN_IN_AGAIN_AFTER_MS;
-  if (isTooSoon || !(await isSignInExpired())) return;
+/**
+ * Lets whatever answers for the server show its own page, such as a login.
+ * Inside a frame nothing reloads, as login pages refuse to be framed.
+ */
+function reloadForLogin(reloadPage: () => void): void {
+  if (window.self !== window.top) return;
+  const reloadedAt = Number(window.sessionStorage.getItem(RELOADED_AT_KEY));
+  if (Date.now() - reloadedAt < RELOAD_AGAIN_AFTER_MS) return;
 
-  window.sessionStorage.setItem(LAST_SIGN_IN_KEY, String(Date.now()));
-  loadPage(withSignInParam(window.location.href));
+  window.sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
+  reloadPage();
 }
 
 /**
@@ -63,7 +67,7 @@ async function signInAgain(loadPage: (url: string) => void): Promise<void> {
  * only prompts a check, since an offline device or a slow page fails one too.
  */
 export function watchConnection(
-  loadPage = (url: string) => window.location.assign(url),
+  reloadPage = () => window.location.reload(),
 ): void {
   let isChecking = false;
   let nextCheck: ReturnType<typeof setTimeout> | undefined;
@@ -72,17 +76,30 @@ export function watchConnection(
     if (isChecking) return;
     isChecking = true;
     clearTimeout(nextCheck);
-    const isReachable = await isServerReachable();
-    onlineManager.setOnline(isReachable);
-    if (!isReachable) await signInAgain(loadPage);
+    const answerer = await findAnswerer();
     isChecking = false;
-    if (!isReachable) nextCheck = setTimeout(check, CHECK_EVERY_MS);
+    onlineManager.setOnline(answerer === 'server');
+    if (answerer === 'other') reloadForLogin(reloadPage);
+    if (answerer !== 'server') nextCheck = setTimeout(check, CHECK_EVERY_MS);
   };
 
-  apiClient.interceptors.response.use(undefined, (error) => {
-    if (isUnanswered(error)) void check();
-    return Promise.reject(error);
-  });
+  apiClient.interceptors.response.use(
+    (response) => {
+      if (!isWebPage(response)) return response;
+      void check();
+      throw new AxiosError(
+        'A web page came in place of data',
+        AxiosError.ERR_BAD_RESPONSE,
+        response.config,
+        response.request,
+        response,
+      );
+    },
+    (error) => {
+      if (isDoubtful(error)) void check();
+      return Promise.reject(error);
+    },
+  );
 
   onlineManager.setEventListener(() => {
     window.addEventListener('offline', check);
