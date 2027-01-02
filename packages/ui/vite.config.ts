@@ -175,14 +175,35 @@ export default defineConfig({
       workbox: {
         // Precache built assets; png covers `public/` icons copied into dist (no separate icons/*.png glob).
         globPatterns: ['**/*.{js,css,html,svg,png}'],
-        // SPA fallback: serve cached index.html for any navigation that isn't a precached URL.
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // Either would answer a page load from the cache; the first runtimeCaching rule decides that.
+        navigateFallback: null,
+        directoryIndex: null,
         // Explicitly drop precache entries left by older SW versions.
         cleanupOutdatedCaches: true,
         // Vite already content-hashes filenames — skip Workbox's extra cache-bust query param.
         dontCacheBustURLsMatching: /\.[\da-f]{8}\./,
         runtimeCaching: [
+          {
+            // Page loads go to the server, so a login in front of it can show its own page.
+            // The cached app opens when the server is down or slow to answer. Workbox copies
+            // these functions into the service worker as text: they can use nothing from here.
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' && !url.pathname.startsWith('/api/'),
+            handler: async ({ request }) => {
+              const openCachedApp = async () =>
+                (await caches.match('index.html', { ignoreSearch: true })) ??
+                Response.error();
+              const timeout = new Promise<Response>((resolve) => {
+                setTimeout(() => resolve(openCachedApp()), 3000);
+              });
+              const answer = fetch(request).then(
+                (response) =>
+                  response.status >= 500 ? openCachedApp() : response,
+                openCachedApp,
+              );
+              return Promise.race([answer, timeout]);
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',

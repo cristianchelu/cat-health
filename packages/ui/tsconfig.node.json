@@ -2,7 +2,7 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
     "target": "esnext",
-    "lib": ["esnext"],
+    "lib": ["esnext", "WebWorker"],
     "module": "ESNext",
     "types": ["node"],
     "skipLibCheck": true,
